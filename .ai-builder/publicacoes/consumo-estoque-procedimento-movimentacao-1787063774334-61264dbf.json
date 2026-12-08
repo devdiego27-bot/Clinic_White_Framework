@@ -1,0 +1,35 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "consumo-estoque-procedimento-movimentacao-1787063774334-61264dbf",
+  "previewId": "consumo-estoque-procedimento-movimentacao-1787063701455-6da08989",
+  "preparacaoId": "consumo-estoque-procedimento-movimentacao-1787063701830-21cc3d7d",
+  "execucaoId": "conclusao-1787063702049-026618b8",
+  "publicadoEm": "2026-08-18T14:36:14.334Z",
+  "publicadoPor": null,
+  "modulo": {
+    "nome": "ConsumoEstoqueProcedimentoMovimentacao",
+    "titulo": "Movimentações dos Consumos por Procedimento",
+    "rota": "consumo-estoque-procedimento-movimentacao",
+    "modelo": "ConsumoEstoqueProcedimentoMovimentacao",
+    "tabela": "consumo_estoque_procedimento_movimentacao"
+  },
+  "migration": {
+    "nome": "20260818143559_adiciona_consumo_estoque_procedimento_movimentacao",
+    "caminho": "backend/prisma/migrations/20260818143559_adiciona_consumo_estoque_procedimento_movimentacao/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1787063702049-026618b8.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

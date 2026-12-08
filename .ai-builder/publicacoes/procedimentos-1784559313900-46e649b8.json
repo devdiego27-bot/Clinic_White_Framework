@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "procedimentos-1784559313900-46e649b8",
+  "previewId": "procedimentos-1784558911603-20855d77",
+  "preparacaoId": "procedimentos-1784558987633-5834b3aa",
+  "execucaoId": "conclusao-1784559257984-d52610c5",
+  "publicadoEm": "2026-07-20T14:55:13.900Z",
+  "publicadoPor": {
+    "id": "script-local",
+    "nome": "Administrador local",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "Procedimentos",
+    "titulo": "Procedimentos",
+    "rota": "procedimentos",
+    "modelo": "Procedimento",
+    "tabela": "procedimentos"
+  },
+  "migration": {
+    "nome": "20260720145457_adiciona_procedimentos",
+    "caminho": "backend/prisma/migrations/20260720145457_adiciona_procedimentos/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1784559257984-d52610c5.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

@@ -1,0 +1,121 @@
+{
+  "versao": "1.0",
+  "nome": "ConsumoEstoqueProcedimento",
+  "titulo": "Consumos de Estoque por Procedimento",
+  "descricao": "Controle interno e idempotente do consumo de estoque originado pela conclusão de procedimentos.",
+  "rota": "consumo-estoque-procedimento",
+  "modelo": {
+    "nome": "ConsumoEstoqueProcedimento",
+    "tabela": "consumo_estoque_procedimento",
+    "campos": [
+      {
+        "nome": "origemTipo",
+        "rotulo": "Tipo da origem",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true
+      },
+      {
+        "nome": "origemRegistroId",
+        "rotulo": "Registro de origem",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true
+      },
+      {
+        "nome": "procedimentoId",
+        "rotulo": "Procedimento",
+        "tipo": "relacao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "relacao": {
+          "modelo": "Procedimento",
+          "campoValor": "id",
+          "campoRotulo": "nome",
+          "rota": "procedimentos"
+        }
+      },
+      {
+        "nome": "quantidadeRealizada",
+        "rotulo": "Quantidade realizada",
+        "tipo": "decimal",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 3
+      },
+      {
+        "nome": "estornadoEm",
+        "rotulo": "Estornado em",
+        "tipo": "data_hora",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true
+      }
+    ],
+    "indices": [
+      {
+        "campos": [
+          "areaSistema",
+          "origemTipo",
+          "origemRegistroId"
+        ],
+        "unico": true
+      },
+      {
+        "campos": [
+          "procedimentoId",
+          "areaSistema"
+        ],
+        "unico": false
+      }
+    ]
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN"
+    ],
+    "criar": [
+      "ADMIN"
+    ],
+    "editar": [
+      "ADMIN"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": false,
+    "edicao": false,
+    "exclusao": false,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": false
+  },
+  "acoes": [],
+  "multiArea": {
+    "modo": "DIRETO"
+  }
+}

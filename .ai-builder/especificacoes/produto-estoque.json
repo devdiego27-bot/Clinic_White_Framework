@@ -1,0 +1,137 @@
+{
+  "versao": "1.0",
+  "nome": "ProdutoEstoque",
+  "titulo": "Estoque por Área",
+  "descricao": "Saldo operacional dos produtos separado por área do sistema.",
+  "rota": "produto-estoque",
+  "modelo": {
+    "nome": "ProdutoEstoque",
+    "tabela": "produto_estoque",
+    "campos": [
+      {
+        "nome": "produtoId",
+        "rotulo": "Produto",
+        "tipo": "relacao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "somenteLeitura": true,
+        "relacao": {
+          "modelo": "Produto",
+          "campoValor": "id",
+          "campoRotulo": "nome",
+          "rota": "produtos"
+        }
+      },
+      {
+        "nome": "saldoAtual",
+        "rotulo": "Saldo atual",
+        "tipo": "decimal",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 3
+      },
+      {
+        "nome": "estoqueMinimo",
+        "rotulo": "Estoque mínimo",
+        "tipo": "decimal",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 3
+      },
+      {
+        "nome": "custoMedio",
+        "rotulo": "Custo médio",
+        "tipo": "moeda",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 4
+      },
+      {
+        "nome": "ultimaMovimentacaoEm",
+        "rotulo": "Última movimentação",
+        "tipo": "data_hora",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true
+      }
+    ],
+    "indices": [
+      {
+        "campos": [
+          "produtoId",
+          "areaSistema"
+        ],
+        "unico": true
+      },
+      {
+        "campos": [
+          "areaSistema"
+        ],
+        "unico": false
+      },
+      {
+        "campos": [
+          "produtoId"
+        ],
+        "unico": false
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Estoque por Área",
+    "secao": "GESTAO",
+    "ordem": 60,
+    "icone": "FiPackage"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO",
+      "FINANCEIRO"
+    ],
+    "criar": [
+      "ADMIN"
+    ],
+    "editar": [
+      "ADMIN"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": false,
+    "edicao": false,
+    "exclusao": false,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": true
+  },
+  "acoes": [],
+  "multiArea": {
+    "modo": "DIRETO"
+  }
+}

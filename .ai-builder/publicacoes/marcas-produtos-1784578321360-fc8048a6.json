@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "marcas-produtos-1784578321360-fc8048a6",
+  "previewId": "marcas-produtos-1784578212929-03f1a247",
+  "preparacaoId": "marcas-produtos-1784578247591-e7233883",
+  "execucaoId": "conclusao-1784578268441-fa5a2c1e",
+  "publicadoEm": "2026-07-20T20:12:01.360Z",
+  "publicadoPor": {
+    "id": "cmrp0r13v0000v4uwrfzuabkt",
+    "nome": "Diego Martins",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "MarcasProdutos",
+    "titulo": "Marcas de Produtos",
+    "rota": "marcas-produtos",
+    "modelo": "MarcaProduto",
+    "tabela": "marcas_produtos"
+  },
+  "migration": {
+    "nome": "20260720201145_adiciona_marcas_produtos",
+    "caminho": "backend/prisma/migrations/20260720201145_adiciona_marcas_produtos/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1784578268441-fa5a2c1e.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "produto-lote-1787052048171-66806617",
+  "previewId": "produto-lote-1787051676378-5b37f709",
+  "preparacaoId": "produto-lote-1787051937037-48016487",
+  "execucaoId": "conclusao-1787051960929-7ed89bc2",
+  "publicadoEm": "2026-08-18T11:20:48.171Z",
+  "publicadoPor": {
+    "id": "cmrp0r13v0000v4uwrfzuabkt",
+    "nome": "Diego Martins Florentino",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "ProdutoLote",
+    "titulo": "Lotes de Estoque",
+    "rota": "produto-lote",
+    "modelo": "ProdutoLote",
+    "tabela": "produto_lote"
+  },
+  "migration": {
+    "nome": "20260818112030_adiciona_produto_lote",
+    "caminho": "backend/prisma/migrations/20260818112030_adiciona_produto_lote/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1787051960929-7ed89bc2.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

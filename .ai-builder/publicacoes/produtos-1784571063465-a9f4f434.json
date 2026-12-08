@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "produtos-1784571063465-a9f4f434",
+  "previewId": "produtos-1784570925628-b1dc9126",
+  "preparacaoId": "produtos-1784570975431-74f22571",
+  "execucaoId": "conclusao-1784571007704-44a0624a",
+  "publicadoEm": "2026-07-20T18:11:03.465Z",
+  "publicadoPor": {
+    "id": "cmrp0r13v0000v4uwrfzuabkt",
+    "nome": "Diego Martins",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "Produtos",
+    "titulo": "Produtos e materiais",
+    "rota": "produtos",
+    "modelo": "Produto",
+    "tabela": "produtos"
+  },
+  "migration": {
+    "nome": "20260720181048_adiciona_produtos",
+    "caminho": "backend/prisma/migrations/20260720181048_adiciona_produtos/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1784571007704-44a0624a.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

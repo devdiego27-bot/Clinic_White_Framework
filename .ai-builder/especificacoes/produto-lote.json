@@ -1,0 +1,174 @@
+{
+  "versao": "1.0",
+  "nome": "ProdutoLote",
+  "titulo": "Lotes de Estoque",
+  "descricao": "Saldos operacionais por lote de produto, separados pela área ativa do sistema.",
+  "rota": "produto-lote",
+  "modelo": {
+    "nome": "ProdutoLote",
+    "tabela": "produto_lote",
+    "campos": [
+      {
+        "nome": "produtoId",
+        "rotulo": "Produto",
+        "tipo": "relacao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "somenteLeitura": true,
+        "relacao": {
+          "modelo": "Produto",
+          "campoValor": "id",
+          "campoRotulo": "nome",
+          "rota": "produtos"
+        }
+      },
+      {
+        "nome": "numeroLote",
+        "rotulo": "Número do lote",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "somenteLeitura": true
+      },
+      {
+        "nome": "dataValidade",
+        "rotulo": "Data de validade",
+        "tipo": "data",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true
+      },
+      {
+        "nome": "saldoAtual",
+        "rotulo": "Saldo atual",
+        "tipo": "decimal",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 3
+      },
+      {
+        "nome": "custoUnitario",
+        "rotulo": "Custo unitário",
+        "tipo": "decimal",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 4
+      },
+      {
+        "nome": "recebidoEm",
+        "rotulo": "Recebido em",
+        "tipo": "data_hora",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true
+      },
+      {
+        "nome": "ultimaMovimentacaoEm",
+        "rotulo": "Última movimentação",
+        "tipo": "data_hora",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Ativo",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true
+      }
+    ],
+    "indices": [
+      {
+        "campos": [
+          "produtoId",
+          "areaSistema",
+          "numeroLote"
+        ],
+        "unico": true
+      },
+      {
+        "campos": [
+          "produtoId",
+          "areaSistema",
+          "ativo",
+          "dataValidade"
+        ],
+        "unico": false
+      },
+      {
+        "campos": [
+          "produtoId",
+          "areaSistema",
+          "saldoAtual"
+        ],
+        "unico": false
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Lotes de Estoque",
+    "secao": "GESTAO",
+    "ordem": 62,
+    "icone": "FiArchive"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO",
+      "FINANCEIRO"
+    ],
+    "criar": [
+      "ADMIN"
+    ],
+    "editar": [
+      "ADMIN"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": false,
+    "edicao": false,
+    "exclusao": false,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": false
+  },
+  "acoes": [],
+  "multiArea": {
+    "modo": "DIRETO"
+  }
+}

@@ -1,0 +1,165 @@
+{
+  "versao": "1.0",
+  "nome": "SalasAtendimento",
+  "titulo": "Salas de Atendimento",
+  "descricao": "Cadastro das salas, consultórios e ambientes utilizados nos atendimentos, procedimentos, avaliações e atividades administrativas da clínica.",
+  "rota": "salas-atendimento",
+  "modelo": {
+    "nome": "SalaAtendimento",
+    "tabela": "salas_atendimento",
+    "campos": [
+      {
+        "nome": "nome",
+        "rotulo": "Nome da sala",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Consultório 1"
+      },
+      {
+        "nome": "codigo",
+        "rotulo": "Código ou identificação",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: SALA-01"
+      },
+      {
+        "nome": "tipo",
+        "rotulo": "Tipo da sala",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "placeholder": "Selecione o tipo da sala",
+        "opcoes": [
+          "Consultório",
+          "Sala de procedimentos",
+          "Sala de avaliação",
+          "Sala de fotografia",
+          "Sala de esterilização",
+          "Sala administrativa",
+          "Recepção",
+          "Estoque",
+          "Outra"
+        ]
+      },
+      {
+        "nome": "localizacao",
+        "rotulo": "Localização",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Primeiro andar, corredor direito"
+      },
+      {
+        "nome": "capacidade",
+        "rotulo": "Capacidade de pessoas",
+        "tipo": "inteiro",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "Ex.: 3"
+      },
+      {
+        "nome": "permiteAgendamento",
+        "rotulo": "Disponível para agendamento",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "usoExclusivo",
+        "rotulo": "Sala de uso exclusivo",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "corAgenda",
+        "rotulo": "Cor de identificação na agenda",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "Ex.: #C6A96B"
+      },
+      {
+        "nome": "observacoes",
+        "rotulo": "Observações",
+        "tipo": "texto_longo",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Equipamentos disponíveis, restrições e outras informações"
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Sala ativa",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Salas de Atendimento",
+    "secao": "ADMINISTRACAO",
+    "ordem": 31,
+    "icone": "FiMapPin"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO",
+      "PROFISSIONAL"
+    ],
+    "criar": [
+      "ADMIN",
+      "RECEPCAO"
+    ],
+    "editar": [
+      "ADMIN",
+      "RECEPCAO"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": true,
+    "edicao": true,
+    "exclusao": true,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": true
+  }
+}

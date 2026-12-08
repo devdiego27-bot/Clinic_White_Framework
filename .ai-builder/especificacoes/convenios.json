@@ -1,0 +1,109 @@
+{
+  "versao": "1.0",
+  "nome": "Convenios",
+  "titulo": "Convênios",
+  "descricao": "Cadastro de convênios odontológicos e condições comerciais de atendimento.",
+  "rota": "convenios",
+  "modelo": {
+    "nome": "Convenio",
+    "tabela": "convenios",
+    "campos": [
+      {
+        "nome": "nome",
+        "rotulo": "Nome do convênio",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "placeholder": "Digite o nome do convênio"
+      },
+      {
+        "nome": "cnpj",
+        "rotulo": "CNPJ",
+        "tipo": "cnpj",
+        "obrigatorio": false,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "00.000.000/0000-00"
+      },
+      {
+        "nome": "telefone",
+        "rotulo": "Telefone",
+        "tipo": "telefone",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "(00) 00000-0000"
+      },
+      {
+        "nome": "email",
+        "rotulo": "E-mail",
+        "tipo": "email",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "contato@convenio.com.br"
+      },
+      {
+        "nome": "percentualRepasse",
+        "rotulo": "Percentual de repasse",
+        "tipo": "decimal",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "0,00"
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Convênio ativo",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Convênios",
+    "secao": "ADMINISTRACAO",
+    "ordem": 30,
+    "icone": "FiBriefcase"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO"
+    ],
+    "criar": [
+      "ADMIN"
+    ],
+    "editar": [
+      "ADMIN"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": true,
+    "edicao": true,
+    "exclusao": true,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": true
+  }
+}

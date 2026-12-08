@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "origens-pacientes-1784646431829-b76adab3",
+  "previewId": "origens-pacientes-1784646333433-cb6e9830",
+  "preparacaoId": "origens-pacientes-1784646355119-2bfbedba",
+  "execucaoId": "conclusao-1784646376069-5f9f6956",
+  "publicadoEm": "2026-07-21T15:07:11.829Z",
+  "publicadoPor": {
+    "id": "cmrp0r13v0000v4uwrfzuabkt",
+    "nome": "Diego Martins",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "OrigensPacientes",
+    "titulo": "Origens de Pacientes",
+    "rota": "origens-pacientes",
+    "modelo": "OrigemPaciente",
+    "tabela": "origens_pacientes"
+  },
+  "migration": {
+    "nome": "20260721150656_adiciona_origens_pacientes",
+    "caminho": "backend/prisma/migrations/20260721150656_adiciona_origens_pacientes/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1784646376069-5f9f6956.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

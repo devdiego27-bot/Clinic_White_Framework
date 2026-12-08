@@ -1,0 +1,161 @@
+{
+  "versao": "1.0",
+  "nome": "Procedimentos",
+  "titulo": "Procedimentos",
+  "descricao": "Cadastro dos procedimentos realizados pela clínica, incluindo preços, custos estimados, duração, retorno e controle de estoque.",
+  "rota": "procedimentos",
+  "modelo": {
+    "nome": "Procedimento",
+    "tabela": "procedimentos",
+    "campos": [
+      {
+        "nome": "nome",
+        "rotulo": "Nome do procedimento",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Preenchimento labial"
+      },
+      {
+        "nome": "categoria",
+        "rotulo": "Categoria",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "placeholder": "Selecione a categoria",
+        "opcoes": [
+          "Harmonização facial",
+          "Toxina botulínica",
+          "Preenchimento",
+          "Bioestimulador",
+          "Fios de PDO",
+          "Microagulhamento",
+          "Peeling",
+          "Clareamento",
+          "Dentística",
+          "Endodontia",
+          "Cirurgia",
+          "Limpeza e prevenção",
+          "Avaliação",
+          "Outro"
+        ]
+      },
+      {
+        "nome": "descricao",
+        "rotulo": "Descrição",
+        "tipo": "texto_longo",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Descreva o procedimento e suas principais características"
+      },
+      {
+        "nome": "valorPadrao",
+        "rotulo": "Valor padrão",
+        "tipo": "moeda",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "0,00"
+      },
+      {
+        "nome": "custoEstimado",
+        "rotulo": "Custo estimado",
+        "tipo": "moeda",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "0,00"
+      },
+      {
+        "nome": "duracaoMinutos",
+        "rotulo": "Duração em minutos",
+        "tipo": "inteiro",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "Ex.: 60"
+      },
+      {
+        "nome": "prazoRetornoDias",
+        "rotulo": "Retorno em dias",
+        "tipo": "inteiro",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "Ex.: 15"
+      },
+      {
+        "nome": "controlaEstoque",
+        "rotulo": "Controla estoque",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Procedimento ativo",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Procedimentos",
+    "secao": "CLINICA",
+    "ordem": 40,
+    "icone": "FiClipboard"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO",
+      "PROFISSIONAL",
+      "FINANCEIRO"
+    ],
+    "criar": [
+      "ADMIN",
+      "PROFISSIONAL"
+    ],
+    "editar": [
+      "ADMIN",
+      "PROFISSIONAL"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": true,
+    "edicao": true,
+    "exclusao": true,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": true
+  }
+}

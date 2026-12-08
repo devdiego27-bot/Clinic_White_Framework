@@ -1,0 +1,119 @@
+{
+  "versao": "1.0",
+  "nome": "FormasPagamento",
+  "titulo": "Formas de Pagamento",
+  "descricao": "Cadastro das formas de pagamento utilizadas nos recebimentos e movimentações financeiras da clínica.",
+  "rota": "formas-pagamento",
+  "modelo": {
+    "nome": "FormaPagamento",
+    "tabela": "formas_pagamento",
+    "campos": [
+      {
+        "nome": "nome",
+        "rotulo": "Nome",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "placeholder": "Exemplo: PIX"
+      },
+      {
+        "nome": "tipo",
+        "rotulo": "Tipo",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "opcoes": [
+          "DINHEIRO",
+          "PIX",
+          "CARTAO_CREDITO",
+          "CARTAO_DEBITO",
+          "BOLETO",
+          "TRANSFERENCIA",
+          "OUTRO"
+        ]
+      },
+      {
+        "nome": "taxaPercentual",
+        "rotulo": "Taxa percentual",
+        "tipo": "decimal",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "0,00"
+      },
+      {
+        "nome": "prazoRecebimentoDias",
+        "rotulo": "Prazo para recebimento",
+        "tipo": "inteiro",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "0"
+      },
+      {
+        "nome": "observacoes",
+        "rotulo": "Observações",
+        "tipo": "texto_longo",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Informações adicionais"
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Forma de pagamento ativa",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Formas de Pagamento",
+    "secao": "FINANCEIRO",
+    "ordem": 40,
+    "icone": "FiCreditCard"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "FINANCEIRO"
+    ],
+    "criar": [
+      "ADMIN",
+      "FINANCEIRO"
+    ],
+    "editar": [
+      "ADMIN",
+      "FINANCEIRO"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": true,
+    "edicao": true,
+    "exclusao": true,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": true
+  }
+}

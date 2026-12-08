@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "produto-estoque-1786996771434-34f0055c",
+  "previewId": "produto-estoque-1786994914098-fcb9487a",
+  "preparacaoId": "produto-estoque-1786996669718-0cdcfbd9",
+  "execucaoId": "conclusao-1786996692721-084a781c",
+  "publicadoEm": "2026-08-17T19:59:31.434Z",
+  "publicadoPor": {
+    "id": "cmrp0r13v0000v4uwrfzuabkt",
+    "nome": "Diego Martins Florentino",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "ProdutoEstoque",
+    "titulo": "Estoque por Área",
+    "rota": "produto-estoque",
+    "modelo": "ProdutoEstoque",
+    "tabela": "produto_estoque"
+  },
+  "migration": {
+    "nome": "20260817195915_adiciona_produto_estoque",
+    "caminho": "backend/prisma/migrations/20260817195915_adiciona_produto_estoque/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1786996692721-084a781c.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

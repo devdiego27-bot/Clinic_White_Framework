@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "teste-construtor-1786447888859-feb27ec4",
+  "previewId": "teste-construtor-1786446190672-35e1c20c",
+  "preparacaoId": "teste-construtor-1786447770416-9727b782",
+  "execucaoId": "conclusao-1786447791973-dbcc029d",
+  "publicadoEm": "2026-08-11T11:31:28.859Z",
+  "publicadoPor": {
+    "id": "cmrp0r13v0000v4uwrfzuabkt",
+    "nome": "Diego Martins Florentino",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "TesteConstrutor",
+    "titulo": "Teste do Construtor",
+    "rota": "teste-construtor",
+    "modelo": "TesteConstrutor",
+    "tabela": "testes_construtor"
+  },
+  "migration": {
+    "nome": "20260811113112_adiciona_teste_construtor",
+    "caminho": "backend/prisma/migrations/20260811113112_adiciona_teste_construtor/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1786447791973-dbcc029d.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

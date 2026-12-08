@@ -1,0 +1,87 @@
+{
+  "versao": "1.0",
+  "nome": "ConsumoEstoqueProcedimentoMovimentacao",
+  "titulo": "Movimentações dos Consumos por Procedimento",
+  "descricao": "Vínculo interno entre o consumo de um procedimento e suas movimentações auditáveis de estoque.",
+  "rota": "consumo-estoque-procedimento-movimentacao",
+  "modelo": {
+    "nome": "ConsumoEstoqueProcedimentoMovimentacao",
+    "tabela": "consumo_estoque_procedimento_movimentacao",
+    "campos": [
+      {
+        "nome": "consumoEstoqueProcedimentoId",
+        "rotulo": "Consumo do procedimento",
+        "tipo": "relacao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "relacao": {
+          "modelo": "ConsumoEstoqueProcedimento",
+          "campoValor": "id",
+          "campoRotulo": "origemRegistroId"
+        }
+      },
+      {
+        "nome": "movimentacaoEstoqueId",
+        "rotulo": "Movimentação de estoque",
+        "tipo": "relacao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "relacao": {
+          "modelo": "MovimentacaoEstoque",
+          "campoValor": "id",
+          "campoRotulo": "tipoMovimentacao"
+        }
+      }
+    ],
+    "indices": [
+      {
+        "campos": [
+          "movimentacaoEstoqueId"
+        ],
+        "unico": true
+      },
+      {
+        "campos": [
+          "areaSistema"
+        ],
+        "unico": false
+      }
+    ]
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN"
+    ],
+    "criar": [
+      "ADMIN"
+    ],
+    "editar": [
+      "ADMIN"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": false,
+    "edicao": false,
+    "exclusao": false,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": false
+  },
+  "acoes": [],
+  "multiArea": {
+    "modo": "DIRETO"
+  }
+}

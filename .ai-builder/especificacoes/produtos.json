@@ -1,0 +1,236 @@
+{
+  "versao": "1.0",
+  "nome": "Produtos",
+  "titulo": "Produtos e materiais",
+  "descricao": "Cadastro dos produtos e materiais utilizados pela clínica, com controle de custos, validade, estoque mínimo e localização.",
+  "rota": "produtos",
+  "modelo": {
+    "nome": "Produto",
+    "tabela": "produtos",
+    "campos": [
+      {
+        "nome": "nome",
+        "rotulo": "Nome do produto",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Ácido hialurônico 1 ml"
+      },
+      {
+        "nome": "codigoInterno",
+        "rotulo": "Código interno",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: PROD-001"
+      },
+      {
+        "nome": "categoria",
+        "rotulo": "Categoria",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "placeholder": "Selecione a categoria",
+        "opcoes": [
+          "Toxina botulínica",
+          "Preenchedor",
+          "Bioestimulador",
+          "Fios de PDO",
+          "Anestésico",
+          "Medicamento",
+          "Material odontológico",
+          "Material descartável",
+          "Higiene e limpeza",
+          "Equipamento",
+          "Material de escritório",
+          "Outro"
+        ]
+      },
+      {
+        "nome": "fabricante",
+        "rotulo": "Fabricante ou marca",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Galderma"
+      },
+      {
+        "nome": "fornecedor",
+        "rotulo": "Fornecedor",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Nome do fornecedor"
+      },
+      {
+        "nome": "unidadeMedida",
+        "rotulo": "Unidade de medida",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "placeholder": "Selecione a unidade",
+        "opcoes": [
+          "Unidade",
+          "Frasco",
+          "Caixa",
+          "Pacote",
+          "Ampola",
+          "Seringa",
+          "Tubo",
+          "Rolo",
+          "Kit",
+          "Par"
+        ]
+      },
+      {
+        "nome": "lote",
+        "rotulo": "Lote",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Número do lote"
+      },
+      {
+        "nome": "dataValidade",
+        "rotulo": "Data de validade",
+        "tipo": "data",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "custoUnitario",
+        "rotulo": "Custo unitário",
+        "tipo": "moeda",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "0,00"
+      },
+      {
+        "nome": "estoqueAtual",
+        "rotulo": "Estoque atual",
+        "tipo": "inteiro",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "Ex.: 10"
+      },
+      {
+        "nome": "estoqueMinimo",
+        "rotulo": "Estoque mínimo",
+        "tipo": "inteiro",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "Ex.: 2"
+      },
+      {
+        "nome": "localizacao",
+        "rotulo": "Localização no estoque",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Armário 1, prateleira superior"
+      },
+      {
+        "nome": "controlaValidade",
+        "rotulo": "Controla validade",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Produto ativo",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "observacoes",
+        "rotulo": "Observações",
+        "tipo": "texto_longo",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Informações adicionais sobre o produto"
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Produtos e materiais",
+    "secao": "CLINICA",
+    "ordem": 50,
+    "icone": "FiPackage"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO",
+      "PROFISSIONAL",
+      "FINANCEIRO"
+    ],
+    "criar": [
+      "ADMIN",
+      "PROFISSIONAL"
+    ],
+    "editar": [
+      "ADMIN",
+      "PROFISSIONAL"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": true,
+    "edicao": true,
+    "exclusao": true,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": true
+  }
+}

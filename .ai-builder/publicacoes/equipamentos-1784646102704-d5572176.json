@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "equipamentos-1784646102704-d5572176",
+  "previewId": "equipamentos-1784646011007-0db15e7c",
+  "preparacaoId": "equipamentos-1784646029289-5508b151",
+  "execucaoId": "conclusao-1784646049232-d768d957",
+  "publicadoEm": "2026-07-21T15:01:42.704Z",
+  "publicadoPor": {
+    "id": "cmrp0r13v0000v4uwrfzuabkt",
+    "nome": "Diego Martins",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "Equipamentos",
+    "titulo": "Equipamentos",
+    "rota": "equipamentos",
+    "modelo": "Equipamento",
+    "tabela": "equipamentos"
+  },
+  "migration": {
+    "nome": "20260721150127_adiciona_equipamentos",
+    "caminho": "backend/prisma/migrations/20260721150127_adiciona_equipamentos/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1784646049232-d768d957.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

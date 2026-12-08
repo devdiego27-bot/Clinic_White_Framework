@@ -1,0 +1,35 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "procedimento-insumo-1787063591528-e6520496",
+  "previewId": "procedimento-insumo-1787063510448-b9ae5d70",
+  "preparacaoId": "procedimento-insumo-1787063511053-5bb09605",
+  "execucaoId": "conclusao-1787063511301-c270c3ee",
+  "publicadoEm": "2026-08-18T14:33:11.528Z",
+  "publicadoPor": null,
+  "modulo": {
+    "nome": "ProcedimentoInsumo",
+    "titulo": "Insumos do Procedimento",
+    "rota": "procedimento-insumo",
+    "modelo": "ProcedimentoInsumo",
+    "tabela": "procedimento_insumo"
+  },
+  "migration": {
+    "nome": "20260818143254_adiciona_procedimento_insumo",
+    "caminho": "backend/prisma/migrations/20260818143254_adiciona_procedimento_insumo/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1787063511301-c270c3ee.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

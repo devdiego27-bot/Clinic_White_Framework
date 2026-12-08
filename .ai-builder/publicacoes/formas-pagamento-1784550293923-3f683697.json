@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "formas-pagamento-1784550293923-3f683697",
+  "previewId": "formas-pagamento-1784548906686-1c03d430",
+  "preparacaoId": "formas-pagamento-1784549603054-1d4277e3",
+  "execucaoId": "conclusao-1784550238733-b6620d6d",
+  "publicadoEm": "2026-07-20T12:24:53.923Z",
+  "publicadoPor": {
+    "id": "script-local",
+    "nome": "Administrador local",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "FormasPagamento",
+    "titulo": "Formas de Pagamento",
+    "rota": "formas-pagamento",
+    "modelo": "FormaPagamento",
+    "tabela": "formas_pagamento"
+  },
+  "migration": {
+    "nome": "20260720122437_adiciona_formas_pagamento",
+    "caminho": "backend/prisma/migrations/20260720122437_adiciona_formas_pagamento/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1784550238733-b6620d6d.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

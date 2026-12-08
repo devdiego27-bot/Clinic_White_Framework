@@ -1,0 +1,123 @@
+{
+  "versao": "1.0",
+  "nome": "ProcedimentoInsumo",
+  "titulo": "Insumos do Procedimento",
+  "descricao": "Configuração interna dos produtos consumidos automaticamente por procedimento e área.",
+  "rota": "procedimento-insumo",
+  "modelo": {
+    "nome": "ProcedimentoInsumo",
+    "tabela": "procedimento_insumo",
+    "campos": [
+      {
+        "nome": "procedimentoId",
+        "rotulo": "Procedimento",
+        "tipo": "relacao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "relacao": {
+          "modelo": "Procedimento",
+          "campoValor": "id",
+          "campoRotulo": "nome",
+          "rota": "procedimentos"
+        }
+      },
+      {
+        "nome": "produtoId",
+        "rotulo": "Produto",
+        "tipo": "relacao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "relacao": {
+          "modelo": "Produto",
+          "campoValor": "id",
+          "campoRotulo": "nome",
+          "rota": "produtos"
+        }
+      },
+      {
+        "nome": "quantidadePrevista",
+        "rotulo": "Quantidade prevista",
+        "tipo": "decimal",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 3
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Ativo",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true
+      }
+    ],
+    "indices": [
+      {
+        "campos": [
+          "procedimentoId",
+          "produtoId",
+          "areaSistema"
+        ],
+        "unico": true
+      },
+      {
+        "campos": [
+          "procedimentoId",
+          "areaSistema"
+        ],
+        "unico": false
+      },
+      {
+        "campos": [
+          "produtoId",
+          "areaSistema"
+        ],
+        "unico": false
+      }
+    ]
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN"
+    ],
+    "criar": [
+      "ADMIN"
+    ],
+    "editar": [
+      "ADMIN"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": false,
+    "edicao": false,
+    "exclusao": false,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": false
+  },
+  "acoes": [],
+  "multiArea": {
+    "modo": "DIRETO"
+  }
+}

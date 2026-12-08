@@ -1,0 +1,118 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "convenios-1784544644508-9dd82687",
+  "previewId": "convenios-1784512192281-77eae300",
+  "preparacaoId": null,
+  "publicadoEm": "2026-07-20T10:50:44.507Z",
+  "publicadoPor": {
+    "id": "script-local",
+    "nome": "Administrador local",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "Convenios",
+    "titulo": "Convênios",
+    "descricao": "Cadastro de convênios odontológicos e condições comerciais de atendimento.",
+    "rota": "convenios",
+    "modelo": "Convenio",
+    "tabela": "convenios"
+  },
+  "recuperacao": {
+    "recuperada": true,
+    "motivo": "A pasta de backups da preparação original não estava disponível após a mudança do projeto.",
+    "backupOriginalDisponivel": false,
+    "rollbackAutomaticoDisponivel": false,
+    "rollbackCodigoViaGit": true
+  },
+  "arquivos": [
+    {
+      "valido": true,
+      "caminho": "backend/prisma/schema.prisma",
+      "tamanhoBytes": 16810
+    },
+    {
+      "valido": true,
+      "caminho": "backend/src/controllers/convenios.controller.js",
+      "tamanhoBytes": 3055
+    },
+    {
+      "valido": true,
+      "caminho": "backend/src/routes/convenios.routes.js",
+      "tamanhoBytes": 735
+    },
+    {
+      "valido": true,
+      "caminho": "backend/src/services/convenios.service.js",
+      "tamanhoBytes": 13991
+    },
+    {
+      "valido": true,
+      "caminho": "frontend/src/pages/Convenios/index.tsx",
+      "tamanhoBytes": 25384
+    },
+    {
+      "valido": true,
+      "caminho": "frontend/src/pages/Convenios/convenios.css",
+      "tamanhoBytes": 7557
+    },
+    {
+      "valido": true,
+      "caminho": "frontend/src/services/convenios.ts",
+      "tamanhoBytes": 1422
+    },
+    {
+      "valido": true,
+      "caminho": "frontend/src/types/convenios.ts",
+      "tamanhoBytes": 948
+    }
+  ],
+  "schema": {
+    "valido": true,
+    "caminho": "backend/prisma/schema.prisma",
+    "descricao": "Modelo Prisma",
+    "motivo": "Integração encontrada.",
+    "marcadoresAusentes": []
+  },
+  "integracoes": [
+    {
+      "valido": true,
+      "caminho": "backend/src/app.js",
+      "descricao": "Rota do backend",
+      "motivo": "Integração encontrada.",
+      "marcadoresAusentes": []
+    },
+    {
+      "valido": true,
+      "caminho": "frontend/src/App.tsx",
+      "descricao": "Rota do frontend",
+      "motivo": "Integração encontrada.",
+      "marcadoresAusentes": []
+    },
+    {
+      "valido": true,
+      "caminho": "frontend/src/utils/permissoes.ts",
+      "descricao": "Permissão do frontend",
+      "motivo": "Integração encontrada.",
+      "marcadoresAusentes": []
+    },
+    {
+      "valido": true,
+      "caminho": "frontend/src/components/Sidebar.tsx",
+      "descricao": "Menu lateral",
+      "motivo": "Integração encontrada.",
+      "marcadoresAusentes": []
+    }
+  ],
+  "migration": {
+    "valido": true,
+    "nome": "20260719232611_adiciona_convenios",
+    "caminho": "backend/prisma/migrations/20260719232611_adiciona_convenios/migration.sql"
+  },
+  "banco": {
+    "valido": true,
+    "tabela": "convenios",
+    "registros": 0,
+    "motivo": "Tabela acessível pelo Prisma Client."
+  },
+  "estado": "PUBLICADO_RECUPERADO"
+}

@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "unidades-medida-1784578537882-2ce40e9b",
+  "previewId": "unidades-medida-1784578428332-1ab30395",
+  "preparacaoId": "unidades-medida-1784578464951-7892bc3d",
+  "execucaoId": "conclusao-1784578483598-f35c109e",
+  "publicadoEm": "2026-07-20T20:15:37.882Z",
+  "publicadoPor": {
+    "id": "cmrp0r13v0000v4uwrfzuabkt",
+    "nome": "Diego Martins",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "UnidadesMedida",
+    "titulo": "Unidades de Medida",
+    "rota": "unidades-medida",
+    "modelo": "UnidadeMedida",
+    "tabela": "unidades_medida"
+  },
+  "migration": {
+    "nome": "20260720201522_adiciona_unidades_medida",
+    "caminho": "backend/prisma/migrations/20260720201522_adiciona_unidades_medida/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1784578483598-f35c109e.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

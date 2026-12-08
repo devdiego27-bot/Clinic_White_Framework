@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "movimentacao-estoque-lote-1787059271367-064fcdf6",
+  "previewId": "movimentacao-estoque-lote-1787059136633-e2244b67",
+  "preparacaoId": "movimentacao-estoque-lote-1787059167902-da48fde5",
+  "execucaoId": "conclusao-1787059193632-4cd12b21",
+  "publicadoEm": "2026-08-18T13:21:11.367Z",
+  "publicadoPor": {
+    "id": "cmrp0r13v0000v4uwrfzuabkt",
+    "nome": "Diego Martins Florentino",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "MovimentacaoEstoqueLote",
+    "titulo": "Detalhes de Lotes da Movimentação",
+    "rota": "movimentacao-estoque-lote",
+    "modelo": "MovimentacaoEstoqueLote",
+    "tabela": "movimentacao_estoque_lote"
+  },
+  "migration": {
+    "nome": "20260818132054_adiciona_movimentacao_estoque_lote",
+    "caminho": "backend/prisma/migrations/20260818132054_adiciona_movimentacao_estoque_lote/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1787059193632-4cd12b21.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

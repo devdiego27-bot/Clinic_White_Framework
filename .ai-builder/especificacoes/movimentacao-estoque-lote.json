@@ -1,0 +1,155 @@
+{
+  "versao": "1.0",
+  "nome": "MovimentacaoEstoqueLote",
+  "titulo": "Detalhes de Lotes da Movimentação",
+  "descricao": "Detalhamento interno dos lotes consumidos ou restaurados por cada movimentação de estoque.",
+  "rota": "movimentacao-estoque-lote",
+  "modelo": {
+    "nome": "MovimentacaoEstoqueLote",
+    "tabela": "movimentacao_estoque_lote",
+    "campos": [
+      {
+        "nome": "movimentacaoEstoqueId",
+        "rotulo": "Movimentação de estoque",
+        "tipo": "relacao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "relacao": {
+          "modelo": "MovimentacaoEstoque",
+          "campoValor": "id",
+          "campoRotulo": "tipoMovimentacao"
+        }
+      },
+      {
+        "nome": "produtoLoteId",
+        "rotulo": "Lote do produto",
+        "tipo": "relacao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "relacao": {
+          "modelo": "ProdutoLote",
+          "campoValor": "id",
+          "campoRotulo": "numeroLote"
+        }
+      },
+      {
+        "nome": "quantidade",
+        "rotulo": "Quantidade",
+        "tipo": "decimal",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 3
+      },
+      {
+        "nome": "custoUnitario",
+        "rotulo": "Custo unitário",
+        "tipo": "decimal",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 4
+      },
+      {
+        "nome": "custoTotal",
+        "rotulo": "Custo total",
+        "tipo": "decimal",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 2
+      },
+      {
+        "nome": "saldoLoteAnterior",
+        "rotulo": "Saldo anterior do lote",
+        "tipo": "decimal",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 3
+      },
+      {
+        "nome": "saldoLotePosterior",
+        "rotulo": "Saldo posterior do lote",
+        "tipo": "decimal",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "somenteLeitura": true,
+        "precisao": 14,
+        "escala": 3
+      }
+    ],
+    "indices": [
+      {
+        "campos": [
+          "movimentacaoEstoqueId",
+          "produtoLoteId"
+        ],
+        "unico": true
+      },
+      {
+        "campos": [
+          "areaSistema"
+        ],
+        "unico": false
+      }
+    ]
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO",
+      "FINANCEIRO"
+    ],
+    "criar": [
+      "ADMIN"
+    ],
+    "editar": [
+      "ADMIN"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": false,
+    "edicao": false,
+    "exclusao": false,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": false
+  },
+  "acoes": [],
+  "multiArea": {
+    "modo": "DIRETO"
+  }
+}

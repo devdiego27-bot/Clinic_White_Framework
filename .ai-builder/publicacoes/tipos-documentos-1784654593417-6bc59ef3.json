@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "tipos-documentos-1784654593417-6bc59ef3",
+  "previewId": "tipos-documentos-1784654505818-834896b4",
+  "preparacaoId": "tipos-documentos-1784654526909-864132e8",
+  "execucaoId": "conclusao-1784654537633-d9e8eddf",
+  "publicadoEm": "2026-07-21T17:23:13.417Z",
+  "publicadoPor": {
+    "id": "cmrp0r13v0000v4uwrfzuabkt",
+    "nome": "Diego Martins",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "TiposDocumentos",
+    "titulo": "Tipos de Documentos",
+    "rota": "tipos-documentos",
+    "modelo": "TipoDocumento",
+    "tabela": "tipos_documentos"
+  },
+  "migration": {
+    "nome": "20260721172258_adiciona_tipos_documentos",
+    "caminho": "backend/prisma/migrations/20260721172258_adiciona_tipos_documentos/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1784654537633-d9e8eddf.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}

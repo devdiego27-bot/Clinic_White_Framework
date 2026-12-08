@@ -1,0 +1,39 @@
+{
+  "versao": "1.0",
+  "publicacaoId": "salas-atendimento-1784645825543-832825b0",
+  "previewId": "salas-atendimento-1784645730975-11efe537",
+  "preparacaoId": "salas-atendimento-1784645758212-ea1799c2",
+  "execucaoId": "conclusao-1784645769572-060f8302",
+  "publicadoEm": "2026-07-21T14:57:05.543Z",
+  "publicadoPor": {
+    "id": "cmrp0r13v0000v4uwrfzuabkt",
+    "nome": "Diego Martins",
+    "perfil": "ADMIN"
+  },
+  "modulo": {
+    "nome": "SalasAtendimento",
+    "titulo": "Salas de Atendimento",
+    "rota": "salas-atendimento",
+    "modelo": "SalaAtendimento",
+    "tabela": "salas_atendimento"
+  },
+  "migration": {
+    "nome": "20260721145650_adiciona_salas_atendimento",
+    "caminho": "backend/prisma/migrations/20260721145650_adiciona_salas_atendimento/migration.sql"
+  },
+  "validacoes": {
+    "prisma": true,
+    "prismaClient": true,
+    "backend": true,
+    "frontend": true,
+    "migrationAplicada": true,
+    "migrationsSincronizadas": true
+  },
+  "log": ".ai-builder/logs/conclusao-1784645769572-060f8302.json",
+  "rollback": {
+    "arquivosViaBackup": true,
+    "bancoAutomatico": false,
+    "observacao": "Após a migration ser aplicada, o banco não é revertido automaticamente."
+  },
+  "estado": "PUBLICADO"
+}
