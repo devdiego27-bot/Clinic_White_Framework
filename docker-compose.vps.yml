@@ -1,0 +1,40 @@
+# Override para a VPS (só depois da aprovação do Diego).
+# Uso na VPS:
+#   docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
+#
+# O Caddy é o único serviço exposto na internet (80/443). Ele emite o
+# certificado HTTPS automaticamente (Let's Encrypt) para o domínio base e
+# para cada subdomínio de clínica, e repassa tudo para o frontend/backend.
+# Nenhum outro serviço publica porta.
+
+name: clinic-white-framework
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO_BASE: ${DOMINIO_BASE:?defina DOMINIO_BASE no .env (ex.: clinicas.exemplo.com.br)}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      frontend:
+        condition: service_started
+      backend:
+        condition: service_healthy
+
+  # Na VPS o frontend e o backend não publicam porta nenhuma: só o Caddy
+  # fala com eles pela rede interna.
+  frontend:
+    ports: []
+  backend:
+    ports: []
+
+volumes:
+  caddy-data:
+  caddy-config:

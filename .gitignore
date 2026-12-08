@@ -25,3 +25,6 @@ backend/storage/anamneses-odontologicas-assinadas/
 /backend/.env.homologacao
 /backend/.env.production
 /frontend/.env.production.local
+
+# Client gerado do REGISTRO (gerado no build; ver backend/Dockerfile)
+backend/src/generated/

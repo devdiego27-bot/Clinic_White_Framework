@@ -27,6 +27,10 @@ import {
   obterModulosPublicadosPorSecao,
 } from "../modules/modulos-publicados";
 
+import {
+  moduloTenantHabilitado,
+} from "../services/tenant-contexto";
+
 import type {
   ModuloPublicado,
   RecursoModuloPublicado,
@@ -165,6 +169,10 @@ function obterModulosPermitidos(
 
   modulosPermitidos:
     readonly string[],
+
+  // Módulos habilitados para a clínica (null = single-tenant, tudo liberado).
+  modulosTenant:
+    readonly string[] | null = null,
 ) {
   return obterModulosPublicadosPorSecao(
     secao,
@@ -190,6 +198,10 @@ function obterModulosPermitidos(
           recurso,
           area,
           modulosPermitidos,
+        ) &&
+        moduloTenantHabilitado(
+          modulosTenant,
+          recurso,
         )
       );
     },
@@ -253,9 +265,14 @@ function Sidebar({
   const {
     usuario,
     areaAtiva,
+    contextoTenant,
     sair,
   } =
     useAuth();
+
+  // Módulos habilitados para a clínica (null = single-tenant).
+  const modulosTenant =
+    contextoTenant?.modulos ?? null;
 
   const construtorIaHabilitado =
     import.meta.env
@@ -283,6 +300,7 @@ function Sidebar({
       usuario.perfil,
       areaEfetiva,
       usuario.modulosPermitidos,
+      modulosTenant,
     );
 
   const modulosClinica =
@@ -291,6 +309,7 @@ function Sidebar({
       usuario.perfil,
       areaEfetiva,
       usuario.modulosPermitidos,
+      modulosTenant,
     );
 
   const modulosFinanceiro =
@@ -299,6 +318,7 @@ function Sidebar({
       usuario.perfil,
       areaEfetiva,
       usuario.modulosPermitidos,
+      modulosTenant,
     );
 
   const modulosAdministracao =
@@ -307,6 +327,7 @@ function Sidebar({
       usuario.perfil,
       areaEfetiva,
       usuario.modulosPermitidos,
+      modulosTenant,
     );
 
   const exibirConstrutorIa =
@@ -634,7 +655,11 @@ function Sidebar({
             "DASHBOARD_PACIENTES",
             areaEfetiva,
             usuario.modulosPermitidos,
-          ) && (
+          ) &&
+            moduloTenantHabilitado(
+              modulosTenant,
+              "DASHBOARD_PACIENTES",
+            ) && (
             <NavLink
               to="/dashboard-pacientes"
               onClick={

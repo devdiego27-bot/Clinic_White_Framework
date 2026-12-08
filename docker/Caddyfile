@@ -1,0 +1,32 @@
+# Caddyfile do framework (VPS).
+# DOMINIO_BASE é o domínio-mãe das clínicas (a preencher pelo Diego).
+# Cada clínica ganha https://<slug>.DOMINIO_BASE automaticamente.
+# Domínios personalizados (www.clinica.com.br) entram no REGISTRO e
+# precisam do DNS apontado para a VPS; o Caddy emite o certificado
+# automaticamente (on-demand TLS) quando a primeira requisição chega.
+
+{
+	# Certificados sob demanda para domínios personalizados de clínicas.
+	# Sem isso, só o DOMINIO_BASE e os subdomínios teriam certificado.
+	on_demand_tls {
+		ask http://backend:3333/api/tenant/caddy-permitir-dominio
+	}
+}
+
+{$DOMINIO_BASE} {
+	reverse_proxy frontend:80
+}
+
+*.{$DOMINIO_BASE} {
+	reverse_proxy frontend:80
+}
+
+# Domínios personalizados das clínicas (qualquer host que o REGISTRO
+# reconhecer; o backend responde 200 em /caddy-permitir-dominio só para
+# hosts cadastrados).
+:443 {
+	tls {
+		on_demand
+	}
+	reverse_proxy frontend:80
+}

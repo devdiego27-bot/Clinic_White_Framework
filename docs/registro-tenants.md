@@ -104,7 +104,8 @@ model ProvisionamentoLog {
 
 Base (sempre habilitados): `dashboard`, `pacientes`, `agenda`, `confirmacoes`,
 `prontuario`, `orcamentos`, `financeiro`, `usuarios`, `auditoria`,
-`configuracao-clinica`.
+`configuracao-clinica`, `procedimentos` (base desde a Fase 2: `orcamentos`
+depende dele, então uma clínica sem procedimentos não conseguiria orçar).
 
 Opcionais (liga/desliga por clínica): `producao-repasse`,
 `relatorios-gerenciais`, `marketing`, `dashboard-pacientes`,

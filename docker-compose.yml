@@ -1,0 +1,75 @@
+# Framework multi-clínica — subir tudo com um comando só.
+#
+#   cp .env.example .env   # preencher as senhas/segredos
+#   docker compose up -d --build
+#
+# Sobe: Postgres (REGISTRO + banco principal), backend (com bootstrap das
+# migrations do REGISTRO, do banco principal e de todos os tenants ativos)
+# e frontend (Nginx servindo o app e proxyando /api para o backend).
+# Nada vai para a internet: as portas só escutam em 127.0.0.1. O acesso
+# público (domínio + HTTPS) é o docker-compose.vps.yml — só na VPS, depois
+# da aprovação do Diego.
+
+name: clinic-white-framework
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-framework}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB_REGISTRO:-marcella_registro}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-framework} -d ${POSTGRES_DB_REGISTRO:-marcella_registro}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-framework}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB_PRINCIPAL:-marcella_principal}
+      REGISTRO_DATABASE_URL: postgres://${POSTGRES_USER:-framework}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB_REGISTRO:-marcella_registro}
+      APP_ENV: ${APP_ENV:-development}
+    ports:
+      - "127.0.0.1:3333:3333"
+    volumes:
+      - ./backend/storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3333/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./agenda-pwa/dist:/usr/share/nginx/html/agenda-app:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:

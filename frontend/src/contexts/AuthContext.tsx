@@ -33,6 +33,14 @@ import type {
 } from "../types/auth";
 import { aplicarTema, COR_PRINCIPAL_PADRAO } from "../utils/tema";
 
+import {
+  obterContextoTenant,
+} from "../services/tenant-contexto";
+
+import type {
+  ContextoTenant,
+} from "../services/tenant-contexto";
+
 interface AuthContextData {
   usuario:
     UsuarioAutenticado | null;
@@ -42,6 +50,11 @@ interface AuthContextData {
 
   areaAtiva:
     AreaSistema | null;
+
+  // Tema e módulos da clínica, resolvidos pelo domínio (antes do login).
+  // null até carregar; modulos null = single-tenant (tudo liberado).
+  contextoTenant:
+    ContextoTenant | null;
 
   autenticado:
     boolean;
@@ -109,6 +122,14 @@ function AuthProvider({
     setCarregandoSessao,
   ] =
     useState(true);
+
+  const [
+    contextoTenant,
+    setContextoTenant,
+  ] =
+    useState<ContextoTenant | null>(
+      null,
+    );
 
   function sair() {
     limparSessaoArmazenada();
@@ -307,6 +328,10 @@ function AuthProvider({
   }
 
   useEffect(() => {
+    void obterContextoTenant().then((contexto) => {
+      setContextoTenant(contexto);
+    });
+
     void validarSessao();
 
     function encerrarSessaoExpirada() {
@@ -343,8 +368,12 @@ function AuthProvider({
   }, []);
 
   useEffect(() => {
-    aplicarTema(usuario?.corPrincipal);
-  }, [usuario?.corPrincipal]);
+    // A cor da clínica (tema do tenant) tem prioridade; sem tenant, vale
+    // a cor do usuário (comportamento atual).
+    aplicarTema(
+      contextoTenant?.tema.corPrimaria || usuario?.corPrincipal,
+    );
+  }, [usuario?.corPrincipal, contextoTenant?.tema.corPrimaria]);
 
   const valorContexto =
     useMemo<AuthContextData>(
@@ -354,6 +383,8 @@ function AuthProvider({
         configuracaoClinica,
 
         areaAtiva,
+
+        contextoTenant,
 
         autenticado:
           Boolean(
@@ -374,6 +405,7 @@ function AuthProvider({
         usuario,
         configuracaoClinica,
         areaAtiva,
+        contextoTenant,
         carregandoSessao,
       ],
     );
