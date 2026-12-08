@@ -12,6 +12,10 @@ import {
 
 import api from "../../services/api";
 
+import {
+  obterAreaAtivaArmazenada,
+} from "../../services/auth-storage";
+
 import type {
   AreaSistemaPaciente,
   ClassificacaoPaciente,
@@ -44,6 +48,15 @@ const nomesClassificacao: Record<
 };
 
 function criarFormularioInicial(): PacienteFormData {
+  /*
+   * O formulario de novo paciente ja nasce com a area ativa marcada:
+   * e a mesma area que o header da API envia, entao o cadastro nasce
+   * valido mesmo que o usuario nao toque nos checkboxes. Se nenhuma
+   * area estiver armazenada, o backend usa o ambiente atual.
+   */
+  const areaAtiva =
+    obterAreaAtivaArmazenada();
+
   return {
     nome: "",
     cpf: "",
@@ -90,7 +103,10 @@ function criarFormularioInicial(): PacienteFormData {
     observacoes: "",
 
     /* PACIENTE_MULTIAREA_INTERFACE_V12 */
-    areasAtendimento: [],
+    areasAtendimento:
+      areaAtiva
+        ? [areaAtiva]
+        : [],
   };
 }
 

@@ -193,14 +193,16 @@ function normalizarAreasPaciente(
       ),
     ];
 
+  /*
+   * Lista vazia equivale a ausencia: o cadastro usa o ambiente atual
+   * (fallback em criarPaciente) e a atualizacao mantem as areas como
+   * estao. Antes, o [] lancava 400 aqui e o fallback nunca era alcancado.
+   */
   if (
     areas.length ===
     0
   ) {
-    throw criarErroPaciente(
-      "O paciente deve possuir pelo menos uma area.",
-      400,
-    );
+    return undefined;
   }
 
   for (
@@ -220,6 +222,27 @@ function normalizarAreasPaciente(
   }
 
   return areas;
+}
+
+export {
+  normalizarAreasPaciente,
+};
+
+/*
+ * Resolve as areas do cadastro: areas explicitas quando informadas,
+ * senao o ambiente atual da requisicao. Array vazio ja virou undefined
+ * em normalizarAreasPaciente, entao o fallback sempre e alcancado.
+ */
+export function resolverAreasCriacaoPaciente(
+  areasSolicitadas,
+  areaSistema,
+) {
+  return areasSolicitadas &&
+    areasSolicitadas.length > 0
+    ? areasSolicitadas
+    : [
+        areaSistema,
+      ];
 }
 
 function campoFoiEnviado(body, campo) {
@@ -792,12 +815,10 @@ export async function criarPaciente(
       );
 
     const areasAtendimento =
-      areasSolicitadas &&
-      areasSolicitadas.length > 0
-        ? areasSolicitadas
-        : [
-            areaSistema,
-          ];
+      resolverAreasCriacaoPaciente(
+        areasSolicitadas,
+        areaSistema,
+      );
 
     const paciente =
       await prisma.paciente.create({

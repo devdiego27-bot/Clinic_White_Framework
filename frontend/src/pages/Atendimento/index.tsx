@@ -81,6 +81,7 @@ import {
 } from "../../services/formas-pagamento";
 
 import type {
+  AreaSistemaPaciente,
   Paciente,
   PacienteFormData,
 } from "../../types/paciente";
@@ -307,7 +308,9 @@ function converterNumero(
     : 0;
 }
 
-function criarPacienteFormInicial(): PacienteFormData {
+function criarPacienteFormInicial(
+  areaInicial?: AreaSistemaPaciente,
+): PacienteFormData {
   return {
     nome: "",
     cpf: "",
@@ -342,7 +345,14 @@ function criarPacienteFormInicial(): PacienteFormData {
     motivoInatividade: "",
     motivoPerda: "",
     observacoes: "",
-    areasAtendimento: [],
+    /*
+     * O formulario ja nasce com a area efetiva marcada, para o cadastro
+     * nascer valido. Sem area inicial, o backend usa o ambiente atual.
+     */
+    areasAtendimento:
+      areaInicial
+        ? [areaInicial]
+        : [],
   };
 }
 
@@ -862,7 +872,7 @@ function Atendimento() {
     formNovoPaciente,
     setFormNovoPaciente,
   ] = useState<PacienteFormData>(
-    criarPacienteFormInicial,
+    () => criarPacienteFormInicial(areaEfetiva),
   );
 
   // ---- Passo 2: agenda ----
@@ -1218,7 +1228,7 @@ function Atendimento() {
     setBuscaPaciente("");
     setBuscaFeita(false);
     setMostrarFormNovoPaciente(false);
-    setFormNovoPaciente(criarPacienteFormInicial());
+    setFormNovoPaciente(criarPacienteFormInicial(areaEfetiva));
     setAgendamentosPaciente([]);
     setFormAgendamento(criarAgendamentoFormInicial());
     setEvolucoes([]);
@@ -1345,6 +1355,56 @@ function Atendimento() {
     );
 
     setPassoAtual(2);
+  }
+
+  function alternarAreaNovoPaciente(
+    area: AreaSistemaPaciente,
+  ) {
+    setFormNovoPaciente(
+      (
+        estadoAtual,
+      ) => {
+        const areasAtuais =
+          estadoAtual
+            .areasAtendimento ??
+          [];
+
+        const existe =
+          areasAtuais.includes(
+            area,
+          );
+
+        /*
+         * Um paciente nunca pode
+         * ficar sem area.
+         */
+        if (
+          existe &&
+          areasAtuais.length ===
+            1
+        ) {
+          return estadoAtual;
+        }
+
+        return {
+          ...estadoAtual,
+
+          areasAtendimento:
+            existe
+              ? areasAtuais.filter(
+                  (
+                    item,
+                  ) =>
+                    item !==
+                    area,
+                )
+              : [
+                  ...areasAtuais,
+                  area,
+                ],
+        };
+      },
+    );
   }
 
   async function salvarNovoPaciente(
@@ -2783,6 +2843,52 @@ function Atendimento() {
                           rows={2}
                         />
                       </label>
+
+                      <fieldset className="atendimento-checks">
+                        <legend>
+                          Áreas de atendimento
+                        </legend>
+
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={(
+                              formNovoPaciente
+                                .areasAtendimento ??
+                              []
+                            ).includes(
+                              "ODONTOLOGIA",
+                            )}
+                            onChange={() =>
+                              alternarAreaNovoPaciente(
+                                "ODONTOLOGIA",
+                              )
+                            }
+                          />
+
+                          Odontologia
+                        </label>
+
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={(
+                              formNovoPaciente
+                                .areasAtendimento ??
+                              []
+                            ).includes(
+                              "HARMONIZACAO",
+                            )}
+                            onChange={() =>
+                              alternarAreaNovoPaciente(
+                                "HARMONIZACAO",
+                              )
+                            }
+                          />
+
+                          Harmonização
+                        </label>
+                      </fieldset>
                     </div>
 
                     <button
