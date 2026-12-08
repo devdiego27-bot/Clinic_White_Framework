@@ -678,6 +678,147 @@ export async function listarOrcamentosPaciente(
   }
 }
 
+export async function listarOrcamentosGeral(
+  request,
+  response,
+) {
+  try {
+    const statusFiltro = String(
+      request.query.status || "",
+    )
+      .trim()
+      .toUpperCase();
+
+    if (
+      statusFiltro &&
+      !statusPermitidos.has(
+        statusFiltro,
+      )
+    ) {
+      throw criarErroValidacao(
+        "Status do orçamento inválido.",
+      );
+    }
+
+    const busca = String(
+      request.query.busca || "",
+    ).trim();
+
+    const pagina = Math.max(
+      1,
+      Number(
+        request.query.pagina,
+      ) || 1,
+    );
+
+    const limite = Math.min(
+      100,
+      Math.max(
+        1,
+        Number(
+          request.query.limite,
+        ) || 20,
+      ),
+    );
+
+    const where = {};
+
+    if (statusFiltro) {
+      where.status =
+        statusFiltro;
+    }
+
+    if (busca) {
+      where.paciente = {
+        nome: {
+          contains: busca,
+          mode: "insensitive",
+        },
+      };
+    }
+
+    const [
+      total,
+      orcamentos,
+    ] = await Promise.all([
+      prisma.orcamento.count({
+        where,
+      }),
+
+      prisma.orcamento.findMany({
+        where,
+
+        include: {
+          paciente: {
+            select: {
+              id: true,
+              nome: true,
+              telefone: true,
+              whatsapp: true,
+            },
+          },
+
+          itens: {
+            orderBy: [
+              {
+                ordem: "asc",
+              },
+              {
+                createdAt: "asc",
+              },
+            ],
+          },
+
+          pontosAplicacao: {
+            orderBy: {
+              numero: "asc",
+            },
+          },
+        },
+
+        orderBy: [
+          {
+            data: "desc",
+          },
+          {
+            createdAt: "desc",
+          },
+        ],
+
+        skip:
+          (pagina - 1) *
+          limite,
+
+        take: limite,
+      }),
+    ]);
+
+    return response.json({
+      itens: orcamentos.map(
+        serializarOrcamento,
+      ),
+
+      paginacao: {
+        pagina,
+        limite,
+        total,
+        totalPaginas:
+          Math.max(
+            1,
+            Math.ceil(
+              total / limite,
+            ),
+          ),
+      },
+    });
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
 export async function buscarOrcamento(
   request,
   response,

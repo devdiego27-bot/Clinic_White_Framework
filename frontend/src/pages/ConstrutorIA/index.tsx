@@ -894,7 +894,7 @@ function ConstrutorIA() {
 
           <p>
             Valide o módulo e gere arquivos temporários
-            antes de alterar o Marcella ERP.
+            antes de alterar o sistema.
           </p>
         </div>
       </header>

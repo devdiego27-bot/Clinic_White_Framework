@@ -5,7 +5,12 @@
 
 import { Router } from "express";
 
+import prisma from "../lib/prisma.js";
 import { buscarTenantPorHost, registroConfigurado } from "../lib/registro.js";
+import {
+  NOME_SISTEMA_GENERICO,
+  normalizarNomeSistemaExibicao,
+} from "../utils/nome-sistema.js";
 import { COR_PRINCIPAL_PADRAO } from "./tema-padrao.js";
 
 const router = Router();
@@ -46,10 +51,28 @@ router.get("/caddy-permitir-dominio", async (request, response) => {
 
 router.get("/contexto", async (request, response) => {
   if (!registroConfigurado()) {
-    // Modo single-tenant: tema padrão do sistema.
+    // Modo single-tenant: o nome exibido é o nome configurado da
+    // clínica (ConfiguracaoClinica) ou o genérico neutro quando não
+    // houver nome configurado — nunca a marca antiga do produto.
+    let nomeSistema = NOME_SISTEMA_GENERICO;
+
+    try {
+      const configuracao =
+        await prisma.configuracaoClinica.findUnique({
+          where: { id: "principal" },
+          select: { nomeSistema: true },
+        });
+
+      nomeSistema = normalizarNomeSistemaExibicao(
+        configuracao?.nomeSistema,
+      );
+    } catch {
+      // Banco indisponível: segue com o genérico neutro.
+    }
+
     return response.json({
       modo: "single-tenant",
-      nomeSistema: "Marcella ERP",
+      nomeSistema,
       tema: {
         corPrimaria: COR_PRINCIPAL_PADRAO,
         corFundo: "#0F0F0F",
@@ -77,16 +100,28 @@ router.get("/contexto", async (request, response) => {
   return response.json({
     modo: "multi-tenant",
     slug: tenant.slug,
-    nomeSistema: tenant.nomeSistema,
-    tema: tenant.tema || {
-      corPrimaria: COR_PRINCIPAL_PADRAO,
-      corFundo: "#0F0F0F",
-      corTexto: "#F8F6F2",
-      fonteTitulo: "Montserrat",
-      fonteTexto: "Inter",
-      logoUrl: null,
-      nomeExibicao: null,
-    },
+    nomeSistema: normalizarNomeSistemaExibicao(tenant.nomeSistema),
+    tema: tenant.tema
+      ? {
+          ...tenant.tema,
+          nomeExibicao:
+            tenant.tema.nomeExibicao &&
+            String(tenant.tema.nomeExibicao).trim() &&
+            !/^marcella[\s-]?erp$/i.test(
+              String(tenant.tema.nomeExibicao).trim(),
+            )
+              ? tenant.tema.nomeExibicao
+              : null,
+        }
+      : {
+          corPrimaria: COR_PRINCIPAL_PADRAO,
+          corFundo: "#0F0F0F",
+          corTexto: "#F8F6F2",
+          fonteTitulo: "Montserrat",
+          fonteTexto: "Inter",
+          logoUrl: null,
+          nomeExibicao: null,
+        },
     modulos: tenant.modulos,
   });
 });

@@ -113,7 +113,7 @@ function validarConflitosReservados(
         "rota_reservada",
 
       mensagem:
-        "Esta rota já pertence a um módulo existente do Marcella ERP.",
+        "Esta rota já pertence a um módulo existente do sistema.",
     });
   }
 

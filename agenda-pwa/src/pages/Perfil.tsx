@@ -177,7 +177,7 @@ export default function Perfil() {
         </span>
 
         <h2>
-          Instale o Marcella
+          Instale a Agenda
         </h2>
 
         <p>
@@ -213,7 +213,7 @@ export default function Perfil() {
       </button>
 
       <div className="version">
-        Marcella Agenda · v0.1
+        Agenda da clínica · v0.1
       </div>
     </div>
   );

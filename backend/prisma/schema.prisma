@@ -257,7 +257,7 @@ model Usuario {
 model ConfiguracaoClinica {
   id String @id @default("principal")
 
-  nomeSistema String @default("Marcella ERP")
+  nomeSistema String @default("Sistema da clínica")
 
   modoClinica      ModoClinica   @default(HARMONIZACAO)
   areasHabilitadas AreaSistema[] @default([HARMONIZACAO])
@@ -337,6 +337,7 @@ model Paciente {
 
   producoesProfissionais ProducaoProfissional[]
   areasAtendimento     PacienteArea[]
+  mensagensWhatsApp    MensagemWhatsApp[]
 
   @@index([statusPaciente])
   @@index([classificacaoPaciente])
@@ -856,6 +857,8 @@ model Agendamento {
   confirmacaoEnviadaEm DateTime?
 
   googleCalendarEventId String? @unique
+
+  mensagensWhatsApp MensagemWhatsApp[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3059,4 +3062,84 @@ model MarketingSincronizacao {
   @@index([tipo])
   @@index([status])
   @@index([iniciadoEm])
+}
+
+// ---------------------------------------------------------------------------
+// Módulo WhatsApp (framework multi-clínica).
+//
+// Não existe integração real com a API do WhatsApp Business / Meta: o envio
+// é manual, abrindo o link wa.me com a mensagem pronta. Por isso o status
+// da mensagem NUNCA vira ENVIADO sozinho — só vira ENVIADO quando a
+// recepção confirma que enviou (ou quando uma integração real existir).
+// ---------------------------------------------------------------------------
+
+enum TipoMensagemWhatsApp {
+  CONFIRMACAO
+  LEMBRETE
+  REAGENDAMENTO
+  CANCELAMENTO
+  GERAL
+}
+
+enum StatusMensagemWhatsApp {
+  PENDENTE
+  ENVIADO
+  FALHOU
+  CANCELADO
+}
+
+model ModeloMensagemWhatsApp {
+  id String @id @default(cuid())
+
+  nome     String
+  tipo     TipoMensagemWhatsApp @default(GERAL)
+  // Texto com variáveis {{nome}}, {{primeiro_nome}}, {{data}}, {{hora}},
+  // {{procedimento}}, {{profissional}}, {{sala}}, {{clinica}}, {{endereco}}.
+  conteudo String @db.Text
+
+  ativo Boolean @default(true)
+  // Modelo padrão do sistema (semeado na primeira listagem): pode ser
+  // editado e desativado, mas não excluído.
+  sistema Boolean @default(false)
+
+  mensagens MensagemWhatsApp[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tipo])
+  @@index([ativo])
+}
+
+model MensagemWhatsApp {
+  id String @id @default(cuid())
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  agendamentoId String?
+  agendamento   Agendamento? @relation(fields: [agendamentoId], references: [id], onDelete: SetNull)
+
+  modeloId String?
+  modelo   ModeloMensagemWhatsApp? @relation(fields: [modeloId], references: [id], onDelete: SetNull)
+
+  tipo TipoMensagemWhatsApp @default(GERAL)
+
+  // Telefone normalizado (só dígitos, com DDI 55), como no wa.me.
+  telefone String
+  conteudo String @db.Text
+
+  status StatusMensagemWhatsApp @default(PENDENTE)
+
+  motivoFalha String? @db.Text
+  enviadoEm   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([agendamentoId])
+  @@index([status])
+  @@index([tipo])
+  @@index([createdAt])
 }

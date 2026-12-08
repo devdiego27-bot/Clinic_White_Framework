@@ -1,3 +1,8 @@
+import {
+  NOME_SISTEMA_GENERICO,
+  normalizarNomeSistemaExibicao,
+} from "../../utils/nome-sistema.js";
+
 function normalizarTexto(valor) {
   return String(valor || "")
     .normalize("NFD")
@@ -258,10 +263,16 @@ export function avaliarEscopoMensagem({
 
 export function respostaForaDoEscopo({
   saudacao = false,
+  nomeClinica = "",
 } = {}) {
+  const nome = normalizarNomeSistemaExibicao(nomeClinica);
+  const comNome = nome !== NOME_SISTEMA_GENERICO;
+  const referencia = comNome ? `da ${nome}` : "do sistema";
+  const referenciaRelacionado = comNome ? `à ${nome}` : "ao sistema";
+
   if (saudacao) {
     return (
-      "Oi! Sou a Ma, assistente do Marcella ERP. ✨ " +
+      `Oi! Sou a Ma, assistente ${referencia}. ✨ ` +
       "Posso te ajudar com pacientes, agenda, procedimentos, " +
       "financeiro, estoque, relatórios e outras funções do sistema. " +
       "O que você precisa fazer?"
@@ -269,8 +280,8 @@ export function respostaForaDoEscopo({
   }
 
   return (
-    "Posso te ajudar com tudo relacionado ao Marcella ERP, " +
-    "mas esse assunto foge do meu papel como assistente do sistema. " +
-    "Se quiser, me diga o que você precisa fazer no ERP e eu te mostro o caminho. ✨"
+    `Posso te ajudar com tudo relacionado ${referenciaRelacionado}, ` +
+    `mas esse assunto foge do meu papel como assistente ${referencia}. ` +
+    "Se quiser, me diga o que você precisa fazer no sistema e eu te mostro o caminho. ✨"
   );
 }

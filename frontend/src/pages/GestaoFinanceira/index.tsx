@@ -31,7 +31,9 @@ import {
   FiPlus,
   FiRefreshCw,
   FiRotateCcw,
+  FiPieChart,
   FiSearch,
+  FiTrendingUp,
   FiTruck,
   FiX,
 } from "react-icons/fi";
@@ -44,6 +46,14 @@ import {
   listarContasPagar,
   listarFornecedoresAtivos,
 } from "../../services/gestao-financeira";
+
+import {
+  nomeClinicaExibicao,
+} from "../../services/tenant-contexto";
+
+import {
+  useAuth,
+} from "../../contexts/AuthContext";
 
 import type {
   CategoriaFinanceira,
@@ -60,6 +70,8 @@ import CategoriasFinanceiras from "./CategoriasFinanceiras";
 import EditarContaPagarModal from "./EditarContaPagarModal";
 import NovaContaPagarModal from "./NovaContaPagarModal";
 import RegistrarPagamentoModal from "./RegistrarPagamentoModal";
+import FluxoCaixa from "./FluxoCaixa";
+import DreGerencial from "./DreGerencial";
 
 import "./gestao-financeira.css";
 import "./contas-pagar.css";
@@ -68,7 +80,9 @@ import "./pagamentos.css";
 type AbaFinanceira =
   | "CONTAS_PAGAR"
   | "CATEGORIAS"
-  | "FORNECEDORES";
+  | "FORNECEDORES"
+  | "FLUXO_CAIXA"
+  | "DRE";
 
 interface FiltrosFormulario {
   busca: string;
@@ -167,6 +181,18 @@ const abas = [
     titulo: "Fornecedores",
     descricao: "Empresas e prestadores de serviço",
     icone: <FiTruck />,
+  },
+  {
+    id: "FLUXO_CAIXA" as const,
+    titulo: "Fluxo de caixa",
+    descricao: "Entradas, saídas e saldo do período",
+    icone: <FiTrendingUp />,
+  },
+  {
+    id: "DRE" as const,
+    titulo: "DRE gerencial",
+    descricao: "Receitas, despesas e resultado",
+    icone: <FiPieChart />,
   },
 ];
 
@@ -291,6 +317,11 @@ function ConteudoFornecedores() {
 }
 
 function GestaoFinanceira() {
+  const {
+    contextoTenant,
+  } =
+    useAuth();
+
   const [
     abaAtiva,
     setAbaAtiva,
@@ -1757,6 +1788,22 @@ function GestaoFinanceira() {
       );
     }
 
+    if (
+      abaAtiva === "FLUXO_CAIXA"
+    ) {
+      return (
+        <FluxoCaixa />
+      );
+    }
+
+    if (
+      abaAtiva === "DRE"
+    ) {
+      return (
+        <DreGerencial />
+      );
+    }
+
     return renderizarContasPagar();
   }
 
@@ -1765,7 +1812,7 @@ function GestaoFinanceira() {
       <header className="financial-page-header">
         <div>
           <span className="financial-page-label">
-            Marcella ERP
+            {nomeClinicaExibicao(contextoTenant)}
           </span>
 
           <h1>
@@ -1948,33 +1995,6 @@ function GestaoFinanceira() {
           </div>
         </article>
 
-        <article>
-          <FiDollarSign />
-
-          <div>
-            <strong>
-              Fluxo de caixa
-            </strong>
-
-            <span>
-              Receitas e despesas consolidadas.
-            </span>
-          </div>
-        </article>
-
-        <article>
-          <FiFileText />
-
-          <div>
-            <strong>
-              DRE gerencial
-            </strong>
-
-            <span>
-              Resultado operacional da clínica.
-            </span>
-          </div>
-        </article>
       </section>
 
       <NovaContaPagarModal

@@ -155,6 +155,9 @@ export async function conversarIaSuporte(
         normalizarRota(
           request.body,
         ),
+
+      nomeClinica:
+        request.contextoClinica?.nomeSistema || "",
     };
 
     const resultado =

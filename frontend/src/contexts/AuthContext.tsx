@@ -34,8 +34,11 @@ import type {
 import { aplicarTema, COR_PRINCIPAL_PADRAO } from "../utils/tema";
 
 import {
+  nomeClinicaExibicao,
   obterContextoTenant,
 } from "../services/tenant-contexto";
+
+import { aplicarTituloPagina } from "../utils/titulo-pagina";
 
 import type {
   ContextoTenant,
@@ -374,6 +377,14 @@ function AuthProvider({
       contextoTenant?.tema.corPrimaria || usuario?.corPrincipal,
     );
   }, [usuario?.corPrincipal, contextoTenant?.tema.corPrimaria]);
+
+  useEffect(() => {
+    // Título da aba com o nome da clínica, assim que o contexto do
+    // tenant carregar. Antes disso vale o título genérico do index.html.
+    if (contextoTenant) {
+      aplicarTituloPagina(nomeClinicaExibicao(contextoTenant));
+    }
+  }, [contextoTenant]);
 
   const valorContexto =
     useMemo<AuthContextData>(

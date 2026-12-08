@@ -27,6 +27,7 @@ const MODULO_POR_PREFIXO = [
   ["/tipos-documentos", "tipos-documentos"],
   ["/modelos-documentos", "modelos-documentos"],
   ["/configuracao-clinica", "configuracao-clinica"],
+  ["/whatsapp", "whatsapp"],
 ];
 
 export function moduloDaRota(caminho) {

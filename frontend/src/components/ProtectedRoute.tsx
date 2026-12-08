@@ -13,6 +13,10 @@ import {
   useAuth,
 } from "../contexts/AuthContext";
 
+import {
+  nomeClinicaExibicao,
+} from "../services/tenant-contexto";
+
 import "./protected-route.css";
 
 function ProtectedRoute() {
@@ -23,6 +27,7 @@ function ProtectedRoute() {
     autenticado,
     carregandoSessao,
     usuario,
+    contextoTenant,
   } =
     useAuth();
 
@@ -39,7 +44,7 @@ function ProtectedRoute() {
           <FiLoader className="protected-route-spinner" />
 
           <strong>
-            Marcella ERP
+            {nomeClinicaExibicao(contextoTenant)}
           </strong>
 
           <p>

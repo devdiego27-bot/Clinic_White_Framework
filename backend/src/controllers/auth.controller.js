@@ -18,7 +18,7 @@ const configuracaoClinicaPadrao = {
     "principal",
 
   nomeSistema:
-    "Marcella ERP",
+    "Sistema da clínica",
 
   modoClinica: "AMBOS",
 

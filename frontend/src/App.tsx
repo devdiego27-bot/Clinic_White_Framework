@@ -38,9 +38,11 @@ import MetaCallback from "./pages/Marketing/MetaCallback";
 import Login from "./pages/Login";
 import PacienteDetalhes from "./pages/PacienteDetalhes";
 import Pacientes from "./pages/Pacientes";
+import Orcamentos from "./pages/Orcamentos";
 import PainelDono from "./pages/PainelDono";
 import Usuarios from "./pages/Usuarios";
 import Aparencia from "./pages/Aparencia";
+import PaginaWhatsApp from "./pages/WhatsApp";
 
 import {
   obterRotaInicialUsuario,
@@ -268,6 +270,13 @@ function AppRoutes() {
                   <CentralConfirmacoes />
                 }
               />
+
+              <Route
+                path="/whatsapp"
+                element={
+                  <PaginaWhatsApp />
+                }
+              />
             </Route>
 
             <Route
@@ -294,6 +303,13 @@ function AppRoutes() {
                 path="/pacientes/:id"
                 element={
                   <PacienteDetalhes />
+                }
+              />
+
+              <Route
+                path="/orcamentos"
+                element={
+                  <Orcamentos />
                 }
               />
             </Route>

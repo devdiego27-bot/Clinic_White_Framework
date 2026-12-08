@@ -21,6 +21,10 @@ import {
 } from "../contexts/AuthContext";
 
 import {
+  nomeClinicaExibicao,
+} from "../services/tenant-contexto";
+
+import {
   obterRotaInicialUsuario,
 } from "../utils/permissoes-usuario";
 
@@ -155,9 +159,7 @@ function AppLayout() {
 
           <div className="app-mobile-brand">
             <strong>
-              {contextoTenant?.tema.nomeExibicao?.trim() ||
-                contextoTenant?.nomeSistema?.trim() ||
-                "Marcella ERP"}
+              {nomeClinicaExibicao(contextoTenant)}
             </strong>
 
             <span>

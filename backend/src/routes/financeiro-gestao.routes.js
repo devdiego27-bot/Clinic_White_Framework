@@ -12,6 +12,11 @@ import {
 } from "../controllers/categorias-financeiras.controller.js";
 
 import {
+  obterDre,
+  obterFluxoCaixa,
+} from "../controllers/fluxo-caixa-dre.controller.js";
+
+import {
   atualizarContaPagar,
   buscarContaPagar,
   cancelarContaPagar,
@@ -169,6 +174,22 @@ financeiroGestaoRoutes.post(
 financeiroGestaoRoutes.patch(
   "/pagamentos-pagar/:id/estornar",
   estornarPagamentoPagar,
+);
+
+/*
+ * Fluxo de caixa e DRE gerencial (Parte 3).
+ *
+ * Dados reais de contas a receber/pagar e movimentações
+ * do período consultado.
+ */
+financeiroGestaoRoutes.get(
+  "/fluxo-caixa",
+  obterFluxoCaixa,
+);
+
+financeiroGestaoRoutes.get(
+  "/dre",
+  obterDre,
 );
 
 export default financeiroGestaoRoutes;

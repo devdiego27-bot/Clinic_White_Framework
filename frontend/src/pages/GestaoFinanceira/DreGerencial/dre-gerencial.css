@@ -1,0 +1,207 @@
+.dre-gerencial-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.dre-periodo {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.dre-periodo label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.dre-periodo input {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  font: inherit;
+}
+
+.dre-periodo button {
+  padding: 0.55rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid #8e692f;
+  background: #946d32;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.dre-periodo button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dre-error {
+  padding: 0.9rem 1rem;
+  border: 1px solid #f0b4b4;
+  border-radius: 0.75rem;
+  background: #fdf2f2;
+  color: #991b1b;
+}
+
+.dre-loading,
+.dre-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: #6b7280;
+}
+
+.dre-empty-note {
+  padding: 0.9rem 1rem;
+  border: 1px dashed #d6c9a8;
+  border-radius: 0.75rem;
+  background: #fbf8f1;
+  color: #6b5d3f;
+  font-size: 0.9rem;
+}
+
+.dre-linhas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.dre-linha {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  padding: 0.9rem 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.dre-linha span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.dre-linha strong {
+  font-size: 1.15rem;
+  text-align: right;
+}
+
+.dre-linha small {
+  grid-column: 1 / -1;
+  color: #9ca3af;
+  font-size: 0.8rem;
+}
+
+.dre-linha.receita strong {
+  color: #166534;
+}
+
+.dre-linha.despesa strong {
+  color: #991b1b;
+}
+
+.dre-linha.resultado {
+  background: #fbf8f1;
+  border-color: #d6c9a8;
+}
+
+.dre-linha.resultado.negativo strong {
+  color: #991b1b;
+}
+
+.dre-gerencial-card h3 {
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
+  color: #37322c;
+}
+
+.dre-sem-despesas {
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+.dre-tabela-wrapper {
+  overflow-x: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+}
+
+.dre-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 480px;
+}
+
+.dre-tabela th,
+.dre-tabela td {
+  text-align: left;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.dre-tabela th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6b7280;
+}
+
+.dre-tabela tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.dre-tabela .dre-valor {
+  text-align: right;
+  font-weight: 600;
+}
+
+.dre-previsto {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .dre-previsto {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dre-previsto div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.dre-previsto span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.dre-previsto strong {
+  font-size: 1.15rem;
+}
+
+.dre-previsto small {
+  color: #9ca3af;
+  font-size: 0.8rem;
+}
+
+.dre-previsto div.negativo strong {
+  color: #991b1b;
+}

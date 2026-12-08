@@ -412,7 +412,7 @@ export default function InstallExperience() {
 
         <div>
           <strong>
-            Marcella adicionado
+            Agenda adicionada
           </strong>
 
           <span>
@@ -458,7 +458,7 @@ export default function InstallExperience() {
         </h2>
 
         <p className="install-sheet-description">
-          Adicione o Marcella à
+          Adicione a Agenda à
           tela inicial do celular
           e acesse como um
           aplicativo.
@@ -544,7 +544,7 @@ export default function InstallExperience() {
                   </strong>
 
                   <span>
-                    O ícone Marcella
+                    O ícone da Agenda
                     aparecerá na sua
                     tela inicial.
                   </span>
@@ -553,7 +553,7 @@ export default function InstallExperience() {
             </div>
 
             <div className="ios-install-tip">
-              Depois, abra o Marcella
+              Depois, abra a Agenda
               pelo novo ícone.
             </div>
           </>

@@ -1,3 +1,7 @@
+import {
+  normalizarNomeSistemaExibicao,
+} from "../utils/nome-sistema.js";
+
 const configuracoesEmissao = Object.freeze({
   RECEITA: {
     tipo:
@@ -220,11 +224,16 @@ function montarCabecalho({
   tituloDocumento,
   prescricao,
   emitidaEm,
+  nomeClinica,
 }) {
   return `
     <header style="padding-bottom:16px;border-bottom:2px solid #b99a60;text-align:center;">
       <h1 style="margin:0;font-size:22px;color:#111827;">
-        Marcella Caetano Odontologia e Estética
+        ${escaparHtml(
+          normalizarNomeSistemaExibicao(
+            nomeClinica,
+          ),
+        )}
       </h1>
 
       <p style="margin:5px 0 0;color:#4b5563;">
@@ -310,6 +319,7 @@ function montarHtmlFormula({
   profissional,
   codigoVerificacao,
   emitidaEm,
+  nomeClinica,
 }) {
   const item =
     prescricao.itens.find(
@@ -338,6 +348,7 @@ function montarHtmlFormula({
 
         prescricao,
         emitidaEm,
+        nomeClinica,
       })}
 
       <section style="margin-top:24px;">
@@ -474,6 +485,7 @@ function montarHtmlExamesCirurgias({
   profissional,
   codigoVerificacao,
   emitidaEm,
+  nomeClinica,
 }) {
   const itensHtml =
     prescricao.itens
@@ -492,6 +504,7 @@ function montarHtmlExamesCirurgias({
 
         prescricao,
         emitidaEm,
+        nomeClinica,
       })}
 
       <section style="margin-top:24px;">
@@ -555,6 +568,7 @@ function montarHtmlAtestado({
   profissional,
   codigoVerificacao,
   emitidaEm,
+  nomeClinica,
 }) {
   const item =
     prescricao.itens.find(
@@ -596,6 +610,7 @@ function montarHtmlAtestado({
 
         prescricao,
         emitidaEm,
+        nomeClinica,
       })}
 
       <section style="margin-top:30px;">
@@ -850,6 +865,7 @@ export function montarHtmlDocumentoPrescritor({
   profissional,
   codigoVerificacao,
   emitidaEm,
+  nomeClinica,
 }) {
   if (
     prescricao.tipo ===
@@ -860,6 +876,7 @@ export function montarHtmlDocumentoPrescritor({
       profissional,
       codigoVerificacao,
       emitidaEm,
+      nomeClinica,
     });
   }
 
@@ -872,6 +889,7 @@ export function montarHtmlDocumentoPrescritor({
       profissional,
       codigoVerificacao,
       emitidaEm,
+      nomeClinica,
     });
   }
 
@@ -884,6 +902,7 @@ export function montarHtmlDocumentoPrescritor({
       profissional,
       codigoVerificacao,
       emitidaEm,
+      nomeClinica,
     });
   }
 

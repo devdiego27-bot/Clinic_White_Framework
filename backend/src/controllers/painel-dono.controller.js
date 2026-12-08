@@ -354,11 +354,22 @@ export async function atualizarModulosTenant(request, response) {
     }
   }
 
+  // Persiste uma linha para TODOS os módulos do catálogo (e não só para os
+  // desejados): a resolução de módulos ("resolverModulosTenant", em
+  // lib/registro.js) trata "módulo do catálogo sem linha" como habilitado
+  // por padrão — é assim que clínicas antigas ganham módulos novos sem
+  // backfill. Se o desligamento não virasse uma linha com
+  // habilitado=false, o painel desligaria o módulo e a resolução o
+  // religaria sozinha na próxima requisição.
   await registro.$transaction([
     registro.tenantModulo.deleteMany({ where: { tenantId } }),
-    ...desejados.map((modulo) =>
+    ...TODOS_MODULOS.map((modulo) =>
       registro.tenantModulo.create({
-        data: { tenantId, modulo, habilitado: true },
+        data: {
+          tenantId,
+          modulo,
+          habilitado: desejados.includes(modulo),
+        },
       }),
     ),
   ]);

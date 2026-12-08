@@ -23,6 +23,11 @@ import {
 
 import api from "../../services/api";
 
+import {
+  NOME_SISTEMA_GENERICO,
+  nomeClinicaExibicao,
+} from "../../services/tenant-contexto";
+
 import "./assistente-marcella-erp.css";
 
 type Role =
@@ -189,6 +194,7 @@ function respostaDaMa(
 function boasVindas(
   _nome: string,
   area: string,
+  nomeClinica: string,
 ): Mensagem {
   return {
     id: criarId(),
@@ -203,7 +209,11 @@ function boasVindas(
       `Estou por aqui para te ajudar no ambiente de ${nomeArea(
         area,
       )}. ` +
-      `Pode me perguntar o que você precisa fazer no Marcella ERP. ✨`,
+      `Pode me perguntar o que você precisa fazer ${
+        nomeClinica === NOME_SISTEMA_GENERICO
+          ? "no sistema"
+          : `na ${nomeClinica}`
+      }. ✨`,
   };
 }
 
@@ -463,6 +473,7 @@ function AssistenteMarcellaERP() {
   const {
     usuario,
     areaAtiva,
+    contextoTenant,
   } =
     useAuth();
 
@@ -545,6 +556,7 @@ function AssistenteMarcellaERP() {
         boasVindas(
           nome,
           areaEfetiva,
+          nomeClinicaExibicao(contextoTenant),
         ),
       ],
     );
@@ -585,6 +597,7 @@ function AssistenteMarcellaERP() {
         boasVindas(
           nome,
           areaEfetiva,
+          nomeClinicaExibicao(contextoTenant),
         ),
       ]);
 
@@ -1747,6 +1760,7 @@ function AssistenteMarcellaERP() {
       boasVindas(
         nome,
         areaEfetiva,
+        nomeClinicaExibicao(contextoTenant),
       ),
     ]);
 
@@ -2166,7 +2180,7 @@ function AssistenteMarcellaERP() {
               </strong>
 
               <span>
-                IA do Marcella ERP
+                IA do sistema
               </span>
             </div>
 

@@ -50,7 +50,7 @@ async function obterOuCriarConfiguracao() {
           CONFIGURACAO_ID,
 
         nomeSistema:
-          "Marcella ERP",
+          "Sistema da clínica",
 
         modoClinica:
           "AMBOS",
@@ -194,7 +194,7 @@ export async function atualizarConfiguracaoClinica(
 
             nomeSistema:
               nomeSistema ||
-              "Marcella ERP",
+              "Sistema da clínica",
 
             ...dados,
           },

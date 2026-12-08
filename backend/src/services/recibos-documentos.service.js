@@ -6,6 +6,11 @@ import prisma from "../lib/prisma-multiarea.js";
 
 import recibosConfig from "../config/recibos.js";
 
+import {
+  NOME_SISTEMA_GENERICO,
+  normalizarNomeSistemaExibicao,
+} from "../utils/nome-sistema.js";
+
 const PROFISSOES_ASSINANTES =
   new Set([
     "DENTISTA",
@@ -497,6 +502,7 @@ function normalizarReferenteARecibo(
 function montarHtmlRecibo({
   recibo,
   profissional,
+  nomeOrganizacao,
 }) {
   const paciente =
     recibo.paciente;
@@ -569,8 +575,7 @@ function montarHtmlRecibo({
       margin-bottom:6px;
     ">
       ${escaparHtml(
-        recibosConfig
-          .organizacao,
+        nomeOrganizacao,
       )}
     </div>
 
@@ -782,7 +787,9 @@ function montarHtmlRecibo({
     color:#8b8378;
     text-align:center;
   ">
-    Emitido pelo Marcella ERP •
+    Emitido por ${escaparHtml(
+      nomeOrganizacao,
+    )} •
     ${escaparHtml(
       recibo.numero,
     )}
@@ -981,6 +988,7 @@ export async function prepararDocumentoRecibo({
   reciboId,
   profissionalId,
   area,
+  nomeClinica,
 }) {
   const recibo =
     await prisma.reciboPagamento.findFirst({
@@ -1149,10 +1157,32 @@ export async function prepararDocumentoRecibo({
     );
   }
 
+  // Nome da clínica no recibo: o nome configurado da clínica tem
+  // prioridade; sem ele, vale o nome de organização dos recibos (env)
+  // ou o genérico neutro — nunca a marca antiga do produto.
+  const nomeOrganizacao = (() => {
+    const doContexto =
+      normalizarNomeSistemaExibicao(
+        nomeClinica,
+      );
+
+    if (
+      doContexto !==
+      NOME_SISTEMA_GENERICO
+    ) {
+      return doContexto;
+    }
+
+    return normalizarNomeSistemaExibicao(
+      recibosConfig.organizacao,
+    );
+  })();
+
   const conteudoHtml =
     montarHtmlRecibo({
       recibo,
       profissional,
+      nomeOrganizacao,
     });
 
   const hashConteudo =
@@ -1260,8 +1290,7 @@ export async function prepararDocumentoRecibo({
 
                   organizacao: {
                     nome:
-                      recibosConfig
-                        .organizacao,
+                      nomeOrganizacao,
 
                     cidade:
                       recibosConfig

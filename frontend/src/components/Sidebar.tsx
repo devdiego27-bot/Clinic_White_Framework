@@ -17,6 +17,10 @@ import {
 } from "react-icons/fi";
 
 import {
+  FaWhatsapp,
+} from "react-icons/fa";
+
+import {
   NavLink,
 } from "react-router-dom";
 
@@ -30,6 +34,7 @@ import {
 
 import {
   moduloTenantHabilitado,
+  nomeClinicaExibicao,
 } from "../services/tenant-contexto";
 
 import type {
@@ -394,17 +399,13 @@ function Sidebar({
       <div className="sidebar-brand">
         <div className="sidebar-logo">
           {iniciaisDaMarca(
-            contextoTenant?.tema.nomeExibicao?.trim() ||
-              contextoTenant?.nomeSistema?.trim() ||
-              "Marcella ERP",
+            nomeClinicaExibicao(contextoTenant),
           )}
         </div>
 
         <div>
           <strong>
-            {contextoTenant?.tema.nomeExibicao?.trim() ||
-              contextoTenant?.nomeSistema?.trim() ||
-              "Marcella ERP"}
+            {nomeClinicaExibicao(contextoTenant)}
           </strong>
 
           <span>
@@ -700,6 +701,37 @@ function Sidebar({
 
           {usuarioPodeAcessarIndividual(
             usuario.perfil,
+            "WHATSAPP",
+            areaEfetiva,
+            usuario.modulosPermitidos,
+          ) &&
+            moduloTenantHabilitado(
+              modulosTenant,
+              "WHATSAPP",
+            ) && (
+            <NavLink
+              to="/whatsapp"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FaWhatsapp />
+
+              <span>
+                WhatsApp
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessarIndividual(
+            usuario.perfil,
             "PACIENTES",
             areaEfetiva,
             usuario.modulosPermitidos,
@@ -721,6 +753,33 @@ function Sidebar({
 
               <span>
                 Pacientes
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessarIndividual(
+            usuario.perfil,
+            "PACIENTES",
+            areaEfetiva,
+            usuario.modulosPermitidos,
+          ) && (
+            <NavLink
+              to="/orcamentos"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiFileText />
+
+              <span>
+                Orçamentos
               </span>
             </NavLink>
           )}
@@ -984,7 +1043,7 @@ function Sidebar({
             </strong>
 
             <small>
-              Marcella Caetano
+              {nomeClinicaExibicao(contextoTenant)}
             </small>
           </div>
         </div>

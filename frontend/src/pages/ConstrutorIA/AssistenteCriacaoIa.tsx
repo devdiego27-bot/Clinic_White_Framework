@@ -233,7 +233,7 @@ function AssistenteCriacaoIa({
 
           <p>
             Descreva o módulo com suas palavras. A IA criará a
-            especificação técnica e o Marcella ERP fará a validação
+            especificação técnica e o sistema fará a validação
             antes de permitir qualquer publicação.
           </p>
         </div>

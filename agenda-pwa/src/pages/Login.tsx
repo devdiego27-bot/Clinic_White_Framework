@@ -55,11 +55,11 @@ export default function Login() {
     return (
       <div className="splash">
         <div className="brand-mark">
-          M
+          A
         </div>
 
         <span>
-          Marcella
+          Agenda da clínica
         </span>
       </div>
     );
@@ -141,12 +141,12 @@ export default function Login() {
     <main className="login-screen">
       <section className="login-brand">
         <div className="brand-mark brand-mark-large">
-          M
+          A
         </div>
 
         <div>
           <span className="brand-name">
-            Marcella
+            Agenda da clínica
           </span>
 
           <span className="brand-subtitle">
@@ -233,7 +233,7 @@ export default function Login() {
       </section>
 
       <footer className="login-footer">
-        Marcella ERP
+        Sistema da clínica
       </footer>
     </main>
   );

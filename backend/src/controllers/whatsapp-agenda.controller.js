@@ -1,5 +1,10 @@
 import prisma from "../lib/prisma-multiarea.js";
 
+import {
+  NOME_SISTEMA_GENERICO,
+  normalizarNomeSistemaExibicao,
+} from "../utils/nome-sistema.js";
+
 const tiposMensagemPermitidos =
   new Set([
     "CONFIRMACAO",
@@ -12,11 +17,68 @@ const timezoneClinica =
   process.env.CLINICA_TIMEZONE ||
   "America/Sao_Paulo";
 
-const nomeClinica =
+export const nomeClinicaPadrao =
   process.env.NOME_CLINICA ||
-  "Marcella Caetano Odontologia e Estética";
+  "Sistema da clínica";
 
-const enderecoClinica =
+// Nome da clínica para as mensagens: o tenant resolvido pela rota tem
+// prioridade; depois a ConfiguracaoClinica do banco; depois o nome
+// configurado por ambiente; por último, o genérico neutro — nunca a
+// marca antiga do produto.
+async function obterNomeClinica(request) {
+  const doTenant =
+    normalizarNomeSistemaExibicao(
+      request?.tenant?.tema
+        ?.nomeExibicao ||
+        request?.tenant
+          ?.nomeSistema,
+    );
+
+  if (
+    doTenant !==
+    NOME_SISTEMA_GENERICO
+  ) {
+    return doTenant;
+  }
+
+  try {
+    const configuracao =
+      await prisma
+        .configuracaoClinica
+        .findUnique({
+          where: {
+            id:
+              "principal",
+          },
+
+          select: {
+            nomeSistema:
+              true,
+          },
+        });
+
+    const doBanco =
+      normalizarNomeSistemaExibicao(
+        configuracao
+          ?.nomeSistema,
+      );
+
+    if (
+      doBanco !==
+      NOME_SISTEMA_GENERICO
+    ) {
+      return doBanco;
+    }
+  } catch {
+    // Segue para o fallback por ambiente.
+  }
+
+  return normalizarNomeSistemaExibicao(
+    nomeClinicaPadrao,
+  );
+}
+
+export const enderecoClinica =
   process.env.ENDERECO_CLINICA ||
   "Praça Anísio Lobo, nº 167, em frente ao Giraffas — Formosa/GO";
 
@@ -84,7 +146,7 @@ function normalizarTipoMensagem(
   return tipo;
 }
 
-function normalizarTelefoneWhatsApp(
+export function normalizarTelefoneWhatsApp(
   valor,
 ) {
   let telefone =
@@ -166,7 +228,7 @@ function capitalizarTexto(
   );
 }
 
-function formatarDataAtendimento(
+export function formatarDataAtendimento(
   valor,
 ) {
   const texto =
@@ -197,7 +259,7 @@ function formatarDataAtendimento(
   );
 }
 
-function formatarHoraAtendimento(
+export function formatarHoraAtendimento(
   valor,
 ) {
   return new Intl.DateTimeFormat(
@@ -270,6 +332,7 @@ function criarRodapeMensagem(
 
 function criarMensagemConfirmacao(
   agendamento,
+  nomeClinica,
 ) {
   const primeiroNome =
     obterPrimeiroNome(
@@ -308,6 +371,7 @@ function criarMensagemConfirmacao(
 
 function criarMensagemLembrete(
   agendamento,
+  nomeClinica,
 ) {
   const primeiroNome =
     obterPrimeiroNome(
@@ -346,6 +410,7 @@ function criarMensagemLembrete(
 
 function criarMensagemReagendamento(
   agendamento,
+  nomeClinica,
 ) {
   const primeiroNome =
     obterPrimeiroNome(
@@ -386,6 +451,7 @@ function criarMensagemReagendamento(
 
 function criarMensagemCancelamento(
   agendamento,
+  nomeClinica,
 ) {
   const primeiroNome =
     obterPrimeiroNome(
@@ -417,9 +483,10 @@ function criarMensagemCancelamento(
   ].join("\n");
 }
 
-function criarMensagem(
+export function criarMensagem(
   tipo,
   agendamento,
+  nomeClinica,
 ) {
   if (
     tipo ===
@@ -427,6 +494,7 @@ function criarMensagem(
   ) {
     return criarMensagemConfirmacao(
       agendamento,
+      nomeClinica,
     );
   }
 
@@ -436,6 +504,7 @@ function criarMensagem(
   ) {
     return criarMensagemLembrete(
       agendamento,
+      nomeClinica,
     );
   }
 
@@ -445,15 +514,17 @@ function criarMensagem(
   ) {
     return criarMensagemReagendamento(
       agendamento,
+      nomeClinica,
     );
   }
 
   return criarMensagemCancelamento(
     agendamento,
+    nomeClinica,
   );
 }
 
-async function buscarAgendamentoCompleto(
+export async function buscarAgendamentoCompleto(
   id,
 ) {
   const agendamento =
@@ -579,10 +650,16 @@ export async function obterMensagemWhatsAppAgendamento(
             .telefone,
       );
 
+    const nomeClinica =
+      await obterNomeClinica(
+        request,
+      );
+
     const mensagem =
       criarMensagem(
         tipo,
         agendamento,
+        nomeClinica,
       );
 
     const url =

@@ -257,7 +257,7 @@ function normalizarPrompt(
 
 function criarInstrucaoSistema() {
   return `
-Você é o arquiteto de módulos do Marcella ERP, um sistema brasileiro
+Você é o arquiteto de módulos do sistema, um sistema brasileiro
 para clínicas odontológicas e de harmonização facial.
 
 Sua tarefa é transformar o pedido do usuário em um único objeto JSON
@@ -888,7 +888,7 @@ ModuleSpec completo.
   }
 
   throw new ErroGeracaoEspecificacaoIa(
-    "A IA gerou uma especificação, mas ela não passou na validação do Marcella ERP.",
+    "A IA gerou uma especificação, mas ela não passou na validação do sistema.",
     {
       status:
         422,

@@ -390,6 +390,10 @@ export async function emitirPrescricao(
 
         usuario:
           request.usuario,
+
+        nomeClinica:
+          request.contextoClinica
+            ?.nomeSistema,
       });
 
     return response.json({

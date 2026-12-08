@@ -4,19 +4,31 @@ import {
 
 import prisma from "../lib/prisma-multiarea.js";
 
-const configuracaoClinica = {
-  nome:
-    "Marcella Caetano Odontologia e Estética",
+import {
+  normalizarNomeSistemaExibicao,
+} from "../utils/nome-sistema.js";
 
-  cnpj:
-    "Não informado",
+// Dados da clínica usados nas variáveis automáticas dos modelos de
+// documento (clinica.nome etc.). O nome vem do contexto da requisição
+// (ConfiguracaoClinica via autenticarUsuario); sem ele, o genérico
+// neutro — nunca a marca antiga do produto nem a clínica original.
+function configuracaoClinicaExibicao(nomeSistema) {
+  return {
+    nome:
+      normalizarNomeSistemaExibicao(
+        nomeSistema,
+      ),
 
-  endereco:
-    "Formosa - GO",
+    cnpj:
+      "Não informado",
 
-  telefone:
-    "Não informado",
-};
+    endereco:
+      "Formosa - GO",
+
+    telefone:
+      "Não informado",
+  };
+}
 
 function criarErro(
   mensagem,
@@ -303,6 +315,7 @@ function construirValoresAutomaticos({
   profissional,
   codigo,
   data,
+  nomeClinica,
 }) {
   return {
     "paciente.nome":
@@ -390,16 +403,18 @@ function construirValoresAutomaticos({
       ),
 
     "clinica.nome":
-      configuracaoClinica.nome,
+      normalizarNomeSistemaExibicao(
+        nomeClinica,
+      ),
 
     "clinica.cnpj":
-      configuracaoClinica.cnpj,
+      "Não informado",
 
     "clinica.endereco":
-      configuracaoClinica.endereco,
+      "Formosa - GO",
 
     "clinica.telefone":
-      configuracaoClinica.telefone,
+      "Não informado",
 
     "documento.data":
       formatarData(data),
@@ -681,12 +696,17 @@ export async function emitirDocumentoPaciente(
     const dataEmissao = new Date();
     const codigo = gerarCodigoDocumento();
 
+    const nomeClinica =
+      request.contextoClinica
+        ?.nomeSistema;
+
     const valoresAutomaticos =
       construirValoresAutomaticos({
         paciente,
         profissional,
         codigo,
         data: dataEmissao,
+        nomeClinica,
       });
 
     const parametros =
@@ -778,7 +798,9 @@ export async function emitirDocumentoPaciente(
             paciente,
             profissional,
             clinica:
-              configuracaoClinica,
+              configuracaoClinicaExibicao(
+                nomeClinica,
+              ),
 
             camposAdicionais,
             valoresUtilizados,

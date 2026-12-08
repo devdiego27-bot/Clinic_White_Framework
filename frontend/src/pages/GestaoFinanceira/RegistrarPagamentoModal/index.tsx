@@ -26,6 +26,19 @@ import {
   registrarPagamentoParcela,
 } from "../../../services/gestao-financeira";
 
+import {
+  listarFormasPagamento,
+} from "../../../services/formas-pagamento";
+
+import {
+  montarOpcoesFormaPagamento,
+  opcoesFormaPagamentoPadrao,
+} from "../../../utils/formas-pagamento-opcoes";
+
+import type {
+  OpcaoFormaPagamento,
+} from "../../../utils/formas-pagamento-opcoes";
+
 import type {
   ContaPagar,
   FormaPagamentoFinanceiro,
@@ -53,38 +66,6 @@ interface FormularioPagamento {
   comprovanteUrl: string;
   observacoes: string;
 }
-
-const nomesFormaPagamento: Record<
-  FormaPagamentoFinanceiro,
-  string
-> = {
-  DINHEIRO:
-    "Dinheiro",
-
-  PIX:
-    "PIX",
-
-  CARTAO_CREDITO:
-    "Cartão de crédito",
-
-  CARTAO_DEBITO:
-    "Cartão de débito",
-
-  BOLETO:
-    "Boleto",
-
-  TRANSFERENCIA:
-    "Transferência",
-
-  CHEQUE:
-    "Cheque",
-
-  MISTO:
-    "Pagamento misto",
-
-  OUTRO:
-    "Outro",
-};
 
 function obterDataAtual() {
   const agora =
@@ -259,6 +240,16 @@ function RegistrarPagamentoModal({
       false,
     );
 
+  const [
+    opcoesFormaPagamento,
+    setOpcoesFormaPagamento,
+  ] =
+    useState<
+      OpcaoFormaPagamento[]
+    >(
+      opcoesFormaPagamentoPadrao,
+    );
+
   const saldoParcela =
     useMemo(
       () => {
@@ -281,6 +272,50 @@ function RegistrarPagamentoModal({
         parcela,
       ],
     );
+
+  useEffect(
+    () => {
+      if (!aberto) {
+        return;
+      }
+
+      let cancelado = false;
+
+      async function carregarFormasPagamento() {
+        try {
+          const resposta =
+            await listarFormasPagamento({
+              ativo: true,
+              limite: 100,
+            });
+
+          if (!cancelado) {
+            setOpcoesFormaPagamento(
+              montarOpcoesFormaPagamento(
+                resposta.itens,
+              ),
+            );
+          }
+        } catch (error) {
+          // Sem o cadastro, o formulário continua com a lista
+          // padrão do enum para não travar o registro.
+          console.error(
+            "Não foi possível carregar as formas de pagamento cadastradas.",
+            error,
+          );
+        }
+      }
+
+      void carregarFormasPagamento();
+
+      return () => {
+        cancelado = true;
+      };
+    },
+    [
+      aberto,
+    ],
+  );
 
   useEffect(
     () => {
@@ -332,6 +367,40 @@ function RegistrarPagamentoModal({
     [
       aberto,
       parcela,
+    ],
+  );
+
+  useEffect(
+    () => {
+      if (
+        !opcoesFormaPagamento.some(
+          (
+            opcao,
+          ) =>
+            opcao.valor ===
+            formulario.formaPagamento,
+        )
+      ) {
+        const primeiraOpcao =
+          opcoesFormaPagamento[0];
+
+        if (primeiraOpcao) {
+          setFormulario(
+            (
+              estadoAtual,
+            ) => ({
+              ...estadoAtual,
+
+              formaPagamento:
+                primeiraOpcao.valor,
+            }),
+          );
+        }
+      }
+    },
+    [
+      opcoesFormaPagamento,
+      formulario.formaPagamento,
     ],
   );
 
@@ -796,22 +865,19 @@ function RegistrarPagamentoModal({
                   )
                 }
               >
-                {Object.entries(
-                  nomesFormaPagamento,
-                ).map(
-                  ([
-                    valor,
-                    nome,
-                  ]) => (
+                {opcoesFormaPagamento.map(
+                  (
+                    opcao,
+                  ) => (
                     <option
                       key={
-                        valor
+                        opcao.valor
                       }
                       value={
-                        valor
+                        opcao.valor
                       }
                     >
-                      {nome}
+                      {opcao.nome}
                     </option>
                   ),
                 )}

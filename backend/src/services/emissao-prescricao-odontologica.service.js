@@ -15,6 +15,10 @@ import {
   obterConfiguracaoEmissaoPrescritor,
   validarRascunhoParaEmissao,
 } from "./documentos-prescritor-odontologico.service.js";
+
+import {
+  normalizarNomeSistemaExibicao,
+} from "../utils/nome-sistema.js";
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
 
@@ -492,6 +496,7 @@ function montarHtmlReceita({
   profissional,
   codigoVerificacao,
   emitidaEm,
+  nomeClinica,
 }) {
   const itensHtml =
     prescricao.itens
@@ -506,7 +511,11 @@ function montarHtmlReceita({
     <article style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:14px;line-height:1.55;">
       <header style="padding-bottom:16px;border-bottom:2px solid #b99a60;text-align:center;">
         <h1 style="margin:0;font-size:22px;color:#111827;">
-          Marcella Caetano Odontologia e Estética
+          ${escaparHtml(
+            normalizarNomeSistemaExibicao(
+              nomeClinica,
+            ),
+          )}
         </h1>
 
         <p style="margin:5px 0 0;color:#4b5563;">
@@ -1102,6 +1111,7 @@ function montarConteudoEmitido({
       profissional,
       codigoVerificacao,
       emitidaEm,
+      nomeClinica,
     });
   }
 
@@ -1112,12 +1122,14 @@ function montarConteudoEmitido({
     profissional,
     codigoVerificacao,
     emitidaEm,
+    nomeClinica,
   });
 }
 export async function emitirPrescricaoOdontologica({
   pacienteId,
   prescricaoId,
   usuario,
+  nomeClinica,
 }) {
   garantirAreaOdontologia();
 

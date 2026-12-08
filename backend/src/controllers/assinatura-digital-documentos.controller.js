@@ -946,7 +946,7 @@ export async function obterStatusAssinadorA3(
       "AGUARDANDO_ASSINADOR_LOCAL",
 
     mensagem:
-      "O Assinador Local MarcellaERP ainda não está instalado.",
+      "O Assinador Local ainda não está instalado.",
   });
 }
 

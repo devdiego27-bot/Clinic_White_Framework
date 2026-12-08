@@ -1971,7 +1971,7 @@ async function executarAgendamentoReal(
         `• Horário: ${horario}\n` +
         `• Procedimento: ${pendente.procedimento}\n` +
         `• Profissional: ${pendente.profissionalNome}\n\n` +
-        "O atendimento já está registrado na agenda do Marcella ERP.",
+        "O atendimento já está registrado na agenda da clínica.",
 
       acaoPendente: {
         id:

@@ -48,6 +48,7 @@ import planoTratamentoOdontologicoRoutes from "./routes/plano-tratamento-odontol
 import prescritorOdontologicoRoutes from "./routes/prescritor-odontologico.routes.js";
 import usuariosRoutes from "./routes/usuarios.routes.js";
 import whatsappAgendaRoutes from "./routes/whatsapp-agenda.routes.js";
+import whatsappRoutes from "./routes/whatsapp.routes.js";
 import relatoriosGerenciaisRoutes from "./routes/relatorios-gerenciais.routes.js";
 import producaoProfissionalRoutes from "./routes/producao-profissional.routes.js";
 import fechamentoFinanceiroProcedimentoRoutes from "./routes/fechamento-financeiro-procedimento.routes.js";
@@ -257,7 +258,7 @@ app.get(
   ) => {
     return response.json({
       sistema:
-        "Marcella ERP",
+        "Sistema da clínica",
 
       mensagem:
         "API funcionando corretamente.",
@@ -278,7 +279,7 @@ app.get(
           "online",
 
         sistema:
-          "Marcella ERP",
+          "Sistema da clínica",
 
         ambiente:
           String(process.env.APP_ENV || "development"),
@@ -569,6 +570,15 @@ app.use(
 app.use(
   "/api",
   whatsappAgendaRoutes,
+);
+
+/*
+ * Módulo WhatsApp: modelos, histórico e confirmações.
+ * Bloqueado pelo middleware de módulo quando a clínica desliga "whatsapp".
+ */
+app.use(
+  "/api/whatsapp",
+  whatsappRoutes,
 );
 
 app.use(

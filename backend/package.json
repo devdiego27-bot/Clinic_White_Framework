@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "test": "node --test --test-concurrency=1 tests/ambiente-producao.test.mjs tests/permissoes-individuais.test.mjs tests/seguranca-http.test.mjs tests/autenticacao-ambientes.test.mjs tests/financeiro-critico.test.mjs tests/construtor-ia-modulespec.test.mjs tests/estoque-handlers.test.mjs tests/estoque-alertas.test.mjs tests/consumo-procedimento.test.mjs tests/compras.test.mjs tests/storage-clinico.test.mjs tests/regressoes-producao.test.mjs tests/multi-tenant.test.mjs",
+    "test": "node --test --test-concurrency=1 tests/ambiente-producao.test.mjs tests/permissoes-individuais.test.mjs tests/seguranca-http.test.mjs tests/autenticacao-ambientes.test.mjs tests/financeiro-critico.test.mjs tests/construtor-ia-modulespec.test.mjs tests/estoque-handlers.test.mjs tests/estoque-alertas.test.mjs tests/consumo-procedimento.test.mjs tests/compras.test.mjs tests/storage-clinico.test.mjs tests/regressoes-producao.test.mjs tests/multi-tenant.test.mjs tests/whatsapp.test.mjs tests/fluxo-caixa-dre.test.mjs",
     "test:homologacao": "node scripts/executar-homologacao.mjs test",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "node scripts/prisma-desenvolvimento.mjs migrate dev",

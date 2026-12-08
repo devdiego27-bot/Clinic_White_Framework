@@ -105,7 +105,7 @@ const opcoesModo:
         "Clínica integrada",
 
       descricao:
-        "Habilita os dois ambientes no mesmo Marcella ERP, respeitando as permissões individuais de cada usuário.",
+        "Habilita os dois ambientes no mesmo sistema, respeitando as permissões individuais de cada usuário.",
 
       itens: [
         "Seletor de ambiente habilitado",
@@ -401,7 +401,7 @@ function ConfiguracaoClinica() {
           </h1>
 
           <p>
-            Defina quais ambientes estarão oficialmente habilitados no Marcella ERP.
+            Defina quais ambientes estarão oficialmente habilitados no sistema.
           </p>
         </div>
 

@@ -1,0 +1,278 @@
+// Lógica do módulo WhatsApp (framework multi-clínica).
+//
+// O que existe hoje de envio: NADA automático. Não há integração com a API
+// do WhatsApp Business / Meta — o envio é manual, abrindo o link wa.me com
+// a mensagem pronta no WhatsApp Web/app da clínica. Por isso:
+//
+// - toda mensagem registrada nasce com status PENDENTE;
+// - o status só vira ENVIADO quando a recepção confirma que enviou
+//   (botão "Já enviei" — a mesma semântica do PATCH
+//   /agendamentos/:id/whatsapp/enviado que já existia);
+// - o módulo expõe isso abertamente (GET /whatsapp/status) para o frontend
+//   mostrar o banner "pendente de conexão".
+//
+// Quando (e se) uma integração real existir, ela deve: enviar pela API,
+// gravar o id externo na mensagem e só então marcar ENVIADO — nunca antes.
+//
+// Nome/endereço da clínica: resolvidos aqui a partir do tenant da
+// requisição (tema.nomeExibicao ou nomeSistema), com fallback para o
+// ambiente — o mesmo critério do whatsapp-agenda.controller.js, lido
+// direto do ambiente para não depender dos identificadores internos dele.
+
+import {
+  buscarAgendamentoCompleto,
+  formatarDataAtendimento,
+  formatarHoraAtendimento,
+  normalizarTelefoneWhatsApp,
+} from "../controllers/whatsapp-agenda.controller.js";
+
+// Nome genérico neutro quando a clínica não tem nome próprio configurado
+// (mesmo fallback do whatsapp-agenda.controller.js).
+export const NOME_CLINICA_PADRAO =
+  process.env.NOME_CLINICA || "Sistema da clínica";
+
+export const ENDERECO_CLINICA_PADRAO =
+  process.env.ENDERECO_CLINICA ||
+  "Praça Anísio Lobo, nº 167, em frente ao Giraffas — Formosa/GO";
+
+// Nome de exibição da clínica do tenant da requisição (ou o padrão).
+export function obterNomeClinicaTenant(tenant) {
+  const doTenant = String(
+    tenant?.tema?.nomeExibicao || tenant?.nomeSistema || "",
+  ).trim();
+
+  return doTenant || NOME_CLINICA_PADRAO;
+}
+
+function criarErroServico(mensagem, statusCode = 400) {
+  const error = new Error(mensagem);
+
+  error.statusCode = statusCode;
+
+  return error;
+}
+
+export const TIPOS_MENSAGEM_WHATSAPP = [
+  "CONFIRMACAO",
+  "LEMBRETE",
+  "REAGENDAMENTO",
+  "CANCELAMENTO",
+  "GERAL",
+];
+
+export const STATUS_MENSAGEM_WHATSAPP = [
+  "PENDENTE",
+  "ENVIADO",
+  "FALHOU",
+  "CANCELADO",
+];
+
+// Variáveis aceitas nos modelos de mensagem: {{variavel}}.
+export const VARIAVEIS_MODELO_WHATSAPP = [
+  "nome",
+  "primeiro_nome",
+  "data",
+  "hora",
+  "procedimento",
+  "profissional",
+  "sala",
+  "clinica",
+  "endereco",
+];
+
+// Modelos padrão do sistema, semeados na primeira listagem quando a tabela
+// está vazia. Mesmo conteúdo das mensagens padrão que já existiam no
+// whatsapp-agenda.controller.js, mas com variáveis no lugar dos valores.
+export const MODELOS_PADRAO_WHATSAPP = [
+  {
+    nome: "Confirmação de consulta",
+    tipo: "CONFIRMACAO",
+    sistema: true,
+    conteudo: [
+      "Olá, {{primeiro_nome}}! Tudo bem? 😊",
+      "",
+      "Aqui é da *{{clinica}}*.",
+      "",
+      "Seu horário está reservado para *{{data}}*, às *{{hora}}*, para *{{procedimento}}*.",
+      "",
+      "Você consegue confirmar sua presença? 💛",
+      "",
+      "👩‍⚕️ Profissional: {{profissional}}",
+      "🚪 Local: {{sala}}",
+      "📍 {{endereco}}",
+    ].join("\n"),
+  },
+  {
+    nome: "Lembrete de consulta",
+    tipo: "LEMBRETE",
+    sistema: true,
+    conteudo: [
+      "Olá, {{primeiro_nome}}! 😊",
+      "",
+      "Passando para lembrar que seu atendimento na *{{clinica}}* está marcado para *{{data}}*, às *{{hora}}*.",
+      "",
+      "Procedimento: *{{procedimento}}*.",
+      "",
+      "Estamos te aguardando! Caso precise reagendar, pedimos que nos avise com antecedência. ✨",
+      "",
+      "👩‍⚕️ Profissional: {{profissional}}",
+      "🚪 Local: {{sala}}",
+      "📍 {{endereco}}",
+    ].join("\n"),
+  },
+  {
+    nome: "Reagendamento",
+    tipo: "REAGENDAMENTO",
+    sistema: true,
+    conteudo: [
+      "Olá, {{primeiro_nome}}! Tudo bem? 😊",
+      "",
+      "Seu atendimento na *{{clinica}}* foi reagendado.",
+      "",
+      "📅 Nova data: *{{data}}*",
+      "⏰ Novo horário: *{{hora}}*",
+      "✨ Atendimento: *{{procedimento}}*",
+      "",
+      "Pode nos confirmar se o novo horário está bom para você? 💛",
+    ].join("\n"),
+  },
+  {
+    nome: "Cancelamento",
+    tipo: "CANCELAMENTO",
+    sistema: true,
+    conteudo: [
+      "Olá, {{primeiro_nome}}! Tudo bem?",
+      "",
+      "Estamos entrando em contato para informar que seu atendimento na *{{clinica}}*, marcado para *{{data}}*, às *{{hora}}*, foi cancelado.",
+      "",
+      "Caso queira, podemos ajudar a escolher um novo dia e horário.",
+      "",
+      "Ficamos à disposição. 💛",
+    ].join("\n"),
+  },
+];
+
+function obterPrimeiroNome(nome) {
+  const normalizado = String(nome || "paciente").trim();
+
+  return normalizado.split(/\s+/)[0] || "paciente";
+}
+
+// Monta as variáveis de um modelo a partir de um agendamento completo
+// (mesmo formato de `buscarAgendamentoCompleto`). `opcoes` permite
+// sobrescrever o nome/endereço da clínica (ex.: nome do tenant).
+export function montarVariaveisMensagem(agendamento, opcoes = {}) {
+  return {
+    nome: agendamento.paciente?.nome || "paciente",
+    primeiro_nome: obterPrimeiroNome(agendamento.paciente?.nome),
+    data: formatarDataAtendimento(agendamento.inicio),
+    hora: formatarHoraAtendimento(agendamento.inicio),
+    procedimento:
+      agendamento.procedimento || agendamento.titulo || "seu atendimento",
+    profissional: agendamento.profissional?.nome || "a equipe",
+    sala: agendamento.sala || "a clínica",
+    clinica: opcoes.nomeClinica || NOME_CLINICA_PADRAO,
+    endereco: opcoes.enderecoClinica || ENDERECO_CLINICA_PADRAO,
+  };
+}
+
+// Substitui {{variavel}} pelo valor; variável desconhecida vira string vazia.
+export function renderizarModeloWhatsApp(conteudo, variaveis) {
+  const valores = variaveis || {};
+
+  return String(conteudo || "").replace(
+    /\{\{\s*([a-z_]+)\s*\}\}/g,
+    (_trecho, variavel) => String(valores[variavel] ?? ""),
+  );
+}
+
+// Garante os modelos padrão do sistema (idempotente: só semeia com a
+// tabela vazia). Devolve a quantidade criada.
+export async function garantirModelosPadrao(prisma) {
+  const existentes = await prisma.modeloMensagemWhatsApp.count();
+
+  if (existentes > 0) return 0;
+
+  await prisma.modeloMensagemWhatsApp.createMany({
+    data: MODELOS_PADRAO_WHATSAPP,
+  });
+
+  return MODELOS_PADRAO_WHATSAPP.length;
+}
+
+// Prepara o envio de uma mensagem para um agendamento: resolve o telefone,
+// o texto (modelo com variáveis, ou o modelo padrão do tipo) e o link
+// wa.me. NÃO grava nada e NÃO marca nada como enviado — quem grava é o
+// controller, com status PENDENTE.
+export async function prepararEnvioMensagem({
+  agendamentoId,
+  tipo,
+  modelo,
+  nomeClinica,
+  enderecoClinica,
+}) {
+  const agendamento = await buscarAgendamentoCompleto(agendamentoId);
+
+  const telefone = normalizarTelefoneWhatsApp(
+    agendamento.paciente.whatsapp || agendamento.paciente.telefone,
+  );
+
+  const variaveis = montarVariaveisMensagem(agendamento, {
+    nomeClinica,
+    enderecoClinica,
+  });
+
+  let mensagem;
+
+  if (modelo) {
+    mensagem = renderizarModeloWhatsApp(modelo.conteudo, variaveis);
+  } else {
+    const modeloPadrao = MODELOS_PADRAO_WHATSAPP.find(
+      (item) => item.tipo === tipo,
+    );
+
+    if (!modeloPadrao) {
+      throw criarErroServico(
+        "Informe o modelo da mensagem para este tipo de envio.",
+      );
+    }
+
+    mensagem = renderizarModeloWhatsApp(modeloPadrao.conteudo, variaveis);
+  }
+
+  return {
+    agendamento,
+    telefone,
+    mensagem,
+    url: `https://wa.me/${telefone}?text=${encodeURIComponent(mensagem)}`,
+  };
+}
+
+// Status de uma confirmação na lista do módulo, combinando o status do
+// agendamento, o registro de envio que já existia e o histórico do módulo.
+// "falhou" = a última mensagem registrada para o agendamento falhou.
+export function obterStatusConfirmacao(agendamento, mensagensDoAgendamento) {
+  const mensagens = Array.isArray(mensagensDoAgendamento)
+    ? mensagensDoAgendamento
+    : [];
+
+  const ultimaMensagem = mensagens[0] || null;
+
+  if (agendamento.status === "CANCELADO") return "cancelado";
+
+  if (agendamento.status === "CONFIRMADO") return "confirmado";
+
+  if (ultimaMensagem?.status === "FALHOU") return "falhou";
+
+  if (
+    agendamento.confirmacaoEnviadaEm ||
+    agendamento.lembreteEnviadoEm ||
+    ultimaMensagem?.status === "ENVIADO"
+  ) {
+    return "enviado";
+  }
+
+  return "pendente";
+}
+
+export { normalizarTelefoneWhatsApp };

@@ -10,6 +10,48 @@
 //   npx prisma generate --schema prisma-registro/schema.prisma
 // (saída em src/generated/registro-client, ignorada pelo git).
 
+import {
+  TODOS_MODULOS,
+} from "./catalogo-modulos.js";
+
+// Resolve a lista de módulos habilitados de um tenant a partir das linhas
+// do REGISTRO (TenantModulo).
+//
+// Regra de compatibilidade com módulos novos do catálogo:
+// - linha com habilitado=true  -> módulo habilitado;
+// - linha com habilitado=false -> módulo desligado (decisão explícita do
+//   painel do dono, nunca ressuscitada por aqui);
+// - módulo do catálogo SEM linha -> habilitado por padrão. É o caso de
+//   clínicas provisionadas antes de o módulo existir no catálogo
+//   (ex.: "whatsapp"): elas ganham o módulo sem precisar de backfill, e o
+//   painel do dono pode desligá-lo — quando isso acontece, o PUT de módulos
+//   grava a linha com habilitado=false, então o desligamento persiste.
+//
+// Função pura (sem acesso ao banco) para ser testável sem REGISTRO.
+export function resolverModulosTenant(linhasModulos) {
+  const linhas = Array.isArray(linhasModulos) ? linhasModulos : [];
+
+  const comLinha = new Set(
+    linhas.map((linha) => String(linha.modulo)),
+  );
+
+  const habilitados = linhas
+    .filter((linha) => linha.habilitado)
+    .map((linha) => String(linha.modulo));
+
+  const habilitadosSet = new Set(habilitados);
+
+  // Módulos do catálogo sem nenhuma linha: entram habilitados por padrão.
+  for (const modulo of TODOS_MODULOS) {
+    if (!comLinha.has(modulo)) {
+      habilitadosSet.add(modulo);
+    }
+  }
+
+  // Devolve na ordem do catálogo (estável para o frontend e o painel).
+  return TODOS_MODULOS.filter((modulo) => habilitadosSet.has(modulo));
+}
+
 let clienteRegistro = null;
 let avisoAusenciaEmitido = false;
 
@@ -106,9 +148,7 @@ export async function buscarTenantPorHost(host) {
           nomeExibicao: tenant.tema.nomeExibicao,
         }
       : null,
-    modulos: tenant.modulos
-      .filter((modulo) => modulo.habilitado)
-      .map((modulo) => modulo.modulo),
+    modulos: resolverModulosTenant(tenant.modulos),
     dominios: tenant.dominios.map((item) => ({
       host: item.host,
       tipo: item.tipo,

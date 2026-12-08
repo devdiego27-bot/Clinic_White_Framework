@@ -1,7 +1,7 @@
 const recibosConfig = {
   organizacao:
     process.env.RECIBOS_NOME_ORGANIZACAO ||
-    "Marcella Caetano Odontologia e Estética",
+    "Sistema da clínica",
 
   cidade:
     process.env.RECIBOS_CIDADE ||

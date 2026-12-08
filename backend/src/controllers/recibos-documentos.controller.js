@@ -187,6 +187,10 @@ export async function prepararDocumentoDoRecibo(
           areaAtiva(
             request,
           ),
+
+        nomeClinica:
+          request.contextoClinica
+            ?.nomeSistema,
       });
 
     return response

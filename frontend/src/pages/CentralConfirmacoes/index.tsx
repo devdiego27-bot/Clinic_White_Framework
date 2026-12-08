@@ -645,7 +645,7 @@ function CentralConfirmacoes() {
           "erro",
 
         texto:
-          "O navegador bloqueou a abertura do WhatsApp. Permita pop-ups para o MarcellaERP.",
+          "O navegador bloqueou a abertura do WhatsApp. Permita pop-ups para o sistema.",
       });
 
       return;

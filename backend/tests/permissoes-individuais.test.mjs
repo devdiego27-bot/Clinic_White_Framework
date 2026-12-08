@@ -155,6 +155,8 @@ test(
       "/pacientes/paciente-1/orcamentos",
       "/pacientes/paciente-1/agendamentos",
       "/pacientes/paciente-1/financeiro/resumo",
+      "/orcamentos",
+      "/orcamentos/orcamento-1",
     ];
 
     for (

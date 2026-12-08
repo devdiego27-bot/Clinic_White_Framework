@@ -1535,7 +1535,7 @@ async function planejar(
   const pacienteId =
     pacienteIdDaRota(request);
 
-  const sistema = `Você é o planejador operacional da Ma no Marcella ERP.
+  const sistema = `Você é o planejador operacional da Ma no sistema.
 Retorne SOMENTE JSON válido.
 Escolha apenas uma acao pelo id fornecido.
 Nunca invente IDs, valores, datas, nomes, diagnósticos, medicamentos ou dados não presentes na mensagem/contexto.
@@ -2185,7 +2185,7 @@ async function resumirDados({
   try {
     const resposta =
       await chamarOllamaJson({
-        sistema: `Você resume dados REAIS do Marcella ERP em português brasileiro.
+        sistema: `Você resume dados REAIS do sistema em português brasileiro.
 Retorne JSON: {"resposta":"texto"}.
 Use somente os dados fornecidos.
 Não invente valores, nomes, datas, conclusões ou registros.
@@ -3961,7 +3961,7 @@ export async function processarMaCompleta({
     return {
       tratada: true,
       resposta:
-        "Escreva ou dite o que você precisa fazer no Marcella ERP.",
+        "Escreva ou dite o que você precisa fazer no sistema.",
       acaoPendente: null,
     };
   }

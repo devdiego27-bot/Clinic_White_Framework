@@ -25,11 +25,11 @@ export default function ProtectedRoute({
     return (
       <div className="splash">
         <div className="brand-mark">
-          M
+          A
         </div>
 
         <span>
-          Marcella
+          Agenda da clínica
         </span>
       </div>
     );

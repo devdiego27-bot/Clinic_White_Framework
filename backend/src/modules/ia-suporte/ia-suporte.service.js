@@ -109,6 +109,18 @@ export async function responderIaSuporte({
           )
       : [];
 
+  // Nome da clínica (vem do middleware de autenticação, via controller);
+  // vazio = genérico neutro nas respostas e no prompt.
+  const nomeClinica =
+    String(
+      contexto.nomeClinica || "",
+    )
+      .trim()
+      .slice(
+        0,
+        120,
+      );
+
   const avaliacaoEscopo =
     avaliarEscopoMensagem({
       mensagem:
@@ -127,6 +139,8 @@ export async function responderIaSuporte({
             Boolean(
               avaliacaoEscopo.saudacao,
             ),
+
+          nomeClinica,
         }),
 
       provider:
@@ -177,6 +191,7 @@ export async function responderIaSuporte({
       rota,
       modulosPermitidos,
       conhecimento,
+      nomeClinica,
     });
 
   const resultado =

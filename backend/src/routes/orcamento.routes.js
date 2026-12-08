@@ -9,10 +9,16 @@ import {
   criarOrcamento,
   excluirOrcamento,
   listarOrcamentosPaciente,
+  listarOrcamentosGeral,
 } from "../controllers/orcamento.controller.js";
 
 const orcamentoRoutes =
   Router();
+
+orcamentoRoutes.get(
+  "/orcamentos",
+  listarOrcamentosGeral,
+);
 
 orcamentoRoutes.get(
   "/pacientes/:pacienteId/orcamentos",

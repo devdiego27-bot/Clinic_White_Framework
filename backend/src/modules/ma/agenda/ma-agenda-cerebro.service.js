@@ -2139,7 +2139,7 @@ async function interpretarAgendaComIa({
   historico = [],
   contextoSessao = null,
 }) {
-  const sistema = `Você é a camada de COMPREENSÃO SEMÂNTICA da agenda do Marcella ERP.
+  const sistema = `Você é a camada de COMPREENSÃO SEMÂNTICA da agenda do sistema.
 Você NÃO executa ações. Você apenas entende o pedido e retorna JSON válido.
 
 Data local atual: ${hojeSaoPaulo()} (America/Sao_Paulo).

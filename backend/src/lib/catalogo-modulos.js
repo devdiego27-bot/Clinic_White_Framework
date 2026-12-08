@@ -45,6 +45,7 @@ export const MODULOS_OPCIONAIS = [
   "tipos-documentos",
   "modelos-documentos",
   "aparencia",
+  "whatsapp",
 ];
 
 export const TODOS_MODULOS = [...MODULOS_BASE, ...MODULOS_OPCIONAIS];
@@ -58,6 +59,9 @@ export const DEPENDENCIAS_MODULOS = {
   "movimentacoes-estoque": ["estoque"],
   "marketing": ["pacientes"],
   "dashboard-pacientes": ["pacientes"],
+  // WhatsApp: confirmações e lembretes nascem da agenda e do cadastro de
+  // pacientes; o histórico é por paciente.
+  "whatsapp": ["agenda", "pacientes"],
 };
 
 export function moduloValido(modulo) {

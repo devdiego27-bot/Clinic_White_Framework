@@ -43,7 +43,7 @@ export default function Aparencia() {
   }
 
   return <main className="appearance-page">
-    <header><span><FiSliders /> Configurações</span><h1>Aparência</h1><p>Escolha a identidade principal do seu MarcellaERP.</p></header>
+    <header><span><FiSliders /> Configurações</span><h1>Aparência</h1><p>Escolha a identidade principal do sistema.</p></header>
     <section className="appearance-card" aria-labelledby="cor-sistema">
       <div><h2 id="cor-sistema">Cor do sistema</h2><p>A prévia é imediata e a preferência pertence somente ao seu usuário.</p></div>
       <div className="appearance-presets">

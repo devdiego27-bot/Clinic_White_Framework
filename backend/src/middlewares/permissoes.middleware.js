@@ -315,6 +315,9 @@ const moduloPaiPorRegraLegada = {
   ORCAMENTOS_PACIENTE:
     "PACIENTES",
 
+  ORCAMENTOS_GERAL:
+    "PACIENTES",
+
   STATUS_ORCAMENTO:
     "PACIENTES",
 
@@ -325,6 +328,12 @@ const moduloPaiPorRegraLegada = {
     "AGENDA",
 
   WHATSAPP_AGENDAMENTO:
+    "AGENDA",
+
+  // Módulo WhatsApp: as rotas /whatsapp usam o mesmo recurso individual da
+  // agenda (quem confirma consultas usa o WhatsApp). O perfil continua
+  // restrito pela regra de rota (ADMIN e RECEPCAO).
+  WHATSAPP:
     "AGENDA",
 
   STATUS_AGENDAMENTO:
@@ -746,6 +755,19 @@ const regrasPermissao = [
 
   {
     modulo:
+      "ORCAMENTOS_GERAL",
+
+    caminho:
+      /^\/orcamentos\/?$/,
+
+    metodos: {
+      GET:
+        PERFIS_ORCAMENTOS,
+    },
+  },
+
+  {
+    modulo:
       "STATUS_ORCAMENTO",
 
     caminho:
@@ -774,6 +796,32 @@ const regrasPermissao = [
       DELETE: [
         "ADMIN",
       ],
+    },
+  },
+
+  /*
+   * Módulo WhatsApp (modelos, histórico e confirmações).
+   * Leitura e escrita: ADMIN e RECEPCAO.
+   */
+  {
+    modulo:
+      "WHATSAPP",
+
+    caminho:
+      /^\/whatsapp(?:\/.*)?$/,
+
+    metodos: {
+      GET:
+        PERFIS_WHATSAPP,
+
+      POST:
+        PERFIS_WHATSAPP,
+
+      PATCH:
+        PERFIS_WHATSAPP,
+
+      DELETE:
+        PERFIS_WHATSAPP,
     },
   },
 

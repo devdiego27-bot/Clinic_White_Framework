@@ -1,7 +1,7 @@
 export const BASE_CONHECIMENTO_MARCELLAERP = [
   {
     id: "visao-geral",
-    titulo: "Visão geral do MarcellaERP",
+    titulo: "Visão geral do sistema",
     areas: ["GLOBAL", "ODONTOLOGIA", "HARMONIZACAO"],
     rotas: ["/dashboard"],
     palavrasChave: [
@@ -14,7 +14,7 @@ export const BASE_CONHECIMENTO_MARCELLAERP = [
       "ajuda",
     ],
     conteudo: `
-O MarcellaERP é um sistema de gestão para Odontologia e Harmonização.
+É um sistema de gestão para Odontologia e Harmonização.
 Ele reúne pacientes, agenda, prontuários, procedimentos, financeiro,
 estoque, produção profissional, repasses, relatórios, usuários e configurações.
 
@@ -279,7 +279,7 @@ O módulo trabalha com:
       "exportar",
     ],
     conteudo: `
-O módulo Relatórios consolida informações gerenciais do MarcellaERP.
+O módulo Relatórios consolida informações gerenciais do sistema.
 
 Existem relatórios relacionados à produção e aos repasses profissionais.
 Os resultados respeitam a área ativa.
@@ -309,7 +309,7 @@ em PDF ou Excel.
       "primeiro acesso",
     ],
     conteudo: `
-O MarcellaERP possui controle de usuários, perfis e permissões.
+O sistema possui controle de usuários, perfis e permissões.
 
 Entre os perfis usados pelo sistema estão:
 - ADMIN
@@ -339,7 +339,7 @@ da senha no primeiro acesso.
       "trocar",
     ],
     conteudo: `
-O MarcellaERP trabalha com dois ambientes clínicos:
+O sistema trabalha com dois ambientes clínicos:
 ODONTOLOGIA e HARMONIZACAO.
 
 A troca de ambiente altera os dados exibidos de acordo com a área ativa.

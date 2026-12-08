@@ -9,6 +9,14 @@ import {
 process.env.NODE_ENV =
   "production";
 
+// REGISTRO desligado para estes testes: modo single-tenant.
+// Mesmo padrao de tests/multi-tenant.test.mjs - atribuir string vazia
+// (em vez de `delete`): o dotenv, carregado na importacao do app, nao
+// sobrescreve variaveis ja definidas. Sem isso, um backend/.env presente
+// religaria o REGISTRO e as requisicoes sem Host de clinica falhariam
+// com 404 de tenant antes da autenticacao.
+process.env.REGISTRO_DATABASE_URL = "";
+
 process.env.CORS_ORIGINS =
   "https://app.marcellaerp.test";
 
@@ -99,7 +107,7 @@ test(
 
     assert.equal(
       corpo.sistema,
-      "Marcella ERP",
+      "Sistema da clínica",
     );
   },
 );
