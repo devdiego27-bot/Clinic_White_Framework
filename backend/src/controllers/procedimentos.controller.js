@@ -97,7 +97,7 @@ export async function buscarPorId(
         .status(404)
         .json({
           erro:
-            "O registro solicitado nÃ£o foi encontrado.",
+            "O registro solicitado não foi encontrado.",
 
           codigo:
             "registro_nao_encontrado",
@@ -165,7 +165,7 @@ export async function atualizar(
         .status(404)
         .json({
           erro:
-            "O procedimento solicitado nÃ£o foi encontrado.",
+            "O procedimento solicitado não foi encontrado.",
 
           codigo:
             "registro_nao_encontrado",
@@ -204,7 +204,7 @@ export async function excluir(
       .status(200)
       .json({
         mensagem:
-          "Registro excluÃ­do com sucesso.",
+          "Registro excluído com sucesso.",
       });
   }
   catch (error) {

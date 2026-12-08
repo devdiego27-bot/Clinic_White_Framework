@@ -62,7 +62,7 @@ router.get(
 );
 
 /*
- * Cadastro e alteraÃ§Ã£o do procedimento sÃ£o administrativos.
+ * Cadastro e alteração do procedimento são administrativos.
  * O registro passa a conter regras financeiras de repasse.
  */
 router.post(

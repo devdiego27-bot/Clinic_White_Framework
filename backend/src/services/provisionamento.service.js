@@ -41,7 +41,7 @@ const caminhoSchemaClinica = path.resolve(
 // runner de migrations deixaria de funcionar).
 const caminhoCliPrisma = path.resolve(
   diretorioAtual,
-  "../node_modules/prisma/build/index.js",
+  "../../node_modules/prisma/build/index.js",
 );
 
 export function validarSlug(slug) {

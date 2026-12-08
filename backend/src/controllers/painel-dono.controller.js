@@ -338,6 +338,8 @@ export async function atualizarModulosTenant(request, response) {
   }
 
   // Bloqueio extra: não desligar um módulo do qual outro habilitado depende.
+  // A checagem é contra o conjunto DESEJADO (não o atual): desligar um
+  // módulo junto com os dependentes dele, na mesma requisição, é válido.
   const atuais = tenant.modulos
     .filter((modulo) => modulo.habilitado)
     .map((modulo) => modulo.modulo);
@@ -345,7 +347,7 @@ export async function atualizarModulosTenant(request, response) {
   for (const modulo of atuais) {
     if (desejados.includes(modulo)) continue;
 
-    const bloqueio = podeDesligarModulo(atuais, modulo);
+    const bloqueio = podeDesligarModulo(desejados, modulo);
 
     if (!bloqueio.pode) {
       return response.status(400).json({ erro: bloqueio.erro });

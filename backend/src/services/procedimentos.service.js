@@ -291,19 +291,19 @@ const crud =
           unico:
             false,
           opcoes: [
-            "HarmonizaÃ§Ã£o facial",
-            "Toxina botulÃ­nica",
+            "Harmonização facial",
+            "Toxina botulínica",
             "Preenchimento",
             "Bioestimulador",
             "Fios de PDO",
             "Microagulhamento",
             "Peeling",
             "Clareamento",
-            "DentÃ­stica",
+            "Dentística",
             "Endodontia",
             "Cirurgia",
-            "Limpeza e prevenÃ§Ã£o",
-            "AvaliaÃ§Ã£o",
+            "Limpeza e prevenção",
+            "Avaliação",
             "Outro",
           ],
         },
@@ -312,7 +312,7 @@ const crud =
           nome:
             "descricao",
           rotulo:
-            "DescriÃ§Ã£o",
+            "Descrição",
           tipo:
             "texto_longo",
           obrigatorio:
@@ -327,7 +327,7 @@ const crud =
           nome:
             "valorPadrao",
           rotulo:
-            "Valor padrÃ£o",
+            "Valor padrão",
           tipo:
             "moeda",
           obrigatorio:
@@ -422,7 +422,7 @@ const crud =
           nome:
             "duracaoMinutos",
           rotulo:
-            "DuraÃ§Ã£o em minutos",
+            "Duração em minutos",
           tipo:
             "inteiro",
           obrigatorio:

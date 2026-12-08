@@ -8,7 +8,11 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
 // REGISTRO desligado para estes testes: modo single-tenant.
-delete process.env.REGISTRO_DATABASE_URL;
+// Atribuir string vazia (em vez de `delete`): o dotenv, carregado na
+// importação do app, não sobrescreve variáveis já definidas — com
+// `delete`, um backend/.env presente religaria o REGISTRO e os testes
+// de single-tenant falhariam com 404 de tenant.
+process.env.REGISTRO_DATABASE_URL = "";
 
 process.env.NODE_ENV = "test";
 process.env.JWT_SECRET =

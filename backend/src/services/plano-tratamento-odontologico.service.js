@@ -3011,7 +3011,7 @@ export async function concluirPlanoTratamentoOdontologico({
     )
   ) {
     throw criarErro(
-      "Somente planos aprovados ou em execuÃ§Ã£o podem ser concluÃ­dos.",
+      "Somente planos aprovados ou em execução podem ser concluídos.",
       409,
       "STATUS_PLANO_NAO_PERMITE_CONCLUSAO",
     );
@@ -3027,7 +3027,7 @@ export async function concluirPlanoTratamentoOdontologico({
 
   if (!profissionalId) {
     throw criarErro(
-      "Selecione o profissional responsÃ¡vel antes de concluir este plano.",
+      "Selecione o profissional responsável antes de concluir este plano.",
       422,
       "PROFISSIONAL_RESPONSAVEL_OBRIGATORIO",
     );
@@ -3046,7 +3046,7 @@ export async function concluirPlanoTratamentoOdontologico({
       0
   ) {
     throw criarErro(
-      "O plano nÃ£o possui procedimentos para concluir.",
+      "O plano não possui procedimentos para concluir.",
       409,
       "PLANO_SEM_PROCEDIMENTOS",
     );
@@ -3066,7 +3066,7 @@ export async function concluirPlanoTratamentoOdontologico({
     0
   ) {
     throw criarErro(
-      "Todos os procedimentos deste plano estÃ£o cancelados.",
+      "Todos os procedimentos deste plano estão cancelados.",
       409,
       "PLANO_SOMENTE_COM_ITENS_CANCELADOS",
     );
