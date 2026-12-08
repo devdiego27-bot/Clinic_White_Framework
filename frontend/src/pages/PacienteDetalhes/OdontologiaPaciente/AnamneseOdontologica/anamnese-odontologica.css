@@ -1,0 +1,709 @@
+.anamnese-odontologica {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.anamnese-odontologica__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 24px;
+  border: 1px solid rgba(var(--primary-rgb), 0.24);
+  border-radius: 18px;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.98),
+      rgba(250, 247, 239, 0.96)
+    );
+  box-shadow: 0 12px 32px rgba(32, 28, 20, 0.06);
+}
+
+.anamnese-odontologica__titulo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.anamnese-odontologica__titulo-icone {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 14px;
+  background: rgba(var(--primary-rgb), 0.15);
+  color: #927434;
+  font-size: 22px;
+}
+
+.anamnese-odontologica__titulo h2,
+.anamnese-odontologica__formulario-topo h3,
+.anamnese-odontologica__secao h4 {
+  margin: 0;
+  color: #27241e;
+}
+
+.anamnese-odontologica__titulo h2 {
+  font-size: 22px;
+}
+
+.anamnese-odontologica__titulo p,
+.anamnese-odontologica__formulario-topo p,
+.anamnese-odontologica__secao header p {
+  margin: 5px 0 0;
+  color: #777168;
+  line-height: 1.5;
+}
+
+.anamnese-odontologica__topo-acoes,
+.anamnese-odontologica__rodape {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.anamnese-odontologica button {
+  font: inherit;
+}
+
+.anamnese-odontologica__botao-principal,
+.anamnese-odontologica__botao-secundario,
+.anamnese-odontologica__botao-finalizar,
+.anamnese-odontologica__botao-cancelar,
+.anamnese-odontologica__botao-excluir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+.anamnese-odontologica__botao-principal {
+  background: #26231d;
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(38, 35, 29, 0.16);
+}
+
+.anamnese-odontologica__botao-secundario {
+  border-color: #ddd7cc;
+  background: #fff;
+  color: #4c473f;
+}
+
+.anamnese-odontologica__botao-finalizar {
+  background: #e9f7ef;
+  border-color: #b8dfc6;
+  color: #257143;
+}
+
+.anamnese-odontologica__botao-cancelar {
+  background: #fff8e8;
+  border-color: #ead397;
+  color: #8b671a;
+}
+
+.anamnese-odontologica__botao-excluir {
+  margin-left: auto;
+  background: #fff1f1;
+  border-color: #efc1c1;
+  color: #a53b3b;
+}
+
+.anamnese-odontologica button:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.anamnese-odontologica button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.anamnese-odontologica__mensagem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  font-weight: 650;
+}
+
+.anamnese-odontologica__mensagem--erro {
+  border: 1px solid #efc2c2;
+  background: #fff2f2;
+  color: #9c3535;
+}
+
+.anamnese-odontologica__mensagem--sucesso {
+  border: 1px solid #bce0c8;
+  background: #eff9f2;
+  color: #276f43;
+}
+
+.anamnese-odontologica__layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.anamnese-odontologica__historico,
+.anamnese-odontologica__conteudo {
+  border: 1px solid #e6e0d5;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(35, 31, 24, 0.05);
+}
+
+.anamnese-odontologica__historico {
+  position: sticky;
+  top: 20px;
+  overflow: hidden;
+}
+
+.anamnese-odontologica__historico > header {
+  padding: 18px;
+  border-bottom: 1px solid #eee9e0;
+  background: #fcfaf6;
+}
+
+.anamnese-odontologica__historico > header div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.anamnese-odontologica__historico > header strong {
+  color: #302c25;
+  font-size: 16px;
+}
+
+.anamnese-odontologica__historico > header span {
+  color: #8a8275;
+  font-size: 12px;
+}
+
+.anamnese-odontologica__historico-lista {
+  display: flex;
+  flex-direction: column;
+  max-height: 680px;
+  overflow-y: auto;
+}
+
+.anamnese-odontologica__historico-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 16px 18px;
+  border: 0;
+  border-bottom: 1px solid #f0ece5;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.anamnese-odontologica__historico-item > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.anamnese-odontologica__historico-item strong {
+  overflow: hidden;
+  color: #39352e;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.anamnese-odontologica__historico-item small,
+.anamnese-odontologica__historico-item time {
+  color: #8b8478;
+  font-size: 11px;
+}
+
+.anamnese-odontologica__historico-item--ativo {
+  background: #faf6ec;
+  box-shadow: inset 4px 0 0 var(--primary);
+}
+
+.anamnese-odontologica__estado-lateral,
+.anamnese-odontologica__carregamento {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 150px;
+  padding: 20px;
+  color: #7d766b;
+  text-align: center;
+}
+
+.anamnese-odontologica__status {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.anamnese-odontologica__status--rascunho {
+  background: #f1eee8;
+  color: #625c52;
+}
+
+.anamnese-odontologica__status--finalizada {
+  background: #e9f7ef;
+  color: #287047;
+}
+
+.anamnese-odontologica__status--assinada {
+  background: #edf1fb;
+  color: #405c98;
+}
+
+.anamnese-odontologica__status--cancelada {
+  background: #fff0f0;
+  color: #a23e3e;
+}
+
+.anamnese-odontologica__formulario {
+  min-width: 0;
+}
+
+.anamnese-odontologica__formulario fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.anamnese-odontologica__formulario-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px;
+  border-bottom: 1px solid #eae5dc;
+  background:
+    linear-gradient(
+      135deg,
+      #fff,
+      #fcfaf5
+    );
+}
+
+.anamnese-odontologica__formulario-topo > div > span {
+  display: block;
+  margin-bottom: 7px;
+  color: #9a7a37;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.anamnese-odontologica__somente-leitura,
+.anamnese-odontologica__registro-bloqueado {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #f1eee8;
+  color: #6d665b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.anamnese-odontologica__secao {
+  padding: 24px;
+  border-bottom: 1px solid #eee9e1;
+}
+
+.anamnese-odontologica__secao > header {
+  margin-bottom: 18px;
+}
+
+.anamnese-odontologica__secao h4 {
+  font-size: 17px;
+}
+
+.anamnese-odontologica__secao header p {
+  font-size: 13px;
+}
+
+.anamnese-odontologica__campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.anamnese-odontologica__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.anamnese-odontologica__campo--largo {
+  grid-column: 1 / -1;
+}
+
+.anamnese-odontologica__campo > span {
+  color: #504a41;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.anamnese-odontologica__campo input,
+.anamnese-odontologica__campo textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #dcd6cb;
+  border-radius: 11px;
+  background: #fff;
+  color: #302d28;
+  font: inherit;
+  outline: none;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.anamnese-odontologica__campo input {
+  min-height: 44px;
+  padding: 0 13px;
+}
+
+.anamnese-odontologica__campo textarea {
+  padding: 12px 13px;
+  resize: vertical;
+}
+
+.anamnese-odontologica__campo input:focus,
+.anamnese-odontologica__campo textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.14);
+}
+
+.anamnese-odontologica__formulario fieldset:disabled input,
+.anamnese-odontologica__formulario fieldset:disabled textarea {
+  background: #f7f5f1;
+  color: #6e675d;
+}
+
+.anamnese-odontologica__checkboxes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.anamnese-odontologica__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid #e2ddd4;
+  border-radius: 11px;
+  background: #fff;
+  color: #575148;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+.anamnese-odontologica__checkbox input {
+  width: 17px;
+  height: 17px;
+  accent-color: #9d7e3e;
+}
+
+.anamnese-odontologica__checkbox--ativo {
+  border-color: rgba(var(--primary-rgb), 0.72);
+  background: #fbf7ed;
+  color: #5f4b21;
+  font-weight: 700;
+}
+
+.anamnese-odontologica__rodape {
+  padding: 20px 24px;
+  background: #fcfaf6;
+  border-radius: 0 0 18px 18px;
+}
+
+.anamnese-odontologica__girando {
+  animation: anamnese-odontologica-girar 0.8s linear infinite;
+}
+
+@keyframes anamnese-odontologica-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1100px) {
+  .anamnese-odontologica__layout {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+
+  .anamnese-odontologica__checkboxes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 850px) {
+  .anamnese-odontologica__topo,
+  .anamnese-odontologica__formulario-topo {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .anamnese-odontologica__topo-acoes {
+    width: 100%;
+  }
+
+  .anamnese-odontologica__topo-acoes button {
+    flex: 1;
+  }
+
+  .anamnese-odontologica__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .anamnese-odontologica__historico {
+    position: static;
+  }
+
+  .anamnese-odontologica__historico-lista {
+    max-height: 320px;
+  }
+}
+
+@media (max-width: 620px) {
+  .anamnese-odontologica__topo,
+  .anamnese-odontologica__secao,
+  .anamnese-odontologica__formulario-topo,
+  .anamnese-odontologica__rodape {
+    padding: 18px;
+  }
+
+  .anamnese-odontologica__campos,
+  .anamnese-odontologica__checkboxes {
+    grid-template-columns: 1fr;
+  }
+
+  .anamnese-odontologica__rodape {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .anamnese-odontologica__rodape button {
+    width: 100%;
+  }
+
+  .anamnese-odontologica__botao-excluir {
+    margin-left: 0;
+  }
+}
+.anamnese-odontologica__versoes {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-top: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.anamnese-odontologica__versoes-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.anamnese-odontologica__versoes-cabecalho > div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.anamnese-odontologica__versoes-cabecalho strong {
+  font-size: 0.9rem;
+}
+
+.anamnese-odontologica__versoes-cabecalho span {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.anamnese-odontologica__versoes-cabecalho button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 0.6rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.anamnese-odontologica__versoes-cabecalho button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.anamnese-odontologica__reabertura-atual,
+.anamnese-odontologica__versao-item {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.anamnese-odontologica__reabertura-atual p,
+.anamnese-odontologica__versao-item p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.anamnese-odontologica__reabertura-atual span,
+.anamnese-odontologica__reabertura-atual small,
+.anamnese-odontologica__versao-item time,
+.anamnese-odontologica__versao-item small {
+  font-size: 0.72rem;
+  opacity: 0.72;
+}
+
+.anamnese-odontologica__versoes-lista {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.anamnese-odontologica__versao-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.anamnese-odontologica__versao-topo span {
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.07);
+  font-size: 0.68rem;
+}
+
+.anamnese-odontologica__versao-item code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.68rem;
+  opacity: 0.68;
+}
+
+.anamnese-odontologica__versoes-estado,
+.anamnese-odontologica__versoes-erro {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem;
+  border-radius: 0.65rem;
+  font-size: 0.78rem;
+}
+
+.anamnese-odontologica__versoes-estado {
+  background: rgba(15, 23, 42, 0.04);
+}
+
+.anamnese-odontologica__versoes-erro {
+  background: rgba(185, 28, 28, 0.08);
+  color: #991b1b;
+}
+
+/* PDF_E_ASSINATURA_ANAMNESE_ODONTOLOGICA */
+.anamnese-odontologica__botao-pdf,
+.anamnese-odontologica__botao-assinar,
+.anamnese-odontologica__botao-pdf-assinado {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+.anamnese-odontologica__botao-pdf {
+  border-color: #d9c9a7;
+  background: #f8f4ea;
+  color: #6c5428;
+}
+
+.anamnese-odontologica__botao-pdf:not(:disabled):hover {
+  border-color: var(--primary);
+  background: #f2ead9;
+  box-shadow: 0 8px 18px rgba(145, 112, 49, 0.12);
+}
+
+.anamnese-odontologica__botao-assinar {
+  border-color: #26231d;
+  background: #26231d;
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(38, 35, 29, 0.16);
+}
+
+.anamnese-odontologica__botao-assinar:not(:disabled):hover {
+  border-color: #8f7338;
+  background: #3a3429;
+  box-shadow: 0 10px 22px rgba(38, 35, 29, 0.2);
+}
+
+.anamnese-odontologica__botao-pdf-assinado {
+  border-color: #b8dfc6;
+  background: #e9f7ef;
+  color: #257143;
+}
+
+.anamnese-odontologica__botao-pdf-assinado:not(:disabled):hover {
+  border-color: #83c29a;
+  background: #dcf2e5;
+  box-shadow: 0 8px 18px rgba(37, 113, 67, 0.12);
+}
+
+.anamnese-odontologica__botao-pdf:focus-visible,
+.anamnese-odontologica__botao-assinar:focus-visible,
+.anamnese-odontologica__botao-pdf-assinado:focus-visible {
+  outline: 3px solid rgba(var(--primary-rgb), 0.28);
+  outline-offset: 2px;
+}

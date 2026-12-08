@@ -1,0 +1,1090 @@
+.odontologia-paciente {
+  --odonto-dourado: var(--primary);
+  --odonto-dourado-claro: #eee5d2;
+  --odonto-sage: #6f7a72;
+  --odonto-sage-escuro: #4f5a53;
+  --odonto-cinza: #b9bcb3;
+  --odonto-off-white: #e6e0d3;
+  --odonto-fundo: #f8f6f1;
+  --odonto-branco: #ffffff;
+  --odonto-borda: #ddd7cb;
+  --odonto-perigo: #a95656;
+  --odonto-sucesso: #47765c;
+
+  display: grid;
+  gap: 22px;
+  color: var(--odonto-sage-escuro);
+}
+
+.odontologia-paciente *,
+.odontologia-paciente *::before,
+.odontologia-paciente *::after {
+  box-sizing: border-box;
+}
+
+.odontologia-paciente button,
+.odontologia-paciente input,
+.odontologia-paciente select,
+.odontologia-paciente textarea {
+  font: inherit;
+}
+
+.odontologia-paciente button {
+  cursor: pointer;
+}
+
+.odontologia-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 24px;
+  background:
+    linear-gradient(
+      135deg,
+      var(--odonto-branco),
+      var(--odonto-fundo)
+    );
+  box-shadow: 0 16px 38px rgba(79, 90, 83, 0.08);
+}
+
+.odontologia-sobretitulo {
+  display: block;
+  margin-bottom: 8px;
+  color: #927632;
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.odontologia-cabecalho h2 {
+  margin: 0;
+  color: var(--odonto-sage-escuro);
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.08;
+}
+
+.odontologia-cabecalho p {
+  max-width: 720px;
+  margin: 10px 0 0;
+  color: var(--odonto-sage);
+  line-height: 1.6;
+}
+
+.odontologia-cabecalho-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 180px;
+  padding: 14px 18px;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.odontologia-cabecalho-status > span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px rgba(185, 188, 179, 0.18);
+}
+
+.odontologia-cabecalho-status > span.ativo {
+  background: var(--odonto-sucesso);
+  box-shadow: 0 0 0 5px rgba(71, 118, 92, 0.14);
+}
+
+.odontologia-cabecalho-status > span.pendente {
+  background: var(--odonto-dourado);
+}
+
+.odontologia-cabecalho-status small,
+.odontologia-cabecalho-status strong {
+  display: block;
+}
+
+.odontologia-cabecalho-status small {
+  margin-bottom: 3px;
+  color: var(--odonto-sage);
+  font-size: 12px;
+}
+
+.odontologia-cabecalho-status strong {
+  color: var(--odonto-sage-escuro);
+  font-size: 14px;
+}
+
+.odontologia-alerta {
+  padding: 15px 18px;
+  border-radius: 14px;
+  font-weight: 750;
+}
+
+.odontologia-alerta--erro {
+  border: 1px solid #e5c1c1;
+  background: #fff2f2;
+  color: #944747;
+}
+
+.odontologia-alerta--sucesso {
+  border: 1px solid #bfdbc9;
+  background: #eef8f1;
+  color: #386b4d;
+}
+
+.odontologia-resumo {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.odontologia-resumo article {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 18px;
+  background: var(--odonto-branco);
+}
+
+.odontologia-resumo span,
+.odontologia-resumo strong,
+.odontologia-resumo small {
+  display: block;
+}
+
+.odontologia-resumo span {
+  margin-bottom: 10px;
+  color: var(--odonto-sage);
+  font-size: 12px;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.odontologia-resumo strong {
+  overflow: hidden;
+  color: var(--odonto-sage-escuro);
+  font-size: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.odontologia-resumo small {
+  margin-top: 8px;
+  color: #818980;
+  line-height: 1.4;
+}
+
+.odontologia-controles {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.7fr) minmax(0, 1.8fr);
+  gap: 18px;
+  padding: 20px;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 20px;
+  background: var(--odonto-branco);
+}
+
+.odontologia-seletor,
+.odontologia-novo {
+  display: grid;
+  align-items: end;
+  gap: 12px;
+}
+
+.odontologia-novo {
+  grid-template-columns: minmax(180px, 0.7fr) minmax(200px, 1fr) auto;
+}
+
+.odontologia-seletor label,
+.odontologia-novo label {
+  display: grid;
+  gap: 7px;
+}
+
+.odontologia-seletor label,
+.odontologia-novo label span {
+  color: var(--odonto-sage);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.odontologia-paciente input,
+.odontologia-paciente select,
+.odontologia-paciente textarea {
+  width: 100%;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 12px;
+  outline: none;
+  background: var(--odonto-branco);
+  color: var(--odonto-sage-escuro);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.odontologia-paciente input,
+.odontologia-paciente select {
+  min-height: 44px;
+  padding: 0 13px;
+}
+
+.odontologia-paciente textarea {
+  padding: 12px 13px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.odontologia-paciente input:focus,
+.odontologia-paciente select:focus,
+.odontologia-paciente textarea:focus {
+  border-color: var(--odonto-dourado);
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.14);
+}
+
+.odontologia-novo button,
+.odontologia-vazio button,
+.odontologia-formulario footer button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--odonto-sage-escuro);
+  color: var(--odonto-branco);
+  font-weight: 850;
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.odontologia-novo button:hover,
+.odontologia-vazio button:hover,
+.odontologia-formulario footer button:hover {
+  transform: translateY(-1px);
+}
+
+.odontologia-novo button:disabled,
+.odontologia-vazio button:disabled,
+.odontologia-formulario footer button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+  transform: none;
+}
+
+.odontologia-documento {
+  overflow: hidden;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 24px;
+  background: var(--odonto-branco);
+  box-shadow: 0 18px 46px rgba(79, 90, 83, 0.08);
+}
+
+.odontologia-documento > header {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(3, minmax(120px, 0.6fr));
+  gap: 1px;
+  border-bottom: 1px solid var(--odonto-borda);
+  background: var(--odonto-borda);
+}
+
+.odontologia-documento > header > div {
+  padding: 18px 20px;
+  background: var(--odonto-fundo);
+}
+
+.odontologia-documento > header span,
+.odontologia-documento > header strong {
+  display: block;
+}
+
+.odontologia-documento > header span {
+  margin-bottom: 6px;
+  color: var(--odonto-sage);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.odontologia-documento > header strong {
+  overflow: hidden;
+  color: var(--odonto-sage-escuro);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.odontologia-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 20px 0;
+}
+
+.odontologia-legenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: var(--odonto-fundo);
+  color: var(--odonto-sage);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.odontologia-legenda span::before {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  content: "";
+}
+
+.legenda-saudavel::before {
+  background: #dce9de;
+}
+
+.legenda-carie::before {
+  background: #d88a8a;
+}
+
+.legenda-restauracao::before {
+  background: #82a8c8;
+}
+
+.legenda-tratamento::before {
+  background: #d2b15f;
+}
+
+.legenda-ausente::before {
+  background: #b9bcb3;
+}
+
+.odontologia-arcadas {
+  display: grid;
+  gap: 26px;
+  padding: 28px 20px 32px;
+}
+
+.odontologia-arcada {
+  display: grid;
+  gap: 12px;
+}
+
+.odontologia-arcada-titulo {
+  color: var(--odonto-sage);
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.odontologia-dentes {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(52px, 1fr));
+  gap: 7px;
+  min-width: 900px;
+}
+
+.odontologia-arcada:has(.odontologia-dente:nth-child(10):last-child)
+  .odontologia-dentes {
+  grid-template-columns: repeat(10, minmax(58px, 1fr));
+  min-width: 650px;
+}
+
+.odontologia-arcada {
+  overflow-x: auto;
+  padding-bottom: 7px;
+}
+
+.odontologia-dente {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  min-height: 104px;
+  padding: 9px 4px;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 13px;
+  background: var(--odonto-branco);
+  color: var(--odonto-sage-escuro);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+.odontologia-dente:hover {
+  z-index: 2;
+  border-color: var(--odonto-dourado);
+  transform: translateY(-2px);
+}
+
+.odontologia-dente.selecionado {
+  border-color: var(--odonto-dourado);
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.2);
+}
+
+.odontologia-dente small {
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.odontologia-dente strong {
+  overflow: hidden;
+  width: 100%;
+  color: var(--odonto-sage);
+  font-size: 8px;
+  font-weight: 850;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.odontologia-dente-corpo {
+  position: relative;
+  display: block;
+  width: 34px;
+  height: 46px;
+  border: 2px solid #9da69e;
+  border-radius: 14px 14px 11px 11px;
+  background: #f7f7f3;
+}
+
+.odontologia-dente-corpo::after {
+  position: absolute;
+  right: 7px;
+  bottom: -9px;
+  width: 6px;
+  height: 13px;
+  border-right: 2px solid #9da69e;
+  border-bottom: 2px solid #9da69e;
+  border-radius: 0 0 5px;
+  content: "";
+}
+
+.odontologia-dente-corpo::before {
+  position: absolute;
+  bottom: -9px;
+  left: 7px;
+  width: 6px;
+  height: 13px;
+  border-bottom: 2px solid #9da69e;
+  border-left: 2px solid #9da69e;
+  border-radius: 0 0 0 5px;
+  content: "";
+}
+
+.odontologia-dente-corpo i,
+.odontologia-dente-corpo b,
+.odontologia-dente-corpo em {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.odontologia-dente--carie .odontologia-dente-corpo {
+  border-color: #bd6666;
+  background: #f6dada;
+}
+
+.odontologia-dente--restauracao .odontologia-dente-corpo,
+.odontologia-dente--coroa .odontologia-dente-corpo,
+.odontologia-dente--protese .odontologia-dente-corpo {
+  border-color: #6e95b7;
+  background: #dceaf4;
+}
+
+.odontologia-dente--tratamento-endodontico .odontologia-dente-corpo,
+.odontologia-dente--extracao-indicada .odontologia-dente-corpo,
+.odontologia-dente--implante .odontologia-dente-corpo {
+  border-color: #b4903d;
+  background: #f4e7bf;
+}
+
+.odontologia-dente--fratura .odontologia-dente-corpo,
+.odontologia-dente--desgaste .odontologia-dente-corpo {
+  border-color: #b18061;
+  background: #f1dfd1;
+}
+
+.odontologia-dente--ausente {
+  opacity: 0.55;
+}
+
+.odontologia-dente--ausente .odontologia-dente-corpo {
+  border-style: dashed;
+  background:
+    linear-gradient(
+      45deg,
+      transparent 45%,
+      #a4aaa4 46%,
+      #a4aaa4 54%,
+      transparent 55%
+    );
+}
+
+.odontologia-grade-clinica {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 0.72fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.odontologia-editor,
+.odontologia-historico {
+  overflow: hidden;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 22px;
+  background: var(--odonto-branco);
+}
+
+.odontologia-editor-cabecalho {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 18px;
+  align-items: center;
+  padding: 22px;
+  border-bottom: 1px solid var(--odonto-borda);
+  background: var(--odonto-fundo);
+}
+
+.odontologia-editor-cabecalho > div:first-child {
+  display: grid;
+  justify-items: center;
+  min-width: 80px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--odonto-sage-escuro);
+  color: var(--odonto-branco);
+}
+
+.odontologia-editor-cabecalho span,
+.odontologia-editor-cabecalho strong,
+.odontologia-editor-cabecalho small {
+  display: block;
+}
+
+.odontologia-editor-cabecalho span {
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.odontologia-editor-cabecalho h3 {
+  margin: 2px 0 0;
+  font-size: 28px;
+}
+
+.odontologia-editor-cabecalho strong {
+  color: var(--odonto-sage-escuro);
+  font-size: 17px;
+}
+
+.odontologia-editor-cabecalho small {
+  margin-top: 6px;
+  color: var(--odonto-sage);
+}
+
+.odontologia-editor-vazio,
+.odontologia-historico-vazio,
+.odontologia-vazio {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 54px 24px;
+  text-align: center;
+}
+
+.odontologia-editor-vazio span,
+.odontologia-vazio h3 {
+  margin: 0;
+  color: var(--odonto-sage-escuro);
+  font-size: 20px;
+  font-weight: 850;
+}
+
+.odontologia-editor-vazio p,
+.odontologia-vazio p {
+  max-width: 580px;
+  margin: 0;
+  color: var(--odonto-sage);
+  line-height: 1.6;
+}
+
+.odontologia-vazio {
+  border: 1px dashed var(--odonto-cinza);
+  border-radius: 22px;
+  background: var(--odonto-fundo);
+}
+
+.odontologia-vazio-icone {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: var(--odonto-dourado-claro);
+  color: #80651f;
+  font-size: 30px;
+  font-weight: 500;
+}
+
+.odontologia-formulario {
+  padding: 22px;
+}
+
+.odontologia-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.odontologia-form-grid label {
+  display: grid;
+  gap: 7px;
+}
+
+.odontologia-form-grid label > span {
+  color: var(--odonto-sage);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.odontologia-campo-largo {
+  grid-column: 1 / -1;
+}
+
+.odontologia-check {
+  display: flex !important;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 10px !important;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 12px;
+  background: var(--odonto-fundo);
+}
+
+.odontologia-check input {
+  width: 17px;
+  min-height: auto;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--odonto-sage-escuro);
+}
+
+.odontologia-formulario footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+.odontologia-faces {
+  padding: 0 22px 24px;
+}
+
+.odontologia-faces > header,
+.odontologia-historico > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 0;
+  border-top: 1px solid var(--odonto-borda);
+}
+
+.odontologia-faces > header span,
+.odontologia-faces > header strong {
+  display: block;
+}
+
+.odontologia-faces > header span {
+  margin-bottom: 4px;
+  color: var(--odonto-sage);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.odontologia-faces > header strong {
+  color: var(--odonto-sage-escuro);
+}
+
+.odontologia-faces > header small {
+  color: var(--odonto-sage);
+}
+
+.odontologia-faces-botoes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.odontologia-faces-botoes button {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 12px;
+  background: var(--odonto-branco);
+  color: var(--odonto-sage-escuro);
+  text-align: left;
+}
+
+.odontologia-faces-botoes button.preenchida {
+  border-color: #b9cfbd;
+  background: #f0f7f1;
+}
+
+.odontologia-faces-botoes button.selecionada {
+  border-color: var(--odonto-dourado);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.17);
+}
+
+.odontologia-faces-botoes span {
+  font-weight: 850;
+}
+
+.odontologia-faces-botoes small {
+  overflow: hidden;
+  color: var(--odonto-sage);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.odontologia-formulario-face {
+  margin-top: 16px;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 16px;
+  background: var(--odonto-fundo);
+}
+
+.odontologia-formulario-face h4 {
+  margin: 0 0 16px;
+  color: var(--odonto-sage-escuro);
+}
+
+.odontologia-historico {
+  position: sticky;
+  top: 20px;
+}
+
+.odontologia-historico > header {
+  padding: 20px;
+  border-top: 0;
+  border-bottom: 1px solid var(--odonto-borda);
+  background: var(--odonto-fundo);
+}
+
+.odontologia-historico > header span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--odonto-sage);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.odontologia-historico > header h3 {
+  margin: 0;
+  color: var(--odonto-sage-escuro);
+  font-size: 16px;
+}
+
+.odontologia-historico > header > strong {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--odonto-dourado-claro);
+  color: #80651f;
+}
+
+.odontologia-historico-lista {
+  max-height: 760px;
+  overflow-y: auto;
+  padding: 12px 18px 22px;
+}
+
+.odontologia-historico-lista article {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 10px;
+  padding: 13px 0;
+}
+
+.odontologia-historico-lista article:not(:last-child)::after {
+  position: absolute;
+  top: 29px;
+  bottom: -8px;
+  left: 5px;
+  width: 1px;
+  background: var(--odonto-borda);
+  content: "";
+}
+
+.odontologia-historico-marcador {
+  z-index: 1;
+  width: 11px;
+  height: 11px;
+  margin-top: 4px;
+  border: 2px solid var(--odonto-branco);
+  border-radius: 50%;
+  background: var(--odonto-dourado);
+  box-shadow: 0 0 0 2px var(--odonto-dourado-claro);
+}
+
+.odontologia-historico-lista article header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.odontologia-historico-lista article strong {
+  color: var(--odonto-sage-escuro);
+  font-size: 12px;
+}
+
+.odontologia-historico-lista article small {
+  color: #8c938d;
+  font-size: 9px;
+}
+
+.odontologia-historico-lista article p {
+  margin: 6px 0;
+  color: var(--odonto-sage);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.odontologia-historico-lista article footer {
+  color: #929992;
+  font-size: 10px;
+}
+
+.odontologia-paciente--carregando {
+  place-items: center;
+  min-height: 320px;
+  padding: 40px;
+  border: 1px solid var(--odonto-borda);
+  border-radius: 22px;
+  background: var(--odonto-branco);
+}
+
+.odontologia-carregamento {
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--odonto-off-white);
+  border-top-color: var(--odonto-dourado);
+  border-radius: 50%;
+  animation: odontologia-girar 0.8s linear infinite;
+}
+
+@keyframes odontologia-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1180px) {
+  .odontologia-resumo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .odontologia-controles {
+    grid-template-columns: 1fr;
+  }
+
+  .odontologia-grade-clinica {
+    grid-template-columns: 1fr;
+  }
+
+  .odontologia-historico {
+    position: static;
+  }
+
+  .odontologia-novo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .odontologia-novo button {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .odontologia-cabecalho {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 22px;
+  }
+
+  .odontologia-cabecalho-status {
+    width: 100%;
+  }
+
+  .odontologia-resumo {
+    grid-template-columns: 1fr;
+  }
+
+  .odontologia-novo {
+    grid-template-columns: 1fr;
+  }
+
+  .odontologia-documento > header {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .odontologia-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .odontologia-campo-largo,
+  .odontologia-check {
+    grid-column: auto;
+  }
+
+  .odontologia-faces-botoes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .odontologia-editor-cabecalho {
+    grid-template-columns: 1fr;
+  }
+
+  .odontologia-editor-cabecalho > div:first-child {
+    justify-items: start;
+  }
+}
+
+@media (max-width: 480px) {
+  .odontologia-documento > header {
+    grid-template-columns: 1fr;
+  }
+
+  .odontologia-faces-botoes {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Ações do ciclo de vida do odontograma */
+.odontologia-acoes-documento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.odontologia-acao-documento {
+  min-height: 42px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.odontologia-acao-documento:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+}
+
+.odontologia-acao-documento:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.odontologia-acao-documento--finalizar {
+  background: #176b55;
+  color: #ffffff;
+}
+
+.odontologia-acao-documento--arquivar {
+  border-color: #b8a06a;
+  background: #fffaf0;
+  color: #6d572b;
+}
+
+.odontologia-acao-documento--nova-versao {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #17130b;
+}
+
+.odontologia-aviso-leitura {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 18px 0 10px;
+  padding: 14px 16px;
+  border: 1px solid rgba(var(--primary-rgb), 0.48);
+  border-radius: 12px;
+  background: rgba(var(--primary-rgb), 0.1);
+  color: #5f4a20;
+}
+
+.odontologia-aviso-leitura strong {
+  font-size: 0.95rem;
+}
+
+.odontologia-aviso-leitura span {
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 720px) {
+  .odontologia-acoes-documento {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .odontologia-acao-documento {
+    width: 100%;
+  }
+}
+
+/* Bloqueio visual de odontogramas finalizados ou arquivados */
+.odontologia-formulario--bloqueado {
+  position: relative;
+  cursor: not-allowed;
+  pointer-events: none;
+  opacity: 0.64;
+  filter: grayscale(0.08);
+}
+
+.odontologia-formulario--bloqueado input,
+.odontologia-formulario--bloqueado select,
+.odontologia-formulario--bloqueado textarea,
+.odontologia-formulario--bloqueado button {
+  cursor: not-allowed;
+}
+
+.odontologia-formulario--bloqueado input,
+.odontologia-formulario--bloqueado select,
+.odontologia-formulario--bloqueado textarea {
+  background: #f4f4f1;
+  color: #64645e;
+}
+
+.odontologia-formulario--bloqueado button {
+  box-shadow: none;
+  opacity: 0.58;
+}

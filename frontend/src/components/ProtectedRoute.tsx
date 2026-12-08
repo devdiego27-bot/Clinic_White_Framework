@@ -1,0 +1,84 @@
+import {
+  FiLoader,
+  FiShield,
+} from "react-icons/fi";
+
+import {
+  Navigate,
+  Outlet,
+  useLocation,
+} from "react-router-dom";
+
+import {
+  useAuth,
+} from "../contexts/AuthContext";
+
+import "./protected-route.css";
+
+function ProtectedRoute() {
+  const location =
+    useLocation();
+
+  const {
+    autenticado,
+    carregandoSessao,
+    usuario,
+  } =
+    useAuth();
+
+  if (
+    carregandoSessao
+  ) {
+    return (
+      <main className="protected-route-loading">
+        <div className="protected-route-loading-card">
+          <span className="protected-route-shield">
+            <FiShield />
+          </span>
+
+          <FiLoader className="protected-route-spinner" />
+
+          <strong>
+            Marcella ERP
+          </strong>
+
+          <p>
+            Validando sua sessão...
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  if (
+    autenticado &&
+    usuario?.exigirTrocaSenha &&
+    location.pathname !== "/login"
+  ) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+      />
+    );
+  }
+
+  if (
+    !autenticado
+  ) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          origem:
+            location.pathname,
+        }}
+      />
+    );
+  }
+
+  return <Outlet />;
+}
+
+export default ProtectedRoute;

@@ -1,0 +1,631 @@
+import { forwardRef } from "react";
+
+import type { Paciente } from "../../../types/paciente";
+
+import type {
+  Orcamento,
+  OrcamentoPontoFormData,
+  StatusOrcamento,
+  VistaMapaAplicacao,
+} from "../../../types/orcamento";
+
+import MapaFacial from "./MapaFacial";
+
+interface DocumentoOrcamentoProps {
+  paciente: Paciente;
+  orcamento: Orcamento;
+}
+
+const nomesStatus: Record<StatusOrcamento, string> = {
+  RASCUNHO: "Rascunho",
+  ENVIADO: "Enviado",
+  APROVADO: "Aprovado",
+  RECUSADO: "Recusado",
+  CANCELADO: "Cancelado",
+  CONCLUIDO: "Concluído",
+};
+
+const nomesVistas: Record<VistaMapaAplicacao, string> = {
+  FRONTAL: "Vista frontal",
+  PERFIL_ESQUERDO: "Perfil esquerdo",
+  PERFIL_DIREITO: "Perfil direito",
+};
+
+function formatarData(data: string | null) {
+  if (!data) {
+    return "Não informada";
+  }
+
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "UTC",
+  }).format(new Date(data));
+}
+
+function formatarMoeda(valor: number) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(valor);
+}
+
+function formatarQuantidade(valor: number) {
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(valor);
+}
+
+function converterPontos(
+  orcamento: Orcamento,
+): OrcamentoPontoFormData[] {
+  return orcamento.pontosAplicacao.map((ponto) => ({
+    localId: ponto.id,
+
+    numero: ponto.numero,
+    vista: ponto.vista,
+
+    posicaoX: ponto.posicaoX,
+    posicaoY: ponto.posicaoY,
+
+    regiao: ponto.regiao ?? "",
+    produto: ponto.produto,
+    marca: ponto.marca ?? "",
+
+    quantidade: String(ponto.quantidade),
+    unidade: ponto.unidade,
+
+    lote: ponto.lote ?? "",
+    observacao: ponto.observacao ?? "",
+
+    cor: ponto.cor,
+  }));
+}
+
+const DocumentoOrcamento = forwardRef<
+  HTMLDivElement,
+  DocumentoOrcamentoProps
+>(function DocumentoOrcamento(
+  {
+    paciente,
+    orcamento,
+  },
+  ref,
+) {
+  const pontos = converterPontos(orcamento);
+
+  const todasAsVistas: VistaMapaAplicacao[] = [
+    "FRONTAL",
+    "PERFIL_ESQUERDO",
+    "PERFIL_DIREITO",
+  ];
+
+  const vistasComMarcadores = todasAsVistas.filter((vista) =>
+    pontos.some((ponto) => ponto.vista === vista),
+  );
+
+  const vistasParaExibir: VistaMapaAplicacao[] =
+    vistasComMarcadores.length > 0
+      ? vistasComMarcadores
+      : ["FRONTAL"];
+
+  const multiplasVistas = vistasParaExibir.length > 1;
+
+  const classeQuantidadePontos =
+    pontos.length > 12
+      ? "very-many-points"
+      : pontos.length > 8
+        ? "many-points"
+        : "";
+
+  return (
+    <div
+      ref={ref}
+      className="budget-document"
+    >
+      <header className="budget-document-header">
+        <div className="budget-brand">
+          <div className="budget-brand-symbol">
+            MC
+          </div>
+
+          <div>
+            <span>
+              ODONTOLOGIA E ESTÉTICA
+            </span>
+
+            <h1>
+              Marcella Caetano
+            </h1>
+
+            <p>
+              Praça Anísio Lobo, nº 167,
+              em frente ao Giraffas —
+              Formosa, Goiás
+            </p>
+          </div>
+        </div>
+
+        <div className="budget-document-number">
+          <span>
+            ORÇAMENTO
+          </span>
+
+          <strong>
+            #
+            {orcamento.id
+              .slice(-8)
+              .toUpperCase()}
+          </strong>
+
+          <small>
+            {nomesStatus[orcamento.status]}
+          </small>
+        </div>
+      </header>
+
+      <section className="budget-document-title">
+        <div>
+          <span>
+            PLANEJAMENTO PERSONALIZADO
+          </span>
+
+          <h2>
+            {orcamento.titulo ||
+              "Orçamento de tratamento"}
+          </h2>
+        </div>
+
+        <div>
+          <span>
+            Data
+          </span>
+
+          <strong>
+            {formatarData(orcamento.data)}
+          </strong>
+        </div>
+      </section>
+
+      <section className="budget-patient-section">
+        <h3>
+          Dados do paciente
+        </h3>
+
+        <div className="budget-patient-grid">
+          <div>
+            <span>
+              Nome
+            </span>
+
+            <strong>
+              {paciente.nome ||
+                "Não informado"}
+            </strong>
+          </div>
+
+          <div>
+            <span>
+              CPF
+            </span>
+
+            <strong>
+              {paciente.cpf ||
+                "Não informado"}
+            </strong>
+          </div>
+
+          <div>
+            <span>
+              Telefone
+            </span>
+
+            <strong>
+              {paciente.whatsapp ||
+                paciente.telefone ||
+                "Não informado"}
+            </strong>
+          </div>
+
+          <div>
+            <span>
+              Email
+            </span>
+
+            <strong>
+              {paciente.email ||
+                "Não informado"}
+            </strong>
+          </div>
+
+          <div>
+            <span>
+              Validade
+            </span>
+
+            <strong>
+              {formatarData(
+                orcamento.validade,
+              )}
+            </strong>
+          </div>
+
+          <div>
+            <span>
+              Forma de pagamento
+            </span>
+
+            <strong>
+              {orcamento.formaPagamento ||
+                "Não informada"}
+            </strong>
+          </div>
+        </div>
+      </section>
+
+      <section className="budget-items-section">
+        <h3>
+          Procedimentos planejados
+        </h3>
+
+        <div className="budget-items-financial-layout">
+          <div className="budget-items-table-wrapper">
+            <table className="budget-items-table">
+              <colgroup>
+                <col
+                  style={{
+                    width: "48%",
+                  }}
+                />
+
+                <col
+                  style={{
+                    width: "14%",
+                  }}
+                />
+
+                <col
+                  style={{
+                    width: "19%",
+                  }}
+                />
+
+                <col
+                  style={{
+                    width: "19%",
+                  }}
+                />
+              </colgroup>
+
+              <thead>
+                <tr>
+                  <th>
+                    Procedimento
+                  </th>
+
+                  <th>
+                    Quantidade
+                  </th>
+
+                  <th>
+                    Valor unitário
+                  </th>
+
+                  <th>
+                    Total
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {orcamento.itens.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <strong>
+                        {item.procedimento}
+                      </strong>
+
+                      {item.descricao && (
+                        <small>
+                          {item.descricao}
+                        </small>
+                      )}
+                    </td>
+
+                    <td>
+                      {formatarQuantidade(
+                        item.quantidade,
+                      )}
+                    </td>
+
+                    <td>
+                      {formatarMoeda(
+                        item.valorUnitario,
+                      )}
+                    </td>
+
+                    <td>
+                      {formatarMoeda(
+                        item.quantidade *
+                          item.valorUnitario,
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="budget-totals">
+            <div>
+              <span>
+                Subtotal
+              </span>
+
+              <strong>
+                {formatarMoeda(
+                  orcamento.subtotal,
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>
+                Desconto
+              </span>
+
+              <strong>
+                -{" "}
+                {formatarMoeda(
+                  orcamento.desconto,
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>
+                Acréscimo
+              </span>
+
+              <strong>
+                +{" "}
+                {formatarMoeda(
+                  orcamento.acrescimo,
+                )}
+              </strong>
+            </div>
+
+            <div className="budget-total-highlight">
+              <span>
+                Valor total
+              </span>
+
+              <strong>
+                {formatarMoeda(
+                  orcamento.total,
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>
+                Condição de pagamento
+              </span>
+
+              <strong>
+                {orcamento.parcelas}x de{" "}
+                {formatarMoeda(
+                  orcamento.valorParcela,
+                )}
+              </strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        className={[
+          "budget-map-section",
+          "budget-map-section-centered",
+
+          multiplasVistas
+            ? "multiple-views"
+            : "single-view",
+
+          classeQuantidadePontos,
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <div className="budget-map-centered">
+          {vistasParaExibir.map((vista) => (
+            <div
+              className="budget-map-view"
+              key={vista}
+            >
+              {multiplasVistas && (
+                <h4>
+                  {nomesVistas[vista]}
+                </h4>
+              )}
+
+              <MapaFacial
+                vista={vista}
+                pontos={pontos}
+                somenteLeitura
+              />
+            </div>
+          ))}
+        </div>
+
+        {pontos.length > 0 && (
+          <div className="budget-point-legend">
+            <h4>
+              Legenda dos pontos de aplicação
+            </h4>
+
+            <table>
+              <colgroup>
+                <col
+                  style={{
+                    width: "12%",
+                  }}
+                />
+
+                <col
+                  style={{
+                    width: "28%",
+                  }}
+                />
+
+                <col
+                  style={{
+                    width: "38%",
+                  }}
+                />
+
+                <col
+                  style={{
+                    width: "22%",
+                  }}
+                />
+              </colgroup>
+
+              <thead>
+                <tr>
+                  <th>
+                    Ponto
+                  </th>
+
+                  <th>
+                    Região
+                  </th>
+
+                  <th>
+                    Produto
+                  </th>
+
+                  <th>
+                    Quantidade
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {[...pontos]
+                  .sort(
+                    (
+                      pontoA,
+                      pontoB,
+                    ) =>
+                      pontoA.numero -
+                      pontoB.numero,
+                  )
+                  .map((ponto) => (
+                    <tr
+                      key={ponto.localId}
+                    >
+                      <td>
+                        <span
+                          className="budget-point-number"
+                          style={{
+                            backgroundColor:
+                              ponto.cor,
+                          }}
+                        >
+                          {ponto.numero}
+                        </span>
+                      </td>
+
+                      <td>
+                        {ponto.regiao ||
+                          "Não informada"}
+                      </td>
+
+                      <td>
+                        <strong>
+                          {ponto.produto}
+                        </strong>
+
+                        {ponto.observacao && (
+                          <small>
+                            {ponto.observacao}
+                          </small>
+                        )}
+                      </td>
+
+                      <td>
+                        {formatarQuantidade(
+                          Number(
+                            ponto.quantidade,
+                          ),
+                        )}{" "}
+                        {ponto.unidade}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {orcamento.observacoes && (
+        <section className="budget-observations">
+          <h3>
+            Observações
+          </h3>
+
+          <p>
+            {orcamento.observacoes}
+          </p>
+        </section>
+      )}
+
+      <section className="budget-signatures">
+        <div>
+          <span />
+
+          <strong>
+            Paciente
+          </strong>
+
+          <small>
+            {paciente.nome ||
+              "Assinatura"}
+          </small>
+        </div>
+
+        <div>
+          <span />
+
+          <strong>
+            Dra. Marcella Caetano
+          </strong>
+
+          <small>
+            Profissional responsável
+          </small>
+        </div>
+      </section>
+
+      <footer className="budget-document-footer">
+        <p>
+          Este documento representa uma
+          estimativa de tratamento. O
+          planejamento definitivo depende
+          de avaliação clínica.
+        </p>
+
+        <strong>
+          Marcella Caetano Odontologia e
+          Estética
+        </strong>
+      </footer>
+    </div>
+  );
+});
+
+DocumentoOrcamento.displayName =
+  "DocumentoOrcamento";
+
+export default DocumentoOrcamento;

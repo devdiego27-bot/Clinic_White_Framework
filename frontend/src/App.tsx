@@ -1,0 +1,391 @@
+import {
+  lazy,
+  Suspense,
+} from "react";
+
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+} from "react-router-dom";
+
+import AuthorizedRoute from "./components/AuthorizedRoute";
+import ProtectedRoute from "./components/ProtectedRoute";
+
+import AuthProvider, {
+  useAuth,
+} from "./contexts/AuthContext";
+
+import AppLayout from "./layouts/AppLayout";
+
+import {
+  modulosPublicados,
+} from "./modules/modulos-publicados";
+
+import Agenda from "./pages/Agenda";
+import Auditoria from "./pages/Auditoria";
+import CentralConfirmacoes from "./pages/CentralConfirmacoes";
+import ConstrutorIA from "./pages/ConstrutorIA";
+import ConfiguracaoClinica from "./pages/ConfiguracaoClinica";
+import DashboardFinanceiro from "./pages/DashboardFinanceiro";
+import GestaoFinanceira from "./pages/GestaoFinanceira";
+import ProducaoRepasse from "./pages/ProducaoRepasse";
+import Relatorios from "./pages/Relatorios";
+import Marketing from "./pages/Marketing";
+import MetaCallback from "./pages/Marketing/MetaCallback";
+import Login from "./pages/Login";
+import PacienteDetalhes from "./pages/PacienteDetalhes";
+import Pacientes from "./pages/Pacientes";
+import Usuarios from "./pages/Usuarios";
+import Aparencia from "./pages/Aparencia";
+
+import {
+  obterRotaInicialUsuario,
+} from "./utils/permissoes-usuario";
+
+const DashboardPacientes =
+  lazy(
+    () =>
+      import(
+        "./pages/DashboardPacientes"
+      ),
+  );
+function RedirecionamentoInicial() {
+  const {
+    usuario,
+    areaAtiva,
+  } =
+    useAuth();
+
+  if (!usuario) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+      />
+    );
+  }
+
+  return (
+    <Navigate
+      to={obterRotaInicialUsuario(
+        usuario.perfil,
+        areaAtiva ||
+          usuario
+            .areaInicialEfetiva,
+        usuario.modulosPermitidos,
+      )}
+      replace
+    />
+  );
+}
+
+function AppRoutes() {
+  const construtorIaHabilitado =
+    import.meta.env
+      .VITE_AI_BUILDER_ENABLED ===
+    "true";
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            <Login />
+          }
+        />
+
+        <Route
+          element={
+            <ProtectedRoute />
+          }
+        >
+          <Route
+            element={
+              <AppLayout />
+            }
+          >
+            <Route
+              path="/"
+              element={
+                <RedirecionamentoInicial />
+              }
+            />
+            <Route
+              path="/configuracoes/aparencia"
+              element={<Aparencia />}
+            />
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                    "FINANCEIRO",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/dashboard-pacientes"
+                element={
+                  <Suspense
+                    fallback={
+                      <div>
+                        Carregando dashboard...
+                      </div>
+                    }
+                  >
+                    <DashboardPacientes />
+                  </Suspense>
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "FINANCEIRO",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/dashboard"
+                element={
+                  <DashboardFinanceiro />
+                }
+              />
+
+              <Route
+                path="/financeiro"
+                element={
+                  <GestaoFinanceira />
+                }
+              />
+              <Route
+                path="/relatorios"
+                element={
+                  <Relatorios />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "FINANCEIRO",
+                    "PROFISSIONAL",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/producao-repasse"
+                element={
+                  <ProducaoRepasse />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                    "PROFISSIONAL",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/agenda"
+                element={
+                  <Agenda />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/confirmacoes"
+                element={
+                  <CentralConfirmacoes />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                    "PROFISSIONAL",
+                    "FINANCEIRO",
+                  ]}
+                />
+              }
+            >
+              
+              <Route
+                path="/pacientes"
+                element={
+                  <Pacientes />
+                }
+              />
+
+              <Route
+                path="/pacientes/:id"
+                element={
+                  <PacienteDetalhes />
+                }
+              />
+            </Route>
+
+            {modulosPublicados.map(
+              (
+                modulo,
+              ) => {
+                const Componente =
+                  modulo.Componente;
+
+                return (
+                  <Route
+                    key={
+                      modulo.recurso
+                    }
+                    element={
+                      <AuthorizedRoute
+                        perfisPermitidos={[
+                          ...modulo
+                            .perfisVisualizar,
+                        ]}
+                      />
+                    }
+                  >
+                    <Route
+                      path={
+                        modulo.rota
+                      }
+                      element={
+                        <Suspense
+                          fallback={
+                            <div>
+                              Carregando módulo...
+                            </div>
+                          }
+                        >
+                          <Componente />
+                        </Suspense>
+                      }
+                    />
+                  </Route>
+                );
+              },
+            )}
+
+            {/* PERMISSAO_MARKETING_ROUTE_V1 */}
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "PROFISSIONAL",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/marketing"
+                element={
+                  <Marketing />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/marketing/meta/callback"
+                element={
+                  <MetaCallback />
+                }
+              />
+
+              <Route
+                path="/configuracao-clinica"
+                element={
+                  <ConfiguracaoClinica />
+                }
+              />
+              <Route
+                path="/usuarios"
+                element={
+                  <Usuarios />
+                }
+              />
+
+              <Route
+                path="/auditoria"
+                element={
+                  <Auditoria />
+                }
+              />
+
+              {construtorIaHabilitado && (
+                <Route
+                  path="/construtor-ia"
+                  element={
+                    <ConstrutorIA />
+                  }
+                />
+              )}
+            </Route>
+          </Route>
+        </Route>
+
+        <Route
+          path="*"
+          element={
+            <RedirecionamentoInicial />
+          }
+        />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  );
+}
+
+export default App;

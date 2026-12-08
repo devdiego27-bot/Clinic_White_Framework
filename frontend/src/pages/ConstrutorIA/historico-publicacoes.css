@@ -1,0 +1,229 @@
+.historico-publicacoes {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
+  border: 1px solid #e6e0d3;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(27, 31, 29, 0.07);
+}
+
+.historico-publicacoes__cabecalho {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.historico-publicacoes__cabecalho h2 {
+  margin: 4px 0 8px;
+  color: #1f2421;
+}
+
+.historico-publicacoes__cabecalho p {
+  margin: 0;
+  color: #6d746f;
+  line-height: 1.6;
+}
+
+.historico-publicacoes__etiqueta {
+  color: #8c7444;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.historico-publicacoes__filtros {
+  display: grid;
+  grid-template-columns:
+    minmax(240px, 2fr)
+    minmax(190px, 1fr)
+    minmax(120px, auto);
+  gap: 14px;
+  align-items: end;
+}
+
+.historico-publicacoes__filtros label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.historico-publicacoes__filtros span,
+.historico-publicacoes__resumo span,
+.historico-publicacoes__detalhes span {
+  color: #747b76;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.historico-publicacoes__filtros input,
+.historico-publicacoes__filtros select {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #dcd7cc;
+  border-radius: 10px;
+  background: #fff;
+  color: #2e332f;
+  font: inherit;
+}
+
+.historico-publicacoes__contador {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #e6e0d3;
+  border-radius: 10px;
+  background: #faf9f6;
+}
+
+.historico-publicacoes__contador strong {
+  color: #5e4c29;
+  font-size: 1.2rem;
+}
+
+.historico-publicacoes__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.historico-publicacoes__item {
+  overflow: hidden;
+  border: 1px solid #e6e0d3;
+  border-radius: 14px;
+}
+
+.historico-publicacoes__resumo {
+  display: grid;
+  grid-template-columns:
+    minmax(220px, 1.4fr)
+    minmax(150px, 0.8fr)
+    minmax(200px, 1fr)
+    minmax(170px, 0.8fr)
+    auto;
+  gap: 14px;
+  align-items: center;
+  padding: 16px;
+}
+
+.historico-publicacoes__resumo > div,
+.historico-publicacoes__detalhes > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.historico-publicacoes code {
+  overflow-wrap: anywhere;
+  color: #675a3b;
+  font-size: 0.78rem;
+}
+
+.historico-publicacoes__estado {
+  width: fit-content;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+}
+
+.historico-publicacoes__estado--sucesso {
+  background: rgba(47, 143, 91, 0.12);
+  color: #26744b;
+}
+
+.historico-publicacoes__estado--alerta {
+  background: rgba(190, 128, 26, 0.13);
+  color: #916217;
+}
+
+.historico-publicacoes__estado--erro {
+  background: rgba(184, 66, 66, 0.11);
+  color: #9a3434;
+}
+
+.historico-publicacoes__estado--andamento {
+  background: rgba(var(--primary-rgb), 0.17);
+  color: #796233;
+}
+
+.historico-publicacoes__detalhes {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(210px, 1fr)
+  );
+  gap: 12px;
+  padding: 16px;
+  border-top: 1px solid #e6e0d3;
+  background: #faf9f6;
+}
+
+.historico-publicacoes__detalhes > div {
+  padding: 13px;
+  border: 1px solid #e2ddd2;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.historico-publicacoes__detalhe-erro {
+  grid-column: 1 / -1;
+  border-color: rgba(184, 66, 66, 0.25) !important;
+  background: rgba(184, 66, 66, 0.06) !important;
+  color: #923535;
+}
+
+.historico-publicacoes__detalhe-erro p {
+  margin: 0;
+}
+
+.historico-publicacoes__erro {
+  padding: 14px;
+  border: 1px solid rgba(184, 66, 66, 0.25);
+  border-radius: 10px;
+  background: rgba(184, 66, 66, 0.07);
+  color: #913636;
+}
+
+.historico-publicacoes__vazio {
+  padding: 32px;
+  border: 1px dashed #d8d2c5;
+  border-radius: 12px;
+  color: #727873;
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .historico-publicacoes__resumo {
+    grid-template-columns: repeat(
+      2,
+      minmax(180px, 1fr)
+    );
+  }
+}
+
+@media (max-width: 760px) {
+  .historico-publicacoes {
+    padding: 18px;
+  }
+
+  .historico-publicacoes__cabecalho {
+    flex-direction: column;
+  }
+
+  .historico-publicacoes__filtros,
+  .historico-publicacoes__resumo {
+    grid-template-columns: 1fr;
+  }
+
+  .historico-publicacoes__resumo button {
+    width: 100%;
+  }
+}

@@ -1,0 +1,232 @@
+.app-layout,
+.app-layout * {
+  box-sizing: border-box;
+}
+
+.app-layout {
+  min-height: 100vh;
+}
+
+.app-layout-content {
+  min-height: 100vh;
+  margin-left: 260px;
+}
+
+.app-environment-header {
+  position: sticky;
+  z-index: 90;
+  top: 0;
+  min-height: 70px;
+  padding: 11px 29px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #ded8cb;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(250, 248, 243, 0.97),
+      rgba(255, 255, 255, 0.97)
+    );
+  box-shadow:
+    0 8px 28px
+    rgba(75, 80, 75, 0.06);
+  backdrop-filter: blur(14px);
+}
+
+.app-environment-identification {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-environment-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(var(--primary-rgb), 0.25);
+  border-radius: 13px;
+  color: #967a42;
+  background: rgba(var(--primary-rgb), 0.15);
+}
+
+.app-environment-identification small {
+  display: block;
+  color: #8b928d;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app-environment-identification strong {
+  display: block;
+  margin-top: 3px;
+  color: #4d5750;
+  font-size: 0.95rem;
+}
+
+.app-environment-selector {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.app-environment-selector > span {
+  color: #7b837d;
+  font-size: 0.77rem;
+  font-weight: 750;
+}
+
+.app-environment-selector > div {
+  position: relative;
+}
+
+.app-environment-selector select {
+  min-width: 190px;
+  height: 42px;
+  padding: 0 39px 0 13px;
+  border: 1px solid #d7dcd7;
+  border-radius: 12px;
+  outline: none;
+  color: #505a53;
+  background: #ffffff;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 750;
+  appearance: none;
+  cursor: pointer;
+}
+
+.app-environment-selector select:focus {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 3px
+    rgba(var(--primary-rgb), 0.14);
+}
+
+.app-environment-selector svg {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  transform: translateY(-50%);
+  color: #9a824f;
+  pointer-events: none;
+}
+
+.app-environment-single {
+  padding: 7px 11px;
+  border-radius: 999px;
+  color: #68736b;
+  background: rgba(111, 122, 114, 0.1);
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.app-mobile-header {
+  display: none;
+}
+
+.app-layout-overlay {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .app-layout-content {
+    margin-left: 0;
+  }
+
+  .app-environment-header {
+    display: none;
+  }
+
+  .app-mobile-header {
+    position: sticky;
+    z-index: 100;
+    top: 0;
+    display: flex;
+    min-height: 65px;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #e5ddd0;
+    background: rgba(250, 248, 243, 0.96);
+    box-shadow:
+      0 8px 25px
+      rgba(48, 42, 33, 0.06);
+    backdrop-filter: blur(14px);
+  }
+
+  .app-mobile-header > button {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #dcd2c2;
+    border-radius: 11px;
+    background: #ffffff;
+    color: #74582c;
+    font-size: 20px;
+  }
+
+  .app-mobile-brand {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .app-mobile-brand strong {
+    display: block;
+    color: #4e5751;
+    font-size: 13px;
+  }
+
+  .app-mobile-brand span {
+    display: block;
+    margin-top: 2px;
+    color: #8f877b;
+    font-size: 9px;
+  }
+
+  .app-mobile-area-select {
+    position: relative;
+    max-width: 145px;
+  }
+
+  .app-mobile-area-select select {
+    width: 100%;
+    height: 38px;
+    padding: 0 31px 0 10px;
+    border: 1px solid #d9d4ca;
+    border-radius: 10px;
+    color: #59625c;
+    background: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 750;
+    appearance: none;
+  }
+
+  .app-mobile-area-select svg {
+    position: absolute;
+    top: 50%;
+    right: 9px;
+    transform: translateY(-50%);
+    color: #9a824f;
+    pointer-events: none;
+  }
+
+  .app-layout-overlay {
+    position: fixed;
+    z-index: 190;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: rgba(56, 61, 57, 0.58);
+    backdrop-filter: blur(2px);
+  }
+}

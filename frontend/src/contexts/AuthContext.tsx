@@ -1,0 +1,407 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import type {
+  ReactNode,
+} from "react";
+
+import api from "../services/api";
+
+import {
+  armazenarSessao,
+  atualizarContextoArmazenado,
+  atualizarUsuarioArmazenado,
+  definirAreaAtivaArmazenada,
+  limparSessaoArmazenada,
+  obterAreaAtivaArmazenada,
+  obterConfiguracaoClinicaArmazenada,
+  obterTokenAutenticacao,
+  obterUsuarioArmazenado,
+} from "../services/auth-storage";
+
+import type {
+  AreaSistema,
+  ConfiguracaoClinicaAutenticacao,
+  RespostaLogin,
+  RespostaUsuarioAutenticado,
+  UsuarioAutenticado,
+} from "../types/auth";
+import { aplicarTema, COR_PRINCIPAL_PADRAO } from "../utils/tema";
+
+interface AuthContextData {
+  usuario:
+    UsuarioAutenticado | null;
+
+  configuracaoClinica:
+    ConfiguracaoClinicaAutenticacao | null;
+
+  areaAtiva:
+    AreaSistema | null;
+
+  autenticado:
+    boolean;
+
+  carregandoSessao:
+    boolean;
+
+  entrar: (
+    email: string,
+    senha: string,
+  ) => Promise<UsuarioAutenticado>;
+
+  sair: () => void;
+
+  atualizarUsuario: (
+    usuario:
+      UsuarioAutenticado,
+  ) => void;
+
+  definirAreaAtiva: (
+    area:
+      AreaSistema,
+  ) => void;
+}
+
+interface AuthProviderProps {
+  children:
+    ReactNode;
+}
+
+const AuthContext =
+  createContext<AuthContextData | undefined>(
+    undefined,
+  );
+
+function AuthProvider({
+  children,
+}: AuthProviderProps) {
+  const [
+    usuario,
+    setUsuario,
+  ] =
+    useState<UsuarioAutenticado | null>(
+      obterUsuarioArmazenado(),
+    );
+
+  const [
+    configuracaoClinica,
+    setConfiguracaoClinica,
+  ] =
+    useState<ConfiguracaoClinicaAutenticacao | null>(
+      obterConfiguracaoClinicaArmazenada(),
+    );
+
+  const [
+    areaAtiva,
+    setAreaAtiva,
+  ] =
+    useState<AreaSistema | null>(
+      obterAreaAtivaArmazenada(),
+    );
+
+  const [
+    carregandoSessao,
+    setCarregandoSessao,
+  ] =
+    useState(true);
+
+  function sair() {
+    limparSessaoArmazenada();
+
+    setUsuario(
+      null,
+    );
+
+    setConfiguracaoClinica(
+      null,
+    );
+
+    setAreaAtiva(
+      null,
+    );
+
+    aplicarTema(COR_PRINCIPAL_PADRAO);
+  }
+
+  function definirAreaAtiva(
+    novaArea:
+      AreaSistema,
+  ) {
+    if (
+      !usuario ||
+      !usuario
+        .areasAcesso
+        .includes(
+          novaArea,
+        )
+    ) {
+      return;
+    }
+
+    definirAreaAtivaArmazenada(
+      novaArea,
+    );
+
+    setAreaAtiva(
+      novaArea,
+    );
+  }
+
+  function atualizarUsuario(
+    novoUsuario:
+      UsuarioAutenticado,
+  ) {
+    atualizarUsuarioArmazenado(
+      novoUsuario,
+    );
+
+    setUsuario(
+      novoUsuario,
+    );
+
+    const areaAtual =
+      obterAreaAtivaArmazenada();
+
+    setAreaAtiva(
+      areaAtual &&
+      novoUsuario
+        .areasAcesso
+        .includes(
+          areaAtual,
+        )
+        ? areaAtual
+        : novoUsuario
+            .areaInicialEfetiva,
+    );
+  }
+
+  function atualizarContexto(
+    novoUsuario:
+      UsuarioAutenticado,
+    novaConfiguracao:
+      ConfiguracaoClinicaAutenticacao,
+  ) {
+    atualizarContextoArmazenado(
+      novoUsuario,
+      novaConfiguracao,
+    );
+
+    setUsuario(
+      novoUsuario,
+    );
+
+    setConfiguracaoClinica(
+      novaConfiguracao,
+    );
+
+    const areaSalva =
+      obterAreaAtivaArmazenada();
+
+    setAreaAtiva(
+      areaSalva &&
+      novoUsuario
+        .areasAcesso
+        .includes(
+          areaSalva,
+        )
+        ? areaSalva
+        : novoUsuario
+            .areaInicialEfetiva,
+    );
+  }
+
+  async function validarSessao() {
+    const token =
+      obterTokenAutenticacao();
+
+    if (!token) {
+      setUsuario(
+        null,
+      );
+
+      setConfiguracaoClinica(
+        null,
+      );
+
+      setAreaAtiva(
+        null,
+      );
+
+      setCarregandoSessao(
+        false,
+      );
+
+      return;
+    }
+
+    try {
+      const response =
+        await api.get<RespostaUsuarioAutenticado>(
+          "/auth/me",
+        );
+
+      atualizarContexto(
+        response.data
+          .usuario,
+        response.data
+          .configuracaoClinica,
+      );
+    } catch (error) {
+      console.error(
+        "Não foi possível validar a sessão:",
+        error,
+      );
+
+      sair();
+    } finally {
+      setCarregandoSessao(
+        false,
+      );
+    }
+  }
+
+  async function entrar(
+    email: string,
+    senha: string,
+  ) {
+    const response =
+      await api.post<RespostaLogin>(
+        "/auth/login",
+        {
+          email,
+          senha,
+        },
+      );
+
+    armazenarSessao(
+      response.data.token,
+      response.data
+        .usuario,
+      response.data
+        .configuracaoClinica,
+    );
+
+    setUsuario(
+      response.data
+        .usuario,
+    );
+
+    setConfiguracaoClinica(
+      response.data
+        .configuracaoClinica,
+    );
+
+    setAreaAtiva(
+      response.data
+        .usuario
+        .areaInicialEfetiva,
+    );
+
+    return response.data
+      .usuario;
+  }
+
+  useEffect(() => {
+    void validarSessao();
+
+    function encerrarSessaoExpirada() {
+      limparSessaoArmazenada();
+
+      setUsuario(
+        null,
+      );
+
+      setConfiguracaoClinica(
+        null,
+      );
+
+      setAreaAtiva(
+        null,
+      );
+
+      setCarregandoSessao(
+        false,
+      );
+    }
+
+    window.addEventListener(
+      "marcellaerp:sessao-expirada",
+      encerrarSessaoExpirada,
+    );
+
+    return () => {
+      window.removeEventListener(
+        "marcellaerp:sessao-expirada",
+        encerrarSessaoExpirada,
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    aplicarTema(usuario?.corPrincipal);
+  }, [usuario?.corPrincipal]);
+
+  const valorContexto =
+    useMemo<AuthContextData>(
+      () => ({
+        usuario,
+
+        configuracaoClinica,
+
+        areaAtiva,
+
+        autenticado:
+          Boolean(
+            usuario,
+          ),
+
+        carregandoSessao,
+
+        entrar,
+
+        sair,
+
+        atualizarUsuario,
+
+        definirAreaAtiva,
+      }),
+      [
+        usuario,
+        configuracaoClinica,
+        areaAtiva,
+        carregandoSessao,
+      ],
+    );
+
+  return (
+    <AuthContext.Provider
+      value={
+        valorContexto
+      }
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const contexto =
+    useContext(
+      AuthContext,
+    );
+
+  if (!contexto) {
+    throw new Error(
+      "useAuth deve ser utilizado dentro de AuthProvider.",
+    );
+  }
+
+  return contexto;
+}
+
+export default AuthProvider;

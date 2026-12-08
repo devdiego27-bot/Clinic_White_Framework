@@ -1,0 +1,656 @@
+/*
+ * FECHAMENTO_REPASSE_FRONTEND_UI_V3
+ * ACABAMENTO_VISUAL_REPASSES_4J_F_V2
+ */
+
+.fechamento-repasse-admin {
+  margin: 24px 0;
+}
+
+.fechamento-repasse-admin-topo {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 14px;
+}
+
+.fechamento-repasse-admin-topo > div:first-child > span {
+  display: block;
+  margin-bottom: 5px;
+  color: #9f7738;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.11em;
+}
+
+.fechamento-repasse-admin-topo h2 {
+  margin: 0;
+  color: #332e28;
+  font-size: 22px;
+}
+
+.fechamento-repasse-admin-topo p {
+  margin: 6px 0 0;
+  color: #8b8277;
+  font-size: 10px;
+}
+
+.fechamento-repasse-admin-abas {
+  display: inline-flex;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid #e0d8cc;
+  border-radius: 13px;
+  background: #f7f4ef;
+}
+
+.fechamento-repasse-admin-abas button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #756c61;
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 850;
+}
+
+.fechamento-repasse-admin-abas button.ativo {
+  background: #ffffff;
+  color: #805d28;
+  box-shadow:
+    0 5px 14px rgba(74, 61, 42, 0.08);
+}
+
+.fechamento-repasse-admin-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(330px, 0.8fr)
+    minmax(0, 1.5fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.fechamento-repasse-admin-grid > article {
+  min-width: 0;
+}
+
+.fechamento-repasse-admin-form {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  padding: 20px 22px 23px;
+}
+
+.fechamento-repasse-admin-form label,
+.fechamento-repasse-admin-filtros label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fechamento-repasse-admin-form label > span,
+.fechamento-repasse-admin-filtros label > span {
+  color: #7d7469;
+  font-size: 8px;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.fechamento-repasse-admin-form label > small {
+  color: #9b9287;
+  font-size: 8px;
+}
+
+.fechamento-repasse-admin-form .largo {
+  grid-column: 1 / -1;
+}
+
+.fechamento-repasse-admin-form input,
+.fechamento-repasse-admin-form select,
+.fechamento-repasse-admin-form textarea,
+.fechamento-repasse-admin-filtros input,
+.fechamento-repasse-admin-filtros select {
+  width: 100%;
+  outline: none;
+  border: 1px solid #dcd4c8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #484139;
+  font: inherit;
+  font-size: 10px;
+}
+
+.fechamento-repasse-admin-form input,
+.fechamento-repasse-admin-form select,
+.fechamento-repasse-admin-filtros input,
+.fechamento-repasse-admin-filtros select {
+  min-height: 41px;
+  padding: 0 10px;
+}
+
+.fechamento-repasse-admin-form textarea {
+  min-height: 92px;
+  padding: 10px;
+  resize: vertical;
+}
+
+.fechamento-repasse-admin-acoes {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.fechamento-repasse-admin-acoes button,
+.fechamento-repasse-admin-confirmar button,
+.fechamento-repasse-admin-filtros-acoes button {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 1px solid #906b32;
+  border-radius: 10px;
+  background:
+    linear-gradient(
+      135deg,
+      #b7904e,
+      #85622d
+    );
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 850;
+}
+
+.fechamento-repasse-admin-acoes button:disabled,
+.fechamento-repasse-admin-confirmar button:disabled,
+.fechamento-repasse-admin-filtros-acoes button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.fechamento-repasse-admin-filtros-acoes button.secundario {
+  border-color: #d9d1c5;
+  background: #ffffff;
+  color: #6c6459;
+}
+
+.fechamento-repasse-admin-vazio {
+  display: flex;
+  min-height: 300px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  color: #90877c;
+  text-align: center;
+}
+
+.fechamento-repasse-admin-vazio > svg {
+  margin-bottom: 12px;
+  color: #af8a4e;
+  font-size: 30px;
+}
+
+.fechamento-repasse-admin-vazio strong {
+  color: #575047;
+  font-size: 13px;
+}
+
+.fechamento-repasse-admin-vazio p {
+  margin: 7px 0 0;
+  font-size: 9px;
+}
+
+.fechamento-repasse-admin-simulacao {
+  padding: 19px 22px 22px;
+}
+
+.fechamento-repasse-admin-profissional {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 15px;
+  padding: 13px 14px;
+  border: 1px solid #e6ded3;
+  border-radius: 13px;
+  background: #fbfaf7;
+}
+
+.fechamento-repasse-admin-profissional > svg {
+  color: #906a32;
+  font-size: 22px;
+}
+
+.fechamento-repasse-admin-profissional > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.fechamento-repasse-admin-profissional small {
+  color: #938a7e;
+  font-size: 8px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.fechamento-repasse-admin-profissional strong {
+  color: #443d35;
+  font-size: 12px;
+}
+
+.fechamento-repasse-admin-profissional span {
+  margin-top: 3px;
+  color: #8a8176;
+  font-size: 9px;
+}
+
+.fechamento-repasse-admin-valores {
+  display: grid;
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 14px;
+}
+
+.fechamento-repasse-admin-valores article,
+.fechamento-repasse-admin-resumo article {
+  padding: 12px 13px;
+  border: 1px solid #e8e1d6;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.fechamento-repasse-admin-valores article.destaque,
+.fechamento-repasse-admin-resumo article.destaque {
+  border-color: #ddc8a6;
+  background: #faf5eb;
+}
+
+.fechamento-repasse-admin-valores small,
+.fechamento-repasse-admin-resumo small {
+  display: block;
+  margin-bottom: 5px;
+  color: #8a8176;
+  font-size: 8px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.fechamento-repasse-admin-valores strong,
+.fechamento-repasse-admin-resumo strong {
+  color: #3d3730;
+  font-size: 14px;
+}
+
+.fechamento-repasse-admin-valores strong.negativo {
+  color: #a33d3d;
+}
+
+.fechamento-repasse-admin-saldo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 11px 13px;
+  border: 1px solid #efd4b6;
+  border-radius: 11px;
+  background: #fff8ef;
+  color: #8e652d;
+  font-size: 9px;
+}
+
+.fechamento-repasse-admin-aviso {
+  display: flex;
+  min-height: 90px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed #ddd2c2;
+  border-radius: 12px;
+  background: #fbfaf7;
+  color: #847a6e;
+  font-size: 9px;
+}
+
+.fechamento-repasse-admin-subtitulo {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 18px 0 10px;
+}
+
+.fechamento-repasse-admin-subtitulo strong {
+  color: #484139;
+  font-size: 11px;
+}
+
+.fechamento-repasse-admin-subtitulo span {
+  color: #978e82;
+  font-size: 8px;
+}
+
+.fechamento-repasse-admin-tabela th,
+.fechamento-repasse-admin-tabela td,
+.fechamento-repasse-admin-tabela-historico th,
+.fechamento-repasse-admin-tabela-historico td {
+  white-space: nowrap;
+}
+
+.fechamento-repasse-admin-confirmar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 16px;
+  padding: 14px 15px;
+  border: 1px solid #dfd2bd;
+  border-radius: 13px;
+  background: #faf7f1;
+}
+
+.fechamento-repasse-admin-confirmar > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fechamento-repasse-admin-confirmar strong {
+  color: #51483d;
+  font-size: 10px;
+}
+
+.fechamento-repasse-admin-confirmar span {
+  color: #8a8175;
+  font-size: 8px;
+}
+
+.fechamento-repasse-admin-filtros {
+  display: grid;
+  grid-template-columns:
+    minmax(180px, 1.3fr)
+    minmax(145px, 0.85fr)
+    minmax(135px, 0.75fr)
+    minmax(135px, 0.75fr)
+    auto;
+  gap: 10px;
+  align-items: end;
+  padding: 15px 20px;
+  border-bottom: 1px solid #ece5db;
+  background: #fbfaf7;
+}
+
+.fechamento-repasse-admin-filtros-acoes {
+  display: flex;
+  gap: 6px;
+}
+
+.fechamento-repasse-admin-resumo {
+  display: grid;
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  padding: 15px 20px;
+  border-bottom: 1px solid #ece5db;
+}
+
+.fechamento-repasse-admin-status {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 850;
+}
+
+.fechamento-repasse-admin-status.status-aguardando-pagamento {
+  background: #f3ead9;
+  color: #82612c;
+}
+
+.fechamento-repasse-admin-status.status-liquidado {
+  background: #dfefe7;
+  color: #2f7051;
+}
+
+.fechamento-repasse-admin-status.status-cancelado {
+  background: #fae7e7;
+  color: #a33d3d;
+}
+
+.fechamento-repasse-admin-saldo-futuro {
+  display: block;
+  margin-top: 4px;
+  color: #a06a31;
+  font-size: 7px;
+}
+
+.fechamento-repasse-admin-conta {
+  display: flex;
+  min-width: 108px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fechamento-repasse-admin-conta strong {
+  font-size: 10px;
+}
+
+.fechamento-repasse-admin-conta span {
+  color: #81622f;
+  font-size: 8px;
+  font-weight: 850;
+}
+
+.fechamento-repasse-admin-conta small {
+  color: #91887d;
+  font-size: 7px;
+}
+
+.fechamento-repasse-admin-conta.sem-conta strong {
+  color: #397650;
+}
+
+@media (max-width: 1180px) {
+  .fechamento-repasse-admin-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .fechamento-repasse-admin-filtros {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .fechamento-repasse-admin-filtros-acoes {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .fechamento-repasse-admin-topo,
+  .fechamento-repasse-admin-confirmar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .fechamento-repasse-admin-abas {
+    width: 100%;
+  }
+
+  .fechamento-repasse-admin-abas button {
+    flex: 1;
+  }
+
+  .fechamento-repasse-admin-valores,
+  .fechamento-repasse-admin-resumo {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .fechamento-repasse-admin-confirmar button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 580px) {
+  .fechamento-repasse-admin-form,
+  .fechamento-repasse-admin-filtros,
+  .fechamento-repasse-admin-valores,
+  .fechamento-repasse-admin-resumo {
+    grid-template-columns: 1fr;
+  }
+
+  .fechamento-repasse-admin-form .largo,
+  .fechamento-repasse-admin-filtros-acoes {
+    grid-column: auto;
+  }
+
+  .fechamento-repasse-admin-filtros-acoes {
+    width: 100%;
+  }
+
+  .fechamento-repasse-admin-filtros-acoes button {
+    flex: 1;
+  }
+}
+
+/* ==========================================================
+ * ACABAMENTO VISUAL 4J-F V2
+ * ========================================================== */
+
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela {
+  width: 100%;
+  min-width: 760px !important;
+  table-layout: fixed;
+}
+
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela th,
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela td {
+  padding-right: 9px;
+  padding-left: 9px;
+}
+
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela th:nth-child(1),
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela td:nth-child(1) {
+  width: 115px;
+}
+
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela th:nth-child(2),
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela td:nth-child(2) {
+  width: 175px;
+}
+
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela th:nth-child(3),
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela td:nth-child(3) {
+  width: 165px;
+}
+
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela th:nth-child(4),
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela td:nth-child(4),
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela th:nth-child(5),
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela td:nth-child(5),
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela th:nth-child(6),
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela td:nth-child(6) {
+  width: 100px;
+}
+
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela td:nth-child(2),
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela td:nth-child(3) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fechamento-repasse-admin .fechamento-repasse-admin-tabela-historico {
+  min-width: 1180px !important;
+}
+
+.fechamento-repasse-admin .producao-repasse-tabela-wrapper {
+  scrollbar-width: thin;
+  scrollbar-color:
+    #c7b491
+    #f5f1e9;
+}
+
+.fechamento-repasse-admin .producao-repasse-tabela-wrapper::-webkit-scrollbar {
+  height: 7px;
+}
+
+.fechamento-repasse-admin .producao-repasse-tabela-wrapper::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: #f5f1e9;
+}
+
+.fechamento-repasse-admin .producao-repasse-tabela-wrapper::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #c7b491;
+}
+
+.fechamento-repasse-admin-conta span {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 20px;
+  align-items: center;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #f4ecdf;
+}
+
+.fechamento-repasse-admin-saldo-futuro {
+  line-height: 1.35;
+}
+
+@media (max-width: 760px) {
+  .fechamento-repasse-admin .fechamento-repasse-admin-tabela {
+    min-width: 680px !important;
+  }
+}
+
+
+/*
+ * PDF_FECHAMENTOS_REPASSE_4J_G
+ */
+
+.fechamento-repasse-admin-filtros-acoes button.pdf {
+  border-color: #4f473d;
+  background:
+    linear-gradient(
+      135deg,
+      #544b40,
+      #342f29
+    );
+  color: #ffffff;
+}
+
+.fechamento-repasse-admin-filtros-acoes button.pdf:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.fechamento-repasse-admin-filtros-acoes button.pdf:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+@media (max-width: 1180px) {
+  .fechamento-repasse-admin-filtros-acoes {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 580px) {
+  .fechamento-repasse-admin-filtros-acoes button.pdf {
+    flex:
+      1 1 100%;
+  }
+}

@@ -1,0 +1,1638 @@
+import axios from "axios";
+
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import type {
+  FormEvent,
+} from "react";
+
+import {
+  FiCheckCircle,
+  FiEye,
+  FiFileText,
+  FiPlus,
+  FiRefreshCw,
+  FiX,
+  FiXCircle,
+} from "react-icons/fi";
+
+import {
+  useAuth,
+} from "../../../contexts/AuthContext";
+
+import {
+  cancelarRecibo,
+  criarReciboManual,
+  emitirRecibo,
+  listarRecibosPaciente,
+} from "../../../services/recibos";
+
+import type {
+  FormaPagamentoFinanceiro,
+} from "../../../types/financeiro";
+
+import type {
+  ReciboPagamento,
+  StatusReciboPagamento,
+} from "../../../types/recibos";
+
+import ReciboDocumentoAcoes from "./ReciboDocumentoAcoes";
+
+import "./recibos-paciente.css";
+
+interface RecibosPacienteProps {
+  pacienteId: string;
+  pacienteNome?: string | null;
+}
+
+interface FormularioRecibo {
+  valor: string;
+
+  dataPagamento: string;
+
+  formaPagamento:
+    FormaPagamentoFinanceiro;
+
+  referenteA: string;
+
+  observacoes: string;
+}
+
+const nomesStatus: Record<
+  StatusReciboPagamento,
+  string
+> = {
+  RASCUNHO:
+    "Rascunho",
+
+  EMITIDO:
+    "Emitido",
+
+  ASSINADO:
+    "Assinado",
+
+  CANCELADO:
+    "Cancelado",
+};
+
+const nomesFormaPagamento: Record<
+  FormaPagamentoFinanceiro,
+  string
+> = {
+  DINHEIRO:
+    "Dinheiro",
+
+  PIX:
+    "Pix",
+
+  CARTAO_CREDITO:
+    "Cartão de crédito",
+
+  CARTAO_DEBITO:
+    "Cartão de débito",
+
+  BOLETO:
+    "Boleto",
+
+  TRANSFERENCIA:
+    "Transferência",
+
+  CHEQUE:
+    "Cheque",
+
+  MISTO:
+    "Pagamento misto",
+
+  OUTRO:
+    "Outro",
+};
+
+const formasPagamento: Array<{
+  valor:
+    FormaPagamentoFinanceiro;
+
+  nome:
+    string;
+}> = [
+  {
+    valor:
+      "PIX",
+
+    nome:
+      "Pix",
+  },
+  {
+    valor:
+      "DINHEIRO",
+
+    nome:
+      "Dinheiro",
+  },
+  {
+    valor:
+      "CARTAO_CREDITO",
+
+    nome:
+      "Cartão de crédito",
+  },
+  {
+    valor:
+      "CARTAO_DEBITO",
+
+    nome:
+      "Cartão de débito",
+  },
+  {
+    valor:
+      "TRANSFERENCIA",
+
+    nome:
+      "Transferência",
+  },
+  {
+    valor:
+      "BOLETO",
+
+    nome:
+      "Boleto",
+  },
+  {
+    valor:
+      "CHEQUE",
+
+    nome:
+      "Cheque",
+  },
+  {
+    valor:
+      "MISTO",
+
+    nome:
+      "Pagamento misto",
+  },
+  {
+    valor:
+      "OUTRO",
+
+    nome:
+      "Outro",
+  },
+];
+
+function dataLocalHoje() {
+  const agora =
+    new Date();
+
+  const local =
+    new Date(
+      agora.getTime() -
+        agora.getTimezoneOffset() *
+          60000,
+    );
+
+  return local
+    .toISOString()
+    .slice(
+      0,
+      10,
+    );
+}
+
+function formularioInicial():
+  FormularioRecibo {
+  return {
+    valor:
+      "",
+
+    dataPagamento:
+      dataLocalHoje(),
+
+    formaPagamento:
+      "PIX",
+
+    referenteA:
+      "",
+
+    observacoes:
+      "",
+  };
+}
+
+function formatarMoeda(
+  valor: number,
+) {
+  return new Intl.NumberFormat(
+    "pt-BR",
+    {
+      style:
+        "currency",
+
+      currency:
+        "BRL",
+    },
+  ).format(
+    Number(
+      valor || 0,
+    ),
+  );
+}
+
+function formatarData(
+  valor:
+    | string
+    | null
+    | undefined,
+) {
+  if (!valor) {
+    return "Não informada";
+  }
+
+  return new Intl.DateTimeFormat(
+    "pt-BR",
+    {
+      timeZone:
+        "America/Sao_Paulo",
+    },
+  ).format(
+    new Date(
+      valor,
+    ),
+  );
+}
+
+function extrairErro(
+  error: unknown,
+  fallback: string,
+) {
+  if (
+    axios.isAxiosError(
+      error,
+    )
+  ) {
+    const mensagem =
+      error.response
+        ?.data?.erro;
+
+    if (
+      typeof mensagem ===
+        "string" &&
+      mensagem.trim()
+    ) {
+      return mensagem;
+    }
+  }
+
+  if (
+    error instanceof Error &&
+    error.message
+  ) {
+    return error.message;
+  }
+
+  return fallback;
+}
+
+function RecibosPaciente({
+  pacienteId,
+  pacienteNome,
+}: RecibosPacienteProps) {
+  const {
+    usuario,
+  } =
+    useAuth();
+
+  const podeGerenciar =
+    usuario?.perfil ===
+      "ADMIN" ||
+    usuario?.perfil ===
+      "RECEPCAO" ||
+    usuario?.perfil ===
+      "FINANCEIRO";
+
+  const [
+    recibos,
+    setRecibos,
+  ] =
+    useState<
+      ReciboPagamento[]
+    >([]);
+
+  const [
+    carregando,
+    setCarregando,
+  ] =
+    useState(
+      true,
+    );
+
+  const [
+    processandoId,
+    setProcessandoId,
+  ] =
+    useState(
+      "",
+    );
+
+  const [
+    erro,
+    setErro,
+  ] =
+    useState(
+      "",
+    );
+
+  const [
+    sucesso,
+    setSucesso,
+  ] =
+    useState(
+      "",
+    );
+
+  const [
+    modalNovo,
+    setModalNovo,
+  ] =
+    useState(
+      false,
+    );
+
+  const [
+    formulario,
+    setFormulario,
+  ] =
+    useState<FormularioRecibo>(
+      formularioInicial(),
+    );
+
+  const [
+    salvando,
+    setSalvando,
+  ] =
+    useState(
+      false,
+    );
+
+  const [
+    visualizando,
+    setVisualizando,
+  ] =
+    useState<
+      ReciboPagamento | null
+    >(
+      null,
+    );
+
+  const [
+    cancelando,
+    setCancelando,
+  ] =
+    useState<
+      ReciboPagamento | null
+    >(
+      null,
+    );
+
+  const [
+    motivoCancelamento,
+    setMotivoCancelamento,
+  ] =
+    useState(
+      "",
+    );
+
+  const resumo =
+    useMemo(
+      () => {
+        const ativos =
+          recibos.filter(
+            (
+              recibo,
+            ) =>
+              recibo.status !==
+              "CANCELADO",
+          );
+
+        return {
+          total:
+            recibos.length,
+
+          ativos:
+            ativos.length,
+
+          emitidos:
+            ativos.filter(
+              (
+                recibo,
+              ) =>
+                recibo.status ===
+                  "EMITIDO" ||
+                recibo.status ===
+                  "ASSINADO",
+            ).length,
+
+          valor:
+            ativos.reduce(
+              (
+                total,
+                recibo,
+              ) =>
+                total +
+                Number(
+                  recibo.valor ||
+                    0,
+                ),
+              0,
+            ),
+        };
+      },
+      [
+        recibos,
+      ],
+    );
+
+  async function carregar() {
+    try {
+      setCarregando(
+        true,
+      );
+
+      setErro(
+        "",
+      );
+
+      const resposta =
+        await listarRecibosPaciente(
+          pacienteId,
+        );
+
+      setRecibos(
+        resposta.recibos,
+      );
+    } catch (
+      error
+    ) {
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível carregar os recibos do paciente.",
+        ),
+      );
+    } finally {
+      setCarregando(
+        false,
+      );
+    }
+  }
+
+  useEffect(
+    () => {
+      void carregar();
+    },
+    [
+      pacienteId,
+    ],
+  );
+
+  function substituirRecibo(
+    atualizado:
+      ReciboPagamento,
+  ) {
+    setRecibos(
+      (
+        atuais,
+      ) =>
+        atuais.map(
+          (
+            item,
+          ) =>
+            item.id ===
+            atualizado.id
+              ? atualizado
+              : item,
+        ),
+    );
+
+    setVisualizando(
+      (
+        atual,
+      ) =>
+        atual?.id ===
+        atualizado.id
+          ? atualizado
+          : atual,
+    );
+  }
+
+  async function salvarNovoRecibo(
+    event:
+      FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    if (
+      !podeGerenciar
+    ) {
+      return;
+    }
+
+    try {
+      setSalvando(
+        true,
+      );
+
+      setErro(
+        "",
+      );
+
+      setSucesso(
+        "",
+      );
+
+      const criado =
+        await criarReciboManual({
+          pacienteId,
+
+          valor:
+            formulario.valor,
+
+          dataPagamento:
+            formulario
+              .dataPagamento,
+
+          formaPagamento:
+            formulario
+              .formaPagamento,
+
+          referenteA:
+            formulario
+              .referenteA,
+
+          observacoes:
+            formulario
+              .observacoes,
+        });
+
+      setRecibos(
+        (
+          atuais,
+        ) => [
+          criado,
+          ...atuais,
+        ],
+      );
+
+      setFormulario(
+        formularioInicial(),
+      );
+
+      setModalNovo(
+        false,
+      );
+
+      setSucesso(
+        "Recibo salvo como rascunho. Ele ainda precisa ser emitido para receber a numeração oficial.",
+      );
+    } catch (
+      error
+    ) {
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível criar o recibo.",
+        ),
+      );
+    } finally {
+      setSalvando(
+        false,
+      );
+    }
+  }
+
+  async function confirmarEmissao(
+    recibo:
+      ReciboPagamento,
+  ) {
+    if (
+      !podeGerenciar ||
+      recibo.status !==
+        "RASCUNHO"
+    ) {
+      return;
+    }
+
+    const confirmou =
+      window.confirm(
+        "Emitir este recibo? Após a emissão ele receberá numeração oficial e não poderá ser editado.",
+      );
+
+    if (
+      !confirmou
+    ) {
+      return;
+    }
+
+    try {
+      setProcessandoId(
+        recibo.id,
+      );
+
+      setErro(
+        "",
+      );
+
+      setSucesso(
+        "",
+      );
+
+      const resultado =
+        await emitirRecibo(
+          recibo.id,
+        );
+
+      substituirRecibo(
+        resultado.recibo,
+      );
+
+      setSucesso(
+        resultado.recibo
+          .numero
+          ? `Recibo ${resultado.recibo.numero} emitido com sucesso.`
+          : "Recibo emitido com sucesso.",
+      );
+    } catch (
+      error
+    ) {
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível emitir o recibo.",
+        ),
+      );
+    } finally {
+      setProcessandoId(
+        "",
+      );
+    }
+  }
+
+  async function confirmarCancelamento(
+    event:
+      FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    if (
+      !cancelando ||
+      !podeGerenciar
+    ) {
+      return;
+    }
+
+    try {
+      setProcessandoId(
+        cancelando.id,
+      );
+
+      setErro(
+        "",
+      );
+
+      setSucesso(
+        "",
+      );
+
+      const atualizado =
+        await cancelarRecibo(
+          cancelando.id,
+          motivoCancelamento,
+        );
+
+      substituirRecibo(
+        atualizado,
+      );
+
+      setCancelando(
+        null,
+      );
+
+      setMotivoCancelamento(
+        "",
+      );
+
+      setSucesso(
+        atualizado.numero
+          ? `Recibo ${atualizado.numero} cancelado.`
+          : "Rascunho cancelado.",
+      );
+    } catch (
+      error
+    ) {
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível cancelar o recibo.",
+        ),
+      );
+    } finally {
+      setProcessandoId(
+        "",
+      );
+    }
+  }
+
+  return (
+    <section className="recibos-paciente">
+      <header className="recibos-paciente__cabecalho">
+        <div>
+          <span className="recibos-paciente__eyebrow">
+            RECIBOS DE PAGAMENTO
+          </span>
+
+          <h2>
+            Recibos
+          </h2>
+
+          <p>
+            Emissão e histórico de recibos
+            {pacienteNome
+              ? ` de ${pacienteNome}`
+              : " do paciente"}.
+          </p>
+        </div>
+
+        <div className="recibos-paciente__acoes-cabecalho">
+          <button
+            type="button"
+            className="recibos-botao recibos-botao--secundario"
+            onClick={() =>
+              void carregar()
+            }
+            disabled={
+              carregando
+            }
+          >
+            <FiRefreshCw />
+            Atualizar
+          </button>
+
+          {podeGerenciar && (
+            <button
+              type="button"
+              className="recibos-botao recibos-botao--primario"
+              onClick={() => {
+                setFormulario(
+                  formularioInicial(),
+                );
+
+                setErro(
+                  "",
+                );
+
+                setSucesso(
+                  "",
+                );
+
+                setModalNovo(
+                  true,
+                );
+              }}
+            >
+              <FiPlus />
+              Novo recibo
+            </button>
+          )}
+        </div>
+      </header>
+
+      {!podeGerenciar && (
+        <div className="recibos-paciente__somente-leitura">
+          Seu perfil possui acesso de consulta aos recibos. Emissão e cancelamento são operações financeiras.
+        </div>
+      )}
+
+      {erro && (
+        <div
+          className="recibos-feedback recibos-feedback--erro"
+          role="alert"
+        >
+          {erro}
+        </div>
+      )}
+
+      {sucesso && (
+        <div
+          className="recibos-feedback recibos-feedback--sucesso"
+          role="status"
+        >
+          {sucesso}
+        </div>
+      )}
+
+      <section className="recibos-resumo">
+        <article>
+          <span>
+            Total no histórico
+          </span>
+
+          <strong>
+            {resumo.total}
+          </strong>
+        </article>
+
+        <article>
+          <span>
+            Recibos ativos
+          </span>
+
+          <strong>
+            {resumo.ativos}
+          </strong>
+        </article>
+
+        <article>
+          <span>
+            Emitidos / assinados
+          </span>
+
+          <strong>
+            {resumo.emitidos}
+          </strong>
+        </article>
+
+        <article>
+          <span>
+            Valor ativo
+          </span>
+
+          <strong>
+            {formatarMoeda(
+              resumo.valor,
+            )}
+          </strong>
+        </article>
+      </section>
+
+      <section className="recibos-historico">
+        <div className="recibos-historico__titulo">
+          <div>
+            <span>
+              HISTÓRICO
+            </span>
+
+            <h3>
+              Recibos do paciente
+            </h3>
+          </div>
+
+          <small>
+            {recibos.length}
+            {" "}
+            registro
+            {recibos.length === 1
+              ? ""
+              : "s"}
+          </small>
+        </div>
+
+        {carregando ? (
+          <div className="recibos-vazio">
+            Carregando recibos...
+          </div>
+        ) : recibos.length === 0 ? (
+          <div className="recibos-vazio">
+            <FiFileText />
+
+            <strong>
+              Nenhum recibo emitido
+            </strong>
+
+            <p>
+              Os recibos criados para este paciente aparecerão aqui.
+            </p>
+          </div>
+        ) : (
+          <div className="recibos-lista">
+            {recibos.map(
+              (
+                recibo,
+              ) => (
+                <article
+                  key={
+                    recibo.id
+                  }
+                  className="recibo-card"
+                >
+                  <div className="recibo-card__numero">
+                    <span>
+                      {recibo.tipo ===
+                      "PAGAMENTO"
+                        ? "PAGAMENTO"
+                        : "MANUAL"}
+                    </span>
+
+                    <strong>
+                      {recibo.numero ||
+                        "Aguardando emissão"}
+                    </strong>
+                  </div>
+
+                  <div className="recibo-card__informacoes">
+                    <div>
+                      <small>
+                        Data
+                      </small>
+
+                      <strong>
+                        {formatarData(
+                          recibo.dataPagamento,
+                        )}
+                      </strong>
+                    </div>
+
+                    <div>
+                      <small>
+                        Valor
+                      </small>
+
+                      <strong>
+                        {formatarMoeda(
+                          recibo.valor,
+                        )}
+                      </strong>
+                    </div>
+
+                    <div>
+                      <small>
+                        Forma
+                      </small>
+
+                      <strong>
+                        {nomesFormaPagamento[
+                          recibo
+                            .formaPagamento
+                        ]}
+                      </strong>
+                    </div>
+
+                    <div className="recibo-card__referencia">
+                      <small>
+                        Referente a
+                      </small>
+
+                      <strong>
+                        {recibo.referenteA}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="recibo-card__rodape">
+                    <span
+                      className={`recibos-status recibos-status--${recibo.status.toLowerCase()}`}
+                    >
+                      {nomesStatus[
+                        recibo.status
+                      ]}
+                    </span>
+
+                    <div className="recibo-card__acoes">
+                    <ReciboDocumentoAcoes
+                      recibo={recibo}
+                      onAtualizado={substituirRecibo}
+                    />
+                      <button
+                        type="button"
+                        className="recibos-acao"
+                        onClick={() =>
+                          setVisualizando(
+                            recibo,
+                          )
+                        }
+                      >
+                        <FiEye />
+                        Visualizar
+                      </button>
+
+                      {podeGerenciar &&
+                        recibo.status ===
+                          "RASCUNHO" && (
+                          <button
+                            type="button"
+                            className="recibos-acao recibos-acao--emitir"
+                            disabled={
+                              processandoId ===
+                              recibo.id
+                            }
+                            onClick={() =>
+                              void confirmarEmissao(
+                                recibo,
+                              )
+                            }
+                          >
+                            <FiCheckCircle />
+                            Emitir
+                          </button>
+                        )}
+
+                      {podeGerenciar &&
+                        recibo.status !==
+                          "CANCELADO" && (
+                          <button
+                            type="button"
+                            className="recibos-acao recibos-acao--cancelar"
+                            disabled={
+                              processandoId ===
+                              recibo.id
+                            }
+                            onClick={() => {
+                              setMotivoCancelamento(
+                                "",
+                              );
+
+                              setCancelando(
+                                recibo,
+                              );
+                            }}
+                          >
+                            <FiXCircle />
+                            Cancelar
+                          </button>
+                        )}
+                    </div>
+                  </div>
+                </article>
+              ),
+            )}
+          </div>
+        )}
+      </section>
+
+      {modalNovo && (
+        <div
+          className="recibos-modal"
+          role="presentation"
+        >
+          <div
+            className="recibos-modal__painel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-novo-recibo"
+          >
+            <header>
+              <div>
+                <span>
+                  NOVO RECIBO
+                </span>
+
+                <h3
+                  id="titulo-novo-recibo"
+                >
+                  Recibo manual
+                </h3>
+
+                <p>
+                  Informe os dados do pagamento recebido.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="recibos-modal__fechar"
+                aria-label="Fechar"
+                onClick={() =>
+                  setModalNovo(
+                    false,
+                  )
+                }
+              >
+                <FiX />
+              </button>
+            </header>
+
+            <form
+              onSubmit={
+                salvarNovoRecibo
+              }
+            >
+              <div className="recibos-form-grid">
+                <label>
+                  <span>
+                    Valor
+                  </span>
+
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    required
+                    value={
+                      formulario.valor
+                    }
+                    onChange={(
+                      event,
+                    ) =>
+                      setFormulario(
+                        (
+                          atual,
+                        ) => ({
+                          ...atual,
+                          valor:
+                            event
+                              .target
+                              .value,
+                        }),
+                      )
+                    }
+                    placeholder="0,00"
+                  />
+                </label>
+
+                <label>
+                  <span>
+                    Data do pagamento
+                  </span>
+
+                  <input
+                    type="date"
+                    required
+                    value={
+                      formulario
+                        .dataPagamento
+                    }
+                    onChange={(
+                      event,
+                    ) =>
+                      setFormulario(
+                        (
+                          atual,
+                        ) => ({
+                          ...atual,
+                          dataPagamento:
+                            event
+                              .target
+                              .value,
+                        }),
+                      )
+                    }
+                  />
+                </label>
+
+                <label className="recibos-form-grid__completo">
+                  <span>
+                    Forma de pagamento
+                  </span>
+
+                  <select
+                    required
+                    value={
+                      formulario
+                        .formaPagamento
+                    }
+                    onChange={(
+                      event,
+                    ) =>
+                      setFormulario(
+                        (
+                          atual,
+                        ) => ({
+                          ...atual,
+
+                          formaPagamento:
+                            event
+                              .target
+                              .value as FormaPagamentoFinanceiro,
+                        }),
+                      )
+                    }
+                  >
+                    {formasPagamento.map(
+                      (
+                        item,
+                      ) => (
+                        <option
+                          key={
+                            item.valor
+                          }
+                          value={
+                            item.valor
+                          }
+                        >
+                          {item.nome}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+
+                <label className="recibos-form-grid__completo">
+                  <span>
+                    Referente a
+                  </span>
+
+                  <input
+                    type="text"
+                    required
+                    maxLength={
+                      500
+                    }
+                    value={
+                      formulario
+                        .referenteA
+                    }
+                    onChange={(
+                      event,
+                    ) =>
+                      setFormulario(
+                        (
+                          atual,
+                        ) => ({
+                          ...atual,
+
+                          referenteA:
+                            event
+                              .target
+                              .value,
+                        }),
+                      )
+                    }
+                    placeholder="Ex.: Aplicação de toxina botulínica"
+                  />
+                </label>
+
+                <label className="recibos-form-grid__completo">
+                  <span>
+                    Observações
+                  </span>
+
+                  <textarea
+                    rows={
+                      3
+                    }
+                    maxLength={
+                      2000
+                    }
+                    value={
+                      formulario
+                        .observacoes
+                    }
+                    onChange={(
+                      event,
+                    ) =>
+                      setFormulario(
+                        (
+                          atual,
+                        ) => ({
+                          ...atual,
+
+                          observacoes:
+                            event
+                              .target
+                              .value,
+                        }),
+                      )
+                    }
+                    placeholder="Opcional"
+                  />
+                </label>
+              </div>
+
+              <footer>
+                <button
+                  type="button"
+                  className="recibos-botao recibos-botao--secundario"
+                  onClick={() =>
+                    setModalNovo(
+                      false,
+                    )
+                  }
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  type="submit"
+                  className="recibos-botao recibos-botao--primario"
+                  disabled={
+                    salvando
+                  }
+                >
+                  {salvando
+                    ? "Salvando..."
+                    : "Salvar rascunho"}
+                </button>
+              </footer>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {visualizando && (
+        <div className="recibos-modal">
+          <div
+            className="recibos-modal__painel recibos-modal__painel--detalhes"
+            role="dialog"
+            aria-modal="true"
+          >
+            <header>
+              <div>
+                <span>
+                  RECIBO
+                </span>
+
+                <h3>
+                  {visualizando.numero ||
+                    "Rascunho"}
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                className="recibos-modal__fechar"
+                aria-label="Fechar"
+                onClick={() =>
+                  setVisualizando(
+                    null,
+                  )
+                }
+              >
+                <FiX />
+              </button>
+            </header>
+
+            <div className="recibos-detalhes">
+              <div>
+                <small>
+                  Status
+                </small>
+
+                <strong>
+                  {nomesStatus[
+                    visualizando.status
+                  ]}
+                </strong>
+              </div>
+
+              <div>
+                <small>
+                  Valor
+                </small>
+
+                <strong>
+                  {formatarMoeda(
+                    visualizando.valor,
+                  )}
+                </strong>
+              </div>
+
+              <div>
+                <small>
+                  Data do pagamento
+                </small>
+
+                <strong>
+                  {formatarData(
+                    visualizando
+                      .dataPagamento,
+                  )}
+                </strong>
+              </div>
+
+              <div>
+                <small>
+                  Forma de pagamento
+                </small>
+
+                <strong>
+                  {nomesFormaPagamento[
+                    visualizando
+                      .formaPagamento
+                  ]}
+                </strong>
+              </div>
+
+              <div className="recibos-detalhes__completo">
+                <small>
+                  Referente a
+                </small>
+
+                <strong>
+                  {visualizando
+                    .referenteA}
+                </strong>
+              </div>
+
+              {visualizando
+                .observacoes && (
+                <div className="recibos-detalhes__completo">
+                  <small>
+                    Observações
+                  </small>
+
+                  <p>
+                    {visualizando
+                      .observacoes}
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <small>
+                  Origem
+                </small>
+
+                <strong>
+                  {visualizando.tipo ===
+                  "PAGAMENTO"
+                    ? "Pagamento registrado"
+                    : "Recibo manual"}
+                </strong>
+              </div>
+
+              <div>
+                <small>
+                  Criado por
+                </small>
+
+                <strong>
+                  {visualizando
+                    .criadoPor
+                    ?.nome ||
+                    "Não informado"}
+                </strong>
+              </div>
+
+              {visualizando
+                .emitidoEm && (
+                <div>
+                  <small>
+                    Emitido em
+                  </small>
+
+                  <strong>
+                    {formatarData(
+                      visualizando
+                        .emitidoEm,
+                    )}
+                  </strong>
+                </div>
+              )}
+
+              {visualizando
+                .canceladoEm && (
+                <div>
+                  <small>
+                    Cancelado em
+                  </small>
+
+                  <strong>
+                    {formatarData(
+                      visualizando
+                        .canceladoEm,
+                    )}
+                  </strong>
+                </div>
+              )}
+
+              {visualizando
+                .motivoCancelamento && (
+                <div className="recibos-detalhes__completo recibos-detalhes__cancelamento">
+                  <small>
+                    Motivo do cancelamento
+                  </small>
+
+                  <p>
+                    {visualizando
+                      .motivoCancelamento}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <footer>
+              <button
+                type="button"
+                className="recibos-botao recibos-botao--secundario"
+                onClick={() =>
+                  setVisualizando(
+                    null,
+                  )
+                }
+              >
+                Fechar
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
+
+      {cancelando && (
+        <div className="recibos-modal">
+          <div
+            className="recibos-modal__painel"
+            role="dialog"
+            aria-modal="true"
+          >
+            <header>
+              <div>
+                <span>
+                  CANCELAMENTO
+                </span>
+
+                <h3>
+                  Cancelar recibo
+                </h3>
+
+                <p>
+                  O histórico será preservado. Informe o motivo.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="recibos-modal__fechar"
+                aria-label="Fechar"
+                onClick={() =>
+                  setCancelando(
+                    null,
+                  )
+                }
+              >
+                <FiX />
+              </button>
+            </header>
+
+            <form
+              onSubmit={
+                confirmarCancelamento
+              }
+            >
+              <label className="recibos-cancelamento-campo">
+                <span>
+                  Motivo do cancelamento
+                </span>
+
+                <textarea
+                  rows={
+                    4
+                  }
+                  required
+                  maxLength={
+                    1000
+                  }
+                  value={
+                    motivoCancelamento
+                  }
+                  onChange={(
+                    event,
+                  ) =>
+                    setMotivoCancelamento(
+                      event.target
+                        .value,
+                    )
+                  }
+                  placeholder="Informe o motivo do cancelamento"
+                />
+              </label>
+
+              <footer>
+                <button
+                  type="button"
+                  className="recibos-botao recibos-botao--secundario"
+                  onClick={() =>
+                    setCancelando(
+                      null,
+                    )
+                  }
+                >
+                  Voltar
+                </button>
+
+                <button
+                  type="submit"
+                  className="recibos-botao recibos-botao--perigo"
+                  disabled={
+                    processandoId ===
+                    cancelando.id
+                  }
+                >
+                  <FiXCircle />
+
+                  {processandoId ===
+                  cancelando.id
+                    ? "Cancelando..."
+                    : "Confirmar cancelamento"}
+                </button>
+              </footer>
+            </form>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default RecibosPaciente;

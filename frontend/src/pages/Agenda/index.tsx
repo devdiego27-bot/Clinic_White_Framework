@@ -1,0 +1,3503 @@
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import type {
+  FormEvent,
+} from "react";
+
+import axios from "axios";
+
+import FullCalendar from "@fullcalendar/react";
+
+import dayGridPlugin from "@fullcalendar/daygrid";
+import interactionPlugin from "@fullcalendar/interaction";
+import timeGridPlugin from "@fullcalendar/timegrid";
+
+import ptBrLocale from "@fullcalendar/core/locales/pt-br";
+
+import {
+  FiAlertTriangle,
+  FiCalendar,
+  FiCheck,
+  FiCheckCircle,
+  FiClock,
+  FiLock,
+  FiPlus,
+  FiRefreshCw,
+  FiTrash2,
+  FiUser,
+  FiUserCheck,
+  FiUserX,
+  FiX,
+} from "react-icons/fi";
+
+import {
+  Link,
+} from "react-router-dom";
+
+import api from "../../services/api";
+
+import WhatsAppAgendaActions from "../../components/WhatsAppAgendaActions";
+
+import type {
+  AgendaResposta,
+  Agendamento,
+  BloqueioAgenda,
+  OrigemAgendamento,
+  PacienteAgenda,
+  ProfissionalAgenda,
+  StatusAgendamento,
+  TipoAgendamento,
+} from "../../types/agenda";
+
+import "./agenda.css";
+
+type TipoModal =
+  | "AGENDAMENTO"
+  | "BLOQUEIO"
+  | null;
+
+type FiltroStatus =
+  | "TODOS"
+  | StatusAgendamento;
+
+interface PeriodoAgenda {
+  inicio: string;
+  fim: string;
+}
+
+interface FormularioAgendamento {
+  pacienteId: string;
+  profissionalId: string;
+
+  titulo: string;
+  procedimento: string;
+
+  tipo: TipoAgendamento;
+  status: StatusAgendamento;
+  origem: OrigemAgendamento;
+
+  inicio: string;
+  fim: string;
+
+  sala: string;
+  observacoes: string;
+
+  cor: string;
+  motivoCancelamento: string;
+}
+
+interface FormularioBloqueio {
+  profissionalId: string;
+  titulo: string;
+
+  inicio: string;
+  fim: string;
+
+  diaInteiro: boolean;
+
+  motivo: string;
+  cor: string;
+}
+
+interface SelecaoCalendario {
+  start: Date;
+  end: Date;
+  allDay: boolean;
+
+  view: {
+    calendar: {
+      unselect: () => void;
+    };
+  };
+}
+
+interface PeriodoCalendario {
+  start: Date;
+  end: Date;
+}
+
+interface CliqueEventoCalendario {
+  event: {
+    extendedProps: {
+      tipoRegistro?: string;
+      agendamento?: Agendamento;
+      bloqueio?: BloqueioAgenda;
+    };
+  };
+}
+
+interface AlteracaoEventoCalendario {
+  event: {
+    start: Date | null;
+    end: Date | null;
+
+    extendedProps: {
+      tipoRegistro?: string;
+      agendamento?: Agendamento;
+      bloqueio?: BloqueioAgenda;
+    };
+  };
+
+  revert: () => void;
+}
+
+type RespostaPacientes =
+  | PacienteAgenda[]
+  | {
+      pacientes?: PacienteAgenda[];
+      data?: PacienteAgenda[];
+    };
+
+const nomesTipo: Record<
+  TipoAgendamento,
+  string
+> = {
+  AVALIACAO: "Avaliação",
+  PROCEDIMENTO: "Procedimento",
+  RETORNO: "Retorno",
+  CONSULTA: "Consulta",
+  MANUTENCAO: "Manutenção",
+  OUTRO: "Outro",
+};
+
+const nomesStatus: Record<
+  StatusAgendamento,
+  string
+> = {
+  AGENDADO: "Agendado",
+  CONFIRMADO: "Confirmado",
+  EM_ATENDIMENTO: "Em atendimento",
+  ATENDIDO: "Atendido",
+  FALTOU: "Faltou",
+  CANCELADO: "Cancelado",
+};
+
+const nomesOrigem: Record<
+  OrigemAgendamento,
+  string
+> = {
+  MANUAL: "Manual",
+  WHATSAPP: "WhatsApp",
+  TELEFONE: "Telefone",
+  INSTAGRAM: "Instagram",
+  SITE: "Site",
+  GOOGLE_CALENDAR: "Google Calendar",
+  OUTRO: "Outro",
+};
+
+const coresTipo: Record<
+  TipoAgendamento,
+  string
+> = {
+  AVALIACAO: "#B38B49",
+  PROCEDIMENTO: "#8265A8",
+  RETORNO: "#4D9368",
+  CONSULTA: "#4D7F9E",
+  MANUTENCAO: "#C27B48",
+  OUTRO: "#6F7885",
+};
+
+const tiposAgendamento: TipoAgendamento[] = [
+  "AVALIACAO",
+  "PROCEDIMENTO",
+  "RETORNO",
+  "CONSULTA",
+  "MANUTENCAO",
+  "OUTRO",
+];
+
+const statusAgendamento: StatusAgendamento[] = [
+  "AGENDADO",
+  "CONFIRMADO",
+  "EM_ATENDIMENTO",
+  "ATENDIDO",
+  "FALTOU",
+  "CANCELADO",
+];
+
+const origensAgendamento: OrigemAgendamento[] = [
+  "MANUAL",
+  "WHATSAPP",
+  "TELEFONE",
+  "INSTAGRAM",
+  "SITE",
+  "GOOGLE_CALENDAR",
+  "OUTRO",
+];
+
+function obterProximoHorario() {
+  const data =
+    new Date();
+
+  data.setSeconds(
+    0,
+    0,
+  );
+
+  const minutos =
+    data.getMinutes();
+
+  if (
+    minutos === 0 ||
+    minutos === 30
+  ) {
+    data.setMinutes(
+      minutos + 30,
+    );
+  } else if (
+    minutos < 30
+  ) {
+    data.setMinutes(
+      30,
+    );
+  } else {
+    data.setHours(
+      data.getHours() + 1,
+      0,
+      0,
+      0,
+    );
+  }
+
+  return data;
+}
+
+function converterParaInputDataHora(
+  valor: Date | string,
+) {
+  const data =
+    valor instanceof Date
+      ? valor
+      : new Date(valor);
+
+  const dataLocal =
+    new Date(
+      data.getTime() -
+        data.getTimezoneOffset() *
+          60 *
+          1000,
+    );
+
+  return dataLocal
+    .toISOString()
+    .slice(
+      0,
+      16,
+    );
+}
+
+function converterInputParaIso(
+  valor: string,
+) {
+  return new Date(
+    valor,
+  ).toISOString();
+}
+
+function criarFormularioAgendamento(
+  inicioInformado?: Date,
+  fimInformado?: Date,
+): FormularioAgendamento {
+  const inicio =
+    inicioInformado ||
+    obterProximoHorario();
+
+  const fim =
+    fimInformado ||
+    new Date(
+      inicio.getTime() +
+        30 *
+          60 *
+          1000,
+    );
+
+  return {
+    pacienteId: "",
+    profissionalId: "",
+
+    titulo: "Avaliação",
+    procedimento: "",
+
+    tipo: "AVALIACAO",
+    status: "AGENDADO",
+    origem: "MANUAL",
+
+    inicio:
+      converterParaInputDataHora(
+        inicio,
+      ),
+
+    fim:
+      converterParaInputDataHora(
+        fim,
+      ),
+
+    sala: "Sala 1",
+    observacoes: "",
+
+    cor:
+      coresTipo.AVALIACAO,
+
+    motivoCancelamento: "",
+  };
+}
+
+function criarFormularioBloqueio(
+  inicioInformado?: Date,
+  fimInformado?: Date,
+): FormularioBloqueio {
+  const inicio =
+    inicioInformado ||
+    obterProximoHorario();
+
+  const fim =
+    fimInformado ||
+    new Date(
+      inicio.getTime() +
+        60 *
+          60 *
+          1000,
+    );
+
+  return {
+    profissionalId: "",
+    titulo: "Horário bloqueado",
+
+    inicio:
+      converterParaInputDataHora(
+        inicio,
+      ),
+
+    fim:
+      converterParaInputDataHora(
+        fim,
+      ),
+
+    diaInteiro: false,
+
+    motivo: "",
+    cor: "#7B746A",
+  };
+}
+
+function formatarDataHora(
+  valor: string,
+) {
+  return new Intl.DateTimeFormat(
+    "pt-BR",
+    {
+      dateStyle: "short",
+      timeStyle: "short",
+    },
+  ).format(
+    new Date(valor),
+  );
+}
+
+function formatarHorario(
+  valor: string,
+) {
+  return new Intl.DateTimeFormat(
+    "pt-BR",
+    {
+      hour: "2-digit",
+      minute: "2-digit",
+    },
+  ).format(
+    new Date(valor),
+  );
+}
+
+function obterDataLocalTexto(
+  valor: string,
+) {
+  const data =
+    new Date(valor);
+
+  return [
+    data.getFullYear(),
+    String(
+      data.getMonth() + 1,
+    ).padStart(
+      2,
+      "0",
+    ),
+    String(
+      data.getDate(),
+    ).padStart(
+      2,
+      "0",
+    ),
+  ].join("-");
+}
+
+function obterNomePaciente(
+  paciente:
+    | PacienteAgenda
+    | null
+    | undefined,
+) {
+  return (
+    paciente?.nome ||
+    "Paciente sem nome"
+  );
+}
+
+function extrairErro(
+  error: unknown,
+  mensagemPadrao: string,
+) {
+  if (
+    axios.isAxiosError(
+      error,
+    )
+  ) {
+    return (
+      error.response?.data
+        ?.erro ||
+      mensagemPadrao
+    );
+  }
+
+  return mensagemPadrao;
+}
+
+function extrairPacientes(
+  dados: RespostaPacientes,
+) {
+  if (
+    Array.isArray(
+      dados,
+    )
+  ) {
+    return dados;
+  }
+
+  if (
+    Array.isArray(
+      dados.pacientes,
+    )
+  ) {
+    return dados.pacientes;
+  }
+
+  if (
+    Array.isArray(
+      dados.data,
+    )
+  ) {
+    return dados.data;
+  }
+
+  return [];
+}
+
+function Agenda() {
+  const [
+    agenda,
+    setAgenda,
+  ] =
+    useState<AgendaResposta>({
+      periodo: {
+        inicio: "",
+        fim: "",
+      },
+
+      agendamentos: [],
+      bloqueios: [],
+    });
+
+  const [
+    pacientes,
+    setPacientes,
+  ] =
+    useState<PacienteAgenda[]>(
+      [],
+    );
+
+  const [
+    profissionais,
+    setProfissionais,
+  ] =
+    useState<ProfissionalAgenda[]>(
+      [],
+    );
+
+  const [
+    periodoAtual,
+    setPeriodoAtual,
+  ] =
+    useState<PeriodoAgenda | null>(
+      null,
+    );
+
+  const [
+    filtroProfissional,
+    setFiltroProfissional,
+  ] =
+    useState("");
+
+  const [
+    filtroStatus,
+    setFiltroStatus,
+  ] =
+    useState<FiltroStatus>(
+      "TODOS",
+    );
+
+  const [
+    modalAberto,
+    setModalAberto,
+  ] =
+    useState<TipoModal>(
+      null,
+    );
+
+  const [
+    agendamentoEmEdicao,
+    setAgendamentoEmEdicao,
+  ] =
+    useState<Agendamento | null>(
+      null,
+    );
+
+  const [
+    bloqueioEmEdicao,
+    setBloqueioEmEdicao,
+  ] =
+    useState<BloqueioAgenda | null>(
+      null,
+    );
+
+  const [
+    formularioAgendamento,
+    setFormularioAgendamento,
+  ] =
+    useState<FormularioAgendamento>(
+      criarFormularioAgendamento(),
+    );
+
+  const [
+    formularioBloqueio,
+    setFormularioBloqueio,
+  ] =
+    useState<FormularioBloqueio>(
+      criarFormularioBloqueio(),
+    );
+
+  const [
+    carregandoCadastros,
+    setCarregandoCadastros,
+  ] =
+    useState(true);
+
+  const [
+    carregandoAgenda,
+    setCarregandoAgenda,
+  ] =
+    useState(true);
+
+  const [
+    salvando,
+    setSalvando,
+  ] =
+    useState(false);
+
+  const [
+    processandoAcao,
+    setProcessandoAcao,
+  ] =
+    useState("");
+
+  const [
+    mensagem,
+    setMensagem,
+  ] =
+    useState("");
+
+  const [
+    erro,
+    setErro,
+  ] =
+    useState("");
+
+  async function carregarCadastros() {
+    try {
+      setCarregandoCadastros(
+        true,
+      );
+
+      const [
+        pacientesResponse,
+        profissionaisResponse,
+      ] =
+        await Promise.all([
+          api.get<RespostaPacientes>(
+            "/pacientes",
+          ),
+
+          api.get<ProfissionalAgenda[]>(
+            "/agenda/profissionais",
+          ),
+        ]);
+
+      const listaPacientes =
+        extrairPacientes(
+          pacientesResponse.data,
+        )
+          .slice()
+          .sort(
+            (
+              pacienteA,
+              pacienteB,
+            ) =>
+              obterNomePaciente(
+                pacienteA,
+              ).localeCompare(
+                obterNomePaciente(
+                  pacienteB,
+                ),
+                "pt-BR",
+              ),
+          );
+
+      setPacientes(
+        listaPacientes,
+      );
+
+      setProfissionais(
+        profissionaisResponse.data,
+      );
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível carregar pacientes e profissionais.",
+        ),
+      );
+    } finally {
+      setCarregandoCadastros(
+        false,
+      );
+    }
+  }
+
+  async function carregarAgenda(
+    periodo:
+      PeriodoAgenda,
+  ) {
+    try {
+      setCarregandoAgenda(
+        true,
+      );
+
+      setErro("");
+
+      const response =
+        await api.get<AgendaResposta>(
+          "/agenda",
+          {
+            params: {
+              inicio:
+                periodo.inicio,
+
+              fim:
+                periodo.fim,
+
+              profissionalId:
+                filtroProfissional ||
+                undefined,
+
+              status:
+                filtroStatus,
+            },
+          },
+        );
+
+      setAgenda(
+        response.data,
+      );
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível carregar a agenda.",
+        ),
+      );
+    } finally {
+      setCarregandoAgenda(
+        false,
+      );
+    }
+  }
+
+  useEffect(() => {
+    void carregarCadastros();
+  }, []);
+
+  useEffect(() => {
+    if (
+      periodoAtual
+    ) {
+      void carregarAgenda(
+        periodoAtual,
+      );
+    }
+  }, [
+    periodoAtual,
+    filtroProfissional,
+    filtroStatus,
+  ]);
+
+  const eventos =
+    useMemo(
+      () => [
+        ...agenda.agendamentos.map(
+          (
+            agendamento,
+          ) => ({
+            id:
+              `agendamento-${agendamento.id}`,
+
+            title:
+              `${obterNomePaciente(
+                agendamento.paciente,
+              )} — ${agendamento.titulo}`,
+
+            start:
+              agendamento.inicio,
+
+            end:
+              agendamento.fim,
+
+            backgroundColor:
+              agendamento.cor,
+
+            borderColor:
+              agendamento.cor,
+
+            textColor:
+              "#FFFFFF",
+
+            editable:
+              ![
+                "ATENDIDO",
+                "FALTOU",
+                "CANCELADO",
+              ].includes(
+                agendamento.status,
+              ),
+
+            classNames: [
+              "agenda-calendar-event",
+              `agenda-event-${agendamento.status.toLowerCase()}`,
+            ],
+
+            extendedProps: {
+              tipoRegistro:
+                "AGENDAMENTO",
+
+              agendamento,
+            },
+          }),
+        ),
+
+        ...agenda.bloqueios.map(
+          (
+            bloqueio,
+          ) => ({
+            id:
+              `bloqueio-${bloqueio.id}`,
+
+            title:
+              `Bloqueado — ${bloqueio.titulo}`,
+
+            start:
+              bloqueio.inicio,
+
+            end:
+              bloqueio.fim,
+
+            backgroundColor:
+              bloqueio.cor,
+
+            borderColor:
+              bloqueio.cor,
+
+            textColor:
+              "#FFFFFF",
+
+            editable: true,
+
+            classNames: [
+              "agenda-calendar-event",
+              "agenda-event-bloqueio",
+            ],
+
+            extendedProps: {
+              tipoRegistro:
+                "BLOQUEIO",
+
+              bloqueio,
+            },
+          }),
+        ),
+      ],
+      [
+        agenda,
+      ],
+    );
+
+  const estatisticas =
+    useMemo(
+      () => {
+        const hoje =
+          obterDataLocalTexto(
+            new Date().toISOString(),
+          );
+
+        return {
+          total:
+            agenda.agendamentos
+              .length,
+
+          hoje:
+            agenda.agendamentos.filter(
+              (
+                agendamento,
+              ) =>
+                obterDataLocalTexto(
+                  agendamento.inicio,
+                ) === hoje &&
+                ![
+                  "CANCELADO",
+                  "FALTOU",
+                ].includes(
+                  agendamento.status,
+                ),
+            ).length,
+
+          confirmados:
+            agenda.agendamentos.filter(
+              (
+                agendamento,
+              ) =>
+                agendamento.status ===
+                "CONFIRMADO",
+            ).length,
+
+          atendidos:
+            agenda.agendamentos.filter(
+              (
+                agendamento,
+              ) =>
+                agendamento.status ===
+                "ATENDIDO",
+            ).length,
+
+          bloqueios:
+            agenda.bloqueios
+              .length,
+        };
+      },
+      [
+        agenda,
+      ],
+    );
+
+  const proximosAgendamentos =
+    useMemo(
+      () => {
+        const agora =
+          new Date().getTime();
+
+        return agenda.agendamentos
+          .filter(
+            (
+              agendamento,
+            ) =>
+              new Date(
+                agendamento.fim,
+              ).getTime() >=
+                agora &&
+              ![
+                "CANCELADO",
+                "FALTOU",
+                "ATENDIDO",
+              ].includes(
+                agendamento.status,
+              ),
+          )
+          .sort(
+            (
+              agendamentoA,
+              agendamentoB,
+            ) =>
+              new Date(
+                agendamentoA.inicio,
+              ).getTime() -
+              new Date(
+                agendamentoB.inicio,
+              ).getTime(),
+          )
+          .slice(
+            0,
+            8,
+          );
+      },
+      [
+        agenda,
+      ],
+    );
+
+  function limparAvisos() {
+    setMensagem("");
+    setErro("");
+  }
+
+  function registrarPeriodo(
+    info:
+      PeriodoCalendario,
+  ) {
+    const novoPeriodo = {
+      inicio:
+        info.start.toISOString(),
+
+      fim:
+        info.end.toISOString(),
+    };
+
+    setPeriodoAtual(
+      (
+        periodoAnterior,
+      ) => {
+        if (
+          periodoAnterior?.inicio ===
+            novoPeriodo.inicio &&
+          periodoAnterior?.fim ===
+            novoPeriodo.fim
+        ) {
+          return periodoAnterior;
+        }
+
+        return novoPeriodo;
+      },
+    );
+  }
+
+  function abrirNovoAgendamento(
+    inicio?: Date,
+    fim?: Date,
+  ) {
+    limparAvisos();
+
+    setAgendamentoEmEdicao(
+      null,
+    );
+
+    setBloqueioEmEdicao(
+      null,
+    );
+
+    setFormularioAgendamento(
+      criarFormularioAgendamento(
+        inicio,
+        fim,
+      ),
+    );
+
+    setModalAberto(
+      "AGENDAMENTO",
+    );
+  }
+
+  function abrirNovoBloqueio(
+    inicio?: Date,
+    fim?: Date,
+  ) {
+    limparAvisos();
+
+    setAgendamentoEmEdicao(
+      null,
+    );
+
+    setBloqueioEmEdicao(
+      null,
+    );
+
+    setFormularioBloqueio(
+      criarFormularioBloqueio(
+        inicio,
+        fim,
+      ),
+    );
+
+    setModalAberto(
+      "BLOQUEIO",
+    );
+  }
+
+  function selecionarHorario(
+    info:
+      SelecaoCalendario,
+  ) {
+    let inicio =
+      new Date(
+        info.start,
+      );
+
+    let fim =
+      new Date(
+        info.end,
+      );
+
+    if (
+      info.allDay
+    ) {
+      inicio.setHours(
+        9,
+        0,
+        0,
+        0,
+      );
+
+      fim =
+        new Date(
+          inicio.getTime() +
+            30 *
+              60 *
+              1000,
+        );
+    }
+
+    abrirNovoAgendamento(
+      inicio,
+      fim,
+    );
+
+    info.view.calendar.unselect();
+  }
+
+  function editarAgendamento(
+    agendamento:
+      Agendamento,
+  ) {
+    limparAvisos();
+
+    setAgendamentoEmEdicao(
+      agendamento,
+    );
+
+    setBloqueioEmEdicao(
+      null,
+    );
+
+    setFormularioAgendamento({
+      pacienteId:
+        agendamento.pacienteId,
+
+      profissionalId:
+        agendamento.profissionalId ||
+        "",
+
+      titulo:
+        agendamento.titulo,
+
+      procedimento:
+        agendamento.procedimento ||
+        "",
+
+      tipo:
+        agendamento.tipo,
+
+      status:
+        agendamento.status,
+
+      origem:
+        agendamento.origem,
+
+      inicio:
+        converterParaInputDataHora(
+          agendamento.inicio,
+        ),
+
+      fim:
+        converterParaInputDataHora(
+          agendamento.fim,
+        ),
+
+      sala:
+        agendamento.sala ||
+        "",
+
+      observacoes:
+        agendamento.observacoes ||
+        "",
+
+      cor:
+        agendamento.cor,
+
+      motivoCancelamento:
+        agendamento.motivoCancelamento ||
+        "",
+    });
+
+    setModalAberto(
+      "AGENDAMENTO",
+    );
+  }
+
+  function editarBloqueio(
+    bloqueio:
+      BloqueioAgenda,
+  ) {
+    limparAvisos();
+
+    setAgendamentoEmEdicao(
+      null,
+    );
+
+    setBloqueioEmEdicao(
+      bloqueio,
+    );
+
+    setFormularioBloqueio({
+      profissionalId:
+        bloqueio.profissionalId ||
+        "",
+
+      titulo:
+        bloqueio.titulo,
+
+      inicio:
+        converterParaInputDataHora(
+          bloqueio.inicio,
+        ),
+
+      fim:
+        converterParaInputDataHora(
+          bloqueio.fim,
+        ),
+
+      diaInteiro:
+        bloqueio.diaInteiro,
+
+      motivo:
+        bloqueio.motivo ||
+        "",
+
+      cor:
+        bloqueio.cor,
+    });
+
+    setModalAberto(
+      "BLOQUEIO",
+    );
+  }
+
+  function clicarEvento(
+    info:
+      CliqueEventoCalendario,
+  ) {
+    const tipoRegistro =
+      info.event.extendedProps
+        .tipoRegistro;
+
+    if (
+      tipoRegistro ===
+        "AGENDAMENTO" &&
+      info.event.extendedProps
+        .agendamento
+    ) {
+      editarAgendamento(
+        info.event.extendedProps
+          .agendamento,
+      );
+
+      return;
+    }
+
+    if (
+      tipoRegistro ===
+        "BLOQUEIO" &&
+      info.event.extendedProps
+        .bloqueio
+    ) {
+      editarBloqueio(
+        info.event.extendedProps
+          .bloqueio,
+      );
+    }
+  }
+
+  function fecharModal() {
+    if (
+      salvando
+    ) {
+      return;
+    }
+
+    setModalAberto(
+      null,
+    );
+
+    setAgendamentoEmEdicao(
+      null,
+    );
+
+    setBloqueioEmEdicao(
+      null,
+    );
+  }
+
+  function alterarCampoAgendamento(
+    campo:
+      keyof FormularioAgendamento,
+    valor:
+      string |
+      TipoAgendamento |
+      StatusAgendamento |
+      OrigemAgendamento,
+  ) {
+    setFormularioAgendamento(
+      (
+        estadoAtual,
+      ) => {
+        const novoEstado = {
+          ...estadoAtual,
+          [campo]: valor,
+        };
+
+        if (
+          campo ===
+          "tipo"
+        ) {
+          const tipo =
+            valor as
+            TipoAgendamento;
+
+          novoEstado.cor =
+            coresTipo[tipo];
+
+          if (
+            !agendamentoEmEdicao
+          ) {
+            novoEstado.titulo =
+              nomesTipo[tipo];
+          }
+        }
+
+        return novoEstado;
+      },
+    );
+  }
+
+  function alterarCampoBloqueio(
+    campo:
+      keyof FormularioBloqueio,
+    valor:
+      string |
+      boolean,
+  ) {
+    setFormularioBloqueio(
+      (
+        estadoAtual,
+      ) => ({
+        ...estadoAtual,
+        [campo]:
+          valor,
+      }),
+    );
+  }
+
+  async function salvarAgendamento(
+    event:
+      FormEvent,
+  ) {
+    event.preventDefault();
+
+    try {
+      setSalvando(
+        true,
+      );
+
+      limparAvisos();
+
+      if (
+        !formularioAgendamento
+          .pacienteId
+      ) {
+        setErro(
+          "Selecione o paciente.",
+        );
+
+        return;
+      }
+
+      if (
+        !formularioAgendamento
+          .titulo
+          .trim()
+      ) {
+        setErro(
+          "Informe o título do agendamento.",
+        );
+
+        return;
+      }
+
+      if (
+        formularioAgendamento
+          .status ===
+          "CANCELADO" &&
+        !formularioAgendamento
+          .motivoCancelamento
+          .trim()
+      ) {
+        setErro(
+          "Informe o motivo do cancelamento.",
+        );
+
+        return;
+      }
+
+      const dados = {
+        pacienteId:
+          formularioAgendamento
+            .pacienteId,
+
+        profissionalId:
+          formularioAgendamento
+            .profissionalId ||
+          null,
+
+        titulo:
+          formularioAgendamento
+            .titulo,
+
+        procedimento:
+          formularioAgendamento
+            .procedimento ||
+          null,
+
+        tipo:
+          formularioAgendamento
+            .tipo,
+
+        status:
+          formularioAgendamento
+            .status,
+
+        origem:
+          formularioAgendamento
+            .origem,
+
+        inicio:
+          converterInputParaIso(
+            formularioAgendamento
+              .inicio,
+          ),
+
+        fim:
+          converterInputParaIso(
+            formularioAgendamento
+              .fim,
+          ),
+
+        sala:
+          formularioAgendamento
+            .sala ||
+          null,
+
+        observacoes:
+          formularioAgendamento
+            .observacoes ||
+          null,
+
+        cor:
+          formularioAgendamento
+            .cor,
+
+        motivoCancelamento:
+          formularioAgendamento
+            .motivoCancelamento ||
+          null,
+      };
+
+      if (
+        agendamentoEmEdicao
+      ) {
+        await api.put(
+          `/agendamentos/${agendamentoEmEdicao.id}`,
+          dados,
+        );
+
+        setMensagem(
+          "Agendamento atualizado com sucesso.",
+        );
+      } else {
+        await api.post(
+          "/agendamentos",
+          dados,
+        );
+
+        setMensagem(
+          "Agendamento criado com sucesso.",
+        );
+      }
+
+      setModalAberto(
+        null,
+      );
+
+      setAgendamentoEmEdicao(
+        null,
+      );
+
+      if (
+        periodoAtual
+      ) {
+        await carregarAgenda(
+          periodoAtual,
+        );
+      }
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível salvar o agendamento.",
+        ),
+      );
+    } finally {
+      setSalvando(
+        false,
+      );
+    }
+  }
+
+  async function salvarBloqueio(
+    event:
+      FormEvent,
+  ) {
+    event.preventDefault();
+
+    try {
+      setSalvando(
+        true,
+      );
+
+      limparAvisos();
+
+      if (
+        !formularioBloqueio
+          .titulo
+          .trim()
+      ) {
+        setErro(
+          "Informe o título do bloqueio.",
+        );
+
+        return;
+      }
+
+      const dados = {
+        profissionalId:
+          formularioBloqueio
+            .profissionalId ||
+          null,
+
+        titulo:
+          formularioBloqueio
+            .titulo,
+
+        inicio:
+          converterInputParaIso(
+            formularioBloqueio
+              .inicio,
+          ),
+
+        fim:
+          converterInputParaIso(
+            formularioBloqueio
+              .fim,
+          ),
+
+        diaInteiro:
+          formularioBloqueio
+            .diaInteiro,
+
+        motivo:
+          formularioBloqueio
+            .motivo ||
+          null,
+
+        cor:
+          formularioBloqueio
+            .cor,
+      };
+
+      if (
+        bloqueioEmEdicao
+      ) {
+        await api.put(
+          `/bloqueios-agenda/${bloqueioEmEdicao.id}`,
+          dados,
+        );
+
+        setMensagem(
+          "Bloqueio atualizado com sucesso.",
+        );
+      } else {
+        await api.post(
+          "/bloqueios-agenda",
+          dados,
+        );
+
+        setMensagem(
+          "Horário bloqueado com sucesso.",
+        );
+      }
+
+      setModalAberto(
+        null,
+      );
+
+      setBloqueioEmEdicao(
+        null,
+      );
+
+      if (
+        periodoAtual
+      ) {
+        await carregarAgenda(
+          periodoAtual,
+        );
+      }
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível salvar o bloqueio.",
+        ),
+      );
+    } finally {
+      setSalvando(
+        false,
+      );
+    }
+  }
+
+  async function atualizarStatus(
+    agendamento:
+      Agendamento,
+    novoStatus:
+      StatusAgendamento,
+  ) {
+    let motivoCancelamento:
+      string |
+      undefined;
+
+    if (
+      novoStatus ===
+      "CANCELADO"
+    ) {
+      const motivo =
+        window.prompt(
+          "Informe o motivo do cancelamento:",
+        );
+
+      if (
+        motivo === null
+      ) {
+        return;
+      }
+
+      if (
+        !motivo.trim()
+      ) {
+        setErro(
+          "Informe o motivo do cancelamento.",
+        );
+
+        return;
+      }
+
+      motivoCancelamento =
+        motivo.trim();
+    }
+
+    try {
+      setProcessandoAcao(
+        novoStatus,
+      );
+
+      limparAvisos();
+
+      await api.patch(
+        `/agendamentos/${agendamento.id}/status`,
+        {
+          status:
+            novoStatus,
+
+          motivoCancelamento,
+        },
+      );
+
+      setMensagem(
+        `Agendamento alterado para ${nomesStatus[
+          novoStatus
+        ].toLowerCase()}.`,
+      );
+
+      setModalAberto(
+        null,
+      );
+
+      setAgendamentoEmEdicao(
+        null,
+      );
+
+      if (
+        periodoAtual
+      ) {
+        await carregarAgenda(
+          periodoAtual,
+        );
+      }
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível atualizar o status.",
+        ),
+      );
+    } finally {
+      setProcessandoAcao(
+        "",
+      );
+    }
+  }
+
+  async function excluirAgendamento() {
+    if (
+      !agendamentoEmEdicao
+    ) {
+      return;
+    }
+
+    const confirmou =
+      window.confirm(
+        "Tem certeza que deseja excluir definitivamente este agendamento?",
+      );
+
+    if (
+      !confirmou
+    ) {
+      return;
+    }
+
+    try {
+      setProcessandoAcao(
+        "EXCLUIR",
+      );
+
+      limparAvisos();
+
+      await api.delete(
+        `/agendamentos/${agendamentoEmEdicao.id}`,
+      );
+
+      setMensagem(
+        "Agendamento excluído com sucesso.",
+      );
+
+      setModalAberto(
+        null,
+      );
+
+      setAgendamentoEmEdicao(
+        null,
+      );
+
+      if (
+        periodoAtual
+      ) {
+        await carregarAgenda(
+          periodoAtual,
+        );
+      }
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível excluir o agendamento.",
+        ),
+      );
+    } finally {
+      setProcessandoAcao(
+        "",
+      );
+    }
+  }
+
+  async function excluirBloqueio() {
+    if (
+      !bloqueioEmEdicao
+    ) {
+      return;
+    }
+
+    const confirmou =
+      window.confirm(
+        "Tem certeza que deseja excluir este bloqueio?",
+      );
+
+    if (
+      !confirmou
+    ) {
+      return;
+    }
+
+    try {
+      setProcessandoAcao(
+        "EXCLUIR",
+      );
+
+      limparAvisos();
+
+      await api.delete(
+        `/bloqueios-agenda/${bloqueioEmEdicao.id}`,
+      );
+
+      setMensagem(
+        "Bloqueio excluído com sucesso.",
+      );
+
+      setModalAberto(
+        null,
+      );
+
+      setBloqueioEmEdicao(
+        null,
+      );
+
+      if (
+        periodoAtual
+      ) {
+        await carregarAgenda(
+          periodoAtual,
+        );
+      }
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível excluir o bloqueio.",
+        ),
+      );
+    } finally {
+      setProcessandoAcao(
+        "",
+      );
+    }
+  }
+
+  async function moverOuRedimensionarEvento(
+    info:
+      AlteracaoEventoCalendario,
+  ) {
+    const inicio =
+      info.event.start;
+
+    if (
+      !inicio
+    ) {
+      info.revert();
+      return;
+    }
+
+    const fim =
+      info.event.end ||
+      new Date(
+        inicio.getTime() +
+          30 *
+            60 *
+            1000,
+      );
+
+    try {
+      const tipoRegistro =
+        info.event.extendedProps
+          .tipoRegistro;
+
+      if (
+        tipoRegistro ===
+          "AGENDAMENTO"
+      ) {
+        const agendamento =
+          info.event.extendedProps
+            .agendamento;
+
+        if (
+          !agendamento
+        ) {
+          info.revert();
+          return;
+        }
+
+        await api.put(
+          `/agendamentos/${agendamento.id}`,
+          {
+            inicio:
+              inicio.toISOString(),
+
+            fim:
+              fim.toISOString(),
+          },
+        );
+
+        setMensagem(
+          "Agendamento reagendado com sucesso.",
+        );
+      } else {
+        const bloqueio =
+          info.event.extendedProps
+            .bloqueio;
+
+        if (
+          !bloqueio
+        ) {
+          info.revert();
+          return;
+        }
+
+        await api.put(
+          `/bloqueios-agenda/${bloqueio.id}`,
+          {
+            inicio:
+              inicio.toISOString(),
+
+            fim:
+              fim.toISOString(),
+          },
+        );
+
+        setMensagem(
+          "Bloqueio alterado com sucesso.",
+        );
+      }
+
+      if (
+        periodoAtual
+      ) {
+        await carregarAgenda(
+          periodoAtual,
+        );
+      }
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      info.revert();
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível alterar o horário.",
+        ),
+      );
+    }
+  }
+
+
+  /*
+   * SYNC_AUTOMATICO_AGENDA_MARCELLA
+   *
+   * Mantem a Agenda desktop sincronizada com alteracoes
+   * realizadas pelo Marcella mobile ou por outra sessao.
+   *
+   * Atualiza:
+   * - a cada 15 segundos;
+   * - ao voltar para esta aba;
+   * - ao voltar o foco para a janela.
+   */
+  useEffect(() => {
+    if (!periodoAtual) {
+      return;
+    }
+
+    let atualizando =
+      false;
+
+    const sincronizarAgenda =
+      async () => {
+        if (atualizando) {
+          return;
+        }
+
+        atualizando =
+          true;
+
+        try {
+          await carregarAgenda(
+            periodoAtual,
+          );
+        } catch (error) {
+          /*
+           * A carga normal da tela ja possui
+           * tratamento de erro.
+           *
+           * Na sincronizacao silenciosa,
+           * evitamos interromper o usuario.
+           */
+          console.error(
+            "Falha ao sincronizar agenda:",
+            error,
+          );
+        } finally {
+          atualizando =
+            false;
+        }
+      };
+
+    const aoFocarJanela =
+      () => {
+        void sincronizarAgenda();
+      };
+
+    const aoMudarVisibilidade =
+      () => {
+        if (
+          document.visibilityState ===
+          "visible"
+        ) {
+          void sincronizarAgenda();
+        }
+      };
+
+    const intervalo =
+      window.setInterval(
+        () => {
+          if (
+            document.visibilityState ===
+            "visible"
+          ) {
+            void sincronizarAgenda();
+          }
+        },
+        15000,
+      );
+
+    window.addEventListener(
+      "focus",
+      aoFocarJanela,
+    );
+
+    document.addEventListener(
+      "visibilitychange",
+      aoMudarVisibilidade,
+    );
+
+    return () => {
+      window.clearInterval(
+        intervalo,
+      );
+
+      window.removeEventListener(
+        "focus",
+        aoFocarJanela,
+      );
+
+      document.removeEventListener(
+        "visibilitychange",
+        aoMudarVisibilidade,
+      );
+    };
+  }, [periodoAtual]);
+
+
+  return (
+    <main className="agenda-page">
+      <header className="agenda-header">
+        <div>
+          <span className="agenda-eyebrow">
+            ORGANIZAÇÃO DA CLÍNICA
+          </span>
+
+          <h1>
+            Agenda clínica
+          </h1>
+
+          <p>
+            Gerencie avaliações, procedimentos, retornos e bloqueios de horário.
+          </p>
+        </div>
+
+        <div className="agenda-header-actions">
+          <button
+            type="button"
+            className="agenda-button secondary"
+            onClick={() =>
+              abrirNovoBloqueio()
+            }
+          >
+            <FiLock />
+
+            Bloquear horário
+          </button>
+
+          <button
+            type="button"
+            className="agenda-button primary"
+            onClick={() =>
+              abrirNovoAgendamento()
+            }
+            disabled={
+              carregandoCadastros
+            }
+          >
+            <FiPlus />
+
+            Novo agendamento
+          </button>
+        </div>
+      </header>
+
+      {mensagem && (
+        <div className="agenda-alert success">
+          <FiCheckCircle />
+
+          <span>
+            {mensagem}
+          </span>
+        </div>
+      )}
+
+      {erro && (
+        <div className="agenda-alert error">
+          <FiAlertTriangle />
+
+          <span>
+            {erro}
+          </span>
+        </div>
+      )}
+
+      <section className="agenda-summary-grid">
+        <article className="agenda-summary-card total">
+          <div>
+            <FiCalendar />
+          </div>
+
+          <span>
+            Eventos no período
+          </span>
+
+          <strong>
+            {estatisticas.total}
+          </strong>
+        </article>
+
+        <article className="agenda-summary-card today">
+          <div>
+            <FiClock />
+          </div>
+
+          <span>
+            Atendimentos hoje
+          </span>
+
+          <strong>
+            {estatisticas.hoje}
+          </strong>
+        </article>
+
+        <article className="agenda-summary-card confirmed">
+          <div>
+            <FiUserCheck />
+          </div>
+
+          <span>
+            Confirmados
+          </span>
+
+          <strong>
+            {estatisticas.confirmados}
+          </strong>
+        </article>
+
+        <article className="agenda-summary-card attended">
+          <div>
+            <FiCheck />
+          </div>
+
+          <span>
+            Atendidos
+          </span>
+
+          <strong>
+            {estatisticas.atendidos}
+          </strong>
+        </article>
+
+        <article className="agenda-summary-card blocked">
+          <div>
+            <FiLock />
+          </div>
+
+          <span>
+            Bloqueios
+          </span>
+
+          <strong>
+            {estatisticas.bloqueios}
+          </strong>
+        </article>
+      </section>
+
+      <section className="agenda-filter-card">
+        <label>
+          <span>
+            Profissional
+          </span>
+
+          <select
+            value={
+              filtroProfissional
+            }
+            onChange={(
+              event,
+            ) =>
+              setFiltroProfissional(
+                event.target.value,
+              )
+            }
+          >
+            <option value="">
+              Todos os profissionais
+            </option>
+
+            {profissionais.map(
+              (
+                profissional,
+              ) => (
+                <option
+                  key={
+                    profissional.id
+                  }
+                  value={
+                    profissional.id
+                  }
+                >
+                  {profissional.nome}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+
+        <label>
+          <span>
+            Status
+          </span>
+
+          <select
+            value={
+              filtroStatus
+            }
+            onChange={(
+              event,
+            ) =>
+              setFiltroStatus(
+                event.target
+                  .value as
+                  FiltroStatus,
+              )
+            }
+          >
+            <option value="TODOS">
+              Todos os status
+            </option>
+
+            {statusAgendamento.map(
+              (
+                status,
+              ) => (
+                <option
+                  key={
+                    status
+                  }
+                  value={
+                    status
+                  }
+                >
+                  {nomesStatus[status]}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (
+              periodoAtual
+            ) {
+              void carregarAgenda(
+                periodoAtual,
+              );
+            }
+          }}
+          disabled={
+            carregandoAgenda
+          }
+        >
+          <FiRefreshCw
+            className={
+              carregandoAgenda
+                ? "is-spinning"
+                : ""
+            }
+          />
+
+          Atualizar
+        </button>
+
+        <div className="agenda-filter-legend">
+          <span>
+            Clique em um horário vazio para agendar.
+          </span>
+
+          <small>
+            Arraste um evento para reagendar.
+          </small>
+        </div>
+      </section>
+
+      <div className="agenda-main-layout">
+        <section className="agenda-calendar-card">
+          {carregandoAgenda && (
+            <div className="agenda-calendar-loading">
+              <FiRefreshCw />
+
+              Atualizando agenda...
+            </div>
+          )}
+
+          <FullCalendar
+            plugins={[
+              dayGridPlugin,
+              timeGridPlugin,
+              interactionPlugin,
+            ]}
+            locale={
+              ptBrLocale
+            }
+            initialView="timeGridWeek"
+            headerToolbar={{
+              left:
+                "prev,next today",
+
+              center:
+                "title",
+
+              right:
+                "dayGridMonth,timeGridWeek,timeGridDay",
+            }}
+            buttonText={{
+              today:
+                "Hoje",
+
+              month:
+                "Mês",
+
+              week:
+                "Semana",
+
+              day:
+                "Dia",
+            }}
+            events={
+              eventos
+            }
+            selectable
+            selectMirror
+            editable
+            eventResizableFromStart
+            nowIndicator
+            navLinks
+            allDaySlot={
+              false
+            }
+            firstDay={1}
+            slotMinTime="08:00:00"
+            slotMaxTime="19:00:00"
+            slotDuration="00:30:00"
+            snapDuration="00:15:00"
+            scrollTime="08:00:00"
+            dayMaxEvents={3}
+            height="auto"
+            businessHours={[
+              {
+                daysOfWeek: [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                ],
+
+                startTime:
+                  "08:00",
+
+                endTime:
+                  "18:00",
+              },
+            ]}
+            eventTimeFormat={{
+              hour:
+                "2-digit",
+
+              minute:
+                "2-digit",
+
+              hour12:
+                false,
+            }}
+            slotLabelFormat={{
+              hour:
+                "2-digit",
+
+              minute:
+                "2-digit",
+
+              hour12:
+                false,
+            }}
+            datesSet={
+              registrarPeriodo
+            }
+            select={
+              selecionarHorario
+            }
+            eventClick={
+              clicarEvento
+            }
+            eventDrop={
+              moverOuRedimensionarEvento
+            }
+            eventResize={
+              moverOuRedimensionarEvento
+            }
+          />
+        </section>
+
+        <aside className="agenda-upcoming-card">
+          <div className="agenda-upcoming-header">
+            <div>
+              <span>
+                PRÓXIMOS HORÁRIOS
+              </span>
+
+              <h2>
+                Próximos atendimentos
+              </h2>
+            </div>
+
+            <strong>
+              {
+                proximosAgendamentos
+                  .length
+              }
+            </strong>
+          </div>
+
+          {proximosAgendamentos.length ===
+          0 ? (
+            <div className="agenda-empty">
+              <FiCalendar />
+
+              <strong>
+                Nenhum horário próximo
+              </strong>
+
+              <p>
+                Não existem agendamentos futuros neste período.
+              </p>
+            </div>
+          ) : (
+            <div className="agenda-upcoming-list">
+              {proximosAgendamentos.map(
+                (
+                  agendamento,
+                ) => (
+                  <button
+                    type="button"
+                    key={
+                      agendamento.id
+                    }
+                    className="agenda-upcoming-item"
+                    onClick={() =>
+                      editarAgendamento(
+                        agendamento,
+                      )
+                    }
+                  >
+                    <div
+                      className="agenda-upcoming-time"
+                      style={{
+                        borderColor:
+                          agendamento.cor,
+                      }}
+                    >
+                      <strong>
+                        {formatarHorario(
+                          agendamento.inicio,
+                        )}
+                      </strong>
+
+                      <span>
+                        {new Intl.DateTimeFormat(
+                          "pt-BR",
+                          {
+                            day: "2-digit",
+                            month: "short",
+                          },
+                        ).format(
+                          new Date(
+                            agendamento.inicio,
+                          ),
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="agenda-upcoming-description">
+                      <strong>
+                        {obterNomePaciente(
+                          agendamento.paciente,
+                        )}
+                      </strong>
+
+                      <span>
+                        {agendamento.titulo}
+                      </span>
+
+                      <small>
+                        {agendamento.sala ||
+                          "Sala não informada"}
+                      </small>
+                    </div>
+
+                    <span
+                      className={`agenda-status agenda-status-${agendamento.status.toLowerCase()}`}
+                    >
+                      {nomesStatus[
+                        agendamento.status
+                      ]}
+                    </span>
+                  </button>
+                ),
+              )}
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {modalAberto && (
+        <div
+          className="agenda-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={
+            fecharModal
+          }
+        >
+          <div
+            className="agenda-modal"
+            onClick={(
+              event,
+            ) =>
+              event.stopPropagation()
+            }
+          >
+            <div className="agenda-modal-header">
+              <div>
+                <span>
+                  {modalAberto ===
+                  "AGENDAMENTO"
+                    ? agendamentoEmEdicao
+                      ? "EDITAR HORÁRIO"
+                      : "NOVO HORÁRIO"
+                    : bloqueioEmEdicao
+                      ? "EDITAR BLOQUEIO"
+                      : "NOVO BLOQUEIO"}
+                </span>
+
+                <h2>
+                  {modalAberto ===
+                  "AGENDAMENTO"
+                    ? agendamentoEmEdicao
+                      ? "Editar agendamento"
+                      : "Novo agendamento"
+                    : bloqueioEmEdicao
+                      ? "Editar bloqueio"
+                      : "Bloquear horário"}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                className="agenda-modal-close"
+                onClick={
+                  fecharModal
+                }
+              >
+                <FiX />
+              </button>
+            </div>
+
+            {modalAberto ===
+            "AGENDAMENTO" ? (
+              <form
+                onSubmit={
+                  salvarAgendamento
+                }
+              >
+                <div className="agenda-form-grid">
+                  <label className="agenda-field agenda-full-field">
+                    <span>
+                      Paciente *
+                    </span>
+
+                    <select
+                      required
+                      value={
+                        formularioAgendamento
+                          .pacienteId
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "pacienteId",
+                          event.target
+                            .value,
+                        )
+                      }
+                    >
+                      <option value="">
+                        Selecione o paciente
+                      </option>
+
+                      {pacientes.map(
+                        (
+                          paciente,
+                        ) => (
+                          <option
+                            key={
+                              paciente.id
+                            }
+                            value={
+                              paciente.id
+                            }
+                          >
+                            {obterNomePaciente(
+                              paciente,
+                            )}
+                            {paciente.whatsapp
+                              ? ` — ${paciente.whatsapp}`
+                              : ""}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Tipo
+                    </span>
+
+                    <select
+                      value={
+                        formularioAgendamento
+                          .tipo
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "tipo",
+                          event.target
+                            .value as
+                            TipoAgendamento,
+                        )
+                      }
+                    >
+                      {tiposAgendamento.map(
+                        (
+                          tipo,
+                        ) => (
+                          <option
+                            key={
+                              tipo
+                            }
+                            value={
+                              tipo
+                            }
+                          >
+                            {nomesTipo[tipo]}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Status
+                    </span>
+
+                    <select
+                      value={
+                        formularioAgendamento
+                          .status
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "status",
+                          event.target
+                            .value as
+                            StatusAgendamento,
+                        )
+                      }
+                    >
+                      {statusAgendamento.map(
+                        (
+                          status,
+                        ) => (
+                          <option
+                            key={
+                              status
+                            }
+                            value={
+                              status
+                            }
+                          >
+                            {nomesStatus[status]}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+
+                  <label className="agenda-field agenda-full-field">
+                    <span>
+                      Título *
+                    </span>
+
+                    <input
+                      required
+                      value={
+                        formularioAgendamento
+                          .titulo
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "titulo",
+                          event.target
+                            .value,
+                        )
+                      }
+                      placeholder="Ex.: Avaliação facial"
+                    />
+                  </label>
+
+                  <label className="agenda-field agenda-full-field">
+                    <span>
+                      Procedimento
+                    </span>
+
+                    <input
+                      value={
+                        formularioAgendamento
+                          .procedimento
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "procedimento",
+                          event.target
+                            .value,
+                        )
+                      }
+                      placeholder="Ex.: Toxina botulínica, preenchimento ou retorno"
+                    />
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Início *
+                    </span>
+
+                    <input
+                      type="datetime-local"
+                      required
+                      value={
+                        formularioAgendamento
+                          .inicio
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "inicio",
+                          event.target
+                            .value,
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Término *
+                    </span>
+
+                    <input
+                      type="datetime-local"
+                      required
+                      value={
+                        formularioAgendamento
+                          .fim
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "fim",
+                          event.target
+                            .value,
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Profissional
+                    </span>
+
+                    <select
+                      value={
+                        formularioAgendamento
+                          .profissionalId
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "profissionalId",
+                          event.target
+                            .value,
+                        )
+                      }
+                    >
+                      <option value="">
+                        Sem profissional definido
+                      </option>
+
+                      {profissionais.map(
+                        (
+                          profissional,
+                        ) => (
+                          <option
+                            key={
+                              profissional.id
+                            }
+                            value={
+                              profissional.id
+                            }
+                          >
+                            {profissional.nome}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Sala
+                    </span>
+
+                    <input
+                      value={
+                        formularioAgendamento
+                          .sala
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "sala",
+                          event.target
+                            .value,
+                        )
+                      }
+                      placeholder="Ex.: Sala 1"
+                    />
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Origem
+                    </span>
+
+                    <select
+                      value={
+                        formularioAgendamento
+                          .origem
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "origem",
+                          event.target
+                            .value as
+                            OrigemAgendamento,
+                        )
+                      }
+                    >
+                      {origensAgendamento.map(
+                        (
+                          origem,
+                        ) => (
+                          <option
+                            key={
+                              origem
+                            }
+                            value={
+                              origem
+                            }
+                          >
+                            {nomesOrigem[origem]}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Cor do evento
+                    </span>
+
+                    <input
+                      type="color"
+                      value={
+                        formularioAgendamento
+                          .cor
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "cor",
+                          event.target
+                            .value,
+                        )
+                      }
+                    />
+                  </label>
+
+                  {formularioAgendamento.status ===
+                    "CANCELADO" && (
+                    <label className="agenda-field agenda-full-field">
+                      <span>
+                        Motivo do cancelamento *
+                      </span>
+
+                      <textarea
+                        required
+                        rows={3}
+                        value={
+                          formularioAgendamento
+                            .motivoCancelamento
+                        }
+                        onChange={(
+                          event,
+                        ) =>
+                          alterarCampoAgendamento(
+                            "motivoCancelamento",
+                            event.target
+                              .value,
+                          )
+                        }
+                      />
+                    </label>
+                  )}
+
+                  <label className="agenda-field agenda-full-field">
+                    <span>
+                      Observações
+                    </span>
+
+                    <textarea
+                      rows={4}
+                      value={
+                        formularioAgendamento
+                          .observacoes
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoAgendamento(
+                          "observacoes",
+                          event.target
+                            .value,
+                        )
+                      }
+                      placeholder="Orientações, informações do atendimento ou observações internas."
+                    />
+                  </label>
+                </div>
+
+                {agendamentoEmEdicao && (
+                  <div className="agenda-record-summary">
+                    <div>
+                      <span>
+                        Paciente
+                      </span>
+
+                      <strong>
+                        {obterNomePaciente(
+                          agendamentoEmEdicao
+                            .paciente,
+                        )}
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span>
+                        Horário atual
+                      </span>
+
+                      <strong>
+                        {formatarDataHora(
+                          agendamentoEmEdicao
+                            .inicio,
+                        )}
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span>
+                        Status
+                      </span>
+
+                      <strong>
+                        {nomesStatus[
+                          agendamentoEmEdicao
+                            .status
+                        ]}
+                      </strong>
+                    </div>
+                  </div>
+                )}
+
+                {agendamentoEmEdicao && (
+                  <WhatsAppAgendaActions
+                    agendamento={
+                      agendamentoEmEdicao
+                    }
+                  />
+                )}
+
+                {agendamentoEmEdicao && (
+                  <div className="agenda-quick-actions">
+                    <span>
+                      Ações rápidas
+                    </span>
+
+                    <div>
+                      {agendamentoEmEdicao.status !==
+                        "CONFIRMADO" && (
+                        <button
+                          type="button"
+                          className="confirm"
+                          disabled={
+                            Boolean(
+                              processandoAcao,
+                            )
+                          }
+                          onClick={() =>
+                            void atualizarStatus(
+                              agendamentoEmEdicao,
+                              "CONFIRMADO",
+                            )
+                          }
+                        >
+                          <FiUserCheck />
+
+                          Confirmar
+                        </button>
+                      )}
+
+                      {agendamentoEmEdicao.status !==
+                        "EM_ATENDIMENTO" && (
+                        <button
+                          type="button"
+                          className="attendance"
+                          disabled={
+                            Boolean(
+                              processandoAcao,
+                            )
+                          }
+                          onClick={() =>
+                            void atualizarStatus(
+                              agendamentoEmEdicao,
+                              "EM_ATENDIMENTO",
+                            )
+                          }
+                        >
+                          <FiClock />
+
+                          Iniciar
+                        </button>
+                      )}
+
+                      {agendamentoEmEdicao.status !==
+                        "ATENDIDO" && (
+                        <button
+                          type="button"
+                          className="complete"
+                          disabled={
+                            Boolean(
+                              processandoAcao,
+                            )
+                          }
+                          onClick={() =>
+                            void atualizarStatus(
+                              agendamentoEmEdicao,
+                              "ATENDIDO",
+                            )
+                          }
+                        >
+                          <FiCheckCircle />
+
+                          Concluir
+                        </button>
+                      )}
+
+                      {agendamentoEmEdicao.status !==
+                        "FALTOU" && (
+                        <button
+                          type="button"
+                          className="missed"
+                          disabled={
+                            Boolean(
+                              processandoAcao,
+                            )
+                          }
+                          onClick={() =>
+                            void atualizarStatus(
+                              agendamentoEmEdicao,
+                              "FALTOU",
+                            )
+                          }
+                        >
+                          <FiUserX />
+
+                          Faltou
+                        </button>
+                      )}
+
+                      {agendamentoEmEdicao.status !==
+                        "CANCELADO" && (
+                        <button
+                          type="button"
+                          className="cancel"
+                          disabled={
+                            Boolean(
+                              processandoAcao,
+                            )
+                          }
+                          onClick={() =>
+                            void atualizarStatus(
+                              agendamentoEmEdicao,
+                              "CANCELADO",
+                            )
+                          }
+                        >
+                          <FiX />
+
+                          Cancelar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="agenda-modal-actions">
+                  <div>
+                    {agendamentoEmEdicao && (
+                      <>
+                        <Link
+                          to={`/pacientes/${agendamentoEmEdicao.pacienteId}`}
+                          className="agenda-patient-link"
+                        >
+                          <FiUser />
+
+                          Abrir paciente
+                        </Link>
+
+                        <button
+                          type="button"
+                          className="agenda-delete-button"
+                          disabled={
+                            Boolean(
+                              processandoAcao,
+                            )
+                          }
+                          onClick={() =>
+                            void excluirAgendamento()
+                          }
+                        >
+                          <FiTrash2 />
+
+                          Excluir
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      className="agenda-button secondary"
+                      onClick={
+                        fecharModal
+                      }
+                      disabled={
+                        salvando
+                      }
+                    >
+                      Fechar
+                    </button>
+
+                    <button
+                      type="submit"
+                      className="agenda-button primary"
+                      disabled={
+                        salvando
+                      }
+                    >
+                      <FiCheck />
+
+                      {salvando
+                        ? "Salvando..."
+                        : agendamentoEmEdicao
+                          ? "Atualizar"
+                          : "Agendar"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              <form
+                onSubmit={
+                  salvarBloqueio
+                }
+              >
+                <div className="agenda-form-grid">
+                  <label className="agenda-field agenda-full-field">
+                    <span>
+                      Título do bloqueio *
+                    </span>
+
+                    <input
+                      required
+                      value={
+                        formularioBloqueio
+                          .titulo
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoBloqueio(
+                          "titulo",
+                          event.target
+                            .value,
+                        )
+                      }
+                      placeholder="Ex.: Horário de almoço, reunião ou ausência"
+                    />
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Início *
+                    </span>
+
+                    <input
+                      type="datetime-local"
+                      required
+                      value={
+                        formularioBloqueio
+                          .inicio
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoBloqueio(
+                          "inicio",
+                          event.target
+                            .value,
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Término *
+                    </span>
+
+                    <input
+                      type="datetime-local"
+                      required
+                      value={
+                        formularioBloqueio
+                          .fim
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoBloqueio(
+                          "fim",
+                          event.target
+                            .value,
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Profissional
+                    </span>
+
+                    <select
+                      value={
+                        formularioBloqueio
+                          .profissionalId
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoBloqueio(
+                          "profissionalId",
+                          event.target
+                            .value,
+                        )
+                      }
+                    >
+                      <option value="">
+                        Bloqueio geral da clínica
+                      </option>
+
+                      {profissionais.map(
+                        (
+                          profissional,
+                        ) => (
+                          <option
+                            key={
+                              profissional.id
+                            }
+                            value={
+                              profissional.id
+                            }
+                          >
+                            {profissional.nome}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+
+                  <label className="agenda-field">
+                    <span>
+                      Cor
+                    </span>
+
+                    <input
+                      type="color"
+                      value={
+                        formularioBloqueio
+                          .cor
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoBloqueio(
+                          "cor",
+                          event.target
+                            .value,
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="agenda-checkbox agenda-full-field">
+                    <input
+                      type="checkbox"
+                      checked={
+                        formularioBloqueio
+                          .diaInteiro
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoBloqueio(
+                          "diaInteiro",
+                          event.target
+                            .checked,
+                        )
+                      }
+                    />
+
+                    <span>
+                      Este bloqueio ocupa o dia inteiro
+                    </span>
+                  </label>
+
+                  <label className="agenda-field agenda-full-field">
+                    <span>
+                      Motivo
+                    </span>
+
+                    <textarea
+                      rows={4}
+                      value={
+                        formularioBloqueio
+                          .motivo
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoBloqueio(
+                          "motivo",
+                          event.target
+                            .value,
+                        )
+                      }
+                      placeholder="Explique o motivo do bloqueio."
+                    />
+                  </label>
+                </div>
+
+                <div className="agenda-modal-actions">
+                  <div>
+                    {bloqueioEmEdicao && (
+                      <button
+                        type="button"
+                        className="agenda-delete-button"
+                        disabled={
+                          Boolean(
+                            processandoAcao,
+                          )
+                        }
+                        onClick={() =>
+                          void excluirBloqueio()
+                        }
+                      >
+                        <FiTrash2 />
+
+                        Excluir bloqueio
+                      </button>
+                    )}
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      className="agenda-button secondary"
+                      onClick={
+                        fecharModal
+                      }
+                      disabled={
+                        salvando
+                      }
+                    >
+                      Fechar
+                    </button>
+
+                    <button
+                      type="submit"
+                      className="agenda-button primary"
+                      disabled={
+                        salvando
+                      }
+                    >
+                      <FiLock />
+
+                      {salvando
+                        ? "Salvando..."
+                        : bloqueioEmEdicao
+                          ? "Atualizar bloqueio"
+                          : "Bloquear horário"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
+
+export default Agenda;

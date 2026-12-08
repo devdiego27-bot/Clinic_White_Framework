@@ -1,0 +1,546 @@
+.editor-receita {
+  display: grid;
+  gap: 16px;
+  padding: 19px;
+  border: 1px solid #dfdbd2;
+  border-radius: 19px;
+  background: #fffefb;
+}
+
+.editor-receita-cabecalho,
+.editor-receita-pesquisa > header,
+.editor-receita-itens > header,
+.editor-receita-rodape {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.editor-receita-cabecalho > div,
+.editor-receita-pesquisa > header > div,
+.editor-receita-itens > header > div,
+.editor-receita-rodape > div {
+  display: grid;
+  gap: 4px;
+}
+
+.editor-receita-cabecalho span,
+.editor-receita-pesquisa > header span,
+.editor-receita-itens > header span {
+  color: #927135;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.editor-receita-cabecalho h3 {
+  margin: 0;
+  color: #2f342f;
+  font-size: 20px;
+}
+
+.editor-receita-cabecalho p,
+.editor-receita-pesquisa > header p {
+  margin: 0;
+  color: #777e78;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.editor-receita-cabecalho > strong {
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: #f1ebdd;
+  color: #775f2f;
+  font-size: 10px;
+}
+
+.editor-receita-mensagem {
+  display: grid;
+  grid-template-columns:
+    auto
+    minmax(0, 1fr)
+    auto;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.editor-receita-mensagem--erro {
+  border: 1px solid #ecc7c1;
+  background: #fff5f3;
+  color: #98473e;
+}
+
+.editor-receita-mensagem--sucesso {
+  border: 1px solid #c7dfce;
+  background: #f4fbf6;
+  color: #39704c;
+}
+
+.editor-receita-mensagem button {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.editor-receita label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.editor-receita label > span {
+  color: #555c56;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.editor-receita input,
+.editor-receita textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dcd7cd;
+  border-radius: 11px;
+  outline: 0;
+  background: #ffffff;
+  color: #353a35;
+  font: inherit;
+  font-size: 11px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.editor-receita input {
+  min-height: 40px;
+  padding: 0 11px;
+}
+
+.editor-receita textarea {
+  min-height: 78px;
+  padding: 10px 11px;
+  resize: vertical;
+}
+
+.editor-receita input:focus,
+.editor-receita textarea:focus {
+  border-color: #b99b5b;
+  box-shadow:
+    0 0 0 4px
+    rgba(185, 155, 91, 0.1);
+}
+
+.editor-receita-identificacao,
+.editor-receita-pesquisa,
+.editor-receita-itens,
+.editor-receita-observacoes {
+  display: grid;
+  gap: 13px;
+  padding: 15px;
+  border: 1px solid #e4e0d8;
+  border-radius: 15px;
+  background: #fbfaf7;
+}
+
+.editor-receita-botao-secundario {
+  display: inline-flex;
+  min-height: 37px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid #d7d1c5;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #665f52;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.editor-receita-botao-secundario:hover {
+  border-color: #bda56f;
+  color: #755b29;
+}
+
+.editor-receita-campo-pesquisa {
+  display: grid;
+  grid-template-columns:
+    auto
+    minmax(0, 1fr)
+    auto;
+  align-items: center;
+  gap: 9px;
+  padding-left: 12px;
+  border: 1px solid #d9d4ca;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #8a908a;
+}
+
+.editor-receita-campo-pesquisa input {
+  border: 0;
+  box-shadow: none;
+}
+
+.editor-receita-campo-pesquisa button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 0;
+  border-left: 1px solid #e1ddd4;
+  border-radius: 0 11px 11px 0;
+  background: #6f755f;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.editor-receita-campo-pesquisa button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.editor-receita-resultados {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid #dfdbd2;
+  border-radius: 13px;
+  background: #ffffff;
+}
+
+.editor-receita-resultados button {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 11px 13px;
+  border: 0;
+  border-bottom: 1px solid #ece8e0;
+  background: transparent;
+  color: #454a45;
+  text-align: left;
+  cursor: pointer;
+}
+
+.editor-receita-resultados button:last-child {
+  border-bottom: 0;
+}
+
+.editor-receita-resultados button:hover {
+  background: #faf6ec;
+}
+
+.editor-receita-resultados button > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.editor-receita-resultados strong {
+  font-size: 11px;
+}
+
+.editor-receita-resultados span,
+.editor-receita-resultados small {
+  color: #808680;
+  font-size: 9px;
+}
+
+.editor-receita-lista {
+  display: grid;
+  gap: 11px;
+}
+
+.editor-receita-item {
+  overflow: hidden;
+  border: 1px solid #ded9cf;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.editor-receita-item > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 13px;
+  padding: 12px 14px;
+  background: #f8f5ee;
+}
+
+.editor-receita-item > header > div:first-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.editor-receita-item > header span {
+  color: #95763d;
+  font-size: 8px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.editor-receita-item > header strong {
+  overflow: hidden;
+  color: #3d433e;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-receita-item > header small {
+  color: #6e806f;
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.editor-receita-item-acoes {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+.editor-receita-item-acoes button {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border: 1px solid #dcd7cd;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #737a74;
+  cursor: pointer;
+}
+
+.editor-receita-item-acoes button:hover {
+  border-color: #c9a9a3;
+  color: #954c43;
+}
+
+.editor-receita-item-corpo {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+}
+
+.editor-receita-grade {
+  display: grid;
+  gap: 11px;
+}
+
+.editor-receita-grade--medicamento {
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+}
+
+.editor-receita-grade--uso {
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+}
+
+.editor-receita-campo-amplo {
+  grid-column:
+    span 2;
+}
+
+.editor-receita-campo-linha {
+  grid-column:
+    1 /
+    -1;
+}
+
+.editor-receita-divisor {
+  padding-top: 3px;
+  border-top: 1px solid #ebe7df;
+  color: #8a6c34;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.editor-receita-rodape {
+  align-items: center;
+  padding: 14px 15px;
+  border: 1px solid #d9d2c2;
+  border-radius: 14px;
+  background: #f8f3e7;
+}
+
+.editor-receita-rodape strong {
+  color: #4a504b;
+  font-size: 11px;
+}
+
+.editor-receita-rodape span {
+  color: #7f857f;
+  font-size: 9px;
+}
+
+.editor-receita-rodape > button {
+  display: inline-flex;
+  min-height: 42px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 11px;
+  background: #78622f;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.editor-receita-rodape > button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.editor-receita-girando {
+  animation:
+    editor-receita-girar
+    0.8s
+    linear
+    infinite;
+}
+
+@keyframes editor-receita-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1000px) {
+  .editor-receita-grade--medicamento {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .editor-receita-grade--uso {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .editor-receita-cabecalho,
+  .editor-receita-pesquisa > header,
+  .editor-receita-itens > header,
+  .editor-receita-rodape {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .editor-receita-botao-secundario,
+  .editor-receita-rodape > button {
+    width: 100%;
+  }
+
+  .editor-receita-campo-pesquisa {
+    grid-template-columns:
+      auto
+      minmax(0, 1fr);
+    padding: 0 0 0 11px;
+  }
+
+  .editor-receita-campo-pesquisa button {
+    grid-column:
+      1 /
+      -1;
+    border-top: 1px solid #e1ddd4;
+    border-left: 0;
+    border-radius: 0 0 11px 11px;
+  }
+}
+
+@media (max-width: 560px) {
+  .editor-receita {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .editor-receita-grade--medicamento,
+  .editor-receita-grade--uso {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-receita-campo-amplo,
+  .editor-receita-campo-linha {
+    grid-column: auto;
+  }
+
+  .editor-receita-item > header {
+    align-items: flex-start;
+  }
+
+  .editor-receita-item > header strong {
+    white-space: normal;
+  }
+}
+/* EDICAO_RASCUNHO_EDITOR_RECEITA_INICIO */
+
+.editor-receita-cancelar-edicao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-left: auto;
+  padding: 10px 14px;
+  border: 1px solid #d9d2c6;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #5e584f;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.editor-receita-cancelar-edicao:hover:not(:disabled) {
+  border-color: #bdb3a3;
+  background: #f8f6f1;
+}
+
+.editor-receita-cancelar-edicao:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.editor-receita-cancelar-edicao + button {
+  margin-left: 10px;
+}
+
+@media (max-width: 760px) {
+  .editor-receita-cancelar-edicao {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .editor-receita-cancelar-edicao + button {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+/* EDICAO_RASCUNHO_EDITOR_RECEITA_FIM */

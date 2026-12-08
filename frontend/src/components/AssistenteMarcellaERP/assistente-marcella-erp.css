@@ -1,0 +1,1191 @@
+.ma-chat {
+  --gold: #c6a96b;
+  --gold-dark: #b28b45;
+  --gold-light: #ead9af;
+  --text: #2b2925;
+  --muted: #99938a;
+  --line: #ece5da;
+  --bg: #fbfaf7;
+  --green: #17964c;
+
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1500;
+  font-family: inherit;
+}
+
+.ma-avatar {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+}
+
+.ma-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+
+  object-fit: cover;
+
+  border:
+    1.5px solid
+    var(--gold);
+
+  border-radius: 50%;
+
+  background: #fffaf2;
+}
+
+.ma-avatar__online {
+  position: absolute;
+  right: -1px;
+  bottom: 1px;
+
+  width: 14px;
+  height: 14px;
+
+  border:
+    3px solid #fff;
+
+  border-radius: 50%;
+
+  background:
+    var(--green);
+
+  box-sizing:
+    content-box;
+}
+
+.ma-avatar--pequeno {
+  width: 43px;
+  height: 43px;
+}
+
+.ma-avatar--pequeno
+.ma-avatar__online {
+  width: 10px;
+  height: 10px;
+  border-width: 2px;
+}
+
+.ma-chat__launcher {
+  min-width: 76px;
+  height: 68px;
+
+  padding:
+    5px
+    15px
+    5px
+    6px;
+
+  border:
+    1px solid
+    rgba(198,169,107,.4);
+
+  border-radius:
+    999px;
+
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  background:
+    rgba(255,255,255,.97);
+
+  color:
+    #594a30;
+
+  box-shadow:
+    0 18px 45px
+    rgba(52,44,31,.18);
+
+  cursor: pointer;
+}
+
+.ma-chat__launcher
+.ma-avatar {
+  width: 56px;
+  height: 56px;
+}
+
+.ma-chat__launcher > span:last-child {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ma-chat__painel {
+  position: absolute;
+
+  right: 0;
+  bottom: 0;
+
+  width:
+    min(
+      440px,
+      calc(100vw - 32px)
+    );
+
+  height:
+    min(
+      690px,
+      calc(100vh - 60px)
+    );
+
+  min-height:
+    520px;
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+
+  border:
+    1px solid
+    rgba(198,169,107,.24);
+
+  border-radius:
+    29px;
+
+  background:
+    radial-gradient(
+      circle at 90% -8%,
+      rgba(198,169,107,.15),
+      transparent 30%
+    ),
+    var(--bg);
+
+  box-shadow:
+    0 32px 90px
+    rgba(43,37,27,.22);
+
+  animation:
+    maEntrada .18s ease-out;
+}
+
+@keyframes maEntrada {
+  from {
+    opacity: 0;
+
+    transform:
+      translateY(10px)
+      scale(.985);
+  }
+
+  to {
+    opacity: 1;
+
+    transform:
+      translateY(0)
+      scale(1);
+  }
+}
+
+.ma-chat__header {
+  min-height: 105px;
+
+  padding:
+    17px
+    19px;
+
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  border-bottom:
+    1px solid
+    rgba(198,169,107,.12);
+
+  background:
+    linear-gradient(
+      135deg,
+      #fffdf9,
+      #f7efe2
+    );
+
+  box-shadow:
+    0 5px 18px
+    rgba(60,50,33,.05);
+}
+
+.ma-chat__voltar,
+.ma-chat__mais {
+  padding: 0;
+
+  border: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background:
+    transparent;
+
+  color:
+    var(--gold-dark);
+
+  cursor: pointer;
+}
+
+.ma-chat__voltar {
+  width: 30px;
+  height: 42px;
+}
+
+.ma-chat__voltar svg {
+  width: 30px;
+  height: 30px;
+}
+
+.ma-chat__identidade {
+  flex: 1;
+
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ma-chat__identidade strong {
+  color:
+    var(--text);
+
+  font-size: 25px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.ma-chat__identidade span {
+  color:
+    var(--gold-dark);
+
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ma-chat__menu-wrap {
+  position: relative;
+}
+
+.ma-chat__mais {
+  width: 40px;
+  height: 40px;
+}
+
+.ma-chat__mais svg {
+  width: 27px;
+  height: 27px;
+}
+
+.ma-chat__menu {
+  position: absolute;
+
+  top: 43px;
+  right: 0;
+
+  z-index: 20;
+
+  width: 175px;
+
+  padding: 6px;
+
+  border:
+    1px solid
+    var(--line);
+
+  border-radius: 13px;
+
+  background: #fff;
+
+  box-shadow:
+    0 16px 40px
+    rgba(40,34,25,.15);
+}
+
+.ma-chat__menu button {
+  width: 100%;
+
+  padding:
+    9px
+    10px;
+
+  border: 0;
+  border-radius: 9px;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  background: transparent;
+
+  color:
+    #635d55;
+
+  font-size: 12px;
+
+  cursor: pointer;
+}
+
+.ma-chat__menu button:hover {
+  background:
+    #faf6ee;
+}
+
+.ma-chat__conversa {
+  flex: 1;
+  min-height: 0;
+
+  overflow-y: auto;
+
+  padding:
+    28px
+    20px
+    22px;
+
+  scrollbar-width: thin;
+
+  scrollbar-color:
+    #ddd3c3 transparent;
+}
+
+.ma-chat__linha {
+  margin-bottom: 17px;
+
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ma-chat__linha--user {
+  justify-content: flex-end;
+}
+
+.ma-chat__mensagem-wrap {
+  max-width: 78%;
+}
+
+.ma-chat__linha--user
+.ma-chat__mensagem-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.ma-chat__balao {
+  padding:
+    14px
+    16px;
+
+  border-radius:
+    20px;
+
+  font-size: 14px;
+  line-height: 1.55;
+
+  white-space:
+    pre-wrap;
+
+  overflow-wrap:
+    anywhere;
+}
+
+.ma-chat__balao--assistant {
+  border:
+    1px solid
+    #eee7dc;
+
+  border-bottom-left-radius:
+    7px;
+
+  background:
+    rgba(255,255,255,.98);
+
+  color:
+    var(--text);
+
+  box-shadow:
+    0 8px 22px
+    rgba(54,45,31,.07);
+}
+
+.ma-chat__balao--user {
+  border-bottom-right-radius:
+    7px;
+
+  background:
+    linear-gradient(
+      135deg,
+      #d7b96d,
+      #bf974c
+    );
+
+  color: #fff;
+
+  box-shadow:
+    0 8px 22px
+    rgba(182,143,69,.18);
+}
+
+.ma-chat__balao--erro {
+  border-color:
+    #efd6cf;
+
+  background:
+    #fff6f4;
+
+  color:
+    #98584e;
+}
+
+.ma-chat__hora {
+  margin-top: 5px;
+
+  color:
+    #aaa49b;
+
+  font-size: 10px;
+}
+
+.ma-chat__check {
+  margin-left: 5px;
+
+  color:
+    var(--gold-dark);
+
+  font-weight: 800;
+
+  letter-spacing: -2px;
+}
+
+.ma-chat__presenca {
+  margin:
+    8px
+    0
+    26px
+    52px;
+
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  color:
+    #9a958c;
+}
+
+.ma-chat__presenca span {
+  color:
+    var(--gold);
+
+  font-size: 15px;
+}
+
+.ma-chat__presenca p {
+  margin: 0;
+
+  font-size: 11px;
+}
+
+.ma-chat__digitando {
+  height: 42px;
+  min-width: 70px;
+
+  padding:
+    0
+    15px;
+
+  border:
+    1px solid
+    var(--line);
+
+  border-radius:
+    18px
+    18px
+    18px
+    7px;
+
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  background: #fff;
+}
+
+.ma-chat__digitando span {
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background:
+    var(--gold);
+
+  animation:
+    maDigitando
+    1.1s infinite ease-in-out;
+}
+
+.ma-chat__digitando
+span:nth-child(2) {
+  animation-delay: .12s;
+}
+
+.ma-chat__digitando
+span:nth-child(3) {
+  animation-delay: .24s;
+}
+
+@keyframes maDigitando {
+  0%,
+  60%,
+  100% {
+    opacity: .3;
+    transform:
+      translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform:
+      translateY(-3px);
+  }
+}
+
+.ma-chat__footer {
+  padding:
+    14px
+    15px
+    17px;
+
+  border-top:
+    1px solid
+    rgba(198,169,107,.12);
+
+  background:
+    rgba(251,250,247,.98);
+}
+
+.ma-chat__entrada {
+  min-height: 59px;
+
+  padding:
+    7px
+    8px
+    7px
+    13px;
+
+  border:
+    1px solid
+    #eee4d6;
+
+  border-radius:
+    29px;
+
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  background: #fff;
+
+  box-shadow:
+    0 10px 30px
+    rgba(48,40,28,.09);
+}
+
+.ma-chat__sparkle {
+  color:
+    var(--gold-dark);
+
+  font-size: 20px;
+}
+
+.ma-chat__separador {
+  width: 1px;
+  height: 27px;
+
+  flex: 0 0 auto;
+
+  background:
+    #eee5d9;
+}
+
+.ma-chat__entrada textarea {
+  flex: 1;
+
+  min-width: 0;
+  min-height: 31px;
+  max-height: 90px;
+
+  padding:
+    7px
+    1px;
+
+  resize: none;
+
+  border: 0;
+  outline: 0;
+
+  background:
+    transparent;
+
+  color:
+    var(--text);
+
+  font: inherit;
+  font-size: 13px;
+}
+
+.ma-chat__entrada
+textarea::placeholder {
+  color:
+    #aaa59c;
+}
+
+.ma-chat__enviar {
+  width: 40px;
+  height: 40px;
+
+  flex: 0 0 auto;
+
+  border-radius: 50%;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+
+
+.ma-chat__enviar {
+  border: 0;
+
+  background:
+    linear-gradient(
+      135deg,
+      #d5b76b,
+      #bb9148
+    );
+
+  color: #fff;
+
+  cursor: pointer;
+
+  box-shadow:
+    0 7px 16px
+    rgba(177,136,64,.21);
+}
+
+.ma-chat__enviar svg {
+  width: 19px;
+  height: 19px;
+}
+
+.ma-chat__enviar:disabled {
+  opacity: .42;
+
+  cursor: default;
+
+  box-shadow: none;
+}
+
+@media (max-width: 720px) {
+  .ma-chat {
+    right: 8px;
+    bottom: 8px;
+  }
+
+  .ma-chat__painel {
+    position: fixed;
+
+    top: 8px;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+
+    width: auto;
+    height: auto;
+
+    min-height: 0;
+
+    border-radius: 27px;
+  }
+
+  .ma-chat__header {
+    padding:
+      15px
+      14px;
+
+    min-height: 98px;
+  }
+
+  .ma-chat__identidade strong {
+    font-size: 23px;
+  }
+
+  .ma-chat__conversa {
+    padding:
+      24px
+      14px
+      20px;
+  }
+
+  .ma-chat__mensagem-wrap {
+    max-width: 80%;
+  }
+
+  .ma-chat__footer {
+    padding:
+      12px
+      11px
+      14px;
+  }
+}
+
+
+/* ==========================================================
+   MA VOICE DENTRO DO CHAT
+   ========================================================== */
+
+.ma-chat__voz {
+  display: inline-flex;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #8a6414;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+.ma-chat__voz:hover:not(:disabled) {
+  background: #f5efe2;
+}
+
+.ma-chat__voz svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ma-chat__voz.gravando {
+  width: auto;
+  min-width: 76px;
+  padding: 0 10px;
+  background: #fff0f0;
+  color: #c43e3e;
+}
+
+.ma-chat__voz.gravando::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d94a4a;
+  animation:
+    ma-voice-pulse
+    1s
+    infinite;
+}
+
+.ma-chat__voz.processando {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.ma-chat__voz-tempo {
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric:
+    tabular-nums;
+}
+
+@keyframes ma-voice-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+
+/* =========================================================
+   MARCELLA_DEMO_MA_FLOAT_V1
+   Assistente Ma - bolha flutuante e painel responsivo
+   ========================================================= */
+
+.ma-chat {
+  position: fixed !important;
+  right: 24px !important;
+  bottom: 24px !important;
+  z-index: 2147483000 !important;
+  width: auto !important;
+  height: auto !important;
+  pointer-events: none;
+}
+
+.ma-chat__launcher {
+  pointer-events: auto;
+  width: 64px !important;
+  height: 64px !important;
+  min-width: 64px !important;
+  min-height: 64px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  cursor: pointer;
+  box-shadow:
+    0 12px 30px rgba(28, 24, 19, 0.20),
+    0 3px 10px rgba(28, 24, 19, 0.10);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.ma-chat__launcher:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 16px 36px rgba(28, 24, 19, 0.24),
+    0 4px 12px rgba(28, 24, 19, 0.12);
+}
+
+.ma-chat__launcher:active {
+  transform: translateY(-1px) scale(0.98);
+}
+
+/*
+ * No estado fechado mostramos somente a bolha/avatar.
+ * O texto "Ma" continua no DOM por compatibilidade,
+ * mas deixa de ocupar espaco visual.
+ */
+.ma-chat__launcher > span:last-child:not(.ma-avatar) {
+  display: none !important;
+}
+
+.ma-chat__launcher .ma-avatar {
+  width: 58px !important;
+  height: 58px !important;
+  min-width: 58px !important;
+  min-height: 58px !important;
+}
+
+.ma-avatar {
+  overflow: hidden;
+  position: relative;
+}
+
+.ma-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+
+.ma-avatar__fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+
+.ma-chat__painel {
+  pointer-events: auto;
+  position: absolute !important;
+  right: 0 !important;
+  bottom: 76px !important;
+  margin: 0 !important;
+
+  width: min(390px, calc(100vw - 48px)) !important;
+  max-width: calc(100vw - 48px) !important;
+
+  height: min(620px, calc(100dvh - 124px)) !important;
+  max-height: calc(100dvh - 124px) !important;
+
+  border-radius: 20px !important;
+  overflow: hidden;
+
+  box-shadow:
+    0 24px 60px rgba(28, 24, 19, 0.20),
+    0 6px 20px rgba(28, 24, 19, 0.10);
+}
+
+/*
+ * O painel fica limitado ao viewport.
+ * Conversa e rodape continuam funcionando dentro dele.
+ */
+.ma-chat__conversa {
+  min-height: 0;
+}
+
+.ma-chat__header,
+.ma-chat__footer {
+  flex-shrink: 0;
+}
+
+/*
+ * Tablets e telas menores:
+ * reduzimos distancias para preservar area util.
+ */
+@media (max-width: 768px) {
+  .ma-chat {
+    right:
+      max(
+        14px,
+        env(safe-area-inset-right)
+      ) !important;
+
+    bottom:
+      max(
+        14px,
+        env(safe-area-inset-bottom)
+      ) !important;
+  }
+
+  .ma-chat__launcher {
+    width: 58px !important;
+    height: 58px !important;
+    min-width: 58px !important;
+    min-height: 58px !important;
+  }
+
+  .ma-chat__launcher .ma-avatar {
+    width: 52px !important;
+    height: 52px !important;
+    min-width: 52px !important;
+    min-height: 52px !important;
+  }
+
+  .ma-chat__painel {
+    right: 0 !important;
+    bottom: 68px !important;
+
+    width:
+      min(
+        390px,
+        calc(
+          100vw -
+          28px
+        )
+      ) !important;
+
+    max-width:
+      calc(
+        100vw -
+        28px
+      ) !important;
+
+    height:
+      min(
+        620px,
+        calc(
+          100dvh -
+          104px
+        )
+      ) !important;
+
+    max-height:
+      calc(
+        100dvh -
+        104px
+      ) !important;
+
+    border-radius: 18px !important;
+  }
+}
+
+/*
+ * Celular estreito:
+ * o chat vira praticamente um bottom-sheet,
+ * sem escapar das bordas.
+ */
+@media (max-width: 480px) {
+  .ma-chat__painel {
+    position: fixed !important;
+
+    left: 10px !important;
+    right: 10px !important;
+    bottom:
+      calc(
+        82px +
+        env(safe-area-inset-bottom)
+      ) !important;
+
+    width: auto !important;
+    max-width: none !important;
+
+    height:
+      min(
+        70dvh,
+        620px
+      ) !important;
+
+    max-height:
+      calc(
+        100dvh -
+        100px
+      ) !important;
+  }
+}
+
+
+/* =========================================================
+   MARCELLA_DEMO_MA_DRAG_V2
+   Launcher arrastavel e painel adaptativo
+   ========================================================= */
+
+.ma-chat.ma-chat--arrastavel {
+  position: fixed !important;
+
+  right: auto !important;
+  bottom: auto !important;
+
+  width: 64px !important;
+  height: 64px !important;
+
+  max-width: none !important;
+
+  pointer-events: none;
+}
+
+.ma-chat--arrastavel
+.ma-chat__launcher {
+  pointer-events: auto;
+
+  touch-action: none;
+
+  cursor: grab;
+
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ma-chat--arrastavel
+.ma-chat__launcher--arrastando {
+  cursor: grabbing;
+
+  transform:
+    scale(1.05) !important;
+
+  transition:
+    none !important;
+}
+
+.ma-chat--painel-esquerda
+.ma-chat__painel {
+  left: auto !important;
+  right: 0 !important;
+}
+
+.ma-chat--painel-direita
+.ma-chat__painel {
+  left: 0 !important;
+  right: auto !important;
+}
+
+.ma-chat--painel-acima
+.ma-chat__painel {
+  top: auto !important;
+  bottom: 76px !important;
+}
+
+.ma-chat--painel-abaixo
+.ma-chat__painel {
+  top: 76px !important;
+  bottom: auto !important;
+}
+
+@media (max-width: 768px) {
+  .ma-chat.ma-chat--arrastavel {
+    width: 58px !important;
+    height: 58px !important;
+  }
+
+  .ma-chat--painel-acima
+  .ma-chat__painel {
+    bottom: 68px !important;
+  }
+
+  .ma-chat--painel-abaixo
+  .ma-chat__painel {
+    top: 68px !important;
+  }
+}
+
+/*
+ * No celular estreito mantemos o painel
+ * protegido dentro do viewport.
+ */
+@media (max-width: 480px) {
+  .ma-chat--painel-esquerda
+  .ma-chat__painel,
+  .ma-chat--painel-direita
+  .ma-chat__painel,
+  .ma-chat--painel-acima
+  .ma-chat__painel,
+  .ma-chat--painel-abaixo
+  .ma-chat__painel {
+    position: fixed !important;
+
+    left: 10px !important;
+    right: 10px !important;
+
+    top: auto !important;
+
+    bottom:
+      calc(
+        82px +
+        env(
+          safe-area-inset-bottom
+        )
+      ) !important;
+
+    width: auto !important;
+    max-width: none !important;
+  }
+}
+
+
+/* =========================================================
+   MARCELLA_DEMO_MA_DRAG_CONTINUO_V3
+   Arraste continuo pela janela inteira
+   ========================================================= */
+
+.ma-chat--arrastavel
+.ma-chat__launcher,
+.ma-chat--arrastavel
+.ma-chat__launcher * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-user-drag: none !important;
+}
+
+.ma-chat--arrastavel
+.ma-chat__launcher img {
+  pointer-events: none !important;
+  -webkit-user-drag: none !important;
+}
+
+.ma-chat--arrastavel
+.ma-chat__launcher--arrastando {
+  cursor: grabbing !important;
+
+  transition:
+    none !important;
+
+  transform:
+    scale(1.06) !important;
+
+  opacity: 0.96;
+}

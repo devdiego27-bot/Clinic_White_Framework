@@ -1,0 +1,335 @@
+.editor-exames-cirurgias-odontologicos {
+  display: grid;
+  gap: 20px;
+  margin-top: 22px;
+  padding: 22px;
+  border: 1px solid #ddd7ca;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(45 39 28 / 6%);
+}
+
+.editor-exames-cirurgias-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.editor-exames-cirurgias-cabecalho h3,
+.editor-exames-cirurgias-cabecalho p {
+  margin: 0;
+}
+
+.editor-exames-cirurgias-cabecalho span {
+  display: block;
+  margin-bottom: 4px;
+  color: #8a713c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.editor-exames-cirurgias-cabecalho h3 {
+  color: #27251f;
+  font-size: 20px;
+}
+
+.editor-exames-cirurgias-cabecalho p {
+  margin-top: 6px;
+  color: #716b60;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.editor-exames-cirurgias-icone {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border: 1px solid #d7c69f;
+  border-radius: 12px;
+  background: #faf5e9;
+  color: #846a31;
+  font-size: 20px;
+}
+
+.editor-exames-cirurgias-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.editor-exames-cirurgias-campo {
+  display: grid;
+  gap: 7px;
+}
+
+.editor-exames-cirurgias-campo--amplo {
+  grid-column: 1 / -1;
+}
+
+.editor-exames-cirurgias-campo span {
+  color: #48443c;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.editor-exames-cirurgias-campo input,
+.editor-exames-cirurgias-campo select,
+.editor-exames-cirurgias-campo textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d7d3ca;
+  border-radius: 10px;
+  outline: none;
+  background: #fff;
+  color: #292720;
+  font: inherit;
+  font-size: 13px;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.editor-exames-cirurgias-campo input,
+.editor-exames-cirurgias-campo select {
+  min-height: 42px;
+  padding: 0 12px;
+}
+
+.editor-exames-cirurgias-campo textarea {
+  padding: 11px 12px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.editor-exames-cirurgias-campo input:focus,
+.editor-exames-cirurgias-campo select:focus,
+.editor-exames-cirurgias-campo textarea:focus {
+  border-color: #b89a5d;
+  box-shadow: 0 0 0 3px rgb(184 154 93 / 14%);
+}
+
+.editor-exames-cirurgias-campo input:disabled,
+.editor-exames-cirurgias-campo select:disabled,
+.editor-exames-cirurgias-campo textarea:disabled {
+  cursor: not-allowed;
+  background: #f3f1ec;
+  opacity: 0.72;
+}
+
+.editor-exames-cirurgias-itens {
+  display: grid;
+  gap: 14px;
+}
+
+.editor-exames-cirurgias-itens-cabecalho {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.editor-exames-cirurgias-itens-cabecalho span,
+.editor-exames-cirurgias-itens-cabecalho strong,
+.editor-exames-cirurgias-itens-cabecalho p {
+  display: block;
+}
+
+.editor-exames-cirurgias-itens-cabecalho span {
+  color: #8a713c;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.editor-exames-cirurgias-itens-cabecalho strong {
+  margin-top: 3px;
+  color: #302d27;
+  font-size: 15px;
+}
+
+.editor-exames-cirurgias-itens-cabecalho p {
+  margin: 4px 0 0;
+  color: #777064;
+  font-size: 12px;
+}
+
+.editor-exames-cirurgias-adicionar {
+  display: inline-flex;
+  min-height: 38px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid #c6ae78;
+  border-radius: 10px;
+  background: #fffaf0;
+  color: #765d27;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.editor-exames-cirurgias-lista {
+  display: grid;
+  gap: 14px;
+}
+
+.editor-exames-cirurgias-item {
+  display: grid;
+  gap: 15px;
+  padding: 17px;
+  border: 1px solid #ddd8ce;
+  border-radius: 13px;
+  background: #fcfbf8;
+}
+
+.editor-exames-cirurgias-item-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.editor-exames-cirurgias-item-cabecalho span,
+.editor-exames-cirurgias-item-cabecalho strong {
+  display: block;
+}
+
+.editor-exames-cirurgias-item-cabecalho span {
+  color: #8a713c;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.editor-exames-cirurgias-item-cabecalho strong {
+  margin-top: 2px;
+  color: #333029;
+  font-size: 14px;
+}
+
+.editor-exames-cirurgias-item-cabecalho button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #e6c5c5;
+  border-radius: 9px;
+  background: #fff5f5;
+  color: #a33c3c;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.editor-exames-cirurgias-item-cabecalho button:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+}
+
+.editor-exames-cirurgias-item-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.35fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.editor-exames-cirurgias-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.editor-exames-cirurgias-acoes button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.editor-exames-cirurgias-salvar {
+  border: 1px solid #a98948;
+  background: #a98948;
+  color: #fff;
+}
+
+.editor-exames-cirurgias-cancelar {
+  border: 1px solid #d3cec4;
+  background: #fff;
+  color: #5d574d;
+}
+
+.editor-exames-cirurgias-acoes button:disabled,
+.editor-exames-cirurgias-adicionar:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.editor-exames-cirurgias-mensagem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.editor-exames-cirurgias-mensagem--erro {
+  border: 1px solid #edc3c3;
+  background: #fff2f2;
+  color: #9b3030;
+}
+
+.editor-exames-cirurgias-mensagem--sucesso {
+  border: 1px solid #bcdcc6;
+  background: #effaf2;
+  color: #27733d;
+}
+
+@media (max-width: 780px) {
+  .editor-exames-cirurgias-odontologicos {
+    padding: 16px;
+  }
+
+  .editor-exames-cirurgias-grid,
+  .editor-exames-cirurgias-item-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-exames-cirurgias-campo--amplo {
+    grid-column: auto;
+  }
+
+  .editor-exames-cirurgias-itens-cabecalho {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .editor-exames-cirurgias-adicionar {
+    width: 100%;
+  }
+
+  .editor-exames-cirurgias-acoes {
+    flex-direction: column-reverse;
+  }
+
+  .editor-exames-cirurgias-acoes button {
+    width: 100%;
+  }
+}

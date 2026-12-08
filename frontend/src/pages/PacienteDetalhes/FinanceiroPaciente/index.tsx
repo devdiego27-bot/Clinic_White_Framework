@@ -1,0 +1,3127 @@
+import axios from "axios";
+
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import type {
+  FormEvent,
+} from "react";
+
+import {
+  useAuth,
+} from "../../../contexts/AuthContext";
+
+import api from "../../../services/api";
+
+import {
+  criarReciboPorPagamento,
+  emitirRecibo,
+  listarRecibosPaciente,
+} from "../../../services/recibos";
+
+import type {
+  ContaReceber,
+  FormaPagamentoFinanceiro,
+  OrcamentoFinanceiro,
+  PagamentoReceber,
+  ParcelaReceber,
+  ResumoFinanceiroPaciente,
+  StatusContaReceber,
+  StatusParcelaReceber,
+} from "../../../types/financeiro";
+
+import type {
+  ReciboPagamento,
+} from "../../../types/recibos";
+
+import FechamentoProcedimentosFinanceiro from "./FechamentoProcedimentos";
+
+import "./financeiro-paciente.css";
+
+interface FinanceiroPacienteProps {
+  pacienteId: string;
+}
+
+interface FormularioContaReceber {
+  orcamentoId: string;
+  descricao: string;
+  dataCompetencia: string;
+  valorTotal: string;
+  numeroParcelas: string;
+  primeiroVencimento: string;
+  observacoes: string;
+}
+
+interface PagamentoSelecionado {
+  contaId: string;
+  descricaoConta: string;
+  parcela: ParcelaReceber;
+}
+
+interface FormularioPagamento {
+  valor: string;
+
+  formaPagamento:
+    FormaPagamentoFinanceiro;
+
+  dataPagamento: string;
+
+  numeroDocumento: string;
+  observacoes: string;
+}
+
+type FiltroStatusConta =
+  | "TODAS"
+  | StatusContaReceber;
+
+const nomesStatus: Record<
+  StatusContaReceber |
+  StatusParcelaReceber,
+  string
+> = {
+  PENDENTE: "Pendente",
+  PARCIAL: "Parcial",
+  PAGA: "Paga",
+  ATRASADA: "Atrasada",
+  CANCELADA: "Cancelada",
+};
+
+const nomesFormaPagamento: Record<
+  FormaPagamentoFinanceiro,
+  string
+> = {
+  DINHEIRO: "Dinheiro",
+  PIX: "Pix",
+  CARTAO_CREDITO:
+    "Cartão de crédito",
+  CARTAO_DEBITO:
+    "Cartão de débito",
+  BOLETO: "Boleto",
+  TRANSFERENCIA:
+    "Transferência",
+  CHEQUE: "Cheque",
+  MISTO: "Pagamento misto",
+  OUTRO: "Outro",
+};
+
+const formasPagamento: Array<{
+  valor: FormaPagamentoFinanceiro;
+  nome: string;
+}> = [
+  {
+    valor: "PIX",
+    nome: "Pix",
+  },
+  {
+    valor: "DINHEIRO",
+    nome: "Dinheiro",
+  },
+  {
+    valor: "CARTAO_CREDITO",
+    nome: "Cartão de crédito",
+  },
+  {
+    valor: "CARTAO_DEBITO",
+    nome: "Cartão de débito",
+  },
+  {
+    valor: "TRANSFERENCIA",
+    nome: "Transferência",
+  },
+  {
+    valor: "BOLETO",
+    nome: "Boleto",
+  },
+  {
+    valor: "CHEQUE",
+    nome: "Cheque",
+  },
+  {
+    valor: "MISTO",
+    nome: "Pagamento misto",
+  },
+  {
+    valor: "OUTRO",
+    nome: "Outro",
+  },
+];
+
+const filtrosStatus: Array<{
+  valor: FiltroStatusConta;
+  nome: string;
+}> = [
+  {
+    valor: "TODAS",
+    nome: "Todas",
+  },
+  {
+    valor: "PENDENTE",
+    nome: "Pendentes",
+  },
+  {
+    valor: "PARCIAL",
+    nome: "Parciais",
+  },
+  {
+    valor: "ATRASADA",
+    nome: "Atrasadas",
+  },
+  {
+    valor: "PAGA",
+    nome: "Pagas",
+  },
+  {
+    valor: "CANCELADA",
+    nome: "Canceladas",
+  },
+];
+
+function obterDataLocalAtual() {
+  const agora =
+    new Date();
+
+  const dataLocal =
+    new Date(
+      agora.getTime() -
+        agora.getTimezoneOffset() *
+          60 *
+          1000,
+    );
+
+  return dataLocal
+    .toISOString()
+    .slice(0, 10);
+}
+
+function criarFormularioConta():
+  FormularioContaReceber {
+  const dataAtual =
+    obterDataLocalAtual();
+
+  return {
+    orcamentoId: "",
+    descricao: "",
+    dataCompetencia:
+      dataAtual,
+    valorTotal: "",
+    numeroParcelas: "1",
+    primeiroVencimento:
+      dataAtual,
+    observacoes: "",
+  };
+}
+
+function criarFormularioPagamento(
+  parcela?: ParcelaReceber,
+): FormularioPagamento {
+  const saldo =
+    parcela
+      ? Math.max(
+          0,
+          parcela.saldo,
+        )
+      : 0;
+
+  return {
+    valor:
+      saldo > 0
+        ? saldo.toFixed(2)
+        : "",
+
+    formaPagamento:
+      "PIX",
+
+    dataPagamento:
+      obterDataLocalAtual(),
+
+    numeroDocumento: "",
+    observacoes: "",
+  };
+}
+
+function formatarMoeda(
+  valor: number,
+) {
+  return new Intl.NumberFormat(
+    "pt-BR",
+    {
+      style: "currency",
+      currency: "BRL",
+    },
+  ).format(
+    Number(valor || 0),
+  );
+}
+
+function formatarData(
+  data:
+    | string
+    | null
+    | undefined,
+) {
+  if (!data) {
+    return "Não informada";
+  }
+
+  return new Intl.DateTimeFormat(
+    "pt-BR",
+    {
+      timeZone: "UTC",
+    },
+  ).format(
+    new Date(data),
+  );
+}
+
+function formatarDataHora(
+  data:
+    | string
+    | null
+    | undefined,
+) {
+  if (!data) {
+    return "Não informada";
+  }
+
+  return new Intl.DateTimeFormat(
+    "pt-BR",
+    {
+      dateStyle: "short",
+      timeStyle: "short",
+    },
+  ).format(
+    new Date(data),
+  );
+}
+
+function extrairMensagemErro(
+  error: unknown,
+  mensagemPadrao: string,
+) {
+  if (
+    axios.isAxiosError(
+      error,
+    )
+  ) {
+    return (
+      error.response?.data
+        ?.erro ||
+      mensagemPadrao
+    );
+  }
+
+  return mensagemPadrao;
+}
+
+function calcularPercentualPago(
+  conta: ContaReceber,
+) {
+  if (
+    conta.valorTotal <= 0
+  ) {
+    return 0;
+  }
+
+  return Math.min(
+    100,
+    Math.max(
+      0,
+      (
+        conta.valorPago /
+        conta.valorTotal
+      ) * 100,
+    ),
+  );
+}
+
+function obterSaldoParcela(
+  parcela: ParcelaReceber,
+) {
+  return Math.max(
+    0,
+    Number(
+      parcela.saldo ??
+        parcela.valor -
+          parcela.valorPago,
+    ),
+  );
+}
+
+function FinanceiroPaciente({
+  pacienteId,
+}: FinanceiroPacienteProps) {
+  /* MODO_FINANCEIRO_PROFISSIONAL */
+  const {
+    usuario,
+  } =
+    useAuth();
+
+  const modoProfissional =
+    usuario?.perfil ===
+    "PROFISSIONAL";
+  const [
+    resumo,
+    setResumo,
+  ] =
+    useState<
+      ResumoFinanceiroPaciente | null
+    >(null);
+
+  const [
+    contas,
+    setContas,
+  ] =
+    useState<
+      ContaReceber[]
+    >([]);
+
+  const [
+    orcamentos,
+    setOrcamentos,
+  ] =
+    useState<
+      OrcamentoFinanceiro[]
+    >([]);
+
+  const [
+    formularioConta,
+    setFormularioConta,
+  ] =
+    useState<FormularioContaReceber>(
+      criarFormularioConta(),
+    );
+
+  const [
+    pagamentoSelecionado,
+    setPagamentoSelecionado,
+  ] =
+    useState<PagamentoSelecionado | null>(
+      null,
+    );
+
+  const [
+    formularioPagamento,
+    setFormularioPagamento,
+  ] =
+    useState<FormularioPagamento>(
+      criarFormularioPagamento(),
+    );
+
+  const [
+    contasExpandidas,
+    setContasExpandidas,
+  ] =
+    useState<Set<string>>(
+      new Set(),
+    );
+
+  const [
+    filtroStatus,
+    setFiltroStatus,
+  ] =
+    useState<FiltroStatusConta>(
+      "TODAS",
+    );
+
+  const [
+    carregando,
+    setCarregando,
+  ] =
+    useState(true);
+
+  const [
+    salvandoConta,
+    setSalvandoConta,
+  ] =
+    useState(false);
+
+  const [
+    salvandoPagamento,
+    setSalvandoPagamento,
+  ] =
+    useState(false);
+
+  const [
+    processandoAcao,
+    setProcessandoAcao,
+  ] =
+    useState("");
+
+  const [
+    recibosPagamento,
+    setRecibosPagamento,
+  ] =
+    useState<
+      ReciboPagamento[]
+    >([]);
+
+  const [
+    reciboVisualizado,
+    setReciboVisualizado,
+  ] =
+    useState<
+      ReciboPagamento | null
+    >(null);
+
+  const [
+    mensagem,
+    setMensagem,
+  ] =
+    useState("");
+
+  const [
+    erro,
+    setErro,
+  ] =
+    useState("");
+
+  const idsOrcamentosVinculados =
+    useMemo(
+      () =>
+        new Set(
+          contas
+            .map(
+              (conta) =>
+                conta.orcamentoId,
+            )
+            .filter(
+              (
+                id,
+              ): id is string =>
+                Boolean(id),
+            ),
+        ),
+      [contas],
+    );
+
+  const orcamentosDisponiveis =
+    useMemo(
+      () =>
+        orcamentos.filter(
+          (orcamento) =>
+            !idsOrcamentosVinculados.has(
+              orcamento.id,
+            ) &&
+            orcamento.status !==
+              "RECUSADO" &&
+            orcamento.status !==
+              "CANCELADO",
+        ),
+      [
+        orcamentos,
+        idsOrcamentosVinculados,
+      ],
+    );
+
+  const contasFiltradas =
+    useMemo(
+      () => {
+        if (
+          filtroStatus ===
+          "TODAS"
+        ) {
+          return contas;
+        }
+
+        return contas.filter(
+          (conta) =>
+            conta.status ===
+            filtroStatus,
+        );
+      },
+      [
+        contas,
+        filtroStatus,
+      ],
+    );
+
+  const reciboAtivoPorPagamento =
+    useMemo(
+      () => {
+        const mapa =
+          new Map<
+            string,
+            ReciboPagamento
+          >();
+
+        recibosPagamento
+          .filter(
+            (
+              recibo,
+            ) =>
+              recibo.status !==
+                "CANCELADO" &&
+              Boolean(
+                recibo
+                  .pagamentoReceberId,
+              ),
+          )
+          .forEach(
+            (
+              recibo,
+            ) => {
+              if (
+                recibo
+                  .pagamentoReceberId
+              ) {
+                mapa.set(
+                  recibo
+                    .pagamentoReceberId,
+                  recibo,
+                );
+              }
+            },
+          );
+
+        return mapa;
+      },
+      [
+        recibosPagamento,
+      ],
+    );
+
+  async function carregarDados(
+    mostrarCarregamento = true,
+  ) {
+    try {
+      if (
+        mostrarCarregamento
+      ) {
+        setCarregando(
+          true,
+        );
+      }
+
+      setErro("");
+
+      /* CARREGAMENTO_FINANCEIRO_POR_PERFIL */
+      const [
+        resumoResponse,
+        contasResponse,
+        recibosResponse,
+      ] =
+        await Promise.all([
+          api.get<ResumoFinanceiroPaciente>(
+            `/pacientes/${pacienteId}/financeiro/resumo`,
+          ),
+
+          api.get<ContaReceber[]>(
+            `/pacientes/${pacienteId}/contas-receber`,
+          ),
+
+          listarRecibosPaciente(
+            pacienteId,
+          ),
+        ]);
+
+      setResumo(
+        resumoResponse.data,
+      );
+
+      setContas(
+        contasResponse.data,
+      );
+
+      setRecibosPagamento(
+        recibosResponse.recibos,
+      );
+
+      if (
+        modoProfissional
+      ) {
+        setOrcamentos(
+          [],
+        );
+      }
+      else {
+        const orcamentosResponse =
+          await api.get<OrcamentoFinanceiro[]>(
+            `/pacientes/${pacienteId}/orcamentos`,
+          );
+
+        setOrcamentos(
+          orcamentosResponse.data,
+        );
+      }
+      setContasExpandidas(
+        (estadoAtual) => {
+          if (
+            estadoAtual.size >
+            0
+          ) {
+            return estadoAtual;
+          }
+
+          const primeiraConta =
+            contasResponse
+              .data[0];
+
+          return primeiraConta
+            ? new Set([
+                primeiraConta.id,
+              ])
+            : new Set();
+        },
+      );
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairMensagemErro(
+          error,
+          "Não foi possível carregar o financeiro do paciente.",
+        ),
+      );
+    } finally {
+      if (
+        mostrarCarregamento
+      ) {
+        setCarregando(
+          false,
+        );
+      }
+    }
+  }
+
+  useEffect(() => {
+    void carregarDados();
+  }, [pacienteId]);
+
+  function limparAvisos() {
+    setMensagem("");
+    setErro("");
+  }
+
+  function alterarCampoConta(
+    campo:
+      keyof FormularioContaReceber,
+    valor: string,
+  ) {
+    setFormularioConta(
+      (
+        estadoAtual,
+      ) => ({
+        ...estadoAtual,
+        [campo]: valor,
+      }),
+    );
+  }
+
+  function selecionarOrcamento(
+    orcamentoId: string,
+  ) {
+    const orcamento =
+      orcamentosDisponiveis.find(
+        (item) =>
+          item.id ===
+          orcamentoId,
+      );
+
+    if (!orcamento) {
+      setFormularioConta(
+        (
+          estadoAtual,
+        ) => ({
+          ...estadoAtual,
+          orcamentoId: "",
+        }),
+      );
+
+      return;
+    }
+
+    setFormularioConta(
+      (
+        estadoAtual,
+      ) => ({
+        ...estadoAtual,
+
+        orcamentoId:
+          orcamento.id,
+
+        descricao:
+          orcamento.titulo ||
+          "Tratamento odontológico ou estético",
+
+        valorTotal:
+          Number(
+            orcamento.total,
+          ).toFixed(2),
+
+        numeroParcelas:
+          String(
+            Math.max(
+              1,
+              orcamento.parcelas ||
+                1,
+            ),
+          ),
+
+        observacoes:
+          orcamento.formaPagamento
+            ? `Condição informada no orçamento: ${orcamento.formaPagamento}`
+            : estadoAtual.observacoes,
+      }),
+    );
+  }
+
+  function limparFormularioConta() {
+    setFormularioConta(
+      criarFormularioConta(),
+    );
+
+    limparAvisos();
+  }
+
+  async function salvarConta(
+    event: FormEvent,
+  ) {
+    event.preventDefault();
+
+    try {
+      setSalvandoConta(
+        true,
+      );
+
+      limparAvisos();
+
+      const valorTotal =
+        Number(
+          formularioConta
+            .valorTotal,
+        );
+
+      const numeroParcelas =
+        Number(
+          formularioConta
+            .numeroParcelas,
+        );
+
+      if (
+        !formularioConta
+          .descricao
+          .trim()
+      ) {
+        setErro(
+          "Informe a descrição da conta.",
+        );
+
+        return;
+      }
+
+      if (
+        !Number.isFinite(
+          valorTotal,
+        ) ||
+        valorTotal <= 0
+      ) {
+        setErro(
+          "Informe um valor total maior que zero.",
+        );
+
+        return;
+      }
+
+      if (
+        !Number.isInteger(
+          numeroParcelas,
+        ) ||
+        numeroParcelas <= 0
+      ) {
+        setErro(
+          "Informe uma quantidade válida de parcelas.",
+        );
+
+        return;
+      }
+
+      await api.post(
+        `/pacientes/${pacienteId}/contas-receber`,
+        {
+          orcamentoId:
+            formularioConta
+              .orcamentoId ||
+            null,
+
+          descricao:
+            formularioConta
+              .descricao,
+
+          dataCompetencia:
+            formularioConta
+              .dataCompetencia,
+
+          valorTotal,
+
+          numeroParcelas,
+
+          primeiroVencimento:
+            formularioConta
+              .primeiroVencimento,
+
+          observacoes:
+            formularioConta
+              .observacoes,
+        },
+      );
+
+      setMensagem(
+        "Conta a receber criada com sucesso.",
+      );
+
+      setFormularioConta(
+        criarFormularioConta(),
+      );
+
+      await carregarDados(
+        false,
+      );
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairMensagemErro(
+          error,
+          "Não foi possível criar a conta a receber.",
+        ),
+      );
+    } finally {
+      setSalvandoConta(
+        false,
+      );
+    }
+  }
+
+  function alternarConta(
+    contaId: string,
+  ) {
+    setContasExpandidas(
+      (
+        estadoAtual,
+      ) => {
+        const novoEstado =
+          new Set(
+            estadoAtual,
+          );
+
+        if (
+          novoEstado.has(
+            contaId,
+          )
+        ) {
+          novoEstado.delete(
+            contaId,
+          );
+        } else {
+          novoEstado.add(
+            contaId,
+          );
+        }
+
+        return novoEstado;
+      },
+    );
+  }
+
+  function abrirPagamento(
+    conta: ContaReceber,
+    parcela: ParcelaReceber,
+  ) {
+    setPagamentoSelecionado({
+      contaId:
+        conta.id,
+
+      descricaoConta:
+        conta.descricao,
+
+      parcela,
+    });
+
+    setFormularioPagamento(
+      criarFormularioPagamento(
+        parcela,
+      ),
+    );
+
+    limparAvisos();
+  }
+
+  function fecharPagamento() {
+    if (
+      salvandoPagamento
+    ) {
+      return;
+    }
+
+    setPagamentoSelecionado(
+      null,
+    );
+
+    setFormularioPagamento(
+      criarFormularioPagamento(),
+    );
+  }
+
+  function alterarCampoPagamento(
+    campo:
+      keyof FormularioPagamento,
+    valor: string,
+  ) {
+    setFormularioPagamento(
+      (
+        estadoAtual,
+      ) => ({
+        ...estadoAtual,
+        [campo]: valor,
+      }),
+    );
+  }
+
+  function preencherSaldoTotal() {
+    if (
+      !pagamentoSelecionado
+    ) {
+      return;
+    }
+
+    const saldo =
+      obterSaldoParcela(
+        pagamentoSelecionado
+          .parcela,
+      );
+
+    alterarCampoPagamento(
+      "valor",
+      saldo.toFixed(2),
+    );
+  }
+
+  async function salvarPagamento(
+    event: FormEvent,
+  ) {
+    event.preventDefault();
+
+    if (
+      !pagamentoSelecionado
+    ) {
+      return;
+    }
+
+    try {
+      setSalvandoPagamento(
+        true,
+      );
+
+      limparAvisos();
+
+      const valor =
+        Number(
+          formularioPagamento
+            .valor,
+        );
+
+      const saldo =
+        obterSaldoParcela(
+          pagamentoSelecionado
+            .parcela,
+        );
+
+      if (
+        !Number.isFinite(
+          valor,
+        ) ||
+        valor <= 0
+      ) {
+        setErro(
+          "Informe um valor de pagamento maior que zero.",
+        );
+
+        return;
+      }
+
+      if (
+        valor >
+        saldo
+      ) {
+        setErro(
+          `O valor não pode ser maior que o saldo de ${formatarMoeda(
+            saldo,
+          )}.`,
+        );
+
+        return;
+      }
+
+      await api.post(
+        `/parcelas-receber/${pagamentoSelecionado.parcela.id}/pagamentos`,
+        {
+          valor,
+
+          formaPagamento:
+            formularioPagamento
+              .formaPagamento,
+
+          dataPagamento:
+            formularioPagamento
+              .dataPagamento,
+
+          numeroDocumento:
+            formularioPagamento
+              .numeroDocumento,
+
+          observacoes:
+            formularioPagamento
+              .observacoes,
+        },
+      );
+
+      setPagamentoSelecionado(
+        null,
+      );
+
+      setFormularioPagamento(
+        criarFormularioPagamento(),
+      );
+
+      setMensagem(
+        "Pagamento registrado com sucesso.",
+      );
+
+      await carregarDados(
+        false,
+      );
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairMensagemErro(
+          error,
+          "Não foi possível registrar o pagamento.",
+        ),
+      );
+    } finally {
+      setSalvandoPagamento(
+        false,
+      );
+    }
+  }
+
+  function atualizarReciboLocal(
+    recibo: ReciboPagamento,
+  ) {
+    setRecibosPagamento(
+      (
+        atuais,
+      ) => [
+        recibo,
+
+        ...atuais.filter(
+          (
+            item,
+          ) =>
+            item.id !==
+            recibo.id,
+        ),
+      ],
+    );
+
+    setReciboVisualizado(
+      recibo,
+    );
+  }
+
+  async function gerarReciboDoPagamento(
+    pagamento:
+      PagamentoReceber,
+
+    referenteA:
+      string,
+  ) {
+    const chaveProcessamento =
+      `recibo-${pagamento.id}`;
+
+    try {
+      setProcessandoAcao(
+        chaveProcessamento,
+      );
+
+      limparAvisos();
+
+      const criado =
+        await criarReciboPorPagamento(
+          pagamento.id,
+          {
+            referenteA,
+          },
+        );
+
+      /*
+       * Gerar recibo no Financeiro significa
+       * criar + emitir.
+       *
+       * Assim o usuário já recebe o número
+       * REC-AAAA-NNNNNN.
+       */
+      const resultado =
+        criado.status ===
+        "RASCUNHO"
+          ? await emitirRecibo(
+              criado.id,
+            )
+          : {
+              recibo:
+                criado,
+            };
+
+      atualizarReciboLocal(
+        resultado.recibo,
+      );
+
+      setMensagem(
+        resultado.recibo.numero
+          ? `Recibo ${resultado.recibo.numero} gerado com sucesso.`
+          : "Recibo gerado com sucesso.",
+      );
+    } catch (
+      error
+    ) {
+      /*
+       * Proteção contra duas telas tentando gerar
+       * recibo para o mesmo pagamento.
+       *
+       * O backend devolve o recibo já existente
+       * quando ocorrer conflito.
+       */
+      if (
+        axios.isAxiosError(
+          error,
+        ) &&
+        error.response
+          ?.status === 409
+      ) {
+        const existente =
+          error.response
+            ?.data
+            ?.recibo as
+            | ReciboPagamento
+            | undefined;
+
+        if (
+          existente?.id
+        ) {
+          atualizarReciboLocal(
+            existente,
+          );
+
+          setMensagem(
+            existente.numero
+              ? `Este pagamento já possui o recibo ${existente.numero}.`
+              : "Este pagamento já possui um recibo em rascunho.",
+          );
+
+          return;
+        }
+      }
+
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairMensagemErro(
+          error,
+          "Não foi possível gerar o recibo deste pagamento.",
+        ),
+      );
+    } finally {
+      setProcessandoAcao(
+        "",
+      );
+    }
+  }
+
+  async function emitirReciboRascunho(
+    recibo:
+      ReciboPagamento,
+  ) {
+    const chaveProcessamento =
+      `emitir-recibo-${recibo.id}`;
+
+    try {
+      setProcessandoAcao(
+        chaveProcessamento,
+      );
+
+      limparAvisos();
+
+      const resultado =
+        await emitirRecibo(
+          recibo.id,
+        );
+
+      atualizarReciboLocal(
+        resultado.recibo,
+      );
+
+      setMensagem(
+        resultado.recibo.numero
+          ? `Recibo ${resultado.recibo.numero} emitido com sucesso.`
+          : "Recibo emitido com sucesso.",
+      );
+    } catch (
+      error
+    ) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairMensagemErro(
+          error,
+          "Não foi possível emitir o recibo.",
+        ),
+      );
+    } finally {
+      setProcessandoAcao(
+        "",
+      );
+    }
+  }
+
+  function reciboDoPagamento(
+    pagamentoId: string,
+  ) {
+    return (
+      reciboAtivoPorPagamento.get(
+        pagamentoId,
+      ) || null
+    );
+  }
+
+  function rotuloAcaoReciboPagamento(
+    pagamentoId: string,
+  ) {
+    const recibo =
+      reciboDoPagamento(
+        pagamentoId,
+      );
+
+    if (!recibo) {
+      return processandoAcao ===
+        `recibo-${pagamentoId}`
+        ? "Gerando..."
+        : "Gerar recibo";
+    }
+
+    if (
+      recibo.status ===
+      "RASCUNHO"
+    ) {
+      return processandoAcao ===
+        `emitir-recibo-${recibo.id}`
+        ? "Emitindo..."
+        : "Emitir recibo";
+    }
+
+    return "Ver recibo";
+  }
+
+  function processandoAcaoReciboPagamento(
+    pagamentoId: string,
+  ) {
+    const recibo =
+      reciboDoPagamento(
+        pagamentoId,
+      );
+
+    if (!recibo) {
+      return (
+        processandoAcao ===
+        `recibo-${pagamentoId}`
+      );
+    }
+
+    if (
+      recibo.status ===
+      "RASCUNHO"
+    ) {
+      return (
+        processandoAcao ===
+        `emitir-recibo-${recibo.id}`
+      );
+    }
+
+    return false;
+  }
+
+  function executarAcaoReciboPagamento(
+    pagamento:
+      PagamentoReceber,
+
+    referenteA:
+      string,
+  ) {
+    const recibo =
+      reciboDoPagamento(
+        pagamento.id,
+      );
+
+    if (!recibo) {
+      void gerarReciboDoPagamento(
+        pagamento,
+        referenteA,
+      );
+
+      return;
+    }
+
+    if (
+      recibo.status ===
+      "RASCUNHO"
+    ) {
+      void emitirReciboRascunho(
+        recibo,
+      );
+
+      return;
+    }
+
+    setReciboVisualizado(
+      recibo,
+    );
+  }
+
+  async function estornarPagamento(
+    pagamento: PagamentoReceber,
+  ) {
+    const motivo =
+      window.prompt(
+        "Informe o motivo do estorno:",
+      );
+
+    if (
+      motivo === null
+    ) {
+      return;
+    }
+
+    if (
+      !motivo.trim()
+    ) {
+      setErro(
+        "Informe o motivo do estorno.",
+      );
+
+      return;
+    }
+
+    try {
+      setProcessandoAcao(
+        pagamento.id,
+      );
+
+      limparAvisos();
+
+      await api.patch(
+        `/pagamentos-receber/${pagamento.id}/estornar`,
+        {
+          motivoEstorno:
+            motivo.trim(),
+        },
+      );
+
+      setMensagem(
+        "Pagamento estornado com sucesso.",
+      );
+
+      await carregarDados(
+        false,
+      );
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairMensagemErro(
+          error,
+          "Não foi possível estornar o pagamento.",
+        ),
+      );
+    } finally {
+      setProcessandoAcao(
+        "",
+      );
+    }
+  }
+
+  async function cancelarConta(
+    conta: ContaReceber,
+  ) {
+    const motivo =
+      window.prompt(
+        `Informe o motivo do cancelamento da conta "${conta.descricao}":`,
+      );
+
+    if (
+      motivo === null
+    ) {
+      return;
+    }
+
+    try {
+      setProcessandoAcao(
+        conta.id,
+      );
+
+      limparAvisos();
+
+      await api.patch(
+        `/contas-receber/${conta.id}/cancelar`,
+        {
+          motivo:
+            motivo.trim() ||
+            "Conta cancelada.",
+        },
+      );
+
+      setMensagem(
+        "Conta cancelada com sucesso.",
+      );
+
+      await carregarDados(
+        false,
+      );
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairMensagemErro(
+          error,
+          "Não foi possível cancelar a conta.",
+        ),
+      );
+    } finally {
+      setProcessandoAcao(
+        "",
+      );
+    }
+  }
+
+  async function excluirConta(
+    conta: ContaReceber,
+  ) {
+    const confirmou =
+      window.confirm(
+        `Tem certeza que deseja excluir a conta "${conta.descricao}"?`,
+      );
+
+    if (
+      !confirmou
+    ) {
+      return;
+    }
+
+    try {
+      setProcessandoAcao(
+        conta.id,
+      );
+
+      limparAvisos();
+
+      await api.delete(
+        `/contas-receber/${conta.id}`,
+      );
+
+      setMensagem(
+        "Conta excluída com sucesso.",
+      );
+
+      await carregarDados(
+        false,
+      );
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairMensagemErro(
+          error,
+          "Não foi possível excluir a conta.",
+        ),
+      );
+    } finally {
+      setProcessandoAcao(
+        "",
+      );
+    }
+  }
+
+  if (
+    carregando
+  ) {
+    return (
+      <section className="profile-card finance-loading">
+        Carregando dados financeiros...
+      </section>
+    );
+  }
+
+  return (
+    <>
+      {mensagem && (
+        <div className="profile-alert success">
+          {mensagem}
+        </div>
+      )}
+
+      {erro && (
+        <div className="profile-alert error">
+          {erro}
+        </div>
+      )}
+
+      <FechamentoProcedimentosFinanceiro
+        pacienteId={
+          pacienteId
+        }
+        onFechado={
+          () =>
+            carregarDados(
+              false,
+            )
+        }
+      />
+      <section className="finance-summary-grid">
+        <article className="finance-summary-card contracted">
+          <div className="finance-summary-icon">
+            R$
+          </div>
+
+          <div>
+            <span>
+              Total contratado
+            </span>
+
+            <strong>
+              {formatarMoeda(
+                resumo?.totalContratado ||
+                  0,
+              )}
+            </strong>
+
+            <small>
+              {resumo?.quantidadeContas ||
+                0}{" "}
+              contas cadastradas
+            </small>
+          </div>
+        </article>
+
+        <article className="finance-summary-card paid">
+          <div className="finance-summary-icon">
+            ✓
+          </div>
+
+          <div>
+            <span>
+              Total recebido
+            </span>
+
+            <strong>
+              {formatarMoeda(
+                resumo?.totalPago ||
+                  0,
+              )}
+            </strong>
+
+            <small>
+              {resumo?.contasPagas ||
+                0}{" "}
+              contas quitadas
+            </small>
+          </div>
+        </article>
+
+        <article className="finance-summary-card pending">
+          <div className="finance-summary-icon">
+            ◷
+          </div>
+
+          <div>
+            <span>
+              Total pendente
+            </span>
+
+            <strong>
+              {formatarMoeda(
+                resumo?.totalPendente ||
+                  0,
+              )}
+            </strong>
+
+            <small>
+              {resumo?.contasAbertas ||
+                0}{" "}
+              contas em aberto
+            </small>
+          </div>
+        </article>
+
+        <article className="finance-summary-card overdue">
+          <div className="finance-summary-icon">
+            !
+          </div>
+
+          <div>
+            <span>
+              Total atrasado
+            </span>
+
+            <strong>
+              {formatarMoeda(
+                resumo?.totalAtrasado ||
+                  0,
+              )}
+            </strong>
+
+            <small>
+              {resumo?.parcelasVencidas ||
+                0}{" "}
+              parcelas vencidas
+            </small>
+          </div>
+        </article>
+      </section>
+
+      <div
+        className="finance-main-layout"
+        hidden={
+          modoProfissional
+        }
+      >
+        <section className="profile-card finance-form-card">
+          <div className="profile-section-header">
+            <div>
+              <span className="finance-section-label">
+                NOVO LANÇAMENTO
+              </span>
+
+              <h2>
+                Criar conta a receber
+              </h2>
+
+              <p>
+                Cadastre um tratamento manualmente ou utilize um orçamento já existente.
+              </p>
+            </div>
+          </div>
+
+          <form
+            onSubmit={
+              salvarConta
+            }
+          >
+            <div className="finance-form-grid">
+              <label className="profile-field finance-full-field">
+                <span>
+                  Vincular orçamento
+                </span>
+
+                <select
+                  value={
+                    formularioConta
+                      .orcamentoId
+                  }
+                  onChange={(
+                    event,
+                  ) =>
+                    selecionarOrcamento(
+                      event.target
+                        .value,
+                    )
+                  }
+                >
+                  <option value="">
+                    Conta sem orçamento vinculado
+                  </option>
+
+                  {orcamentosDisponiveis.map(
+                    (
+                      orcamento,
+                    ) => (
+                      <option
+                        key={
+                          orcamento.id
+                        }
+                        value={
+                          orcamento.id
+                        }
+                      >
+                        {orcamento.titulo ||
+                          "Orçamento de tratamento"}
+                        {" — "}
+                        {formatarMoeda(
+                          orcamento.total,
+                        )}
+                      </option>
+                    ),
+                  )}
+                </select>
+
+                <small className="finance-field-help">
+                  Orçamentos já vinculados a outra conta não aparecem nesta lista.
+                </small>
+              </label>
+
+              <label className="profile-field finance-full-field">
+                <span>
+                  Descrição *
+                </span>
+
+                <input
+                  required
+                  value={
+                    formularioConta
+                      .descricao
+                  }
+                  onChange={(
+                    event,
+                  ) =>
+                    alterarCampoConta(
+                      "descricao",
+                      event.target
+                        .value,
+                    )
+                  }
+                  placeholder="Ex.: Aplicação de toxina botulínica"
+                />
+              </label>
+
+              <label className="profile-field">
+                <span>
+                  Data da competência
+                </span>
+
+                <input
+                  type="date"
+                  required
+                  value={
+                    formularioConta
+                      .dataCompetencia
+                  }
+                  onChange={(
+                    event,
+                  ) =>
+                    alterarCampoConta(
+                      "dataCompetencia",
+                      event.target
+                        .value,
+                    )
+                  }
+                />
+              </label>
+
+              <label className="profile-field">
+                <span>
+                  Valor total *
+                </span>
+
+                <input
+                  type="number"
+                  required
+                  min="0.01"
+                  step="0.01"
+                  value={
+                    formularioConta
+                      .valorTotal
+                  }
+                  onChange={(
+                    event,
+                  ) =>
+                    alterarCampoConta(
+                      "valorTotal",
+                      event.target
+                        .value,
+                    )
+                  }
+                  placeholder="0,00"
+                />
+              </label>
+
+              <label className="profile-field">
+                <span>
+                  Quantidade de parcelas
+                </span>
+
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  step="1"
+                  value={
+                    formularioConta
+                      .numeroParcelas
+                  }
+                  onChange={(
+                    event,
+                  ) =>
+                    alterarCampoConta(
+                      "numeroParcelas",
+                      event.target
+                        .value,
+                    )
+                  }
+                />
+              </label>
+
+              <label className="profile-field">
+                <span>
+                  Primeiro vencimento
+                </span>
+
+                <input
+                  type="date"
+                  required
+                  value={
+                    formularioConta
+                      .primeiroVencimento
+                  }
+                  onChange={(
+                    event,
+                  ) =>
+                    alterarCampoConta(
+                      "primeiroVencimento",
+                      event.target
+                        .value,
+                    )
+                  }
+                />
+              </label>
+
+              <label className="profile-field finance-full-field">
+                <span>
+                  Observações
+                </span>
+
+                <textarea
+                  rows={4}
+                  value={
+                    formularioConta
+                      .observacoes
+                  }
+                  onChange={(
+                    event,
+                  ) =>
+                    alterarCampoConta(
+                      "observacoes",
+                      event.target
+                        .value,
+                    )
+                  }
+                  placeholder="Condições de pagamento, informações adicionais ou observações internas."
+                />
+              </label>
+            </div>
+
+            <div className="profile-form-actions">
+              <button
+                type="button"
+                className="profile-button secondary"
+                onClick={
+                  limparFormularioConta
+                }
+              >
+                Limpar
+              </button>
+
+              <button
+                type="submit"
+                className="profile-button primary"
+                disabled={
+                  salvandoConta
+                }
+              >
+                {salvandoConta
+                  ? "Salvando..."
+                  : "Criar conta"}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <aside className="profile-card finance-next-card">
+          <span className="finance-section-label">
+            AGENDA FINANCEIRA
+          </span>
+
+          <h2>
+            Próximo vencimento
+          </h2>
+
+          {resumo?.proximoVencimento ? (
+            <div className="finance-next-content">
+              <div className="finance-next-date">
+                <span>
+                  Vencimento
+                </span>
+
+                <strong>
+                  {formatarData(
+                    resumo
+                      .proximoVencimento
+                      .vencimento,
+                  )}
+                </strong>
+              </div>
+
+              <div className="finance-next-values">
+                <div>
+                  <span>
+                    Valor da parcela
+                  </span>
+
+                  <strong>
+                    {formatarMoeda(
+                      resumo
+                        .proximoVencimento
+                        .valor,
+                    )}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>
+                    Saldo restante
+                  </span>
+
+                  <strong>
+                    {formatarMoeda(
+                      resumo
+                        .proximoVencimento
+                        .saldo,
+                    )}
+                  </strong>
+                </div>
+              </div>
+
+              <p>
+                Parcela{" "}
+                {
+                  resumo
+                    .proximoVencimento
+                    .numero
+                }
+                . Mantenha os recebimentos atualizados para acompanhar corretamente o saldo do paciente.
+              </p>
+            </div>
+          ) : (
+            <div className="finance-next-empty">
+              <strong>
+                Nenhum vencimento futuro
+              </strong>
+
+              <p>
+                O paciente não possui parcelas futuras pendentes.
+              </p>
+            </div>
+          )}
+
+          <div className="finance-mini-stats">
+            <div>
+              <strong>
+                {resumo?.contasAbertas ||
+                  0}
+              </strong>
+
+              <span>
+                Em aberto
+              </span>
+            </div>
+
+            <div>
+              <strong>
+                {resumo?.contasPagas ||
+                  0}
+              </strong>
+
+              <span>
+                Quitadas
+              </span>
+            </div>
+
+            <div>
+              <strong>
+                {resumo?.contasCanceladas ||
+                  0}
+              </strong>
+
+              <span>
+                Canceladas
+              </span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <section className="profile-card finance-history">
+        <div className="finance-history-header">
+          <div>
+            <span className="finance-section-label">
+              HISTÓRICO FINANCEIRO
+            </span>
+
+            <h2>
+              Contas do paciente
+            </h2>
+
+            <p>
+              Consulte parcelas, recebimentos, atrasos e o saldo de cada tratamento.
+            </p>
+          </div>
+
+          <label className="finance-status-filter">
+            <span>
+              Filtrar
+            </span>
+
+            <select
+              value={
+                filtroStatus
+              }
+              onChange={(
+                event,
+              ) =>
+                setFiltroStatus(
+                  event.target
+                    .value as
+                    FiltroStatusConta,
+                )
+              }
+            >
+              {filtrosStatus.map(
+                (
+                  filtro,
+                ) => (
+                  <option
+                    key={
+                      filtro.valor
+                    }
+                    value={
+                      filtro.valor
+                    }
+                  >
+                    {filtro.nome}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+        </div>
+
+        {contasFiltradas.length ===
+        0 ? (
+          <div className="profile-empty">
+            Nenhuma conta encontrada para este filtro.
+          </div>
+        ) : (
+          <div className="finance-account-list">
+            {contasFiltradas.map(
+              (
+                conta,
+              ) => {
+                const expandida =
+                  contasExpandidas.has(
+                    conta.id,
+                  );
+
+                const percentualPago =
+                  calcularPercentualPago(
+                    conta,
+                  );
+
+                const possuiHistoricoPagamento =
+                  conta.pagamentos
+                    .length > 0;
+
+                return (
+                  <article
+                    className={`finance-account-card finance-account-${conta.status.toLowerCase()}`}
+                    key={
+                      conta.id
+                    }
+                  >
+                    <div className="finance-account-header">
+                      <button
+                        type="button"
+                        className="finance-account-toggle"
+                        onClick={() =>
+                          alternarConta(
+                            conta.id,
+                          )
+                        }
+                      >
+                        <span className="finance-account-arrow">
+                          {expandida
+                            ? "−"
+                            : "+"}
+                        </span>
+
+                        <div className="finance-account-title">
+                          <span>
+                            Conta #
+                            {conta.id
+                              .slice(-8)
+                              .toUpperCase()}
+                          </span>
+
+                          <h3>
+                            {
+                              conta.descricao
+                            }
+                          </h3>
+
+                          <p>
+                            Competência em{" "}
+                            {formatarData(
+                              conta.dataCompetencia,
+                            )}
+
+                            {conta.orcamento && (
+                              <>
+                                {" • "}
+                                Orçamento{" "}
+                                #
+                                {conta.orcamento.id
+                                  .slice(
+                                    -6,
+                                  )
+                                  .toUpperCase()}
+                              </>
+                            )}
+                          </p>
+                        </div>
+                      </button>
+
+                      <div className="finance-account-header-values">
+                        <span
+                          className={`finance-status finance-status-${conta.status.toLowerCase()}`}
+                        >
+                          {
+                            nomesStatus[
+                              conta.status
+                            ]
+                          }
+                        </span>
+
+                        <strong>
+                          {formatarMoeda(
+                            conta.valorTotal,
+                          )}
+                        </strong>
+
+                        <small>
+                          Saldo:{" "}
+                          {formatarMoeda(
+                            conta.saldo,
+                          )}
+                        </small>
+                      </div>
+                    </div>
+
+                    <div className="finance-progress">
+                      <div className="finance-progress-track">
+                        <span
+                          style={{
+                            width: `${percentualPago}%`,
+                          }}
+                        />
+                      </div>
+
+                      <div className="finance-progress-labels">
+                        <span>
+                          Recebido:{" "}
+                          <strong>
+                            {formatarMoeda(
+                              conta.valorPago,
+                            )}
+                          </strong>
+                        </span>
+
+                        <span>
+                          {percentualPago.toFixed(
+                            0,
+                          )}
+                          % pago
+                        </span>
+                      </div>
+                    </div>
+
+                    {expandida && (
+                      <div className="finance-account-details">
+                        <div className="finance-account-summary">
+                          <div>
+                            <span>
+                              Valor total
+                            </span>
+
+                            <strong>
+                              {formatarMoeda(
+                                conta.valorTotal,
+                              )}
+                            </strong>
+                          </div>
+
+                          <div>
+                            <span>
+                              Valor pago
+                            </span>
+
+                            <strong>
+                              {formatarMoeda(
+                                conta.valorPago,
+                              )}
+                            </strong>
+                          </div>
+
+                          <div>
+                            <span>
+                              Saldo
+                            </span>
+
+                            <strong>
+                              {formatarMoeda(
+                                conta.saldo,
+                              )}
+                            </strong>
+                          </div>
+
+                          <div>
+                            <span>
+                              Parcelamento
+                            </span>
+
+                            <strong>
+                              {
+                                conta.numeroParcelas
+                              }
+                              x
+                            </strong>
+                          </div>
+                        </div>
+
+                        {conta.observacoes && (
+                          <div className="finance-account-observation">
+                            <strong>
+                              Observações
+                            </strong>
+
+                            <p>
+                              {
+                                conta.observacoes
+                              }
+                            </p>
+                          </div>
+                        )}
+
+                        <div className="finance-installment-header">
+                          <h4>
+                            Parcelas
+                          </h4>
+
+                          <span>
+                            {
+                              conta.parcelas
+                                .length
+                            }{" "}
+                            parcelas
+                          </span>
+                        </div>
+
+                        <div className="finance-installment-list">
+                          {conta.parcelas.map(
+                            (
+                              parcela,
+                            ) => {
+                              const saldoParcela =
+                                obterSaldoParcela(
+                                  parcela,
+                                );
+
+                              const podeReceber =
+                                conta.status !==
+                                  "CANCELADA" &&
+                                parcela.status !==
+                                  "CANCELADA" &&
+                                parcela.status !==
+                                  "PAGA" &&
+                                saldoParcela >
+                                  0;
+
+                              return (
+                                <article
+                                  className={`finance-installment finance-installment-${parcela.status.toLowerCase()}`}
+                                  key={
+                                    parcela.id
+                                  }
+                                >
+                                  <div className="finance-installment-main">
+                                    <div className="finance-installment-number">
+                                      <span>
+                                        Parcela
+                                      </span>
+
+                                      <strong>
+                                        {
+                                          parcela.numero
+                                        }
+                                        /
+                                        {
+                                          conta.numeroParcelas
+                                        }
+                                      </strong>
+                                    </div>
+
+                                    <div className="finance-installment-date">
+                                      <span>
+                                        Vencimento
+                                      </span>
+
+                                      <strong>
+                                        {formatarData(
+                                          parcela.vencimento,
+                                        )}
+                                      </strong>
+                                    </div>
+
+                                    <div className="finance-installment-value">
+                                      <span>
+                                        Valor
+                                      </span>
+
+                                      <strong>
+                                        {formatarMoeda(
+                                          parcela.valor,
+                                        )}
+                                      </strong>
+                                    </div>
+
+                                    <div className="finance-installment-balance">
+                                      <span>
+                                        Saldo
+                                      </span>
+
+                                      <strong>
+                                        {formatarMoeda(
+                                          saldoParcela,
+                                        )}
+                                      </strong>
+                                    </div>
+
+                                    <span
+                                      className={`finance-status finance-status-${parcela.status.toLowerCase()}`}
+                                    >
+                                      {
+                                        nomesStatus[
+                                          parcela.status
+                                        ]
+                                      }
+                                    </span>
+
+                                    {podeReceber && (
+                                      <button
+                                        type="button"
+                                        className="finance-receive-button"
+                                        hidden={
+                                          modoProfissional
+                                        }
+                                        onClick={() =>
+                                          abrirPagamento(
+                                            conta,
+                                            parcela,
+                                          )
+                                        }
+                                      >
+                                        Receber
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  {parcela.pagamentos.length >
+                                    0 && (
+                                    <div className="finance-payment-history">
+                                      <h5>
+                                        Pagamentos desta parcela
+                                      </h5>
+
+                                      {parcela.pagamentos.map(
+                                        (
+                                          pagamento,
+                                        ) => (
+                                          <div
+                                            className={`finance-payment-row ${
+                                              pagamento.estornado
+                                                ? "is-reversed"
+                                                : ""
+                                            }`}
+                                            key={
+                                              pagamento.id
+                                            }
+                                          >
+                                            <div>
+                                              <strong>
+                                                {formatarMoeda(
+                                                  pagamento.valor,
+                                                )}
+                                              </strong>
+
+                                              <span>
+                                                {
+                                                  nomesFormaPagamento[
+                                                    pagamento.formaPagamento
+                                                  ]
+                                                }
+                                                {" • "}
+                                                {formatarDataHora(
+                                                  pagamento.dataPagamento,
+                                                )}
+                                              </span>
+                                            </div>
+
+                                            {pagamento.numeroDocumento && (
+                                              <small>
+                                                Documento:{" "}
+                                                {
+                                                  pagamento.numeroDocumento
+                                                }
+                                              </small>
+                                            )}
+
+                                            {pagamento.estornado ? (
+                                              <div className="finance-reversal-info">
+                                                <strong>
+                                                  Estornado
+                                                </strong>
+
+                                                <span>
+                                                  {pagamento.motivoEstorno ||
+                                                    "Motivo não informado"}
+                                                </span>
+                                              </div>
+                                            ) : (
+                                              <div className="finance-payment-actions">
+                                                {!modoProfissional && (
+                                                  <button
+                                                    type="button"
+                                                    className={
+                                                      reciboDoPagamento(
+                                                        pagamento.id,
+                                                      ) &&
+                                                      reciboDoPagamento(
+                                                        pagamento.id,
+                                                      )?.status !==
+                                                        "RASCUNHO"
+                                                        ? "finance-receipt-button finance-receipt-button--view"
+                                                        : "finance-receipt-button"
+                                                    }
+                                                    data-recibo-pagamento-id={
+                                                      pagamento.id
+                                                    }
+                                                    disabled={
+                                                      processandoAcaoReciboPagamento(
+                                                        pagamento.id,
+                                                      )
+                                                    }
+                                                    onClick={() =>
+                                                      executarAcaoReciboPagamento(
+                                                        pagamento,
+                                                        conta.descricao,
+                                                      )
+                                                    }
+                                                  >
+                                                    {rotuloAcaoReciboPagamento(
+                                                      pagamento.id,
+                                                    )}
+                                                  </button>
+                                                )}
+
+                                                {!modoProfissional && (
+                                                  <button
+                                                    type="button"
+                                                    className="finance-reverse-button"
+                                                    disabled={
+                                                      processandoAcao ===
+                                                        pagamento.id ||
+                                                      Boolean(
+                                                        reciboAtivoPorPagamento.get(
+                                                          pagamento.id,
+                                                        ),
+                                                      )
+                                                    }
+                                                    title={
+                                                      reciboAtivoPorPagamento.get(
+                                                        pagamento.id,
+                                                      )
+                                                        ? "Cancele o recibo ativo antes de estornar este pagamento."
+                                                        : undefined
+                                                    }
+                                                    onClick={() =>
+                                                      estornarPagamento(
+                                                        pagamento,
+                                                      )
+                                                    }
+                                                  >
+                                                    {processandoAcao ===
+                                                    pagamento.id
+                                                      ? "Estornando..."
+                                                      : "Estornar"}
+                                                  </button>
+                                                )}
+                                              </div>
+                                            )}
+                                          </div>
+                                        ),
+                                      )}
+                                    </div>
+                                  )}
+                                </article>
+                              );
+                            },
+                          )}
+                        </div>
+
+                        <div
+                          className="finance-account-actions"
+                          hidden={
+                            modoProfissional
+                          }
+                        >
+                          {conta.status !==
+                            "CANCELADA" && (
+                            <button
+                              type="button"
+                              className="finance-action-button cancel"
+                              disabled={
+                                processandoAcao ===
+                                conta.id
+                              }
+                              onClick={() =>
+                                cancelarConta(
+                                  conta,
+                                )
+                              }
+                            >
+                              {processandoAcao ===
+                              conta.id
+                                ? "Processando..."
+                                : "Cancelar conta"}
+                            </button>
+                          )}
+
+                          {!possuiHistoricoPagamento && (
+                            <button
+                              type="button"
+                              className="finance-action-button delete"
+                              disabled={
+                                processandoAcao ===
+                                conta.id
+                              }
+                              onClick={() =>
+                                excluirConta(
+                                  conta,
+                                )
+                              }
+                            >
+                              Excluir conta
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              },
+            )}
+          </div>
+        )}
+      </section>
+
+      {reciboVisualizado && (
+        <div
+          className="finance-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="finance-recibo-titulo"
+          onClick={() =>
+            setReciboVisualizado(
+              null,
+            )
+          }
+        >
+          <div
+            className="finance-modal finance-receipt-modal"
+            onClick={(
+              event,
+            ) =>
+              event.stopPropagation()
+            }
+          >
+            <div className="finance-modal-header">
+              <div>
+                <span className="finance-section-label">
+                  RECIBO DE PAGAMENTO
+                </span>
+
+                <h2
+                  id="finance-recibo-titulo"
+                >
+                  {reciboVisualizado.numero ||
+                    "Recibo em rascunho"}
+                </h2>
+
+                <p>
+                  {reciboVisualizado.referenteA}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="finance-modal-close"
+                onClick={() =>
+                  setReciboVisualizado(
+                    null,
+                  )
+                }
+                aria-label="Fechar"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="finance-receipt-details">
+              <div>
+                <span>
+                  Status
+                </span>
+
+                <strong>
+                  {reciboVisualizado.status ===
+                  "RASCUNHO"
+                    ? "Rascunho"
+                    : reciboVisualizado.status ===
+                        "EMITIDO"
+                      ? "Emitido"
+                      : reciboVisualizado.status ===
+                          "ASSINADO"
+                        ? "Assinado"
+                        : "Cancelado"}
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  Valor
+                </span>
+
+                <strong>
+                  {formatarMoeda(
+                    reciboVisualizado.valor,
+                  )}
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  Forma de pagamento
+                </span>
+
+                <strong>
+                  {
+                    nomesFormaPagamento[
+                      reciboVisualizado
+                        .formaPagamento
+                    ]
+                  }
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  Data do pagamento
+                </span>
+
+                <strong>
+                  {formatarDataHora(
+                    reciboVisualizado
+                      .dataPagamento,
+                  )}
+                </strong>
+              </div>
+
+              <div className="finance-receipt-details__full">
+                <span>
+                  Referente a
+                </span>
+
+                <strong>
+                  {reciboVisualizado
+                    .referenteA}
+                </strong>
+              </div>
+
+              {reciboVisualizado
+                .observacoes && (
+                <div className="finance-receipt-details__full">
+                  <span>
+                    Observações
+                  </span>
+
+                  <strong>
+                    {reciboVisualizado
+                      .observacoes}
+                  </strong>
+                </div>
+              )}
+
+              {reciboVisualizado
+                .pagamentoReceberId && (
+                <div className="finance-receipt-details__full">
+                  <span>
+                    Origem
+                  </span>
+
+                  <strong>
+                    Vinculado ao pagamento recebido
+                  </strong>
+                </div>
+              )}
+            </div>
+
+            <div className="finance-modal-actions finance-receipt-modal-actions">
+              <button
+                type="button"
+                className="profile-button secondary"
+                onClick={() =>
+                  setReciboVisualizado(
+                    null,
+                  )
+                }
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!modoProfissional && pagamentoSelecionado && (
+        <div
+          className="finance-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={
+            fecharPagamento
+          }
+        >
+          <div
+            className="finance-modal"
+            onClick={(
+              event,
+            ) =>
+              event.stopPropagation()
+            }
+          >
+            <div className="finance-modal-header">
+              <div>
+                <span className="finance-section-label">
+                  NOVO RECEBIMENTO
+                </span>
+
+                <h2>
+                  Registrar pagamento
+                </h2>
+
+                <p>
+                  {
+                    pagamentoSelecionado
+                      .descricaoConta
+                  }
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="finance-modal-close"
+                onClick={
+                  fecharPagamento
+                }
+                aria-label="Fechar"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="finance-payment-summary">
+              <div>
+                <span>
+                  Parcela
+                </span>
+
+                <strong>
+                  {
+                    pagamentoSelecionado
+                      .parcela
+                      .numero
+                  }
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  Valor original
+                </span>
+
+                <strong>
+                  {formatarMoeda(
+                    pagamentoSelecionado
+                      .parcela
+                      .valor,
+                  )}
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  Já recebido
+                </span>
+
+                <strong>
+                  {formatarMoeda(
+                    pagamentoSelecionado
+                      .parcela
+                      .valorPago,
+                  )}
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  Saldo atual
+                </span>
+
+                <strong>
+                  {formatarMoeda(
+                    obterSaldoParcela(
+                      pagamentoSelecionado
+                        .parcela,
+                    ),
+                  )}
+                </strong>
+              </div>
+            </div>
+
+            <form
+              onSubmit={
+                salvarPagamento
+              }
+            >
+              <div className="finance-modal-form-grid">
+                <label className="profile-field">
+                  <span>
+                    Valor recebido *
+                  </span>
+
+                  <div className="finance-value-input">
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      required
+                      value={
+                        formularioPagamento
+                          .valor
+                      }
+                      onChange={(
+                        event,
+                      ) =>
+                        alterarCampoPagamento(
+                          "valor",
+                          event.target
+                            .value,
+                        )
+                      }
+                    />
+
+                    <button
+                      type="button"
+                      onClick={
+                        preencherSaldoTotal
+                      }
+                    >
+                      Saldo total
+                    </button>
+                  </div>
+
+                  <small className="finance-field-help">
+                    Para pagamento parcial, informe somente o valor recebido agora.
+                  </small>
+                </label>
+
+                <label className="profile-field">
+                  <span>
+                    Forma de pagamento *
+                  </span>
+
+                  <select
+                    value={
+                      formularioPagamento
+                        .formaPagamento
+                    }
+                    onChange={(
+                      event,
+                    ) =>
+                      alterarCampoPagamento(
+                        "formaPagamento",
+                        event.target
+                          .value,
+                      )
+                    }
+                  >
+                    {formasPagamento.map(
+                      (
+                        forma,
+                      ) => (
+                        <option
+                          key={
+                            forma.valor
+                          }
+                          value={
+                            forma.valor
+                          }
+                        >
+                          {forma.nome}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+
+                <label className="profile-field">
+                  <span>
+                    Data do pagamento *
+                  </span>
+
+                  <input
+                    type="date"
+                    required
+                    value={
+                      formularioPagamento
+                        .dataPagamento
+                    }
+                    onChange={(
+                      event,
+                    ) =>
+                      alterarCampoPagamento(
+                        "dataPagamento",
+                        event.target
+                          .value,
+                      )
+                    }
+                  />
+                </label>
+
+                <label className="profile-field">
+                  <span>
+                    Documento ou autorização
+                  </span>
+
+                  <input
+                    value={
+                      formularioPagamento
+                        .numeroDocumento
+                    }
+                    onChange={(
+                      event,
+                    ) =>
+                      alterarCampoPagamento(
+                        "numeroDocumento",
+                        event.target
+                          .value,
+                      )
+                    }
+                    placeholder="Ex.: código Pix ou autorização"
+                  />
+                </label>
+
+                <label className="profile-field finance-modal-full-field">
+                  <span>
+                    Observações
+                  </span>
+
+                  <textarea
+                    rows={4}
+                    value={
+                      formularioPagamento
+                        .observacoes
+                    }
+                    onChange={(
+                      event,
+                    ) =>
+                      alterarCampoPagamento(
+                        "observacoes",
+                        event.target
+                          .value,
+                      )
+                    }
+                    placeholder="Informações adicionais sobre o recebimento."
+                  />
+                </label>
+              </div>
+
+              <div className="finance-modal-actions">
+                <button
+                  type="button"
+                  className="profile-button secondary"
+                  onClick={
+                    fecharPagamento
+                  }
+                  disabled={
+                    salvandoPagamento
+                  }
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  type="submit"
+                  className="profile-button primary"
+                  disabled={
+                    salvandoPagamento
+                  }
+                >
+                  {salvandoPagamento
+                    ? "Registrando..."
+                    : "Confirmar pagamento"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export default FinanceiroPaciente;

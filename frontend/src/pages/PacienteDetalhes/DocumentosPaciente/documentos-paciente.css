@@ -1,0 +1,544 @@
+.documentos-paciente {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.documentos-paciente__cabecalho,
+.documentos-paciente__emissao,
+.documentos-paciente__historico {
+  padding: 23px;
+  border: 1px solid #e4ded4;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow:
+    0 14px 35px
+    rgba(52, 45, 34, 0.06);
+}
+
+.documentos-paciente__cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 22px;
+  background:
+    linear-gradient(
+      135deg,
+      #ffffff,
+      #faf7f0
+    );
+}
+
+.documentos-paciente__cabecalho > div > span {
+  color: #977539;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.documentos-paciente__cabecalho h2 {
+  margin: 7px 0;
+  color: #282d29;
+  font-size: 1.55rem;
+}
+
+.documentos-paciente__cabecalho p {
+  margin: 0;
+  color: #737b75;
+}
+
+.documentos-paciente button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.documentos-paciente button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.documentos-paciente__secundario {
+  border: 1px solid #ded7cb !important;
+  background: #fff !important;
+  color: #5d655f !important;
+}
+
+.documentos-paciente__erro {
+  padding: 14px 17px;
+  border: 1px solid rgba(184, 66, 66, 0.3);
+  border-radius: 12px;
+  background: rgba(184, 66, 66, 0.07);
+  color: #9e3c3c;
+}
+
+.documentos-paciente__emissao > header,
+.documentos-paciente__historico > header,
+.documentos-paciente__preview > header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.documentos-paciente__emissao > header > svg,
+.documentos-paciente__historico > header > svg,
+.documentos-paciente__preview > header > svg {
+  color: #a17e3d;
+  font-size: 1.35rem;
+}
+
+.documentos-paciente h3,
+.documentos-paciente h4 {
+  margin: 0 0 4px;
+  color: #2a2f2b;
+}
+
+.documentos-paciente header p {
+  margin: 0;
+  color: #7a817c;
+  font-size: 0.8rem;
+}
+
+.documentos-paciente__campos {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.documentos-paciente label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.documentos-paciente label > span {
+  color: #535b55;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.documentos-paciente input,
+.documentos-paciente select,
+.documentos-paciente textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #ddd6ca;
+  border-radius: 10px;
+  outline: none;
+  background: #fff;
+  color: #292e2a;
+  font: inherit;
+}
+
+.documentos-paciente input,
+.documentos-paciente select {
+  min-height: 43px;
+  padding: 0 12px;
+}
+
+.documentos-paciente textarea {
+  min-height: 85px;
+  padding: 11px 12px;
+  resize: vertical;
+}
+
+.documentos-paciente input:focus,
+.documentos-paciente select:focus,
+.documentos-paciente textarea:focus {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 3px
+    rgba(var(--primary-rgb), 0.13);
+}
+
+.documentos-paciente__adicionais {
+  margin-top: 20px;
+  padding: 17px;
+  border: 1px solid #e4ded3;
+  border-radius: 14px;
+  background: #faf8f3;
+}
+
+.documentos-paciente__adicionais > div {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 15px;
+}
+
+.documentos-paciente__preview {
+  margin-top: 20px;
+  padding: 17px;
+  border: 1px solid #e4ded3;
+  border-radius: 15px;
+  background: #f3f0e9;
+}
+
+.documentos-paciente__preview-scroll {
+  margin-top: 15px;
+  overflow: auto;
+}
+
+.documentos-paciente__preview article {
+  width: min(210mm, 100%);
+  min-height: 297mm;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 20mm;
+  border: 1px solid #dad6ce;
+  background: #fff;
+  box-shadow:
+    0 13px 30px
+    rgba(0, 0, 0, 0.12);
+  color: #252925;
+  font-family:
+    Arial,
+    Helvetica,
+    sans-serif;
+  font-size: 12pt;
+  line-height: 1.6;
+}
+
+.documentos-paciente__emissao > footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.documentos-paciente__lista {
+  display: grid;
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.documentos-paciente__lista article {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 17px;
+  border: 1px solid #e2ddd4;
+  border-radius: 15px;
+  background: #fff;
+}
+
+.documentos-paciente__lista article.cancelado {
+  opacity: 0.72;
+  background: #faf9f7;
+}
+
+.documentos-paciente__lista article > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.documentos-paciente__lista article > header > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.documentos-paciente__lista article > header svg {
+  color: #9e7c3d;
+}
+
+.documentos-paciente__lista article > header strong {
+  color: #887249;
+  font-size: 0.73rem;
+}
+
+.documentos-paciente__status {
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 900;
+}
+
+.documentos-paciente__status.emitido {
+  background: rgba(46, 145, 89, 0.12);
+  color: #267144;
+}
+
+.documentos-paciente__status.cancelado {
+  background: rgba(184, 66, 66, 0.1);
+  color: #a03b3b;
+}
+
+.documentos-paciente__lista h4 {
+  margin: 14px 0 4px;
+}
+
+.documentos-paciente__lista dl {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin: 14px 0;
+}
+
+.documentos-paciente__lista dl div {
+  min-width: 0;
+  padding: 9px;
+  border-radius: 9px;
+  background: #f8f6f1;
+}
+
+.documentos-paciente__lista dt {
+  color: #878d88;
+  font-size: 0.62rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.documentos-paciente__lista dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  color: #3b413c;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.documentos-paciente__lista article > footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: auto;
+}
+
+.documentos-paciente__lista article > footer button {
+  flex: 1;
+  min-height: 35px;
+  padding: 0 9px;
+  font-size: 0.7rem;
+}
+
+.documentos-paciente__lista button.visualizar {
+  background: rgba(var(--primary-rgb), 0.17);
+  color: #785f2d;
+}
+
+.documentos-paciente__lista button.baixar {
+  background: rgba(50, 115, 85, 0.12);
+  color: #356c52;
+}
+
+.documentos-paciente__lista button.cancelar {
+  background: rgba(184, 66, 66, 0.09);
+  color: #9c3939;
+}
+
+.documentos-paciente__vazio {
+  display: flex;
+  min-height: 125px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 20px;
+  border: 1px dashed #dcd6cc;
+  border-radius: 14px;
+  color: #7a817c;
+}
+
+.documentos-paciente__girando {
+  animation:
+    documentos-paciente-girar
+    0.8s
+    linear
+    infinite;
+}
+
+@keyframes documentos-paciente-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1250px) {
+  .documentos-paciente__lista {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .documentos-paciente__cabecalho {
+    flex-direction: column;
+  }
+
+  .documentos-paciente__campos,
+  .documentos-paciente__adicionais > div,
+  .documentos-paciente__lista {
+    grid-template-columns: 1fr;
+  }
+
+  .documentos-paciente__preview article {
+    min-height: 700px;
+    padding: 25px;
+  }
+
+  .documentos-paciente__emissao > footer button {
+    width: 100%;
+  }
+}
+
+/* FLUXO_ASSINATURA_EMISSAO_V5_CSS */
+.documentos-paciente form[data-assinatura-pronta="true"]
+input,
+.documentos-paciente form[data-assinatura-pronta="true"]
+select,
+.documentos-paciente form[data-assinatura-pronta="true"]
+textarea {
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.documentos-paciente__acoes-emissao-assinada {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 11px;
+}
+
+.documentos-paciente__acoes-emissao-assinada
+button {
+  min-height: 44px;
+}
+
+.documentos-paciente__assinar-certificado {
+  border: 1px solid var(--primary) !important;
+  background: rgba(var(--primary-rgb), 0.12) !important;
+  color: #8a682e !important;
+}
+
+.documentos-paciente__assinar-certificado:hover:not(:disabled) {
+  background: rgba(var(--primary-rgb), 0.2) !important;
+}
+
+.documentos-paciente__emitir-pdf-assinado {
+  background: var(--primary) !important;
+  color: #fff !important;
+}
+
+.documentos-paciente__emitir-pdf-assinado:disabled {
+  background: #d7d4cd !important;
+  color: #898d89 !important;
+}
+
+.documentos-paciente__assinatura-pronta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #277247;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.documentos-paciente__preview-scroll.pdf-assinado {
+  height: min(720px, 75vh);
+  min-height: 540px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(45, 128, 76, 0.28);
+  background: #444;
+}
+
+.documentos-paciente__preview-pdf-assinado {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 540px;
+  border: 0;
+  background: #444;
+}
+
+@media (max-width: 700px) {
+  .documentos-paciente__acoes-emissao-assinada {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .documentos-paciente__acoes-emissao-assinada
+  button {
+    width: 100%;
+  }
+
+  .documentos-paciente__assinatura-pronta {
+    justify-content: center;
+  }
+
+  .documentos-paciente__preview-scroll.pdf-assinado,
+  .documentos-paciente__preview-pdf-assinado {
+    min-height: 450px;
+  }
+}
+/* FLUXO_ASSINATURA_EMISSAO_V5_CSS_FIM */
+
+
+/* FLUXO_ASSINATURA_POSICIONADA_V6_CSS */
+.documentos-paciente__acoes-emissao-assinada {
+  display: grid;
+  grid-template-columns:
+    repeat(
+      3,
+      minmax(
+        0,
+        1fr
+      )
+    );
+  align-items: stretch;
+  gap: 10px;
+}
+
+.documentos-paciente__acoes-emissao-assinada > button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.documentos-paciente__emitir-sem-assinatura {
+  border: 1px solid #c9c1b5 !important;
+  background: #ffffff !important;
+  color: #4c463f !important;
+}
+
+.documentos-paciente__emitir-sem-assinatura:hover:not(:disabled) {
+  border-color: #a89a87 !important;
+  background: #f8f6f2 !important;
+}
+
+.documentos-paciente__assinatura-pronta {
+  grid-column:
+    1 /
+    -1;
+}
+
+.documentos-paciente__status.assinado {
+  background: #e8f3ec;
+  color: #277247;
+}
+
+@media (max-width: 1050px) {
+  .documentos-paciente__acoes-emissao-assinada {
+    grid-template-columns:
+      1fr;
+  }
+}
+/* FLUXO_ASSINATURA_POSICIONADA_V6_CSS_FIM */

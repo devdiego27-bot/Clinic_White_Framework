@@ -1,0 +1,295 @@
+.odontograma-linear {
+  overflow: hidden;
+  margin: 24px 20px 30px;
+  border: 1px solid #ddd9d0;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 14px 38px rgba(79, 90, 83, 0.08);
+}
+
+.odontograma-linear-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 19px 23px;
+  border-bottom: 1px solid #e2ded5;
+  background:
+    linear-gradient(
+      135deg,
+      #ffffff,
+      #f8f6f1
+    );
+}
+
+.odontograma-linear-cabecalho span,
+.odontograma-linear-cabecalho strong,
+.odontograma-linear-cabecalho small {
+  display: block;
+}
+
+.odontograma-linear-cabecalho span {
+  margin-bottom: 4px;
+  color: #927632;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.odontograma-linear-cabecalho strong {
+  color: #4f5a53;
+  font-size: 18px;
+}
+
+.odontograma-linear-cabecalho small {
+  margin-top: 5px;
+  color: #778079;
+}
+
+.odontograma-linear-seletor {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid #ddd7cb;
+  border-radius: 13px;
+  background: #f4f1ea;
+}
+
+.odontograma-linear-seletor button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #6f7a72;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.odontograma-linear-seletor button.ativo {
+  background: #ffffff;
+  color: #836725;
+  box-shadow: 0 3px 10px rgba(79, 90, 83, 0.11);
+}
+
+.odontograma-linear-area {
+  width: 100%;
+  overflow-x: auto;
+  padding: 8px;
+  background: #faf9f6;
+}
+
+.odontograma-linear-area svg {
+  display: block;
+  width: 100%;
+  min-width: 940px;
+  height: auto;
+}
+
+.odontograma-linear-fundo {
+  fill: #ffffff;
+  stroke: #e3e0d9;
+  stroke-width: 2;
+}
+
+.odontograma-linear-arcada {
+  fill: #929b94;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+}
+
+.odontograma-linear-lado {
+  fill: #69736c;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+}
+
+.odontograma-linear-divisao {
+  stroke: #cfd3ce;
+  stroke-dasharray: 5 6;
+  stroke-width: 1.5;
+}
+
+.odontograma-linear-centro {
+  stroke: #e1e3df;
+  stroke-dasharray: 5 8;
+  stroke-width: 1.3;
+}
+
+.odontograma-linear-dente {
+  cursor: pointer;
+  outline: none;
+}
+
+.odontograma-linear-clique {
+  fill: transparent;
+  pointer-events: all;
+}
+
+.odontograma-linear-raiz {
+  fill: #ffffff;
+  stroke: #a9b3bd;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  transition:
+    stroke 0.18s ease,
+    stroke-width 0.18s ease;
+}
+
+.odontograma-linear-coroa {
+  stroke: #a9b3bd;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  transition:
+    stroke 0.18s ease,
+    stroke-width 0.18s ease,
+    fill 0.18s ease;
+}
+
+.odontograma-linear-dente:hover
+  .odontograma-linear-raiz,
+.odontograma-linear-dente:hover
+  .odontograma-linear-coroa {
+  stroke: #9b7a2f;
+  stroke-width: 2.7;
+}
+
+.odontograma-linear-dente:focus-visible
+  .odontograma-linear-raiz,
+.odontograma-linear-dente:focus-visible
+  .odontograma-linear-coroa,
+.odontograma-linear-dente--selecionado
+  .odontograma-linear-raiz,
+.odontograma-linear-dente--selecionado
+  .odontograma-linear-coroa {
+  stroke: #a47f2b;
+  stroke-width: 3.2;
+  filter:
+    drop-shadow(
+      0 0 5px
+      rgba(var(--primary-rgb), 0.55)
+    );
+}
+
+.odontograma-linear-sulco {
+  fill: none;
+  stroke: #8f99a3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.35;
+  pointer-events: none;
+}
+
+.odontograma-linear-face {
+  pointer-events: none;
+}
+
+.odontograma-linear-ausente {
+  stroke: #9d6464;
+  stroke-linecap: round;
+  stroke-width: 2.8;
+  pointer-events: none;
+}
+
+.odontograma-linear-dente--ausente {
+  opacity: 0.68;
+}
+
+.odontograma-linear-numero {
+  fill: #3f4956;
+  font-size: 15px;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 4px;
+}
+
+.odontograma-linear-dente--selecionado
+  .odontograma-linear-numero {
+  fill: #927027;
+  font-size: 17px;
+}
+
+.odontograma-linear-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 18px;
+  padding: 15px 20px 18px;
+  border-top: 1px solid #e2ded5;
+  background: #ffffff;
+}
+
+.odontograma-linear-legenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #606a63;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.odontograma-linear-legenda small {
+  width: 100%;
+  color: #858d87;
+  font-size: 10px;
+  text-align: center;
+}
+
+.odontograma-linear-cor {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border: 1px solid rgba(54, 64, 58, 0.4);
+  border-radius: 4px;
+}
+
+.odontograma-linear-cor--saudavel {
+  background: #ffffff;
+}
+
+.odontograma-linear-cor--carie {
+  background: #dc7373;
+}
+
+.odontograma-linear-cor--restauracao {
+  background: #79aecd;
+}
+
+.odontograma-linear-cor--tratamento {
+  background: #d2af55;
+}
+
+.odontograma-linear-cor--ausente {
+  border-style: dashed;
+  background: #e1e3df;
+}
+
+@media (max-width: 780px) {
+  .odontograma-linear {
+    margin-right: 0;
+    margin-left: 0;
+    border-radius: 17px;
+  }
+
+  .odontograma-linear-cabecalho {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .odontograma-linear-seletor {
+    width: 100%;
+  }
+
+  .odontograma-linear-seletor button {
+    flex: 1;
+  }
+
+  .odontograma-linear-area {
+    padding: 3px;
+  }
+}

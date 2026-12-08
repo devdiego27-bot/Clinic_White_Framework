@@ -1,0 +1,571 @@
+.photos-loading {
+  display: flex;
+  min-height: 300px;
+  align-items: center;
+  justify-content: center;
+  color: #81796e;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.photos-layout {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.25fr)
+    minmax(300px, 0.75fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.photo-form-card form {
+  display: flex;
+  flex-direction: column;
+}
+
+.photo-upload-area {
+  position: relative;
+  display: flex;
+  min-height: 280px;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed #d5c7ad;
+  border-radius: 18px;
+  background:
+    linear-gradient(
+      135deg,
+      #fbf9f4,
+      #f5f0e6
+    );
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    background 0.2s ease;
+}
+
+.photo-upload-area:hover {
+  border-color: #b38b49;
+  background: #faf4e8;
+  transform: translateY(-1px);
+}
+
+.photo-upload-area input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.photo-upload-area > img {
+  width: 100%;
+  height: 320px;
+  display: block;
+  object-fit: contain;
+  background: #ebe7de;
+}
+
+.photo-upload-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 35px;
+  color: #776c5d;
+  text-align: center;
+}
+
+.photo-upload-placeholder > span {
+  display: flex;
+  width: 58px;
+  height: 58px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 15px;
+  border-radius: 18px;
+  background: #eadcc1;
+  color: #8a672c;
+  font-size: 32px;
+  font-weight: 300;
+}
+
+.photo-upload-placeholder strong {
+  margin-bottom: 7px;
+  color: #4d463d;
+  font-size: 15px;
+}
+
+.photo-upload-placeholder small {
+  max-width: 260px;
+  color: #92887a;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.selected-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 10px;
+  padding: 11px 13px;
+  border: 1px solid #e3dbce;
+  border-radius: 11px;
+  background: #faf8f3;
+}
+
+.selected-file strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #575046;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selected-file span {
+  flex-shrink: 0;
+  color: #8a8175;
+  font-size: 11px;
+}
+
+.photo-form-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.photo-summary-card {
+  position: sticky;
+  top: 20px;
+}
+
+.photo-summary-card > h2 {
+  margin-bottom: 20px;
+}
+
+.photo-summary-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.photo-summary-grid > div {
+  display: flex;
+  min-width: 0;
+  min-height: 90px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 8px;
+  border: 1px solid #e7dfd2;
+  border-radius: 14px;
+  background: #faf8f3;
+  text-align: center;
+}
+
+.photo-summary-grid strong {
+  color: #89662e;
+  font-size: 25px;
+  line-height: 1;
+}
+
+.photo-summary-grid span {
+  margin-top: 8px;
+  color: #847b6e;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.photo-type-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.photo-type-summary > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f6f3ed;
+}
+
+.photo-type-summary span {
+  color: #6f685e;
+  font-size: 12px;
+}
+
+.photo-type-summary strong {
+  display: flex;
+  width: 27px;
+  height: 27px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #e9ddc6;
+  color: #765726;
+  font-size: 11px;
+}
+
+.comparison-card {
+  margin-top: 22px;
+}
+
+.comparison-selectors {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.before-after-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.comparison-photo {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  flex-direction: column;
+  padding: 0 0 15px;
+  border: 1px solid #e3dccf;
+  border-radius: 17px;
+  background: #faf9f6;
+  color: inherit;
+  text-align: left;
+}
+
+.comparison-photo > span {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(46, 42, 36, 0.82);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.comparison-photo img {
+  width: 100%;
+  height: 360px;
+  display: block;
+  object-fit: contain;
+  background: #e8e5df;
+}
+
+.comparison-photo strong {
+  margin: 14px 15px 3px;
+  color: #3f3931;
+  font-size: 14px;
+}
+
+.comparison-photo small {
+  margin: 0 15px;
+  color: #8a8175;
+  font-size: 11px;
+}
+
+.photo-gallery-card {
+  margin-top: 22px;
+}
+
+.gallery-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.gallery-header h2 {
+  margin-bottom: 6px;
+}
+
+.gallery-header p {
+  margin: 0;
+  color: #857d71;
+  font-size: 12px;
+}
+
+.gallery-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gallery-filter span {
+  color: #756d62;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.gallery-filter select {
+  min-width: 180px;
+  min-height: 40px;
+  padding: 0 11px;
+  outline: none;
+  border: 1px solid #dad2c6;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #554e44;
+}
+
+.patient-photo-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.patient-photo-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e6dfd4;
+  border-radius: 16px;
+  background: #faf9f6;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.patient-photo-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgba(70, 61, 47, 0.1);
+}
+
+.patient-photo-image {
+  position: relative;
+  width: 100%;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: #e9e6df;
+  aspect-ratio: 1;
+}
+
+.patient-photo-image img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.patient-photo-card:hover
+  .patient-photo-image img {
+  transform: scale(1.035);
+}
+
+.patient-photo-image span {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(45, 41, 35, 0.8);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.patient-photo-content {
+  padding: 14px;
+}
+
+.patient-photo-content h3 {
+  margin: 0 0 8px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  color: #443e36;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-metadata {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #92897c;
+  font-size: 10px;
+}
+
+.patient-photo-content > p {
+  display: -webkit-box;
+  margin: 11px 0 13px;
+  overflow: hidden;
+  color: #716a60;
+  font-size: 12px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.patient-photo-content
+  .history-actions {
+  margin-top: 13px;
+}
+
+.photo-modal {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 25px;
+  background: rgba(27, 25, 22, 0.88);
+  backdrop-filter: blur(8px);
+}
+
+.photo-modal-content {
+  position: relative;
+  width: min(1100px, 100%);
+  max-height: calc(100vh - 50px);
+  overflow: auto;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.4);
+}
+
+.photo-modal-content > img {
+  width: 100%;
+  max-height: 72vh;
+  display: block;
+  object-fit: contain;
+  background: #22201d;
+}
+
+.photo-modal-close {
+  position: absolute;
+  z-index: 2;
+  top: 13px;
+  right: 13px;
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(23, 21, 18, 0.78);
+  color: #ffffff;
+  font-size: 27px;
+  line-height: 1;
+}
+
+.photo-modal-info {
+  padding: 22px;
+}
+
+.photo-modal-info > span {
+  color: #98733a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.photo-modal-info h2 {
+  margin: 7px 0 9px;
+}
+
+.photo-modal-info p {
+  margin: 0 0 11px;
+  color: #696257;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.photo-modal-info small {
+  color: #968d80;
+  font-size: 11px;
+}
+
+@media (max-width: 1150px) {
+  .photos-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .photo-summary-card {
+    position: static;
+  }
+
+  .patient-photo-grid {
+    grid-template-columns:
+      repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .patient-photo-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .comparison-photo img {
+    height: 280px;
+  }
+}
+
+@media (max-width: 650px) {
+  .photo-form-grid,
+  .comparison-selectors,
+  .before-after-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gallery-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .gallery-filter select {
+    width: 100%;
+  }
+
+  .photo-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .photo-upload-area {
+    min-height: 220px;
+  }
+
+  .photo-upload-area > img {
+    height: 260px;
+  }
+
+  .photo-modal {
+    padding: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .patient-photo-grid {
+    grid-template-columns: 1fr;
+  }
+}

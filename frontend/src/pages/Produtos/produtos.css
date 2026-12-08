@@ -1,0 +1,339 @@
+.produtos-relacionados {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 28px;
+}
+
+.produtos-relacionados__cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 22px;
+}
+
+.produtos-relacionados__cabecalho span {
+  color: #8a713d;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.produtos-relacionados__cabecalho h1 {
+  margin: 6px 0 8px;
+  color: #252a26;
+}
+
+.produtos-relacionados__cabecalho p {
+  max-width: 760px;
+  margin: 0;
+  color: #747b76;
+}
+
+.produtos-relacionados button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 41px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.produtos-relacionados button.secundario {
+  border: 1px solid #ded8cc;
+  background: #ffffff;
+  color: #5e655f;
+}
+
+.produtos-relacionados button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.produtos-relacionados__erro {
+  padding: 14px 16px;
+  border: 1px solid rgba(184, 66, 66, 0.28);
+  border-radius: 12px;
+  background: rgba(184, 66, 66, 0.07);
+  color: #963838;
+}
+
+.produtos-relacionados__formulario,
+.produtos-relacionados__listagem {
+  padding: 22px;
+  border: 1px solid #e4ded2;
+  border-radius: 18px;
+  background: #ffffff;
+}
+
+.produtos-relacionados__titulo-secao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.produtos-relacionados__titulo-secao > div {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.produtos-relacionados__titulo-secao svg {
+  color: #a88747;
+  font-size: 1.3rem;
+}
+
+.produtos-relacionados__titulo-secao h2 {
+  margin: 0 0 4px;
+  color: #292e2a;
+  font-size: 1.15rem;
+}
+
+.produtos-relacionados__titulo-secao p {
+  margin: 0;
+  color: #7b817d;
+  font-size: 0.82rem;
+}
+
+.produtos-relacionados__grade {
+  display: grid;
+  grid-template-columns: repeat(
+    4,
+    minmax(0, 1fr)
+  );
+  gap: 15px;
+}
+
+.produtos-relacionados label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.produtos-relacionados label span {
+  color: #535b55;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.produtos-relacionados input,
+.produtos-relacionados select,
+.produtos-relacionados textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #ddd7cc;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #292e2a;
+  font: inherit;
+}
+
+.produtos-relacionados input,
+.produtos-relacionados select {
+  min-height: 43px;
+  padding: 0 12px;
+}
+
+.produtos-relacionados textarea {
+  padding: 12px;
+  resize: vertical;
+}
+
+.produtos-relacionados input:focus,
+.produtos-relacionados select:focus,
+.produtos-relacionados textarea:focus {
+  border-color: var(--primary);
+  outline: 3px solid rgba(var(--primary-rgb), 0.13);
+}
+
+.produtos-relacionados .campo-duplo {
+  grid-column: span 2;
+}
+
+.produtos-relacionados .campo-completo {
+  grid-column: 1 / -1;
+}
+
+.produtos-relacionados__acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.produtos-relacionados__filtros {
+  display: grid;
+  grid-template-columns:
+    minmax(210px, 1.4fr)
+    minmax(170px, 1fr)
+    minmax(150px, 1fr)
+    minmax(140px, 0.8fr)
+    auto
+    auto;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.produtos-relacionados__tabela {
+  overflow-x: auto;
+  border: 1px solid #e4ded2;
+  border-radius: 13px;
+}
+
+.produtos-relacionados table {
+  width: 100%;
+  min-width: 1080px;
+  border-collapse: collapse;
+}
+
+.produtos-relacionados th,
+.produtos-relacionados td {
+  padding: 13px;
+  border-bottom: 1px solid #ece7de;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.produtos-relacionados th {
+  background: #f7f4ee;
+  color: #6a5834;
+  font-size: 0.72rem;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.produtos-relacionados tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.produtos-relacionados td strong,
+.produtos-relacionados td small {
+  display: block;
+}
+
+.produtos-relacionados td small {
+  margin-top: 4px;
+  color: #7c837e;
+}
+
+.produtos-relacionados .status {
+  display: inline-flex;
+  padding: 7px 11px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.produtos-relacionados .status.ativo {
+  background: rgba(47, 143, 91, 0.12);
+  color: #247044;
+}
+
+.produtos-relacionados .status.inativo {
+  background: rgba(145, 145, 145, 0.14);
+  color: #666c68;
+}
+
+.produtos-relacionados__acoes-tabela {
+  display: flex;
+  gap: 7px;
+}
+
+.produtos-relacionados__acoes-tabela button {
+  min-height: 35px;
+  padding: 0 10px;
+  font-size: 0.76rem;
+}
+
+.produtos-relacionados__acoes-tabela .editar {
+  background: rgba(var(--primary-rgb), 0.17);
+  color: #765f30;
+}
+
+.produtos-relacionados__acoes-tabela .excluir {
+  background: rgba(184, 66, 66, 0.09);
+  color: #a13838;
+}
+
+.produtos-relacionados__vazio {
+  padding: 40px 20px;
+  border: 1px dashed #dcd5c8;
+  border-radius: 13px;
+  color: #7b817d;
+  text-align: center;
+}
+
+.produtos-relacionados__paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.produtos-relacionados__paginacao span {
+  color: #656c67;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+@media (max-width: 1150px) {
+  .produtos-relacionados__grade {
+    grid-template-columns: repeat(
+      2,
+      minmax(0, 1fr)
+    );
+  }
+
+  .produtos-relacionados__filtros {
+    grid-template-columns: repeat(
+      2,
+      minmax(0, 1fr)
+    );
+  }
+}
+
+@media (max-width: 760px) {
+  .produtos-relacionados {
+    padding: 18px;
+  }
+
+  .produtos-relacionados__cabecalho,
+  .produtos-relacionados__titulo-secao {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .produtos-relacionados__grade,
+  .produtos-relacionados__filtros {
+    grid-template-columns: 1fr;
+  }
+
+  .produtos-relacionados .campo-duplo,
+  .produtos-relacionados .campo-completo {
+    grid-column: auto;
+  }
+
+  .produtos-relacionados__acoes {
+    flex-direction: column;
+  }
+
+  .produtos-relacionados__acoes button {
+    width: 100%;
+  }
+
+  .produtos-relacionados__paginacao {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,553 @@
+.edit-account-backdrop {
+  position: fixed;
+  z-index: 1350;
+  inset: 0;
+  display: flex;
+  overflow-y: auto;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 32px 18px;
+  background: rgba(35, 31, 26, 0.57);
+  backdrop-filter: blur(5px);
+}
+
+.edit-account-modal {
+  width: min(100%, 820px);
+  overflow: hidden;
+  border: 1px solid #ded4c5;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow:
+    0 30px 90px
+    rgba(31, 27, 22, 0.28);
+}
+
+.edit-account-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 22px 24px;
+  border-bottom: 1px solid #e8e0d5;
+  background:
+    linear-gradient(
+      135deg,
+      #fbfaf7,
+      #f3ecdf
+    );
+}
+
+.edit-account-header-icon {
+  display: flex;
+  width: 47px;
+  height: 47px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background:
+    linear-gradient(
+      135deg,
+      #cfb170,
+      #8d652d
+    );
+  color: #ffffff;
+  font-size: 20px;
+}
+
+.edit-account-header > div:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+
+.edit-account-header span {
+  display: block;
+  margin-bottom: 5px;
+  color: #967039;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.edit-account-header h2 {
+  margin: 0;
+  color: #39332c;
+  font-size: 20px;
+}
+
+.edit-account-header p {
+  margin: 6px 0 0;
+  color: #887f74;
+  font-size: 10px;
+}
+
+.edit-account-close {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #ded6ca;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #736a5f;
+  cursor: pointer;
+}
+
+.edit-account-summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 15px 24px;
+  border-bottom: 1px solid #e9e2d8;
+  background: #faf9f6;
+}
+
+.edit-account-summary > svg {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  padding: 10px;
+  border-radius: 11px;
+  background: #eee5d6;
+  color: #7d5b29;
+}
+
+.edit-account-summary span,
+.edit-account-summary strong,
+.edit-account-summary small {
+  display: block;
+}
+
+.edit-account-summary span {
+  margin-bottom: 3px;
+  color: #91887d;
+  font-size: 7px;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.edit-account-summary strong {
+  color: #49423a;
+  font-size: 10px;
+}
+
+.edit-account-summary small {
+  margin-top: 4px;
+  color: #92897e;
+  font-size: 8px;
+}
+
+.edit-account-lock-alert,
+.edit-account-active-payment-alert,
+.edit-account-recurring-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 14px 24px 0;
+  padding: 12px;
+  border-radius: 11px;
+}
+
+.edit-account-lock-alert {
+  border: 1px solid #e2c9a0;
+  background: #fff8eb;
+  color: #876127;
+}
+
+.edit-account-active-payment-alert {
+  border: 1px solid #e4b9b9;
+  background: #fff3f3;
+  color: #984646;
+}
+
+.edit-account-recurring-alert {
+  border: 1px solid #cbd9e6;
+  background: #f2f6fa;
+  color: #536f88;
+}
+
+.edit-account-lock-alert > svg,
+.edit-account-active-payment-alert > svg,
+.edit-account-recurring-alert > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.edit-account-lock-alert strong,
+.edit-account-lock-alert span,
+.edit-account-active-payment-alert strong,
+.edit-account-active-payment-alert span,
+.edit-account-recurring-alert strong,
+.edit-account-recurring-alert span {
+  display: block;
+}
+
+.edit-account-lock-alert strong,
+.edit-account-active-payment-alert strong,
+.edit-account-recurring-alert strong {
+  margin-bottom: 4px;
+  font-size: 9px;
+}
+
+.edit-account-lock-alert span,
+.edit-account-active-payment-alert span,
+.edit-account-recurring-alert span {
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.edit-account-form {
+  display: grid;
+  grid-template-columns:
+    repeat(
+      2,
+      minmax(
+        0,
+        1fr
+      )
+    );
+  gap: 15px;
+  max-height: calc(100vh - 390px);
+  overflow-y: auto;
+  padding: 22px 24px;
+}
+
+.edit-account-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.edit-account-field.span-2,
+.edit-account-section-title.span-2 {
+  grid-column: 1 / -1;
+}
+
+.edit-account-field > span {
+  color: #7f766b;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.edit-account-field input,
+.edit-account-field select,
+.edit-account-field textarea {
+  width: 100%;
+  outline: none;
+  border: 1px solid #ddd4c8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #4e473f;
+  font-size: 10px;
+}
+
+.edit-account-field input,
+.edit-account-field select {
+  min-height: 42px;
+  padding: 0 12px;
+}
+
+.edit-account-field textarea {
+  min-height: 95px;
+  resize: vertical;
+  padding: 12px;
+  line-height: 1.55;
+}
+
+.edit-account-field input:focus,
+.edit-account-field select:focus,
+.edit-account-field textarea:focus {
+  border-color: #af8849;
+  box-shadow:
+    0 0 0 3px
+    rgba(177, 139, 76, 0.11);
+}
+
+.edit-account-field input:disabled,
+.edit-account-field select:disabled {
+  cursor: not-allowed;
+  background: #f0eeea;
+  color: #9b9389;
+}
+
+.edit-account-money {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid #ddd4c8;
+  border-radius: 10px;
+}
+
+.edit-account-money:focus-within {
+  border-color: #af8849;
+  box-shadow:
+    0 0 0 3px
+    rgba(177, 139, 76, 0.11);
+}
+
+.edit-account-money > strong {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  padding: 0 12px;
+  border-right: 1px solid #e2dbd0;
+  background: #f7f3ec;
+  color: #81602d;
+  font-size: 10px;
+}
+
+.edit-account-money input {
+  min-height: 40px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.edit-account-money input:disabled {
+  background: #f0eeea;
+}
+
+.edit-account-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0 3px;
+  border-top: 1px solid #eee7dd;
+}
+
+.edit-account-section-title > svg {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  padding: 9px;
+  border-radius: 10px;
+  background: #eee6d8;
+  color: #805e2c;
+}
+
+.edit-account-section-title strong,
+.edit-account-section-title span {
+  display: block;
+}
+
+.edit-account-section-title strong {
+  margin-bottom: 3px;
+  color: #50483f;
+  font-size: 10px;
+}
+
+.edit-account-section-title span {
+  color: #91887d;
+  font-size: 8px;
+}
+
+.edit-account-textarea {
+  position: relative;
+}
+
+.edit-account-textarea > svg {
+  position: absolute;
+  top: 13px;
+  left: 12px;
+  color: #9b8e7b;
+}
+
+.edit-account-textarea textarea {
+  padding-left: 37px;
+}
+
+.edit-account-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 17px 24px;
+  border-top: 1px solid #e8e1d7;
+  background: #faf9f6;
+}
+
+.edit-account-footer-danger,
+.edit-account-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.edit-account-cancel-account,
+.edit-account-cancel,
+.edit-account-save {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 17px;
+  border-radius: 11px;
+  font-size: 10px;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.edit-account-cancel-account {
+  border: 1px solid #d89d9d;
+  background: #fff4f4;
+  color: #a33f3f;
+}
+
+.edit-account-cancel-account:hover:not(
+  :disabled
+) {
+  border-color: #bd6767;
+  background: #fde8e8;
+}
+
+.edit-account-cancel {
+  border: 1px solid #dcd4c8;
+  background: #ffffff;
+  color: #71685d;
+}
+
+.edit-account-save {
+  min-width: 155px;
+  border: 1px solid #8e682e;
+  background:
+    linear-gradient(
+      135deg,
+      #b7904e,
+      #85622d
+    );
+  color: #ffffff;
+  box-shadow:
+    0 10px 25px
+    rgba(118, 85, 36, 0.17);
+}
+
+.edit-account-close:disabled,
+.edit-account-cancel-account:disabled,
+.edit-account-cancel:disabled,
+.edit-account-save:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (
+  max-width: 700px
+) {
+  .edit-account-backdrop {
+    padding: 12px;
+  }
+
+  .edit-account-modal {
+    border-radius: 17px;
+  }
+
+  .edit-account-form {
+    grid-template-columns: 1fr;
+    max-height: calc(100vh - 440px);
+    padding: 18px;
+  }
+
+  .edit-account-field.span-2,
+  .edit-account-section-title.span-2 {
+    grid-column: auto;
+  }
+
+  .edit-account-header,
+  .edit-account-summary,
+  .edit-account-footer {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .edit-account-lock-alert,
+  .edit-account-active-payment-alert,
+  .edit-account-recurring-alert {
+    margin-right: 18px;
+    margin-left: 18px;
+  }
+
+  .edit-account-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .edit-account-footer-danger,
+  .edit-account-footer-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .edit-account-footer button {
+    width: 100%;
+  }
+}
+
+/*
+ * PROTECAO_VISUAL_CONTA_REPASSE_4K_B
+ */
+
+.edit-account-repasse-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin: 12px 0;
+  padding: 13px 15px;
+  border: 1px solid #d8bd88;
+  border-radius: 11px;
+  background: #fbf6ec;
+  color: #725829;
+}
+
+.edit-account-repasse-alert > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  font-size: 16px;
+}
+
+.edit-account-repasse-alert > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.edit-account-repasse-alert strong {
+  color: #5b4523;
+  font-size: 10px;
+}
+
+.edit-account-repasse-alert span {
+  color: #806c4d;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.edit-account-repasse-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.edit-account-repasse-fieldset:disabled {
+  opacity: 1;
+}
+
+.edit-account-repasse-fieldset:disabled input,
+.edit-account-repasse-fieldset:disabled select,
+.edit-account-repasse-fieldset:disabled textarea {
+  cursor: not-allowed;
+  background: #f5f2ed;
+  color: #71695f;
+}
+
+.edit-account-cancel-account:disabled,
+.edit-account-save:disabled {
+  cursor: not-allowed;
+}

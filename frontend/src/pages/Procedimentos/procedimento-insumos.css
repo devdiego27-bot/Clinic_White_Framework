@@ -1,0 +1,11 @@
+.procedimento-insumos { width:min(calc(100% - 40px),1500px); margin:0 auto 40px; padding:24px; background:#fff; border:1px solid #eee9df; border-radius:20px; }
+.procedimento-insumos header span { color:#8f6a31; font-size:11px; font-weight:800; letter-spacing:.08em; }
+.procedimento-insumos h2 { margin:6px 0 20px; }
+.procedimento-insumos select,.procedimento-insumos input { min-height:42px; padding:8px 10px; border:1px solid #d8d1c5; border-radius:10px; }
+.procedimento-insumos>label { display:grid; gap:6px; max-width:520px; }
+.procedimento-insumos__lista { display:grid; gap:10px; margin:20px 0; }
+.procedimento-insumos__lista>div { display:grid; grid-template-columns:minmax(220px,1fr) 150px 100px auto; gap:10px; align-items:center; }
+.procedimento-insumos button { padding:10px 14px; border:0; border-radius:10px; cursor:pointer; }
+.procedimento-insumos footer { display:flex; justify-content:flex-end; gap:10px; }
+.procedimento-insumos footer button:last-child { background:#80642d; color:#fff; }
+@media(max-width:700px){.procedimento-insumos__lista>div{grid-template-columns:1fr}.procedimento-insumos footer{flex-direction:column}}

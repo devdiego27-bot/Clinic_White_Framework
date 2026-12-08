@@ -1,0 +1,200 @@
+.editor-formula-odontologica {
+  display: grid;
+  gap: 20px;
+  margin-top: 22px;
+  padding: 22px;
+  border: 1px solid #ddd7ca;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(45 39 28 / 6%);
+}
+
+.editor-formula-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.editor-formula-cabecalho h3,
+.editor-formula-cabecalho p {
+  margin: 0;
+}
+
+.editor-formula-cabecalho span {
+  display: block;
+  margin-bottom: 4px;
+  color: #8a713c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.editor-formula-cabecalho h3 {
+  color: #27251f;
+  font-size: 20px;
+}
+
+.editor-formula-cabecalho p {
+  margin-top: 6px;
+  color: #716b60;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.editor-formula-icone {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border: 1px solid #d7c69f;
+  border-radius: 12px;
+  background: #faf5e9;
+  color: #846a31;
+  font-size: 20px;
+}
+
+.editor-formula-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.editor-formula-campo {
+  display: grid;
+  gap: 7px;
+}
+
+.editor-formula-campo--amplo {
+  grid-column: 1 / -1;
+}
+
+.editor-formula-campo span {
+  color: #48443c;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.editor-formula-campo input,
+.editor-formula-campo textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d7d3ca;
+  border-radius: 10px;
+  outline: none;
+  background: #fff;
+  color: #292720;
+  font: inherit;
+  font-size: 13px;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.editor-formula-campo input {
+  min-height: 42px;
+  padding: 0 12px;
+}
+
+.editor-formula-campo textarea {
+  padding: 11px 12px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.editor-formula-campo input:focus,
+.editor-formula-campo textarea:focus {
+  border-color: #b89a5d;
+  box-shadow: 0 0 0 3px rgb(184 154 93 / 14%);
+}
+
+.editor-formula-campo input:disabled,
+.editor-formula-campo textarea:disabled {
+  cursor: not-allowed;
+  background: #f3f1ec;
+  opacity: 0.72;
+}
+
+.editor-formula-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.editor-formula-acoes button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.editor-formula-salvar {
+  border: 1px solid #a98948;
+  background: #a98948;
+  color: #fff;
+}
+
+.editor-formula-cancelar {
+  border: 1px solid #d3cec4;
+  background: #fff;
+  color: #5d574d;
+}
+
+.editor-formula-acoes button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.editor-formula-mensagem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.editor-formula-mensagem--erro {
+  border: 1px solid #edc3c3;
+  background: #fff2f2;
+  color: #9b3030;
+}
+
+.editor-formula-mensagem--sucesso {
+  border: 1px solid #bcdcc6;
+  background: #effaf2;
+  color: #27733d;
+}
+
+@media (max-width: 720px) {
+  .editor-formula-odontologica {
+    padding: 16px;
+  }
+
+  .editor-formula-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-formula-campo--amplo {
+    grid-column: auto;
+  }
+
+  .editor-formula-acoes {
+    flex-direction: column-reverse;
+  }
+
+  .editor-formula-acoes button {
+    width: 100%;
+  }
+}

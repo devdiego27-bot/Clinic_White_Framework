@@ -1,0 +1,236 @@
+.editor-atestado-odontologico {
+  display: grid;
+  gap: 20px;
+  margin-top: 22px;
+  padding: 22px;
+  border: 1px solid #ddd7ca;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(45 39 28 / 6%);
+}
+
+.editor-atestado-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.editor-atestado-cabecalho h3,
+.editor-atestado-cabecalho p {
+  margin: 0;
+}
+
+.editor-atestado-cabecalho span {
+  display: block;
+  margin-bottom: 4px;
+  color: #8a713c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.editor-atestado-cabecalho h3 {
+  color: #27251f;
+  font-size: 20px;
+}
+
+.editor-atestado-cabecalho p {
+  margin-top: 6px;
+  color: #716b60;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.editor-atestado-icone {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border: 1px solid #d7c69f;
+  border-radius: 12px;
+  background: #faf5e9;
+  color: #846a31;
+  font-size: 20px;
+}
+
+.editor-atestado-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.editor-atestado-campo {
+  display: grid;
+  gap: 7px;
+}
+
+.editor-atestado-campo--amplo {
+  grid-column: 1 / -1;
+}
+
+.editor-atestado-campo span {
+  color: #48443c;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.editor-atestado-campo input,
+.editor-atestado-campo select,
+.editor-atestado-campo textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d7d3ca;
+  border-radius: 10px;
+  outline: none;
+  background: #fff;
+  color: #292720;
+  font: inherit;
+  font-size: 13px;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.editor-atestado-campo input,
+.editor-atestado-campo select {
+  min-height: 42px;
+  padding: 0 12px;
+}
+
+.editor-atestado-campo textarea {
+  padding: 11px 12px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.editor-atestado-campo input:focus,
+.editor-atestado-campo select:focus,
+.editor-atestado-campo textarea:focus {
+  border-color: #b89a5d;
+  box-shadow: 0 0 0 3px rgb(184 154 93 / 14%);
+}
+
+.editor-atestado-campo input:disabled,
+.editor-atestado-campo select:disabled,
+.editor-atestado-campo textarea:disabled {
+  cursor: not-allowed;
+  background: #f3f1ec;
+  opacity: 0.72;
+}
+
+.editor-atestado-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 14px 16px;
+  border: 1px solid #dfd2b3;
+  border-radius: 11px;
+  background: #faf6eb;
+  color: #5f502d;
+}
+
+.editor-atestado-aviso svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  font-size: 18px;
+}
+
+.editor-atestado-aviso strong,
+.editor-atestado-aviso span {
+  display: block;
+}
+
+.editor-atestado-aviso strong {
+  font-size: 12px;
+}
+
+.editor-atestado-aviso span {
+  margin-top: 3px;
+  color: #71664d;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.editor-atestado-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.editor-atestado-acoes button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.editor-atestado-salvar {
+  border: 1px solid #a98948;
+  background: #a98948;
+  color: #fff;
+}
+
+.editor-atestado-cancelar {
+  border: 1px solid #d3cec4;
+  background: #fff;
+  color: #5d574d;
+}
+
+.editor-atestado-acoes button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.editor-atestado-mensagem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.editor-atestado-mensagem--erro {
+  border: 1px solid #edc3c3;
+  background: #fff2f2;
+  color: #9b3030;
+}
+
+.editor-atestado-mensagem--sucesso {
+  border: 1px solid #bcdcc6;
+  background: #effaf2;
+  color: #27733d;
+}
+
+@media (max-width: 780px) {
+  .editor-atestado-odontologico {
+    padding: 16px;
+  }
+
+  .editor-atestado-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-atestado-campo--amplo {
+    grid-column: auto;
+  }
+
+  .editor-atestado-acoes {
+    flex-direction: column-reverse;
+  }
+
+  .editor-atestado-acoes button {
+    width: 100%;
+  }
+}

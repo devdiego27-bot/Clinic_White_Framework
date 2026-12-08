@@ -1,0 +1,813 @@
+.anamnese-v2 {
+  display: grid;
+  gap: 24px;
+}
+
+.anamnese-v2__cabecalho {
+  align-items: center;
+  background:
+    linear-gradient(
+      135deg,
+      #ffffff 0%,
+      #f8f5ef 100%
+    );
+  border: 1px solid #e6dfd2;
+  border-radius: 22px;
+  box-shadow: 0 16px 40px rgba(48, 42, 33, 0.08);
+  display: flex;
+  justify-content: space-between;
+  padding: 28px 30px;
+}
+
+.anamnese-v2__cabecalho h2,
+.anamnese-v2__cabecalho p {
+  margin: 0;
+}
+
+.anamnese-v2__cabecalho h2 {
+  color: #24221f;
+  font-size: 28px;
+  margin-top: 4px;
+}
+
+.anamnese-v2__cabecalho p {
+  color: #716b62;
+  margin-top: 8px;
+}
+
+.anamnese-v2__subtitulo {
+  color: #a37d3d;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.anamnese-v2__resumo {
+  align-items: center;
+  display: flex;
+  gap: 18px;
+}
+
+.anamnese-v2__resumo > div {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+}
+
+.anamnese-v2__resumo strong {
+  color: #27231e;
+  font-size: 27px;
+}
+
+.anamnese-v2__resumo span {
+  color: #7b746a;
+  font-size: 12px;
+}
+
+.anamnese-v2__resumo button {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #ddd3c1;
+  border-radius: 12px;
+  color: #675233;
+  cursor: pointer;
+  display: inline-flex;
+  font-weight: 700;
+  gap: 8px;
+  padding: 11px 15px;
+}
+
+.anamnese-v2__resumo button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.anamnese-v2__alerta {
+  align-items: center;
+  border-radius: 14px;
+  display: flex;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.anamnese-v2__alerta--sucesso {
+  background: #edf8f2;
+  border: 1px solid #bde5ce;
+  color: #23663f;
+}
+
+.anamnese-v2__alerta--erro {
+  background: #fff1f1;
+  border: 1px solid #f0c3c3;
+  color: #9a2d2d;
+}
+
+.anamnese-v2__alerta button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  margin-left: auto;
+  padding: 2px;
+}
+
+.anamnese-v2__layout {
+  align-items: start;
+  display: grid;
+  gap: 24px;
+  grid-template-columns:
+    minmax(0, 1.65fr)
+    minmax(320px, 0.85fr);
+}
+
+.anamnese-v2__formulario,
+.anamnese-v2__historico,
+.anamnese-v2__visualizacao {
+  background: #ffffff;
+  border: 1px solid #e7e1d7;
+  border-radius: 20px;
+  box-shadow: 0 14px 35px rgba(40, 35, 29, 0.07);
+}
+
+.anamnese-v2__formulario {
+  overflow: hidden;
+}
+
+.anamnese-v2__formulario > header {
+  align-items: center;
+  border-bottom: 1px solid #eee7dc;
+  display: flex;
+  gap: 14px;
+  padding: 22px 24px;
+}
+
+.anamnese-v2__formulario > header h3,
+.anamnese-v2__formulario > header p {
+  margin: 0;
+}
+
+.anamnese-v2__formulario > header h3 {
+  color: #2c2924;
+  font-size: 20px;
+}
+
+.anamnese-v2__formulario > header p {
+  color: #857d71;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.anamnese-v2__icone-titulo {
+  align-items: center;
+  background: #f4ede1;
+  border-radius: 13px;
+  color: #9a7438;
+  display: flex;
+  font-size: 20px;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+}
+
+.anamnese-v2__formulario > header .anamnese-v2__status {
+  margin-left: auto;
+}
+
+.anamnese-v2__formulario form {
+  display: grid;
+  gap: 24px;
+  padding: 24px;
+}
+
+.anamnese-v2__campo {
+  display: grid;
+  gap: 8px;
+}
+
+.anamnese-v2__campo > span {
+  color: #49443d;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.anamnese-v2__campo input,
+.anamnese-v2__campo select,
+.anamnese-v2__campo textarea {
+  background: #fcfbf9;
+  border: 1px solid #dcd5ca;
+  border-radius: 11px;
+  color: #312e29;
+  font: inherit;
+  outline: none;
+  padding: 11px 12px;
+  resize: vertical;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background 160ms ease;
+}
+
+.anamnese-v2__campo input:focus,
+.anamnese-v2__campo select:focus,
+.anamnese-v2__campo textarea:focus {
+  background: #ffffff;
+  border-color: #b99558;
+  box-shadow: 0 0 0 3px rgba(185, 149, 88, 0.15);
+}
+
+.anamnese-v2__campo--data {
+  max-width: 260px;
+}
+
+.anamnese-v2 fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.anamnese-v2 fieldset legend {
+  color: #2f2b25;
+  font-size: 16px;
+  font-weight: 800;
+  padding: 0;
+}
+
+.anamnese-v2 fieldset > p {
+  color: #81796f;
+  font-size: 13px;
+  margin: 5px 0 14px;
+}
+
+.anamnese-v2__opcoes {
+  display: grid;
+  gap: 9px;
+  grid-template-columns:
+    repeat(
+      auto-fit,
+      minmax(145px, 1fr)
+    );
+}
+
+.anamnese-v2__opcao {
+  align-items: center;
+  background: #fcfbf9;
+  border: 1px solid #e1dacf;
+  border-radius: 11px;
+  color: #635d54;
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 9px;
+  min-height: 43px;
+  padding: 9px 11px;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    color 150ms ease;
+}
+
+.anamnese-v2__opcao:hover {
+  border-color: #c9b48d;
+}
+
+.anamnese-v2__opcao--selecionada {
+  background: #f6efe3;
+  border-color: #c8a96d;
+  color: #765729;
+}
+
+.anamnese-v2__opcao input {
+  accent-color: #a67d3f;
+  height: 16px;
+  width: 16px;
+}
+
+.anamnese-v2__grade-textos {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.anamnese-v2__grade-selects {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.anamnese-v2__acoes-formulario {
+  align-items: center;
+  border-top: 1px solid #eee8de;
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  padding-top: 20px;
+}
+
+.anamnese-v2__acoes-formulario button {
+  align-items: center;
+  border-radius: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  font-weight: 750;
+  gap: 8px;
+  justify-content: center;
+  min-height: 43px;
+  padding: 10px 17px;
+}
+
+.anamnese-v2__botao-secundario {
+  background: #ffffff;
+  border: 1px solid #d8d0c4;
+  color: #625c53;
+}
+
+.anamnese-v2__botao-principal {
+  background: #ad8749;
+  border: 1px solid #ad8749;
+  color: #ffffff;
+}
+
+.anamnese-v2__acoes-formulario button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.anamnese-v2__historico {
+  overflow: hidden;
+  position: sticky;
+  top: 20px;
+}
+
+.anamnese-v2__historico > header {
+  border-bottom: 1px solid #eee7dc;
+  padding: 20px;
+}
+
+.anamnese-v2__historico > header > div {
+  align-items: center;
+  display: flex;
+  gap: 11px;
+}
+
+.anamnese-v2__historico > header svg {
+  color: #a37c3e;
+  font-size: 21px;
+}
+
+.anamnese-v2__historico h3,
+.anamnese-v2__historico p {
+  margin: 0;
+}
+
+.anamnese-v2__historico h3 {
+  color: #2d2924;
+  font-size: 18px;
+}
+
+.anamnese-v2__historico p {
+  color: #8a8277;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.anamnese-v2__lista {
+  display: grid;
+  gap: 12px;
+  max-height: 900px;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.anamnese-v2__registro {
+  background: #fcfbf9;
+  border: 1px solid #e6dfd5;
+  border-radius: 14px;
+  display: grid;
+  gap: 11px;
+  padding: 15px;
+  position: relative;
+}
+
+.anamnese-v2__registro--finalizada,
+.anamnese-v2__registro--assinada {
+  border-left: 4px solid #538166;
+}
+
+.anamnese-v2__registro--cancelada {
+  background: #fffafa;
+  border-left: 4px solid #b75d5d;
+  opacity: 0.88;
+}
+
+.anamnese-v2__registro > header {
+  align-items: flex-start;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.anamnese-v2__registro > header > div {
+  display: grid;
+  gap: 3px;
+}
+
+.anamnese-v2__registro > header > div span {
+  color: #8b8378;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.anamnese-v2__registro > header > div strong {
+  color: #302c27;
+  font-size: 15px;
+}
+
+.anamnese-v2__registro > p {
+  color: #6e675e;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.anamnese-v2__status {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 10px;
+  font-weight: 850;
+  gap: 5px;
+  letter-spacing: 0.04em;
+  padding: 6px 9px;
+  text-transform: uppercase;
+}
+
+.anamnese-v2__status--rascunho {
+  background: #fff5db;
+  color: #8a671a;
+}
+
+.anamnese-v2__status--finalizada {
+  background: #e9f5ee;
+  color: #34704d;
+}
+
+.anamnese-v2__status--assinada {
+  background: #e5f1ec;
+  color: #245f40;
+}
+
+.anamnese-v2__status--cancelada {
+  background: #fbe9e9;
+  color: #9b3f3f;
+}
+
+.anamnese-v2__registro footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.anamnese-v2__registro footer button {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #dcd4c9;
+  border-radius: 9px;
+  color: #5e584f;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 750;
+  gap: 5px;
+  padding: 7px 9px;
+}
+
+.anamnese-v2__registro footer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.anamnese-v2__registro footer .anamnese-v2__acao-finalizar {
+  border-color: #9abca7;
+  color: #34704d;
+}
+
+.anamnese-v2__registro footer .anamnese-v2__acao-excluir,
+.anamnese-v2__registro footer .anamnese-v2__acao-cancelar {
+  border-color: #e2bcbc;
+  color: #a33e3e;
+}
+
+.anamnese-v2__hash {
+  background: #f1eee8;
+  border-radius: 8px;
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+}
+
+.anamnese-v2__hash span {
+  color: #8b8378;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.anamnese-v2__hash code {
+  color: #554d43;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.anamnese-v2__motivo-cancelamento {
+  background: #fff0f0;
+  border-radius: 9px;
+  color: #8e3b3b;
+  display: grid;
+  font-size: 12px;
+  gap: 3px;
+  padding: 9px 10px;
+}
+
+.anamnese-v2__processando {
+  color: #8d7650;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.anamnese-v2__vazio {
+  align-items: center;
+  color: #898177;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: center;
+  min-height: 180px;
+  padding: 24px;
+  text-align: center;
+}
+
+.anamnese-v2__vazio svg {
+  color: #b59a68;
+  font-size: 28px;
+}
+
+.anamnese-v2__vazio strong {
+  color: #514b43;
+}
+
+.anamnese-v2__visualizacao {
+  overflow: hidden;
+}
+
+.anamnese-v2__visualizacao > header {
+  align-items: center;
+  border-bottom: 1px solid #eee7dd;
+  display: flex;
+  justify-content: space-between;
+  padding: 21px 24px;
+}
+
+.anamnese-v2__visualizacao > header > div {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+
+.anamnese-v2__visualizacao > header > div > svg {
+  color: #a37d3f;
+  font-size: 22px;
+}
+
+.anamnese-v2__visualizacao h3,
+.anamnese-v2__visualizacao header p {
+  margin: 0;
+}
+
+.anamnese-v2__visualizacao h3 {
+  color: #2c2924;
+}
+
+.anamnese-v2__visualizacao header p {
+  color: #827a70;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.anamnese-v2__visualizacao > header > button {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #d9d2c7;
+  border-radius: 9px;
+  color: #665f56;
+  cursor: pointer;
+  display: flex;
+  height: 34px;
+  justify-content: center;
+  width: 34px;
+}
+
+.anamnese-v2__dados-resumo {
+  background: #faf8f4;
+  border-bottom: 1px solid #eee7dd;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 17px 24px;
+}
+
+.anamnese-v2__dados-resumo > div,
+.anamnese-v2__detalhes-textuais > div {
+  display: grid;
+  gap: 4px;
+}
+
+.anamnese-v2__dados-resumo span,
+.anamnese-v2__detalhes-textuais span {
+  color: #8b8378;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.anamnese-v2__dados-resumo strong {
+  color: #37332d;
+  font-size: 13px;
+}
+
+.anamnese-v2__visualizacao-grade {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 22px 24px 0;
+}
+
+.anamnese-v2__visualizacao-grade section {
+  background: #fcfbf8;
+  border: 1px solid #e8e1d7;
+  border-radius: 13px;
+  padding: 15px;
+}
+
+.anamnese-v2__visualizacao-grade h4 {
+  color: #49433b;
+  margin: 0 0 11px;
+}
+
+.anamnese-v2__etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.anamnese-v2__etiquetas span {
+  background: #f2ebdf;
+  border-radius: 999px;
+  color: #765b31;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 9px;
+}
+
+.anamnese-v2__etiquetas em {
+  color: #958c80;
+  font-size: 12px;
+}
+
+.anamnese-v2__detalhes-textuais {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 22px 24px;
+}
+
+.anamnese-v2__detalhes-textuais > div {
+  background: #fcfbf9;
+  border: 1px solid #e8e1d7;
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.anamnese-v2__detalhes-textuais p {
+  color: #585249;
+  line-height: 1.55;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.anamnese-v2__detalhe-amplo {
+  grid-column: 1 / -1;
+}
+
+.anamnese-v2__bloqueio {
+  align-items: center;
+  background: #eef6f1;
+  border-top: 1px solid #d7e8dd;
+  color: #326849;
+  display: flex;
+  gap: 12px;
+  padding: 16px 24px;
+}
+
+.anamnese-v2__bloqueio svg {
+  font-size: 20px;
+}
+
+.anamnese-v2__bloqueio div {
+  display: grid;
+  gap: 2px;
+}
+
+.anamnese-v2__bloqueio span {
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .anamnese-v2__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .anamnese-v2__historico {
+    position: static;
+  }
+
+  .anamnese-v2__lista {
+    max-height: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .anamnese-v2__cabecalho {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+    padding: 22px;
+  }
+
+  .anamnese-v2__resumo {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .anamnese-v2__grade-textos,
+  .anamnese-v2__grade-selects,
+  .anamnese-v2__visualizacao-grade,
+  .anamnese-v2__detalhes-textuais,
+  .anamnese-v2__dados-resumo {
+    grid-template-columns: 1fr;
+  }
+
+  .anamnese-v2__acoes-formulario {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .anamnese-v2__acoes-formulario button {
+    width: 100%;
+  }
+
+  .anamnese-v2__opcoes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .anamnese-v2__opcoes {
+    grid-template-columns: 1fr;
+  }
+
+  .anamnese-v2__formulario form {
+    padding: 18px;
+  }
+}
+
+/* INTEGRACAO_PDF_ASSINATURA_ANAMNESE_CSS */
+.anamnese-v2__registro footer .anamnese-v2__acao-pdf {
+  border-color: #b8a27b;
+  color: #735a31;
+}
+
+.anamnese-v2__registro footer .anamnese-v2__acao-assinar {
+  background: #2f6748;
+  border-color: #2f6748;
+  color: #ffffff;
+}
+
+.anamnese-v2__registro footer .anamnese-v2__acao-pdf-assinado {
+  background: #eef7f1;
+  border-color: #8db49b;
+  color: #2e6947;
+}
+
+.anamnese-v2__registro footer .anamnese-v2__acao-assinar:hover {
+  background: #285a3e;
+}
+
+.anamnese-v2__registro footer .anamnese-v2__acao-pdf:hover,
+.anamnese-v2__registro footer .anamnese-v2__acao-pdf-assinado:hover {
+  background: #f7f3ec;
+}

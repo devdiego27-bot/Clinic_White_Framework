@@ -1,0 +1,809 @@
+.central-confirmations-page,
+.central-confirmations-page * {
+  box-sizing: border-box;
+}
+
+.central-confirmations-page {
+  width: min(1540px, calc(100% - 40px));
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 29px 0 60px;
+  color: #342f29;
+}
+
+.central-confirmations-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+
+.central-confirmations-eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  color: #27804d;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+}
+
+.central-confirmations-header h1 {
+  margin: 0;
+  color: #2f2b25;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.08;
+}
+
+.central-confirmations-header p {
+  margin: 9px 0 0;
+  color: #847c71;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.central-refresh-button {
+  display: inline-flex;
+  min-height: 43px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 1px solid #d6cbb9;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #6a5737;
+  font-size: 10px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px rgba(61, 54, 42, 0.05);
+}
+
+.central-refresh-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.central-confirmations-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 18px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.central-confirmations-alert svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.central-confirmations-alert.sucesso {
+  border: 1px solid #badbc5;
+  background: #eaf7ee;
+  color: #37764e;
+}
+
+.central-confirmations-alert.erro {
+  border: 1px solid #e7bebe;
+  background: #fff1f1;
+  color: #a23e3e;
+}
+
+.central-summary-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(5, minmax(0, 1fr));
+  gap: 13px;
+  margin-bottom: 20px;
+}
+
+.central-summary-card {
+  display: grid;
+  min-width: 0;
+  min-height: 112px;
+  grid-template-columns:
+    45px
+    minmax(0, 1fr);
+  gap: 5px 12px;
+  align-items: center;
+  padding: 16px;
+  border: 1px solid #e6ded2;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 12px 30px rgba(61, 54, 42, 0.055),
+    0 2px 5px rgba(61, 54, 42, 0.025);
+}
+
+.central-summary-card > div {
+  display: flex;
+  width: 45px;
+  height: 45px;
+  grid-row: 1 / span 2;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  font-size: 19px;
+}
+
+.central-summary-card > span {
+  color: #837b70;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.central-summary-card > strong {
+  color: #342f29;
+  font-size: 24px;
+}
+
+.central-summary-card.today > div {
+  background: #eee6d8;
+  color: #7d5d2b;
+}
+
+.central-summary-card.tomorrow > div {
+  background: #e5edf5;
+  color: #4f708c;
+}
+
+.central-summary-card.waiting > div {
+  background: #fff0d9;
+  color: #9b6825;
+}
+
+.central-summary-card.messages > div {
+  background: #e6f3ea;
+  color: #34774e;
+}
+
+.central-summary-card.confirmed > div {
+  background: #ddf0e4;
+  color: #2f7249;
+}
+
+.central-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 13px;
+  border: 1px solid #e4dccf;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 28px rgba(61, 54, 42, 0.045);
+}
+
+.central-day-tabs {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid #ddd5c9;
+  border-radius: 11px;
+  background: #f7f4ee;
+}
+
+.central-day-tabs button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #786f64;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.central-day-tabs button.active {
+  border-color: #c8b58f;
+  background: #ffffff;
+  box-shadow: 0 4px 10px rgba(61, 54, 42, 0.06);
+  color: #755728;
+}
+
+.central-search-field {
+  display: flex;
+  min-height: 43px;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid #dcd4c8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #8e8579;
+}
+
+.central-search-field:focus-within {
+  border-color: #b79252;
+  box-shadow: 0 0 0 4px rgba(183, 146, 82, 0.1);
+}
+
+.central-search-field input {
+  width: 100%;
+  min-width: 0;
+  outline: none;
+  border: 0;
+  background: transparent;
+  color: #403a33;
+  font-size: 11px;
+}
+
+.central-search-field input::placeholder {
+  color: #aaa196;
+}
+
+.central-status-filter {
+  display: flex;
+  width: 210px;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.central-status-filter > span {
+  color: #80776c;
+  font-size: 8px;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.central-status-filter select {
+  min-height: 43px;
+  padding: 0 10px;
+  outline: none;
+  border: 1px solid #dcd4c8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #484139;
+  font-size: 10px;
+}
+
+.central-confirmations-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.confirmation-day-section {
+  padding: 21px;
+  border: 1px solid #e5ddd1;
+  border-radius: 21px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 15px 42px rgba(61, 54, 42, 0.055),
+    0 2px 6px rgba(61, 54, 42, 0.025);
+}
+
+.confirmation-day-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+
+.confirmation-day-icon {
+  display: flex;
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  font-size: 18px;
+}
+
+.confirmation-day-icon.hoje {
+  background: #eee6d8;
+  color: #805f2d;
+}
+
+.confirmation-day-icon.amanha {
+  background: #e6edf5;
+  color: #4d6f8c;
+}
+
+.confirmation-day-header > div:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+
+.confirmation-day-header span {
+  display: block;
+  margin-bottom: 5px;
+  color: #9a763b;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+}
+
+.confirmation-day-header h2 {
+  margin: 0;
+  color: #3e3831;
+  font-size: 17px;
+}
+
+.confirmation-day-header > strong {
+  display: flex;
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #f0e8da;
+  color: #80602d;
+  font-size: 15px;
+}
+
+.confirmation-appointments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.confirmation-appointment-card {
+  display: grid;
+  grid-template-columns:
+    75px
+    minmax(0, 1fr)
+    minmax(310px, auto);
+  gap: 15px;
+  align-items: center;
+  padding: 14px;
+  border: 1px solid #e6dfd5;
+  border-radius: 15px;
+  background: #faf9f6;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+.confirmation-appointment-card:hover {
+  border-color: #cdbb99;
+  box-shadow: 0 8px 22px rgba(61, 54, 42, 0.055);
+  transform: translateY(-1px);
+}
+
+.confirmation-appointment-card.status-cancelado,
+.confirmation-appointment-card.status-faltou {
+  opacity: 0.66;
+}
+
+.confirmation-time-column {
+  position: relative;
+  display: flex;
+  min-height: 76px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #ded6ca;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.confirmation-time-column > strong {
+  color: #443d35;
+  font-size: 17px;
+}
+
+.confirmation-time-column > span {
+  margin-top: 3px;
+  color: #93897e;
+  font-size: 8px;
+}
+
+.confirmation-color-indicator {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+}
+
+.confirmation-main-info {
+  min-width: 0;
+}
+
+.confirmation-patient-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.confirmation-patient-header > div {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+
+.confirmation-patient-avatar {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background:
+    linear-gradient(
+      135deg,
+      #ceb276,
+      #916a30
+    );
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.confirmation-patient-header a {
+  display: block;
+  overflow: hidden;
+  color: #4a433b;
+  font-size: 12px;
+  font-weight: 850;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.confirmation-patient-header a:hover {
+  color: #8b672e;
+}
+
+.confirmation-patient-header > div > div > span {
+  display: block;
+  margin-top: 4px;
+  color: #92897e;
+  font-size: 8px;
+}
+
+.confirmation-status-badge {
+  display: inline-flex;
+  min-height: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 7px;
+  font-weight: 850;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.confirmation-status-badge.status-agendado {
+  background: #fff0d9;
+  color: #986724;
+}
+
+.confirmation-status-badge.status-confirmado {
+  background: #dff1e5;
+  color: #33744b;
+}
+
+.confirmation-status-badge.status-em_atendimento {
+  background: #e3edf7;
+  color: #486d8b;
+}
+
+.confirmation-status-badge.status-atendido {
+  background: #dcefe3;
+  color: #306f48;
+}
+
+.confirmation-status-badge.status-faltou {
+  background: #fae4e4;
+  color: #a03c3c;
+}
+
+.confirmation-status-badge.status-cancelado {
+  background: #e9e7e4;
+  color: #6d6861;
+}
+
+.confirmation-procedure {
+  margin-top: 10px;
+}
+
+.confirmation-procedure strong {
+  display: block;
+  color: #514a41;
+  font-size: 10px;
+}
+
+.confirmation-procedure span {
+  display: block;
+  margin-top: 4px;
+  color: #968d81;
+  font-size: 8px;
+}
+
+.confirmation-message-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.confirmation-message-history > div {
+  display: inline-flex;
+  min-height: 25px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 7px;
+  font-weight: 750;
+}
+
+.confirmation-message-history > div.sent {
+  background: #e6f3ea;
+  color: #397750;
+}
+
+.confirmation-message-history > div.pending {
+  background: #f0ece4;
+  color: #7a7268;
+}
+
+.confirmation-card-actions {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.confirmation-whatsapp-actions,
+.confirmation-secondary-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.confirmation-card-actions button,
+.confirmation-card-actions a {
+  display: inline-flex;
+  min-height: 35px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 8px;
+  font-weight: 850;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.confirmation-card-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.confirmation-whatsapp-button {
+  border: 1px solid #168b45;
+  background:
+    linear-gradient(
+      135deg,
+      #37ba69,
+      #168b45
+    );
+  color: #ffffff;
+  box-shadow: 0 7px 16px rgba(26, 142, 70, 0.16);
+}
+
+.confirmation-reminder-button {
+  border: 1px solid #b8cfbf;
+  background: #edf7f0;
+  color: #38754e;
+}
+
+.confirmation-copy-button {
+  border: 1px solid #d9d1c5;
+  background: #ffffff;
+  color: #71695e;
+}
+
+.confirmation-confirm-button {
+  border: 1px solid #b5d7c1;
+  background: #eaf7ee;
+  color: #34764d;
+}
+
+.confirmation-patient-button {
+  border: 1px solid #cbb991;
+  background: #faf5eb;
+  color: #795b28;
+}
+
+.confirmation-empty {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 25px;
+  border: 1px dashed #d8d0c3;
+  border-radius: 14px;
+  background: #faf9f6;
+  color: #8e8579;
+  text-align: center;
+}
+
+.confirmation-empty svg {
+  margin-bottom: 11px;
+  color: #4c8b62;
+  font-size: 27px;
+}
+
+.confirmation-empty strong {
+  color: #5a534a;
+  font-size: 13px;
+}
+
+.confirmation-empty p {
+  margin: 7px 0 0;
+  font-size: 9px;
+}
+
+.central-confirmations-loading {
+  display: flex;
+  min-height: 420px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid #e4ddd1;
+  border-radius: 20px;
+  background: #ffffff;
+  color: #7e766b;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.central-confirmations-loading svg {
+  color: #388156;
+  animation: central-confirmations-spin 0.8s linear infinite;
+}
+
+.is-spinning {
+  animation: central-confirmations-spin 0.8s linear infinite;
+}
+
+@keyframes central-confirmations-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1280px) {
+  .central-summary-grid {
+    grid-template-columns:
+      repeat(3, minmax(0, 1fr));
+  }
+
+  .confirmation-appointment-card {
+    grid-template-columns:
+      75px
+      minmax(0, 1fr);
+  }
+
+  .confirmation-card-actions {
+    grid-column: 2;
+  }
+
+  .confirmation-whatsapp-actions,
+  .confirmation-secondary-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 900px) {
+  .central-confirmations-page {
+    width: min(100% - 24px, 1540px);
+    padding-top: 20px;
+  }
+
+  .central-confirmations-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .central-filters {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+
+  .central-day-tabs {
+    width: 100%;
+  }
+
+  .central-day-tabs button {
+    flex: 1;
+  }
+
+  .central-search-field {
+    min-width: 260px;
+  }
+}
+
+@media (max-width: 680px) {
+  .central-summary-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .central-refresh-button {
+    width: 100%;
+  }
+
+  .central-filters {
+    flex-direction: column;
+  }
+
+  .central-search-field,
+  .central-status-filter {
+    width: 100%;
+  }
+
+  .confirmation-appointment-card {
+    grid-template-columns: 1fr;
+  }
+
+  .confirmation-time-column {
+    min-height: 60px;
+    align-items: flex-start;
+    padding-left: 14px;
+  }
+
+  .confirmation-card-actions {
+    grid-column: auto;
+  }
+
+  .confirmation-whatsapp-actions,
+  .confirmation-secondary-actions {
+    flex-wrap: wrap;
+  }
+
+  .confirmation-card-actions button,
+  .confirmation-card-actions a {
+    flex: 1;
+  }
+}
+
+@media (max-width: 470px) {
+  .central-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .central-day-tabs {
+    flex-direction: column;
+  }
+
+  .confirmation-day-section {
+    padding: 15px;
+    border-radius: 17px;
+  }
+
+  .confirmation-patient-header {
+    flex-direction: column;
+  }
+
+  .confirmation-whatsapp-actions,
+  .confirmation-secondary-actions {
+    flex-direction: column;
+  }
+
+  .confirmation-card-actions button,
+  .confirmation-card-actions a {
+    width: 100%;
+  }
+}

@@ -1,0 +1,888 @@
+.prescritor-odontologico {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  color: #292d29;
+}
+
+.prescritor-cabecalho {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px;
+  border: 1px solid rgba(111, 122, 114, 0.2);
+  border-radius: 22px;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.98),
+      rgba(247, 244, 236, 0.96)
+    );
+  box-shadow:
+    0 14px 38px
+    rgba(63, 77, 69, 0.065);
+}
+
+.prescritor-cabecalho-conteudo {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.prescritor-etiqueta {
+  width: fit-content;
+  padding: 5px 9px;
+  border: 1px solid rgba(var(--primary-rgb), 0.38);
+  border-radius: 999px;
+  background: rgba(var(--primary-rgb), 0.11);
+  color: #80652f;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.prescritor-cabecalho h2,
+.prescritor-secao-cabecalho h3 {
+  margin: 0;
+  color: #252925;
+  letter-spacing: -0.025em;
+}
+
+.prescritor-cabecalho h2 {
+  font-size: clamp(24px, 3vw, 34px);
+}
+
+.prescritor-cabecalho p,
+.prescritor-secao-cabecalho p {
+  max-width: 760px;
+  margin: 0;
+  color: #747b75;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.prescritor-atualizar {
+  display: inline-flex;
+  min-height: 42px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 1px solid #d8d2c6;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #5f675f;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.prescritor-atualizar:hover:not(:disabled) {
+  border-color: #bda366;
+  color: #745b28;
+}
+
+.prescritor-atualizar:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.prescritor-aviso-erro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 15px;
+  border: 1px solid #efc7c1;
+  border-radius: 14px;
+  background: #fff6f4;
+  color: #98483f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.prescritor-contexto-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.prescritor-contexto-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 13px;
+  padding: 17px;
+  border: 1px solid #e1ddd4;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 9px 25px
+    rgba(63, 77, 69, 0.045);
+}
+
+.prescritor-contexto-icone {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border-radius: 13px;
+  background: #f3eee2;
+  color: #8a6d35;
+  font-size: 18px;
+}
+
+.prescritor-contexto-card > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.prescritor-contexto-card small {
+  color: #8b908b;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.prescritor-contexto-card strong {
+  overflow: hidden;
+  color: #303530;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prescritor-contexto-card p {
+  overflow: hidden;
+  margin: 0;
+  color: #7c827c;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prescritor-alertas {
+  overflow: hidden;
+  border: 1px solid #ead9b6;
+  border-radius: 18px;
+  background: #fffcf5;
+}
+
+.prescritor-alertas > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 17px;
+  border-bottom: 1px solid #eee2c7;
+  background: #fbf5e8;
+}
+
+.prescritor-alertas > header > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #7b632d;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.prescritor-alertas > header > strong {
+  display: grid;
+  min-width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #80652f;
+  font-size: 11px;
+}
+
+.prescritor-alertas-lista {
+  display: grid;
+  gap: 9px;
+  padding: 13px;
+}
+
+.prescritor-alerta {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid #eee5d3;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.84);
+}
+
+.prescritor-alerta > span {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: #f3eee2;
+  color: #79632f;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.prescritor-alerta--alto > span {
+  background: #fbe3df;
+  color: #a04338;
+}
+
+.prescritor-alerta--atencao > span {
+  background: #f7ecd1;
+  color: #85641e;
+}
+
+.prescritor-alerta--informativo > span {
+  background: #e8eef2;
+  color: #506b7d;
+}
+
+.prescritor-alerta > div {
+  display: grid;
+  gap: 4px;
+}
+
+.prescritor-alerta strong {
+  color: #454a45;
+  font-size: 12px;
+}
+
+.prescritor-alerta p {
+  margin: 0;
+  color: #777d77;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.prescritor-emissao,
+.prescritor-historico {
+  display: grid;
+  gap: 17px;
+  padding: 21px;
+  border: 1px solid #e1ddd4;
+  border-radius: 21px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow:
+    0 11px 31px
+    rgba(63, 77, 69, 0.05);
+}
+
+.prescritor-secao-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.prescritor-secao-cabecalho > div {
+  display: grid;
+  gap: 5px;
+}
+
+.prescritor-secao-cabecalho > div > span {
+  color: #8b6e36;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.prescritor-secao-cabecalho h3 {
+  font-size: 20px;
+}
+
+.prescritor-tipos-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.prescritor-tipo-card {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 11px;
+  padding: 16px;
+  border: 1px solid #dfdcd4;
+  border-radius: 16px;
+  background: #fbfaf7;
+  color: #434843;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease,
+    background 0.2s ease;
+}
+
+.prescritor-tipo-card:hover {
+  border-color: #c8b17d;
+  box-shadow:
+    0 10px 24px
+    rgba(95, 78, 43, 0.08);
+  transform: translateY(-1px);
+}
+
+.prescritor-tipo-card--ativo {
+  border-color: #b99b5b;
+  background:
+    linear-gradient(
+      145deg,
+      #fffdf8,
+      #f6efdf
+    );
+  box-shadow:
+    0 11px 27px
+    rgba(112, 87, 40, 0.11);
+}
+
+.prescritor-tipo-icone {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  place-items: center;
+  border-radius: 12px;
+  background: #efe9dc;
+  color: #85672e;
+  font-size: 17px;
+}
+
+.prescritor-tipo-card--ativo
+.prescritor-tipo-icone {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.prescritor-tipo-conteudo {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.prescritor-tipo-conteudo small {
+  color: #98968f;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.prescritor-tipo-conteudo strong {
+  color: #303530;
+  font-size: 14px;
+}
+
+.prescritor-tipo-conteudo p {
+  min-height: 48px;
+  margin: 0;
+  color: #777d77;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.prescritor-tipo-indicador {
+  color: #89713e;
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.prescritor-selecao-atual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 13px 15px;
+  border: 1px dashed #d1c39f;
+  border-radius: 14px;
+  background: #faf6ec;
+}
+
+.prescritor-selecao-atual > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #745b29;
+}
+
+.prescritor-selecao-atual > div span {
+  color: #8b8068;
+  font-size: 10px;
+}
+
+.prescritor-selecao-atual > div strong {
+  font-size: 12px;
+}
+
+.prescritor-selecao-atual p {
+  margin: 0;
+  color: #857d6d;
+  font-size: 10px;
+  text-align: right;
+}
+
+.prescritor-resumo-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.prescritor-resumo-grid article {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid #e1ddd4;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.prescritor-resumo-grid span {
+  color: #898f89;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.prescritor-resumo-grid strong {
+  color: #303530;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.prescritor-resumo-grid small {
+  color: #8d928d;
+  font-size: 10px;
+}
+
+.prescritor-secao-cabecalho--historico {
+  align-items: flex-end;
+}
+
+.prescritor-busca {
+  display: flex;
+  width: min(100%, 310px);
+  min-height: 41px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #dcd8cf;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #8d928d;
+}
+
+.prescritor-busca:focus-within {
+  border-color: #b99b5b;
+  box-shadow:
+    0 0 0 4px
+    rgba(185, 155, 91, 0.1);
+}
+
+.prescritor-busca input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #444944;
+  font: inherit;
+  font-size: 11px;
+}
+
+.prescritor-historico-lista {
+  display: grid;
+  gap: 9px;
+}
+
+.prescritor-historico-item {
+  display: grid;
+  grid-template-columns:
+    auto
+    minmax(0, 1fr)
+    auto;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid #e5e1d9;
+  border-radius: 14px;
+  background: #fcfbf8;
+}
+
+.prescritor-historico-icone {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 11px;
+  background: #f0ebe0;
+  color: #85692f;
+}
+
+.prescritor-historico-conteudo {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.prescritor-historico-conteudo > div {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.prescritor-historico-conteudo span {
+  flex: 0 0 auto;
+  color: #927b4d;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.prescritor-historico-conteudo strong {
+  overflow: hidden;
+  color: #3c413c;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prescritor-historico-conteudo p {
+  margin: 0;
+  color: #888e88;
+  font-size: 10px;
+}
+
+.prescritor-status {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: #eeece6;
+  color: #6e746e;
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.prescritor-status--rascunho {
+  background: #f0ece3;
+  color: #75684f;
+}
+
+.prescritor-status--emitida {
+  background: #e7edf2;
+  color: #526b7e;
+}
+
+.prescritor-status--assinada {
+  background: #e2f0e6;
+  color: #39704c;
+}
+
+.prescritor-status--cancelada {
+  background: #f5e5e2;
+  color: #974c43;
+}
+
+.prescritor-historico-vazio {
+  display: grid;
+  min-height: 190px;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 26px;
+  border: 1px dashed #dcd7cc;
+  border-radius: 16px;
+  background: #faf9f6;
+  color: #9b9e99;
+  text-align: center;
+}
+
+.prescritor-historico-vazio > svg {
+  font-size: 27px;
+}
+
+.prescritor-historico-vazio strong {
+  color: #555b55;
+  font-size: 13px;
+}
+
+.prescritor-historico-vazio p {
+  max-width: 430px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.prescritor-odontologico--carregando,
+.prescritor-odontologico--erro {
+  min-height: 320px;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: 30px;
+  border: 1px solid #e1ddd4;
+  border-radius: 20px;
+  background: #ffffff;
+  color: #777d77;
+  text-align: center;
+}
+
+.prescritor-odontologico--carregando > svg,
+.prescritor-odontologico--erro > svg {
+  color: #9a7b3f;
+  font-size: 27px;
+}
+
+.prescritor-odontologico--carregando strong {
+  color: #444944;
+}
+
+.prescritor-odontologico--carregando span,
+.prescritor-odontologico--erro p {
+  margin: 0;
+  font-size: 11px;
+}
+
+.prescritor-odontologico--erro h2 {
+  margin: 0;
+  color: #414641;
+  font-size: 20px;
+}
+
+.prescritor-odontologico--erro button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 11px;
+  background: #6f755f;
+  color: #ffffff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.prescritor-icone-girando {
+  animation:
+    prescritor-girar
+    0.8s
+    linear
+    infinite;
+}
+
+@keyframes prescritor-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (
+  max-width: 1050px
+) {
+  .prescritor-tipos-grid,
+  .prescritor-resumo-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (
+  max-width: 850px
+) {
+  .prescritor-contexto-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .prescritor-cabecalho,
+  .prescritor-secao-cabecalho,
+  .prescritor-selecao-atual {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .prescritor-atualizar,
+  .prescritor-busca {
+    width: 100%;
+  }
+
+  .prescritor-selecao-atual p {
+    text-align: left;
+  }
+}
+
+@media (
+  max-width: 600px
+) {
+  .prescritor-cabecalho,
+  .prescritor-emissao,
+  .prescritor-historico {
+    padding: 16px;
+    border-radius: 17px;
+  }
+
+  .prescritor-tipos-grid,
+  .prescritor-resumo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .prescritor-historico-item {
+    grid-template-columns:
+      auto
+      minmax(0, 1fr);
+  }
+
+  .prescritor-status {
+    grid-column:
+      1 /
+      -1;
+    width: fit-content;
+  }
+
+  .prescritor-historico-conteudo > div {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .prescritor-historico-conteudo strong {
+    white-space: normal;
+  }
+}
+/* EDICAO_RASCUNHO_PRESCRITOR_INICIO */
+
+.prescritor-historico-editar {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 9px;
+  padding: 8px 12px;
+  border: 1px solid #d9ccb4;
+  border-radius: 9px;
+  background: #fffdf8;
+  color: #765f32;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.prescritor-historico-editar:hover {
+  border-color: #bda77c;
+  background: #f8f3e8;
+  transform: translateY(-1px);
+}
+
+.prescritor-historico-editar svg {
+  flex: 0 0 auto;
+}
+
+/* EDICAO_RASCUNHO_PRESCRITOR_FIM */
+
+/* EXCLUSAO_RASCUNHO_PRESCRITOR_INICIO */
+
+.prescritor-aviso-sucesso {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 13px 15px;
+  border: 1px solid #b9d7c3;
+  border-radius: 12px;
+  background: #f1faf4;
+  color: #2f6a43;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.prescritor-aviso-sucesso svg {
+  flex: 0 0 auto;
+}
+
+.prescritor-historico-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.prescritor-historico-acoes .prescritor-historico-editar {
+  margin-top: 0;
+}
+
+.prescritor-historico-excluir {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid #e0b6b1;
+  border-radius: 9px;
+  background: #fff9f8;
+  color: #a5483e;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.prescritor-historico-excluir:hover:not(:disabled) {
+  border-color: #cc8e87;
+  background: #fff0ee;
+  transform: translateY(-1px);
+}
+
+.prescritor-historico-excluir:disabled,
+.prescritor-historico-editar:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+}
+
+.prescritor-historico-excluir svg {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 620px) {
+  .prescritor-historico-acoes {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .prescritor-historico-acoes button {
+    width: 100%;
+  }
+}
+
+/* EXCLUSAO_RASCUNHO_PRESCRITOR_FIM */

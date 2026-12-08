@@ -1,0 +1,402 @@
+.whatsapp-agenda-panel,
+.whatsapp-agenda-panel * {
+  box-sizing: border-box;
+}
+
+.whatsapp-agenda-panel {
+  margin-top: 18px;
+  overflow: hidden;
+  border: 1px solid #cfe2d5;
+  border-radius: 16px;
+  background:
+    linear-gradient(
+      145deg,
+      #ffffff,
+      #f4faf6
+    );
+  box-shadow:
+    0 12px 30px rgba(41, 104, 66, 0.07);
+}
+
+.whatsapp-agenda-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 16px;
+  border-bottom: 1px solid #ddebe1;
+}
+
+.whatsapp-agenda-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.whatsapp-agenda-icon {
+  display: flex;
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  background:
+    linear-gradient(
+      135deg,
+      #35b867,
+      #168844
+    );
+  box-shadow:
+    0 8px 18px rgba(27, 145, 73, 0.2);
+  color: #ffffff;
+  font-size: 22px;
+}
+
+.whatsapp-agenda-title > div > span {
+  display: block;
+  margin-bottom: 5px;
+  color: #348455;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+}
+
+.whatsapp-agenda-title h3 {
+  margin: 0;
+  color: #35443a;
+  font-size: 16px;
+}
+
+.whatsapp-agenda-title p {
+  margin: 5px 0 0;
+  color: #77827a;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.whatsapp-refresh-button {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cfe0d4;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #3a8054;
+  font-size: 16px;
+}
+
+.whatsapp-refresh-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.whatsapp-message-types {
+  display: grid;
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e0ebe3;
+}
+
+.whatsapp-message-type {
+  display: flex;
+  min-width: 0;
+  min-height: 78px;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid #dbe6de;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #5c675f;
+  text-align: left;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.whatsapp-message-type:hover:not(:disabled) {
+  border-color: #9bc8aa;
+  background: #f4faf6;
+  transform: translateY(-1px);
+}
+
+.whatsapp-message-type.active {
+  border-color: #4da36b;
+  background: #edf8f1;
+  box-shadow:
+    0 0 0 3px rgba(77, 163, 107, 0.1);
+}
+
+.whatsapp-message-type:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.whatsapp-message-type-icon {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: #e9f4ed;
+  color: #347b50;
+  font-size: 14px;
+}
+
+.whatsapp-message-type.active .whatsapp-message-type-icon {
+  background: #42a865;
+  color: #ffffff;
+}
+
+.whatsapp-message-type-text {
+  min-width: 0;
+}
+
+.whatsapp-message-type-text strong {
+  display: block;
+  color: #465149;
+  font-size: 10px;
+}
+
+.whatsapp-message-type-text small {
+  display: block;
+  margin-top: 4px;
+  color: #8a948d;
+  font-size: 8px;
+  line-height: 1.35;
+}
+
+.whatsapp-message-type-text em {
+  display: block;
+  margin-top: 5px;
+  color: #318052;
+  font-size: 7px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.whatsapp-agenda-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 13px 16px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.whatsapp-agenda-alert svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.whatsapp-agenda-alert.success {
+  border: 1px solid #b9ddc6;
+  background: #eaf7ee;
+  color: #36764d;
+}
+
+.whatsapp-agenda-alert.error {
+  border: 1px solid #e7bebe;
+  background: #fff2f2;
+  color: #a23e3e;
+}
+
+.whatsapp-message-preview {
+  margin: 14px 16px;
+  overflow: hidden;
+  border: 1px solid #dce7df;
+  border-radius: 13px;
+  background: #ffffff;
+}
+
+.whatsapp-preview-header {
+  display: flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid #e3ece5;
+  background: #f7faf8;
+}
+
+.whatsapp-preview-header > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #487158;
+}
+
+.whatsapp-preview-header span {
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.whatsapp-preview-header small {
+  color: #7d8880;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.whatsapp-message-preview pre {
+  min-height: 185px;
+  max-height: 300px;
+  margin: 0;
+  overflow: auto;
+  padding: 15px;
+  background:
+    linear-gradient(
+      rgba(238, 247, 241, 0.54),
+      rgba(255, 255, 255, 0.85)
+    );
+  color: #3d4941;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  font-size: 11px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.whatsapp-preview-loading,
+.whatsapp-preview-empty {
+  display: flex;
+  min-height: 185px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 20px;
+  color: #7e8b82;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.whatsapp-preview-loading svg {
+  color: #37915a;
+  font-size: 20px;
+  animation: whatsapp-agenda-spin 0.8s linear infinite;
+}
+
+.whatsapp-preview-empty svg {
+  color: #67a57c;
+  font-size: 22px;
+}
+
+.whatsapp-agenda-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 0 16px 15px;
+}
+
+.whatsapp-agenda-actions button {
+  display: inline-flex;
+  min-height: 41px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 850;
+}
+
+.whatsapp-agenda-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.whatsapp-copy-button {
+  border: 1px solid #cbd8ce;
+  background: #ffffff;
+  color: #53645a;
+}
+
+.whatsapp-open-button {
+  border: 1px solid #168944;
+  background:
+    linear-gradient(
+      135deg,
+      #36b968,
+      #168944
+    );
+  box-shadow:
+    0 8px 18px rgba(25, 142, 70, 0.18);
+  color: #ffffff;
+}
+
+.whatsapp-agenda-footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid #dfe9e2;
+  background: #f5f9f6;
+  color: #7c8780;
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.whatsapp-agenda-footer svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #9b7b3e;
+}
+
+@keyframes whatsapp-agenda-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 760px) {
+  .whatsapp-message-types {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .whatsapp-message-types {
+    grid-template-columns: 1fr;
+  }
+
+  .whatsapp-agenda-actions {
+    flex-direction: column;
+  }
+
+  .whatsapp-agenda-actions button {
+    width: 100%;
+  }
+
+  .whatsapp-agenda-header {
+    padding: 14px;
+  }
+
+  .whatsapp-message-preview {
+    margin-right: 14px;
+    margin-left: 14px;
+  }
+}
