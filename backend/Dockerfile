@@ -20,7 +20,15 @@ COPY prisma ./prisma
 
 RUN npx prisma generate
 
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+
 COPY . .
+
+# Client do REGISTRO (banco central de metadados). Sem ele, o painel do
+# Diego e a resolução por domínio não funcionam.
+RUN npx prisma generate --schema prisma-registro/schema.prisma
+
+RUN chmod +x /app/docker-entrypoint.sh
 
 RUN mkdir -p /app/open-pdf-sign \
     && curl \
@@ -37,4 +45,6 @@ RUN npm prune --omit=dev
 
 EXPOSE 3333
 
-CMD ["npm", "run", "start:production"]
+# O entrypoint espera o Postgres, roda as migrations (REGISTRO, banco
+# principal e tenants) e só então inicia o servidor.
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

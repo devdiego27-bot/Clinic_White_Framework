@@ -4,6 +4,10 @@ import {
   obterAreaAtivaContexto,
 } from "./contexto-area-requisicao.js";
 
+import {
+  obterPrismaTenantAtivo,
+} from "./contexto-tenant.js";
+
 const modelosComAreaDireta =
   new Set([
     "anamnese",
@@ -1270,6 +1274,23 @@ export function criarClienteMultiarea(
             modeloProtegido &&
             valor
           ) {
+            // Com tenant ativo, o delegate pertence ao banco da clínica
+            // da requisição: nunca reutilizar o delegate em cache de
+            // outra clínica. Sem tenant (single-tenant), o cache é seguro
+            // porque o cliente efetivo é sempre o singleton.
+            const clienteTenantAtivo =
+              obterPrismaTenantAtivo();
+
+            if (clienteTenantAtivo) {
+              return criarProxyDelegate({
+                delegate: valor,
+
+                cliente: clienteTenantAtivo,
+
+                modelo: nomePropriedade,
+              });
+            }
+
             if (
               !cacheDelegates.has(
                 nomePropriedade,

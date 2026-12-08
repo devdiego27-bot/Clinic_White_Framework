@@ -3,6 +3,7 @@ import "dotenv/config";
 import {
   desconectarPrisma,
 } from "./lib/prisma.js";
+import { desconectarRegistro } from "./lib/registro.js";
 import { obterAmbiente, validarConfiguracaoProducao } from "./config/ambiente.js";
 
 const ambiente = obterAmbiente(process.env);
@@ -69,6 +70,8 @@ server.on(
 
     await desconectarPrisma();
 
+    await desconectarRegistro();
+
     process.exit(
       1,
     );
@@ -114,6 +117,8 @@ function encerrarServidor(
 
         await desconectarPrisma();
 
+    await desconectarRegistro();
+
         process.exit(
           1,
         );
@@ -131,6 +136,8 @@ function encerrarServidor(
       );
 
       await desconectarPrisma();
+
+    await desconectarRegistro();
 
       console.log(
         "Servidor e Prisma encerrados corretamente.",

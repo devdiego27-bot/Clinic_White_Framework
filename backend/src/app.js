@@ -62,6 +62,11 @@ import {
 import marketingRoutes from "./routes/marketing.routes.js";
 import iaSuporteRoutes from "./routes/ia-suporte.routes.js";
 import maRoutes from "./routes/ma.routes.js";
+import painelDonoRoutes from "./routes/painel-dono.routes.js";
+import tenantContextoRoutes from "./routes/tenant-contexto.routes.js";
+
+import { resolverTenant } from "./middlewares/resolver-tenant.middleware.js";
+import { exigirModuloTenantPorRota } from "./middlewares/modulo-tenant.middleware.js";
 
 const app =
   express();
@@ -287,6 +292,32 @@ app.get(
       });
   },
 );
+
+/*
+ * Contexto público do tenant (tema e módulos por domínio).
+ * Sem autenticação e sem tocar no banco da clínica; o frontend chama
+ * antes do login para aplicar a identidade visual da clínica.
+ * Montado ANTES do resolverTenant para não exigir tenant resolvido.
+ */
+app.use("/api/tenant", tenantContextoRoutes);
+
+/*
+ * Painel do Diego (super-admin do framework).
+ * Autenticação própria (UsuarioPainel) e dados no REGISTRO; não passa pelo
+ * resolverTenant porque não pertence a nenhuma clínica.
+ */
+app.use("/painel-dono", painelDonoRoutes);
+
+/*
+ * Resolução do tenant por domínio (framework multi-clínica, Fase 2).
+ *
+ * A partir daqui, toda rota /api resolve a clínica pelo Host e entrega o
+ * PrismaClient do banco dela (req.tenant / req.prisma). Sem REGISTRO
+ * configurado, segue em modo single-tenant (compatível com o deploy atual).
+ * Rotas de módulo desligado para a clínica retornam 403 antes da
+ * autenticação da clínica.
+ */
+app.use("/api", resolverTenant, exigirModuloTenantPorRota);
 
 /*
  * Status e recursos do Construtor IA.
