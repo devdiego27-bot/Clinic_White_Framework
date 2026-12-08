@@ -1,0 +1,99 @@
+// Banco REGISTRO (central, só metadados do framework).
+// Nunca guarda dados de pacientes, agendamentos, orçamentos ou financeiro.
+//
+// Gerar o client:
+//   npx prisma generate --schema prisma-registro/schema.prisma
+// O client gerado vai para src/generated/registro-client (ignorado pelo git;
+// gerado no build / no `npm run prisma:generate:registro`).
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/registro-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("REGISTRO_DATABASE_URL")
+}
+
+enum StatusTenant {
+  PROVISIONANDO
+  ATIVO
+  SUSPENSO
+  DESATIVADO
+}
+
+enum TipoDominio {
+  SUBDOMINIO
+  PERSONALIZADO
+}
+
+model Tenant {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  nome        String
+  nomeSistema String
+  status      StatusTenant @default(PROVISIONANDO)
+  // Conexão do banco da clínica. Em produção, resolver via secret store;
+  // nunca imprimir em log.
+  databaseUrl String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  dominios Dominio[]
+  tema     Tema?
+  modulos  TenantModulo[]
+  logs     ProvisionamentoLog[]
+}
+
+model Dominio {
+  id        String      @id @default(cuid())
+  tenantId  String
+  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  host      String      @unique
+  tipo      TipoDominio
+  principal Boolean     @default(false)
+
+  @@index([host])
+}
+
+model Tema {
+  id           String @id @default(cuid())
+  tenantId     String @unique
+  tenant       Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  corPrimaria  String @default("#C6A96B")
+  corFundo     String @default("#0F0F0F")
+  corTexto     String @default("#F8F6F2")
+  fonteTitulo  String @default("Montserrat")
+  fonteTexto   String @default("Inter")
+  logoUrl      String?
+  nomeExibicao String?
+}
+
+model TenantModulo {
+  id         String  @id @default(cuid())
+  tenantId   String
+  tenant     Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  modulo     String
+  habilitado Boolean @default(true)
+
+  @@unique([tenantId, modulo])
+}
+
+model UsuarioPainel {
+  id    String  @id @default(cuid())
+  nome  String
+  email String  @unique
+  senha String
+  ativo Boolean @default(true)
+}
+
+model ProvisionamentoLog {
+  id        String   @id @default(cuid())
+  tenantId  String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  etapa     String
+  status    String
+  detalhe   String?  @db.Text
+  createdAt DateTime @default(now())
+}

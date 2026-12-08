@@ -1,0 +1,223 @@
+// Testes do framework multi-tenant (Fase 2).
+// Não precisam de banco real: cobrem catálogo de módulos, fábrica de
+// clientes por tenant, middleware de módulo e o modo single-tenant da API
+// (sem REGISTRO configurado, tudo continua funcionando como antes).
+
+import assert from "node:assert/strict";
+
+import { after, before, test } from "node:test";
+
+// REGISTRO desligado para estes testes: modo single-tenant.
+delete process.env.REGISTRO_DATABASE_URL;
+
+process.env.NODE_ENV = "test";
+process.env.JWT_SECRET =
+  "teste-local-fase2-segredo-com-mais-de-32-caracteres";
+
+import {
+  MODULOS_BASE,
+  podeDesligarModulo,
+  validarConjuntoModulos,
+} from "../src/lib/catalogo-modulos.js";
+
+import {
+  clientePrismaEmCache,
+  desconectarClientePrisma,
+  desconectarTodosClientesPrisma,
+  obterClientePrisma,
+} from "../src/lib/prisma-tenant.js";
+
+import {
+  exigirModuloTenantPorRota,
+  moduloDaRota,
+} from "../src/middlewares/modulo-tenant.middleware.js";
+
+after(async () => {
+  await desconectarTodosClientesPrisma();
+});
+
+test("catálogo: módulos base não podem ser desligados", () => {
+  const semDashboard = MODULOS_BASE.filter(
+    (modulo) => modulo !== "dashboard",
+  );
+
+  assert.equal(validarConjuntoModulos(semDashboard).valido, false);
+  assert.equal(validarConjuntoModulos(MODULOS_BASE).valido, true);
+});
+
+test("catálogo: dependência impede conjunto inválido", () => {
+  const semProcedimentos = MODULOS_BASE.filter(
+    (modulo) => modulo !== "procedimentos",
+  );
+
+  // orcamentos (base) depende de procedimentos.
+  assert.equal(validarConjuntoModulos(semProcedimentos).valido, false);
+});
+
+test("catálogo: não desliga módulo com dependente habilitado", () => {
+  const bloqueio = podeDesligarModulo(
+    ["estoque", "lotes-estoque"],
+    "estoque",
+  );
+
+  assert.equal(bloqueio.pode, false);
+  assert.ok(bloqueio.dependentes.includes("lotes-estoque"));
+});
+
+test("catálogo: desliga módulo opcional sem dependentes", () => {
+  const resultado = podeDesligarModulo(
+    ["pacientes", "procedimentos", "orcamentos", "marketing"],
+    "marketing",
+  );
+
+  assert.equal(resultado.pode, true);
+});
+
+test("fábrica: mesmo tenant reutiliza o cliente; tenants diferentes não se misturam", () => {
+  const urlA = "postgresql://usuario:senha@localhost:5432/marcella_a";
+  const urlB = "postgresql://usuario:senha@localhost:5432/marcella_b";
+
+  const clienteA1 = obterClientePrisma({ id: "tenant-a", databaseUrl: urlA });
+  const clienteA2 = obterClientePrisma({ id: "tenant-a", databaseUrl: urlA });
+  const clienteB = obterClientePrisma({ id: "tenant-b", databaseUrl: urlB });
+
+  assert.equal(clienteA1, clienteA2);
+  assert.notEqual(clienteA1, clienteB);
+  assert.equal(clientePrismaEmCache("tenant-a"), clienteA1);
+});
+
+test("fábrica: desconectar remove o cliente do cache", async () => {
+  obterClientePrisma({
+    id: "tenant-c",
+    databaseUrl: "postgresql://usuario:senha@localhost:5432/marcella_c",
+  });
+
+  assert.ok(clientePrismaEmCache("tenant-c"));
+
+  await desconectarClientePrisma("tenant-c");
+
+  assert.equal(clientePrismaEmCache("tenant-c"), null);
+});
+
+test("middleware de módulo: mapeia prefixos da API para o catálogo", () => {
+  assert.equal(moduloDaRota("/marketing"), "marketing");
+  assert.equal(moduloDaRota("/marketing/campanhas"), "marketing");
+  assert.equal(moduloDaRota("/estoque"), "estoque");
+  assert.equal(moduloDaRota("/compras"), "pedidos-compra");
+  assert.equal(moduloDaRota("/pacientes/dashboard/geral"), "dashboard-pacientes");
+  assert.equal(moduloDaRota("/pacientes"), null);
+  assert.equal(moduloDaRota("/agenda"), null);
+});
+
+function respostaFalsa() {
+  const resposta = {
+    statusCode: null,
+    corpo: null,
+    status(codigo) {
+      this.statusCode = codigo;
+      return this;
+    },
+    json(corpo) {
+      this.corpo = corpo;
+      return this;
+    },
+  };
+
+  return resposta;
+}
+
+test("middleware de módulo: bloqueia módulo desligado e libera habilitado", () => {
+  const requisicao = {
+    path: "/marketing",
+    tenant: { id: "t1", modulos: ["pacientes", "agenda"] },
+  };
+
+  const resposta = respostaFalsa();
+  let passou = false;
+
+  exigirModuloTenantPorRota(requisicao, resposta, () => {
+    passou = true;
+  });
+
+  assert.equal(passou, false);
+  assert.equal(resposta.statusCode, 403);
+  assert.equal(resposta.corpo.erro, "modulo_desabilitado_para_clinica");
+
+  const requisicaoLiberada = {
+    path: "/marketing",
+    tenant: { id: "t1", modulos: ["pacientes", "marketing"] },
+  };
+
+  const respostaLiberada = respostaFalsa();
+  let passouLiberada = false;
+
+  exigirModuloTenantPorRota(requisicaoLiberada, respostaLiberada, () => {
+    passouLiberada = true;
+  });
+
+  assert.equal(passouLiberada, true);
+});
+
+test("middleware de módulo: sem tenant (single-tenant) não bloqueia nada", () => {
+  const requisicao = { path: "/marketing", tenant: undefined };
+  const resposta = respostaFalsa();
+  let passou = false;
+
+  exigirModuloTenantPorRota(requisicao, resposta, () => {
+    passou = true;
+  });
+
+  assert.equal(passou, true);
+});
+
+let server = null;
+let baseUrl = "";
+
+before(async () => {
+  const { default: app } = await import(
+    `../src/app.js?testeMultiTenant=${Date.now()}`
+  );
+
+  server = app.listen(0, "127.0.0.1");
+
+  await new Promise((resolve) => server.once("listening", resolve));
+
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("API sem REGISTRO: contexto do tenant responde em modo single-tenant", async () => {
+  const response = await fetch(`${baseUrl}/api/tenant/contexto`);
+
+  assert.equal(response.status, 200);
+
+  const corpo = await response.json();
+
+  assert.equal(corpo.modo, "single-tenant");
+  assert.equal(corpo.tema.corPrimaria, "#C6A96B");
+});
+
+test("API sem REGISTRO: health continua público e login sem corpo continua 400", async () => {
+  const health = await fetch(`${baseUrl}/api/health`);
+
+  assert.equal(health.status, 200);
+
+  const login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+
+  assert.equal(login.status, 400);
+});
+
+test("API sem REGISTRO: rota protegida sem token continua 401 (não 404 de tenant)", async () => {
+  const response = await fetch(`${baseUrl}/api/pacientes`);
+
+  assert.equal(response.status, 401);
+});

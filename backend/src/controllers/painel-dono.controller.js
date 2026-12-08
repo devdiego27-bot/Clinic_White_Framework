@@ -1,0 +1,447 @@
+// Controllers do painel do Diego (super-admin).
+// Validação com zod, como o restante do backend. Nenhum segredo (URL de
+// banco, hash de senha) sai nas respostas.
+
+import { z } from "zod";
+
+import { obterClienteRegistro } from "../lib/registro.js";
+import { invalidarCacheTenant } from "../middlewares/resolver-tenant.middleware.js";
+import {
+  desconectarClientePrisma,
+} from "../lib/prisma-tenant.js";
+import {
+  MODULOS_OPCIONAIS,
+  TODOS_MODULOS,
+  moduloBase,
+  podeDesligarModulo,
+  validarConjuntoModulos,
+} from "../lib/catalogo-modulos.js";
+import {
+  executarMigrationsTodosTenants,
+  provisionarClinica,
+  validarSlug,
+} from "../services/provisionamento.service.js";
+import { compararSenha } from "../utils/senha.js";
+import { assinarTokenPainel } from "../middlewares/autenticacao-painel.middleware.js";
+
+const COR_HEX = /^#[0-9A-F]{6}$/i;
+
+function responderErroValidacao(response, error) {
+  return response.status(400).json({
+    erro: "Dados inválidos.",
+    detalhes: error.issues.map((issue) => ({
+      campo: issue.path.join("."),
+      mensagem: issue.message,
+    })),
+  });
+}
+
+function semSegredos(tenant) {
+  if (!tenant) return null;
+
+  const { databaseUrl: _databaseUrl, ...resto } = tenant;
+
+  return resto;
+}
+
+const esquemaLogin = z.object({
+  email: z.string().email("E-mail inválido."),
+  senha: z.string().min(1, "Informe a senha."),
+});
+
+export async function loginPainel(request, response) {
+  const validacao = esquemaLogin.safeParse(request.body);
+
+  if (!validacao.success) {
+    return responderErroValidacao(response, validacao.error);
+  }
+
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const { email, senha } = validacao.data;
+
+  const usuario = await registro.usuarioPainel.findUnique({
+    where: { email: email.trim().toLowerCase() },
+  });
+
+  // Mensagem genérica: não revela se o e-mail existe.
+  if (!usuario || !usuario.ativo) {
+    return response.status(401).json({
+      erro: "E-mail ou senha inválidos.",
+    });
+  }
+
+  const senhaCorreta = await compararSenha(senha, usuario.senha);
+
+  if (!senhaCorreta) {
+    return response.status(401).json({
+      erro: "E-mail ou senha inválidos.",
+    });
+  }
+
+  return response.json({
+    token: assinarTokenPainel(usuario),
+    usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email },
+  });
+}
+
+export async function listarTenants(request, response) {
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenants = await registro.tenant.findMany({
+    include: { dominios: true, tema: true, modulos: true },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return response.json(tenants.map(semSegredos));
+}
+
+const esquemaCriarTenant = z.object({
+  slug: z.string().min(3).max(41),
+  nome: z.string().min(2).max(120),
+  nomeSistema: z.string().min(2).max(120),
+  host: z.string().min(3).max(253),
+  tipoDominio: z.enum(["SUBDOMINIO", "PERSONALIZADO"]).default("SUBDOMINIO"),
+  adminNome: z.string().min(2).max(120),
+  adminEmail: z.string().email("E-mail do administrador inválido."),
+  senhaTemporaria: z.string().min(8, "A senha temporária precisa de ao menos 8 caracteres."),
+  modulosOpcionais: z.array(z.string()).default(MODULOS_OPCIONAIS),
+});
+
+export async function criarTenant(request, response) {
+  const validacao = esquemaCriarTenant.safeParse(request.body);
+
+  if (!validacao.success) {
+    return responderErroValidacao(response, validacao.error);
+  }
+
+  const dados = validacao.data;
+
+  if (!validarSlug(dados.slug)) {
+    return response.status(400).json({
+      erro: "Slug inválido: use apenas letras minúsculas, números e hífen.",
+    });
+  }
+
+  const desconhecidos = dados.modulosOpcionais.filter(
+    (modulo) => !TODOS_MODULOS.includes(modulo) || moduloBase(modulo),
+  );
+
+  if (desconhecidos.length > 0) {
+    return response.status(400).json({
+      erro: `Módulos opcionais inválidos: ${desconhecidos.join(", ")}.`,
+    });
+  }
+
+  try {
+    const tenant = await provisionarClinica(dados);
+
+    return response.status(201).json(semSegredos(tenant));
+  } catch (error) {
+    console.error("Falha ao provisionar clínica:", error);
+
+    return response.status(400).json({
+      erro: error.message || "Não foi possível criar a clínica.",
+    });
+  }
+}
+
+export async function obterTenant(request, response) {
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenant = await registro.tenant.findUnique({
+    where: { id: String(request.params.id) },
+    include: { dominios: true, tema: true, modulos: true },
+  });
+
+  if (!tenant) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  return response.json(semSegredos(tenant));
+}
+
+export async function listarLogsTenant(request, response) {
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const logs = await registro.provisionamentoLog.findMany({
+    where: { tenantId: String(request.params.id) },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+
+  return response.json(logs);
+}
+
+const esquemaStatus = z.object({
+  status: z.enum(["ATIVO", "SUSPENSO", "DESATIVADO"]),
+});
+
+export async function alterarStatusTenant(request, response) {
+  const validacao = esquemaStatus.safeParse(request.body);
+
+  if (!validacao.success) {
+    return responderErroValidacao(response, validacao.error);
+  }
+
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenantId = String(request.params.id);
+
+  const tenant = await registro.tenant.update({
+    where: { id: tenantId },
+    data: { status: validacao.data.status },
+    include: { dominios: true, tema: true, modulos: true },
+  }).catch(() => null);
+
+  if (!tenant) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  // Tenant suspenso/desativado: desconecta o cliente Prisma em cache e
+  // invalida o cache de resolução por host imediatamente.
+  if (validacao.data.status !== "ATIVO") {
+    await desconectarClientePrisma(tenantId);
+  }
+
+  for (const dominio of tenant.dominios) {
+    invalidarCacheTenant(dominio.host);
+  }
+
+  return response.json(semSegredos(tenant));
+}
+
+const esquemaTema = z.object({
+  corPrimaria: z.string().regex(COR_HEX, "Cor primária inválida (use #RRGGBB).").optional(),
+  corFundo: z.string().regex(COR_HEX, "Cor de fundo inválida (use #RRGGBB).").optional(),
+  corTexto: z.string().regex(COR_HEX, "Cor de texto inválida (use #RRGGBB).").optional(),
+  fonteTitulo: z.string().min(1).max(60).optional(),
+  fonteTexto: z.string().min(1).max(60).optional(),
+  logoUrl: z.string().url("URL do logo inválida.").nullable().optional(),
+  nomeExibicao: z.string().min(1).max(120).nullable().optional(),
+});
+
+export async function atualizarTemaTenant(request, response) {
+  const validacao = esquemaTema.safeParse(request.body);
+
+  if (!validacao.success) {
+    return responderErroValidacao(response, validacao.error);
+  }
+
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenantId = String(request.params.id);
+
+  const tema = await registro.tema.upsert({
+    where: { tenantId },
+    update: validacao.data,
+    create: { tenantId, ...validacao.data },
+  }).catch(() => null);
+
+  if (!tema) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  const tenant = await registro.tenant.findUnique({
+    where: { id: tenantId },
+    include: { dominios: true },
+  });
+
+  for (const dominio of tenant?.dominios || []) {
+    invalidarCacheTenant(dominio.host);
+  }
+
+  return response.json(tema);
+}
+
+const esquemaModulos = z.object({
+  modulos: z.array(z.string()).min(1),
+});
+
+export async function atualizarModulosTenant(request, response) {
+  const validacao = esquemaModulos.safeParse(request.body);
+
+  if (!validacao.success) {
+    return responderErroValidacao(response, validacao.error);
+  }
+
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenantId = String(request.params.id);
+  const desejados = [...new Set(validacao.data.modulos)];
+
+  const desconhecidos = desejados.filter(
+    (modulo) => !TODOS_MODULOS.includes(modulo),
+  );
+
+  if (desconhecidos.length > 0) {
+    return response.status(400).json({
+      erro: `Módulos desconhecidos: ${desconhecidos.join(", ")}.`,
+    });
+  }
+
+  const validacaoConjunto = validarConjuntoModulos(desejados);
+
+  if (!validacaoConjunto.valido) {
+    return response.status(400).json({ erro: validacaoConjunto.erro });
+  }
+
+  const tenant = await registro.tenant.findUnique({
+    where: { id: tenantId },
+    include: { modulos: true, dominios: true },
+  });
+
+  if (!tenant) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  // Bloqueio extra: não desligar um módulo do qual outro habilitado depende.
+  const atuais = tenant.modulos
+    .filter((modulo) => modulo.habilitado)
+    .map((modulo) => modulo.modulo);
+
+  for (const modulo of atuais) {
+    if (desejados.includes(modulo)) continue;
+
+    const bloqueio = podeDesligarModulo(atuais, modulo);
+
+    if (!bloqueio.pode) {
+      return response.status(400).json({ erro: bloqueio.erro });
+    }
+  }
+
+  await registro.$transaction([
+    registro.tenantModulo.deleteMany({ where: { tenantId } }),
+    ...desejados.map((modulo) =>
+      registro.tenantModulo.create({
+        data: { tenantId, modulo, habilitado: true },
+      }),
+    ),
+  ]);
+
+  for (const dominio of tenant.dominios) {
+    invalidarCacheTenant(dominio.host);
+  }
+
+  const atualizado = await registro.tenant.findUnique({
+    where: { id: tenantId },
+    include: { dominios: true, tema: true, modulos: true },
+  });
+
+  return response.json(semSegredos(atualizado));
+}
+
+const esquemaDominio = z.object({
+  host: z.string().min(3).max(253),
+  tipo: z.enum(["SUBDOMINIO", "PERSONALIZADO"]).default("PERSONALIZADO"),
+  principal: z.boolean().default(false),
+});
+
+export async function adicionarDominio(request, response) {
+  const validacao = esquemaDominio.safeParse(request.body);
+
+  if (!validacao.success) {
+    return responderErroValidacao(response, validacao.error);
+  }
+
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenantId = String(request.params.id);
+  const host = validacao.data.host.trim().toLowerCase();
+
+  const dominio = await registro.dominio.create({
+    data: { tenantId, ...validacao.data, host },
+  }).catch(() => null);
+
+  if (!dominio) {
+    return response.status(400).json({
+      erro: "Não foi possível adicionar o domínio (clínica inexistente ou domínio já em uso).",
+    });
+  }
+
+  return response.status(201).json(dominio);
+}
+
+export async function removerDominio(request, response) {
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const dominio = await registro.dominio.delete({
+    where: { id: String(request.params.dominioId) },
+  }).catch(() => null);
+
+  if (!dominio) {
+    return response.status(404).json({ erro: "Domínio não encontrado." });
+  }
+
+  invalidarCacheTenant(dominio.host);
+
+  return response.status(204).send();
+}
+
+export async function executarMigrations(request, response) {
+  try {
+    const relatorio = await executarMigrationsTodosTenants();
+
+    return response.json({ relatorio });
+  } catch (error) {
+    console.error("Falha no runner de migrations:", error);
+
+    return response.status(500).json({
+      erro: error.message || "Não foi possível executar as migrations.",
+    });
+  }
+}

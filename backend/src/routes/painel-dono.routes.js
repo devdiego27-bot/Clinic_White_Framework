@@ -1,0 +1,41 @@
+// Painel do Diego (super-admin do framework).
+// Tudo aqui usa o REGISTRO — nunca abre o banco de uma clínica, exceto o
+// provisionamento (criar banco + migrations + admin), que é o único ponto
+// de contato com bancos de clínicas.
+
+import { Router } from "express";
+
+import {
+  adicionarDominio,
+  alterarStatusTenant,
+  atualizarModulosTenant,
+  atualizarTemaTenant,
+  criarTenant,
+  executarMigrations,
+  listarLogsTenant,
+  listarTenants,
+  loginPainel,
+  obterTenant,
+  removerDominio,
+} from "../controllers/painel-dono.controller.js";
+
+import { autenticarPainel } from "../middlewares/autenticacao-painel.middleware.js";
+
+const router = Router();
+
+router.post("/login", loginPainel);
+
+router.use(autenticarPainel);
+
+router.post("/migrations/executar", executarMigrations);
+router.get("/tenants", listarTenants);
+router.post("/tenants", criarTenant);
+router.get("/tenants/:id", obterTenant);
+router.get("/tenants/:id/logs", listarLogsTenant);
+router.patch("/tenants/:id/status", alterarStatusTenant);
+router.put("/tenants/:id/tema", atualizarTemaTenant);
+router.put("/tenants/:id/modulos", atualizarModulosTenant);
+router.post("/tenants/:id/dominios", adicionarDominio);
+router.delete("/tenants/:id/dominios/:dominioId", removerDominio);
+
+export default router;
