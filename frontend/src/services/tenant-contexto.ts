@@ -104,9 +104,23 @@ export const MODULOS_CATALOGO_TENANT = new Set([
   "aparencia",
 ]);
 
+// Recursos do frontend cujo nome não bate com o slug do catálogo.
+// Ex.: o menu "Estoque por Área" usa o recurso PRODUTO_ESTOQUE, mas o
+// módulo do catálogo é "estoque"; sem o alias, o filtro do menu nunca
+// esconderia o item quando o módulo estivesse desligado.
+const ALIASES_RECURSO_PARA_MODULO: Record<string, string> = {
+  "produto-estoque": "estoque",
+  "movimentacao-estoque": "movimentacoes-estoque",
+  "produto-lote": "lotes-estoque",
+  "gestao-financeira": "financeiro",
+  relatorios: "relatorios-gerenciais",
+};
+
 // Recurso do frontend (UPPER_SNAKE) -> slug do catálogo (kebab-case).
 export function recursoParaModuloTenant(recurso: string): string {
-  return recurso.toLowerCase().replaceAll("_", "-");
+  const slug = recurso.toLowerCase().replaceAll("_", "-");
+
+  return ALIASES_RECURSO_PARA_MODULO[slug] ?? slug;
 }
 
 // O módulo do tenant está habilitado? null = single-tenant (tudo liberado).

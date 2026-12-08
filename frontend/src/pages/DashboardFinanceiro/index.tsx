@@ -35,6 +35,9 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
+import {
+  moduloTenantHabilitado,
+} from "../../services/tenant-contexto";
 import type { ResumoAlertasEstoque } from "../../types/alertas-estoque";
 
 import type {
@@ -178,9 +181,16 @@ function extrairMensagemErro(
       error,
     )
   ) {
+    const codigo =
+      error.response?.data?.erro;
+
+    // Nunca exibir o código interno cru para quem usa o sistema.
+    if (codigo === "modulo_desabilitado_para_clinica") {
+      return "Este módulo não está habilitado para esta clínica.";
+    }
+
     return (
-      error.response?.data
-        ?.erro ||
+      codigo ||
       "Não foi possível carregar o dashboard financeiro."
     );
   }
@@ -275,7 +285,14 @@ function obterNomePaciente(
 }
 
 function DashboardFinanceiro() {
-  const { areaAtiva } = useAuth();
+  const { areaAtiva, contextoTenant } = useAuth();
+
+  // Estoque é módulo opcional: desligado, a seção de alertas some e o
+  // dashboard não chama /estoque/alertas (que responderia 403).
+  const estoqueHabilitado = moduloTenantHabilitado(
+    contextoTenant?.modulos ?? null,
+    "ESTOQUE",
+  );
   const [
     dashboard,
     setDashboard,
@@ -332,26 +349,47 @@ function DashboardFinanceiro() {
 
       setErro("");
 
-      const [response, respostaAlertas] = await Promise.all([
-        api.get<DashboardFinanceiroType>(
-          "/financeiro/dashboard",
-          {
-            params: {
-              dataInicio:
-                periodo.dataInicio,
+      const response = await api.get<DashboardFinanceiroType>(
+        "/financeiro/dashboard",
+        {
+          params: {
+            dataInicio:
+              periodo.dataInicio,
 
-              dataFim:
-                periodo.dataFim,
-            },
+            dataFim:
+              periodo.dataFim,
           },
-        ),
-        api.get<ResumoAlertasEstoque>("/estoque/alertas"),
-      ]);
+        },
+      );
 
       setDashboard(
         response.data,
       );
-      setAlertasEstoque(respostaAlertas.data);
+
+      // Alertas de estoque são opcionais: se o módulo estiver desligado
+      // para a clínica, a API responde 403 e a seção é escondida — sem
+      // derrubar o dashboard financeiro nem exibir o código do erro.
+      if (estoqueHabilitado) {
+        try {
+          const respostaAlertas = await api.get<ResumoAlertasEstoque>(
+            "/estoque/alertas",
+          );
+
+          setAlertasEstoque(respostaAlertas.data);
+        } catch (error) {
+          if (
+            !axios.isAxiosError(error) ||
+            error.response?.data?.erro !==
+              "modulo_desabilitado_para_clinica"
+          ) {
+            console.error(error);
+          }
+
+          setAlertasEstoque(null);
+        }
+      } else {
+        setAlertasEstoque(null);
+      }
     } catch (error) {
       console.error(
         error,
@@ -757,6 +795,7 @@ function DashboardFinanceiro() {
         </div>
       )}
 
+      {estoqueHabilitado && alertasEstoque && (
       <section className="dashboard-kpi-grid dashboard-stock-alerts" aria-label="Alertas de estoque">
         <Link className="dashboard-kpi stock-low" to="/produto-estoque">
           <div className="dashboard-kpi-icon"><FiAlertTriangle /></div>
@@ -775,6 +814,7 @@ function DashboardFinanceiro() {
           <div><span>Vencem em 31–60 dias</span><strong>{alertasEstoque?.validade.de31a60Dias.length ?? 0}</strong><small>lotes com saldo</small></div>
         </Link>
       </section>
+      )}
 
       <section className="dashboard-kpi-grid">
         <article className="dashboard-kpi contracted">

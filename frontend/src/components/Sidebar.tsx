@@ -492,7 +492,11 @@ function Sidebar({
             "PRODUCAO_REPASSE",
             areaEfetiva,
             usuario.modulosPermitidos,
-          ) && (
+          ) &&
+            moduloTenantHabilitado(
+              modulosTenant,
+              "PRODUCAO_REPASSE",
+            ) && (
             <NavLink
               to="/producao-repasse"
               onClick={
@@ -522,7 +526,11 @@ function Sidebar({
             "RELATORIOS",
             areaEfetiva,
             usuario.modulosPermitidos,
-          ) && (
+          ) &&
+            moduloTenantHabilitado(
+              modulosTenant,
+              "RELATORIOS",
+            ) && (
             <NavLink
               to="/relatorios"
               onClick={
@@ -549,7 +557,11 @@ function Sidebar({
             "MARKETING",
             areaEfetiva,
             usuario.modulosPermitidos,
-          ) && (
+          ) &&
+            moduloTenantHabilitado(
+              modulosTenant,
+              "MARKETING",
+            ) && (
             <NavLink
               to="/marketing"
               onClick={
