@@ -4,6 +4,7 @@ import {
   FiCalendar,
   FiCheckSquare,
   FiChevronLeft,
+  FiClipboard,
   FiCpu,
   FiDollarSign,
   FiFileText,
@@ -117,6 +118,17 @@ function obterIniciais(
       ]?.charAt(0) || ""
     }`
   ).toUpperCase();
+}
+
+// Iniciais da marca da clínica (primeiras duas palavras), igual ao
+// monograma da tela de login: "Clínica Sorriso Validação" -> "CS".
+function iniciaisDaMarca(nome: string): string {
+  const palavras = nome.split(/\s+/).filter(Boolean);
+
+  return palavras
+    .slice(0, 2)
+    .map((palavra) => palavra[0]?.toUpperCase() || "")
+    .join("");
 }
 
 function ItemModuloPublicado({
@@ -381,12 +393,18 @@ function Sidebar({
     >
       <div className="sidebar-brand">
         <div className="sidebar-logo">
-          MC
+          {iniciaisDaMarca(
+            contextoTenant?.tema.nomeExibicao?.trim() ||
+              contextoTenant?.nomeSistema?.trim() ||
+              "Marcella ERP",
+          )}
         </div>
 
         <div>
           <strong>
-            Marcella ERP
+            {contextoTenant?.tema.nomeExibicao?.trim() ||
+              contextoTenant?.nomeSistema?.trim() ||
+              "Marcella ERP"}
           </strong>
 
           <span>
@@ -456,6 +474,51 @@ function Sidebar({
 
               <span>
                 Dashboard
+              </span>
+            </NavLink>
+          )}
+
+          {/* ATENDIMENTO_FLUXO_GUIADO_V1 — guia passo a passo do atendimento.
+              Usa os recursos base PACIENTES/AGENDA: se os módulos base do
+              tenant estiverem desligados, o item some (na prática os
+              módulos base nunca desligam). */}
+          {(usuarioPodeAcessarIndividual(
+            usuario.perfil,
+            "PACIENTES",
+            areaEfetiva,
+            usuario.modulosPermitidos,
+          ) ||
+            usuarioPodeAcessarIndividual(
+              usuario.perfil,
+              "AGENDA",
+              areaEfetiva,
+              usuario.modulosPermitidos,
+            )) &&
+            moduloTenantHabilitado(
+              modulosTenant,
+              "PACIENTES",
+            ) &&
+            moduloTenantHabilitado(
+              modulosTenant,
+              "AGENDA",
+            ) && (
+            <NavLink
+              to="/atendimento"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiClipboard />
+
+              <span>
+                Atendimento
               </span>
             </NavLink>
           )}

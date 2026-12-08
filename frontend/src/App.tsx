@@ -24,6 +24,7 @@ import {
 } from "./modules/modulos-publicados";
 
 import Agenda from "./pages/Agenda";
+import Atendimento from "./pages/Atendimento";
 import Auditoria from "./pages/Auditoria";
 import CentralConfirmacoes from "./pages/CentralConfirmacoes";
 import ConstrutorIA from "./pages/ConstrutorIA";
@@ -37,6 +38,7 @@ import MetaCallback from "./pages/Marketing/MetaCallback";
 import Login from "./pages/Login";
 import PacienteDetalhes from "./pages/PacienteDetalhes";
 import Pacientes from "./pages/Pacientes";
+import PainelDono from "./pages/PainelDono";
 import Usuarios from "./pages/Usuarios";
 import Aparencia from "./pages/Aparencia";
 
@@ -94,6 +96,22 @@ function AppRoutes() {
           path="/login"
           element={
             <Login />
+          }
+        />
+
+        {/* Painel do Diego (super-admin do framework): login próprio,
+            fora do ProtectedRoute/AppLayout das clínicas. */}
+        <Route
+          path="/painel-dono"
+          element={
+            <PainelDono />
+          }
+        />
+
+        <Route
+          path="/painel-dono/tenants/:id"
+          element={
+            <PainelDono />
           }
         />
 
@@ -210,6 +228,26 @@ function AppRoutes() {
                 path="/agenda"
                 element={
                   <Agenda />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                    "PROFISSIONAL",
+                    "FINANCEIRO",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/atendimento"
+                element={
+                  <Atendimento />
                 }
               />
             </Route>

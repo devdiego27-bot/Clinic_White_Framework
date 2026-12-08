@@ -1,0 +1,4398 @@
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import type {
+  FormEvent,
+} from "react";
+
+import axios from "axios";
+
+import {
+  FiArrowLeft,
+  FiArrowRight,
+  FiCalendar,
+  FiCheck,
+  FiCheckCircle,
+  FiClipboard,
+  FiCreditCard,
+  FiDollarSign,
+  FiFileText,
+  FiMessageCircle,
+  FiPlus,
+  FiRefreshCw,
+  FiSearch,
+  FiUser,
+  FiUserPlus,
+  FiX,
+} from "react-icons/fi";
+
+import {
+  Link,
+} from "react-router-dom";
+
+import api from "../../services/api";
+
+import {
+  useAuth,
+} from "../../contexts/AuthContext";
+
+import {
+  moduloTenantHabilitado,
+  obterContextoTenant,
+} from "../../services/tenant-contexto";
+
+import type {
+  ContextoTenant,
+} from "../../services/tenant-contexto";
+
+import {
+  aplicarTema,
+} from "../../utils/tema";
+
+import {
+  criarEvolucaoPaciente,
+  finalizarEvolucaoPaciente,
+  listarEvolucoesPaciente,
+} from "../../services/evolucoes";
+
+import {
+  listarProcedimentos,
+} from "../../services/procedimentos";
+
+import {
+  listarSalasAtendimento,
+} from "../../services/salas-atendimento";
+
+import {
+  criarAnamneseOdontologicaPaciente,
+  listarAnamnesesOdontologicasPaciente,
+} from "../../services/anamnese-odontologica";
+
+import {
+  criarAnamnesePaciente,
+  listarAnamnesesPaciente,
+} from "../../services/anamneses";
+
+import {
+  listarFormasPagamento,
+} from "../../services/formas-pagamento";
+
+import type {
+  Paciente,
+  PacienteFormData,
+} from "../../types/paciente";
+
+import type {
+  Agendamento,
+  ProfissionalAgenda,
+  StatusAgendamento,
+  TipoAgendamento,
+} from "../../types/agenda";
+
+import type {
+  EvolucaoClinica,
+  EvolucaoFormData,
+  TipoEvolucaoClinica,
+} from "../../types/evolucao";
+
+import type {
+  Procedimento,
+} from "../../types/procedimentos";
+
+import type {
+  SalaAtendimento,
+} from "../../types/salas-atendimento";
+
+import type {
+  AnamneseOdontologica,
+  CamposAnamneseOdontologica,
+  DadosAnamneseOdontologica,
+} from "../../types/anamnese-odontologica";
+
+import type {
+  Anamnese,
+  AnamneseFormData,
+} from "../../types/anamnese";
+
+import type {
+  Orcamento,
+} from "../../types/orcamento";
+
+import type {
+  ContaReceber,
+  FormaPagamentoFinanceiro,
+  ParcelaReceber,
+} from "../../types/financeiro";
+
+import type {
+  FormaPagamento,
+} from "../../types/formas-pagamento";
+
+import type {
+  MensagemWhatsAppAgenda,
+  RegistroMensagemWhatsAppAgenda,
+  TipoMensagemWhatsAppAgenda,
+} from "../../types/whatsapp-agenda";
+
+import "./atendimento.css";
+
+/*
+ * ATENDIMENTO_FLUXO_GUIADO_V1
+ * Página "Atendimento": guia passo a passo do fluxo natural de atendimento
+ * (recepção -> agenda -> confirmação -> prontuário -> orçamento -> pagamento).
+ * Reorganiza o fluxo; não substitui as páginas atuais (Pacientes, Agenda,
+ * CentralConfirmacoes, PacienteDetalhes, GestaoFinanceira).
+ */
+
+function extrairErro(
+  error: unknown,
+  mensagemPadrao: string,
+) {
+  if (
+    axios.isAxiosError(
+      error,
+    )
+  ) {
+    const erroResposta =
+      error.response?.data
+        ?.erro;
+
+    if (
+      typeof erroResposta ===
+      "string" &&
+      erroResposta.trim()
+    ) {
+      return erroResposta;
+    }
+  }
+
+  return mensagemPadrao;
+}
+
+function formatarMoeda(
+  valor: number,
+) {
+  return new Intl.NumberFormat(
+    "pt-BR",
+    {
+      style: "currency",
+      currency: "BRL",
+    },
+  ).format(
+    Number(valor || 0),
+  );
+}
+
+function formatarDataHora(
+  valor: string | null,
+) {
+  if (!valor) {
+    return "—";
+  }
+
+  const data =
+    new Date(valor);
+
+  if (
+    Number.isNaN(
+      data.getTime(),
+    )
+  ) {
+    return valor;
+  }
+
+  return data.toLocaleString(
+    "pt-BR",
+    {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    },
+  );
+}
+
+function formatarData(
+  valor: string | null,
+) {
+  if (!valor) {
+    return "—";
+  }
+
+  const data =
+    new Date(
+      `${valor.slice(0, 10)}T12:00:00`,
+    );
+
+  if (
+    Number.isNaN(
+      data.getTime(),
+    )
+  ) {
+    return valor.slice(0, 10);
+  }
+
+  return data.toLocaleDateString(
+    "pt-BR",
+  );
+}
+
+function obterDataLocalAtual() {
+  const agora =
+    new Date();
+
+  const dataLocal =
+    new Date(
+      agora.getTime() -
+        agora.getTimezoneOffset() *
+          60 *
+          1000,
+    );
+
+  return dataLocal
+    .toISOString()
+    .slice(0, 10);
+}
+
+function obterDataHoraLocalAtual(
+  horasAdiante = 0,
+) {
+  const agora =
+    new Date(
+      Date.now() +
+        horasAdiante *
+          60 *
+          60 *
+          1000,
+    );
+
+  const dataLocal =
+    new Date(
+      agora.getTime() -
+        agora.getTimezoneOffset() *
+          60 *
+          1000,
+    );
+
+  return dataLocal
+    .toISOString()
+    .slice(0, 16);
+}
+
+function converterInputParaIso(
+  valor: string,
+) {
+  return new Date(
+    valor,
+  ).toISOString();
+}
+
+function converterNumero(
+  valor: string,
+) {
+  const texto =
+    String(valor ?? "")
+      .trim()
+      .replace(",", ".");
+
+  const numero =
+    Number(texto);
+
+  return Number.isFinite(numero)
+    ? numero
+    : 0;
+}
+
+function criarPacienteFormInicial(): PacienteFormData {
+  return {
+    nome: "",
+    cpf: "",
+    rg: "",
+    dataNascimento: "",
+    sexo: "",
+    telefone: "",
+    whatsapp: "",
+    email: "",
+    instagram: "",
+    profissao: "",
+    estadoCivil: "",
+    cep: "",
+    rua: "",
+    numero: "",
+    bairro: "",
+    cidade: "",
+    estado: "",
+    complemento: "",
+    statusPaciente: "ATIVO",
+    classificacaoPaciente: "PADRAO",
+    dataUltimoContato: "",
+    dataPrevistaRetorno: "",
+    autorizaContato: true,
+    preferenciaContato: "WHATSAPP",
+    origemPacienteId: "",
+    indicadorNome: "",
+    campanhaOrigem: "",
+    observacaoOrigem: "",
+    responsavelAtendimentoId: "",
+    nps: "",
+    motivoInatividade: "",
+    motivoPerda: "",
+    observacoes: "",
+    areasAtendimento: [],
+  };
+}
+
+function criarAgendamentoFormInicial() {
+  return {
+    profissionalId: "",
+    titulo: "Avaliação",
+    procedimento: "",
+    tipo: "AVALIACAO" as TipoAgendamento,
+    inicio: obterDataHoraLocalAtual(1),
+    fim: obterDataHoraLocalAtual(1.5),
+    sala: "",
+    observacoes: "",
+  };
+}
+
+function criarEvolucaoFormInicial(): EvolucaoFormData {
+  return {
+    data: obterDataLocalAtual(),
+    tipo: "AVALIACAO",
+    procedimentoId: "",
+    quantidadeRealizada: "1.000",
+    titulo: "",
+    descricao: "",
+    produtosUtilizados: "",
+    fotos: "",
+    observacoes: "",
+    proximoRetorno: "",
+  };
+}
+
+// Formulário da anamnese odontológica: mesmos campos da tela de anamnese
+// (CamposAnamneseOdontologica), com strings vazias e booleanos falsos.
+// Só um subconjunto é exibido no wizard; o restante vai com o padrão.
+type FormularioAnamneseOdonto = {
+  [Campo in keyof CamposAnamneseOdontologica]:
+    CamposAnamneseOdontologica[Campo] extends boolean
+      ? boolean
+      : string;
+};
+
+function criarAnamneseOdontoInicial(): FormularioAnamneseOdonto {
+  return {
+    queixaPrincipal: "",
+    historicoOdontologico: "",
+    ultimaConsultaOdontologica: "",
+    tratamentosOdontologicosAnteriores: "",
+    diabetes: false,
+    hipertensao: false,
+    cardiopatias: false,
+    gestante: false,
+    lactante: false,
+    epilepsia: false,
+    autoimunes: false,
+    hiv: false,
+    hepatite: false,
+    cancer: false,
+    tabagismo: false,
+    consumoAlcool: false,
+    usaAnticoagulante: false,
+    possuiAlergias: false,
+    sangramentoExcessivo: false,
+    reacaoAnestesia: false,
+    medicamentosUso: "",
+    cirurgiasAnteriores: "",
+    alergiasDescricao: "",
+    reacaoAnestesiaDescricao: "",
+    observacoesSaude: "",
+    frequenciaEscovacao: "",
+    usaFioDental: false,
+    sangramentoGengival: false,
+    sensibilidadeDentaria: false,
+    dorDentaria: false,
+    dorLocalizacao: "",
+    dorIntensidade: "",
+    mauHalito: false,
+    bocaSeca: false,
+    feridasBucais: false,
+    bruxismo: false,
+    apertamentoDentario: false,
+    usaProteseDentaria: false,
+    usaAparelhoOrtodontico: false,
+    respiracaoBucal: false,
+    habitosBucais: "",
+    estalosAtm: false,
+    dorAtm: false,
+    dificuldadeMastigacao: false,
+    dificuldadeAberturaBoca: false,
+    observacoes: "",
+  };
+}
+
+function converterAnamneseOdonto(
+  formulario: FormularioAnamneseOdonto,
+): DadosAnamneseOdontologica {
+  const dados: Record<string, unknown> = {
+    ...formulario,
+    dorIntensidade: formulario.dorIntensidade
+      ? Number(formulario.dorIntensidade)
+      : null,
+  };
+
+  Object.keys(dados).forEach((campo) => {
+    const valor = dados[campo];
+
+    if (typeof valor === "string") {
+      dados[campo] = valor.trim() || null;
+    }
+  });
+
+  return dados as DadosAnamneseOdontologica;
+}
+
+function criarAnamneseHarmonizacaoInicial(): AnamneseFormData {
+  return {
+    dataPreenchimento: obterDataLocalAtual(),
+    diabetes: false,
+    hipertensao: false,
+    cardiopatias: false,
+    gestante: false,
+    lactante: false,
+    alergias: false,
+    epilepsia: false,
+    autoimunes: false,
+    herpes: false,
+    hiv: false,
+    hepatite: false,
+    cancer: false,
+    tabagismo: false,
+    consumoAlcool: false,
+    medicamentosUso: "",
+    cirurgiasAnteriores: "",
+    procedimentosEsteticos: "",
+    alergiasDescricao: "",
+    observacoes: "",
+    frontal: false,
+    glabela: false,
+    olheiras: false,
+    nariz: false,
+    malar: false,
+    bigodeChines: false,
+    mandibula: false,
+    queixo: false,
+    labios: false,
+    mento: false,
+    pescoco: false,
+    papada: false,
+    pele: false,
+    flacidez: false,
+    assimetria: false,
+    fototipo: "",
+    classificacaoGlogau: "",
+  };
+}
+
+interface ItemOrcamentoLocal {
+  localId: string;
+  procedimento: string;
+  descricao: string;
+  quantidade: string;
+  valorUnitario: string;
+}
+
+function criarItemOrcamento(
+  localId: string,
+): ItemOrcamentoLocal {
+  return {
+    localId,
+    procedimento: "",
+    descricao: "",
+    quantidade: "1",
+    valorUnitario: "",
+  };
+}
+
+function criarOrcamentoFormInicial() {
+  const dataAtual =
+    obterDataLocalAtual();
+
+  const validade =
+    new Date(
+      `${dataAtual}T12:00:00`,
+    );
+
+  validade.setDate(
+    validade.getDate() + 15,
+  );
+
+  return {
+    titulo: "Planejamento de tratamento",
+    data: dataAtual,
+    validade: validade
+      .toISOString()
+      .slice(0, 10),
+    desconto: "0",
+    acrescimo: "0",
+    formaPagamento: "Cartão de crédito",
+    parcelas: "1",
+    observacoes:
+      "Planejamento sujeito à avaliação clínica no dia do procedimento.",
+    itens: [criarItemOrcamento("item-1")],
+  };
+}
+
+function criarContaFormInicial() {
+  const dataAtual =
+    obterDataLocalAtual();
+
+  return {
+    orcamentoId: "",
+    descricao: "",
+    dataCompetencia: dataAtual,
+    valorTotal: "",
+    numeroParcelas: "1",
+    primeiroVencimento: dataAtual,
+    observacoes: "",
+  };
+}
+
+function criarPagamentoFormInicial(
+  saldo: number,
+) {
+  return {
+    valor:
+      saldo > 0
+        ? saldo.toFixed(2)
+        : "",
+    formaPagamento: "PIX" as FormaPagamentoFinanceiro,
+    dataPagamento: obterDataLocalAtual(),
+    numeroDocumento: "",
+    observacoes: "",
+  };
+}
+
+const nomesTipoAgendamento: Record<TipoAgendamento, string> = {
+  AVALIACAO: "Avaliação",
+  PROCEDIMENTO: "Procedimento",
+  RETORNO: "Retorno",
+  CONSULTA: "Consulta",
+  MANUTENCAO: "Manutenção",
+  OUTRO: "Outro",
+};
+
+const nomesStatusAgendamento: Record<StatusAgendamento, string> = {
+  AGENDADO: "Agendado",
+  CONFIRMADO: "Confirmado",
+  EM_ATENDIMENTO: "Em atendimento",
+  ATENDIDO: "Atendido",
+  FALTOU: "Faltou",
+  CANCELADO: "Cancelado",
+};
+
+const nomesTipoEvolucao: Record<TipoEvolucaoClinica, string> = {
+  AVALIACAO: "Avaliação",
+  PROCEDIMENTO: "Procedimento",
+  RETORNO: "Retorno",
+  INTERCORRENCIA: "Intercorrência",
+  OBSERVACAO: "Observação",
+};
+
+const nomesFormaPagamentoFinanceiro: Record<FormaPagamentoFinanceiro, string> = {
+  DINHEIRO: "Dinheiro",
+  PIX: "Pix",
+  CARTAO_CREDITO: "Cartão de crédito",
+  CARTAO_DEBITO: "Cartão de débito",
+  BOLETO: "Boleto",
+  TRANSFERENCIA: "Transferência",
+  CHEQUE: "Cheque",
+  MISTO: "Misto",
+  OUTRO: "Outro",
+};
+
+interface PassoFluxo {
+  id: number;
+  titulo: string;
+  descricao: string;
+  // Slug do catálogo de módulos do tenant; null = sempre visível.
+  modulo: string | null;
+  // Etapas 3, 4 e 5 podem ser puladas sem quebrar o fluxo.
+  podePular: boolean;
+}
+
+const PASSOS_FLUXO: PassoFluxo[] = [
+  {
+    id: 1,
+    titulo: "Recepção",
+    descricao:
+      "Encontre o paciente pelo nome, CPF ou telefone. Se for a primeira visita, cadastre-o aqui mesmo antes de continuar.",
+    modulo: "PACIENTES",
+    podePular: false,
+  },
+  {
+    id: 2,
+    titulo: "Agenda",
+    descricao:
+      "Agende a consulta: escolha a data e a hora, o profissional, a sala e o procedimento. Você também pode aproveitar um agendamento já existente.",
+    modulo: "AGENDA",
+    podePular: false,
+  },
+  {
+    id: 3,
+    titulo: "Confirmação",
+    descricao:
+      "Envie a confirmação ou o lembrete pelo WhatsApp e registre o envio. Quando o paciente confirmar, marque a consulta como confirmada.",
+    modulo: "CONFIRMACOES",
+    podePular: true,
+  },
+  {
+    id: 4,
+    titulo: "Atendimento / Prontuário",
+    descricao:
+      "Registre a evolução do atendimento e a anamnese do paciente. A evolução fica salva como rascunho e pode ser finalizada depois.",
+    modulo: "PRONTUARIO",
+    podePular: true,
+  },
+  {
+    id: 5,
+    titulo: "Orçamento",
+    descricao:
+      "Monte o orçamento com os procedimentos, valores, desconto e número de parcelas. Depois de criado, ele pode ser aprovado e usado no pagamento.",
+    modulo: "ORCAMENTOS",
+    podePular: true,
+  },
+  {
+    id: 6,
+    titulo: "Pagamento",
+    descricao:
+      "Crie a conta a receber (a partir do orçamento ou avulsa) e registre o pagamento da parcela, com forma de pagamento e data.",
+    modulo: "FINANCEIRO",
+    podePular: false,
+  },
+];
+
+const ICONES_PASSO = [
+  FiUser,
+  FiCalendar,
+  FiMessageCircle,
+  FiClipboard,
+  FiFileText,
+  FiDollarSign,
+];
+
+function Atendimento() {
+  const {
+    usuario,
+    areaAtiva,
+    contextoTenant,
+  } = useAuth();
+
+  const areaEfetiva =
+    areaAtiva ||
+    usuario?.areaInicialEfetiva ||
+    "HARMONIZACAO";
+
+  const ehOdontologia =
+    areaEfetiva === "ODONTOLOGIA";
+
+  // Contexto do tenant (tema + módulos): o AuthContext já carrega via
+  // obterContextoTenant() e aplica o tema com aplicarTema(); aqui usamos o
+  // contexto dele e, se ainda não estiver disponível, buscamos direto.
+  const [
+    contextoTenantLocal,
+    setContextoTenantLocal,
+  ] = useState<ContextoTenant | null>(null);
+
+  useEffect(() => {
+    if (contextoTenant) {
+      return;
+    }
+
+    let cancelado = false;
+
+    void obterContextoTenant().then((contexto) => {
+      if (cancelado) {
+        return;
+      }
+
+      setContextoTenantLocal(contexto);
+      aplicarTema(contexto.tema.corPrimaria);
+    });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [contextoTenant]);
+
+  const modulosTenant =
+    contextoTenant?.modulos ??
+    contextoTenantLocal?.modulos ??
+    null;
+
+  const passosVisiveis = useMemo(
+    () =>
+      PASSOS_FLUXO.filter(
+        (passo) =>
+          !passo.modulo ||
+          moduloTenantHabilitado(
+            modulosTenant,
+            passo.modulo,
+          ),
+      ),
+    [modulosTenant],
+  );
+
+  const passosOcultos = useMemo(
+    () =>
+      PASSOS_FLUXO.filter(
+        (passo) =>
+          passo.modulo &&
+          !moduloTenantHabilitado(
+            modulosTenant,
+            passo.modulo,
+          ),
+      ),
+    [modulosTenant],
+  );
+
+  const [
+    passoAtual,
+    setPassoAtual,
+  ] = useState(1);
+
+  const [
+    erro,
+    setErro,
+  ] = useState("");
+
+  const [
+    mensagem,
+    setMensagem,
+  ] = useState("");
+
+  const [
+    salvando,
+    setSalvando,
+  ] = useState(false);
+
+  const [
+    carregandoCadastros,
+    setCarregandoCadastros,
+  ] = useState(false);
+
+  // ---- Estado compartilhado do fluxo ----
+  const [
+    paciente,
+    setPaciente,
+  ] = useState<Paciente | null>(null);
+
+  const [
+    agendamento,
+    setAgendamento,
+  ] = useState<Agendamento | null>(null);
+
+  const [
+    orcamentoSelecionado,
+    setOrcamentoSelecionado,
+  ] = useState<Orcamento | null>(null);
+
+  const [
+    contaSelecionada,
+    setContaSelecionada,
+  ] = useState<ContaReceber | null>(null);
+
+  const [
+    pagamentoRegistrado,
+    setPagamentoRegistrado,
+  ] = useState(false);
+
+  // ---- Cadastros de apoio ----
+  const [
+    profissionais,
+    setProfissionais,
+  ] = useState<ProfissionalAgenda[]>([]);
+
+  const [
+    procedimentos,
+    setProcedimentos,
+  ] = useState<Procedimento[]>([]);
+
+  const [
+    salas,
+    setSalas,
+  ] = useState<SalaAtendimento[]>([]);
+
+  const [
+    formasPagamento,
+    setFormasPagamento,
+  ] = useState<FormaPagamento[]>([]);
+
+  // ---- Passo 1: recepção ----
+  const [
+    buscaPaciente,
+    setBuscaPaciente,
+  ] = useState("");
+
+  const [
+    resultadosBusca,
+    setResultadosBusca,
+  ] = useState<Paciente[]>([]);
+
+  const [
+    buscandoPacientes,
+    setBuscandoPacientes,
+  ] = useState(false);
+
+  const [
+    buscaFeita,
+    setBuscaFeita,
+  ] = useState(false);
+
+  const [
+    mostrarFormNovoPaciente,
+    setMostrarFormNovoPaciente,
+  ] = useState(false);
+
+  const [
+    formNovoPaciente,
+    setFormNovoPaciente,
+  ] = useState<PacienteFormData>(
+    criarPacienteFormInicial,
+  );
+
+  // ---- Passo 2: agenda ----
+  const [
+    agendamentosPaciente,
+    setAgendamentosPaciente,
+  ] = useState<Agendamento[]>([]);
+
+  const [
+    carregandoAgendamentosPaciente,
+    setCarregandoAgendamentosPaciente,
+  ] = useState(false);
+
+  const [
+    formAgendamento,
+    setFormAgendamento,
+  ] = useState(criarAgendamentoFormInicial);
+
+  // ---- Passo 3: confirmação ----
+  const [
+    processandoWhatsApp,
+    setProcessandoWhatsApp,
+  ] = useState("");
+
+  // ---- Passo 4: prontuário ----
+  const [
+    evolucoes,
+    setEvolucoes,
+  ] = useState<EvolucaoClinica[]>([]);
+
+  const [
+    anamnesesOdonto,
+    setAnamnesesOdonto,
+  ] = useState<AnamneseOdontologica[]>([]);
+
+  const [
+    anamnesesHarmonizacao,
+    setAnamnesesHarmonizacao,
+  ] = useState<Anamnese[]>([]);
+
+  const [
+    carregandoProntuario,
+    setCarregandoProntuario,
+  ] = useState(false);
+
+  const [
+    evolucaoCriada,
+    setEvolucaoCriada,
+  ] = useState(false);
+
+  const [
+    anamneseRegistrada,
+    setAnamneseRegistrada,
+  ] = useState(false);
+
+  const [
+    formEvolucao,
+    setFormEvolucao,
+  ] = useState<EvolucaoFormData>(
+    criarEvolucaoFormInicial,
+  );
+
+  const [
+    formAnamneseOdonto,
+    setFormAnamneseOdonto,
+  ] = useState<FormularioAnamneseOdonto>(
+    criarAnamneseOdontoInicial,
+  );
+
+  const [
+    formAnamneseHarmonizacao,
+    setFormAnamneseHarmonizacao,
+  ] = useState<AnamneseFormData>(
+    criarAnamneseHarmonizacaoInicial,
+  );
+
+  // ---- Passo 5: orçamento ----
+  const [
+    orcamentos,
+    setOrcamentos,
+  ] = useState<Orcamento[]>([]);
+
+  const [
+    carregandoOrcamentos,
+    setCarregandoOrcamentos,
+  ] = useState(false);
+
+  const [
+    formOrcamento,
+    setFormOrcamento,
+  ] = useState(criarOrcamentoFormInicial);
+
+  const [
+    contadorItemOrcamento,
+    setContadorItemOrcamento,
+  ] = useState(2);
+
+  // ---- Passo 6: pagamento ----
+  const [
+    contas,
+    setContas,
+  ] = useState<ContaReceber[]>([]);
+
+  const [
+    carregandoContas,
+    setCarregandoContas,
+  ] = useState(false);
+
+  const [
+    formConta,
+    setFormConta,
+  ] = useState(criarContaFormInicial);
+
+  const [
+    parcelaSelecionada,
+    setParcelaSelecionada,
+  ] = useState<ParcelaReceber | null>(null);
+
+  const [
+    formPagamento,
+    setFormPagamento,
+  ] = useState(() =>
+    criarPagamentoFormInicial(0),
+  );
+
+  function limparAvisos() {
+    setMensagem("");
+    setErro("");
+  }
+
+  async function carregarCadastros() {
+    try {
+      setCarregandoCadastros(true);
+
+      const [
+        profissionaisResponse,
+        procedimentosResponse,
+        salasResponse,
+        formasResponse,
+      ] = await Promise.all([
+        api.get<ProfissionalAgenda[]>(
+          "/agenda/profissionais",
+        ),
+        listarProcedimentos({
+          pagina: 1,
+          limite: 100,
+        }),
+        listarSalasAtendimento(),
+        listarFormasPagamento(),
+      ]);
+
+      setProfissionais(
+        profissionaisResponse.data,
+      );
+
+      setProcedimentos(
+        procedimentosResponse.itens.filter(
+          (procedimento) =>
+            procedimento.ativo,
+        ),
+      );
+
+      setSalas(
+        salasResponse.itens.filter(
+          (sala) =>
+            sala.ativo &&
+            sala.permiteAgendamento,
+        ),
+      );
+
+      setFormasPagamento(
+        formasResponse.itens.filter(
+          (forma) => forma.ativo,
+        ),
+      );
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível carregar profissionais, procedimentos, salas e formas de pagamento.",
+        ),
+      );
+    } finally {
+      setCarregandoCadastros(false);
+    }
+  }
+
+  useEffect(() => {
+    void carregarCadastros();
+  }, []);
+
+  // Garante que o passo atual continue visível quando módulos mudam.
+  useEffect(() => {
+    if (
+      passosVisiveis.length > 0 &&
+      !passosVisiveis.some(
+        (passo) => passo.id === passoAtual,
+      )
+    ) {
+      setPassoAtual(passosVisiveis[0].id);
+    }
+  }, [passosVisiveis, passoAtual]);
+
+  // ---- Conclusão de cada passo (derivada dos dados reais) ----
+  const passosConcluidos = useMemo(() => {
+    const concluidos = new Set<number>();
+
+    if (paciente) {
+      concluidos.add(1);
+    }
+
+    if (agendamento) {
+      concluidos.add(2);
+    }
+
+    if (
+      agendamento &&
+      (agendamento.confirmacaoEnviadaEm ||
+        agendamento.lembreteEnviadoEm ||
+        agendamento.status === "CONFIRMADO" ||
+        agendamento.status === "EM_ATENDIMENTO" ||
+        agendamento.status === "ATENDIDO")
+    ) {
+      concluidos.add(3);
+    }
+
+    if (
+      evolucaoCriada ||
+      evolucoes.length > 0 ||
+      anamneseRegistrada ||
+      anamnesesOdonto.length > 0 ||
+      anamnesesHarmonizacao.length > 0
+    ) {
+      concluidos.add(4);
+    }
+
+    if (orcamentoSelecionado) {
+      concluidos.add(5);
+    }
+
+    if (
+      contaSelecionada &&
+      (pagamentoRegistrado ||
+        contaSelecionada.saldo <= 0)
+    ) {
+      concluidos.add(6);
+    }
+
+    return concluidos;
+  }, [
+    paciente,
+    agendamento,
+    evolucaoCriada,
+    evolucoes,
+    anamneseRegistrada,
+    anamnesesOdonto,
+    anamnesesHarmonizacao,
+    orcamentoSelecionado,
+    contaSelecionada,
+    pagamentoRegistrado,
+  ]);
+
+  function passoAlcancavel(
+    passoId: number,
+  ) {
+    if (passoId === 1) {
+      return true;
+    }
+
+    if (!paciente) {
+      return false;
+    }
+
+    if (passoId === 3) {
+      return agendamento !== null;
+    }
+
+    return true;
+  }
+
+  function irParaPasso(
+    passoId: number,
+  ) {
+    if (!passoAlcancavel(passoId)) {
+      return;
+    }
+
+    limparAvisos();
+    setPassoAtual(passoId);
+  }
+
+  function avancarPasso() {
+    const indiceAtual =
+      passosVisiveis.findIndex(
+        (passo) => passo.id === passoAtual,
+      );
+
+    for (
+      let indice = indiceAtual + 1;
+      indice < passosVisiveis.length;
+      indice += 1
+    ) {
+      const proximo = passosVisiveis[indice];
+
+      if (passoAlcancavel(proximo.id)) {
+        limparAvisos();
+        setPassoAtual(proximo.id);
+        return;
+      }
+    }
+  }
+
+  function voltarPasso() {
+    const indiceAtual =
+      passosVisiveis.findIndex(
+        (passo) => passo.id === passoAtual,
+      );
+
+    for (
+      let indice = indiceAtual - 1;
+      indice >= 0;
+      indice -= 1
+    ) {
+      const anterior = passosVisiveis[indice];
+
+      if (passoAlcancavel(anterior.id)) {
+        limparAvisos();
+        setPassoAtual(anterior.id);
+        return;
+      }
+    }
+  }
+
+  const ehUltimoPassoVisivel =
+    passosVisiveis.length > 0 &&
+    passoAtual ===
+      passosVisiveis[passosVisiveis.length - 1].id;
+
+  const passoAtualMeta =
+    PASSOS_FLUXO.find(
+      (passo) => passo.id === passoAtual,
+    ) ?? PASSOS_FLUXO[0];
+
+  function reiniciarAtendimento() {
+    setPaciente(null);
+    setAgendamento(null);
+    setOrcamentoSelecionado(null);
+    setContaSelecionada(null);
+    setPagamentoRegistrado(false);
+    setResultadosBusca([]);
+    setBuscaPaciente("");
+    setBuscaFeita(false);
+    setMostrarFormNovoPaciente(false);
+    setFormNovoPaciente(criarPacienteFormInicial());
+    setAgendamentosPaciente([]);
+    setFormAgendamento(criarAgendamentoFormInicial());
+    setEvolucoes([]);
+    setAnamnesesOdonto([]);
+    setAnamnesesHarmonizacao([]);
+    setEvolucaoCriada(false);
+    setAnamneseRegistrada(false);
+    setFormEvolucao(criarEvolucaoFormInicial());
+    setFormAnamneseOdonto(criarAnamneseOdontoInicial());
+    setFormAnamneseHarmonizacao(
+      criarAnamneseHarmonizacaoInicial(),
+    );
+    setOrcamentos([]);
+    setFormOrcamento(criarOrcamentoFormInicial());
+    setContas([]);
+    setFormConta(criarContaFormInicial());
+    setParcelaSelecionada(null);
+    setFormPagamento(criarPagamentoFormInicial(0));
+    limparAvisos();
+    setPassoAtual(1);
+  }
+
+  // ---- Passo 1: recepção ----
+  async function buscarPacientes(
+    termo: string,
+  ) {
+    const termoLimpo = termo.trim();
+
+    if (!termoLimpo) {
+      setResultadosBusca([]);
+      setBuscaFeita(false);
+      return;
+    }
+
+    try {
+      setBuscandoPacientes(true);
+      limparAvisos();
+
+      const response =
+        await api.get<Paciente[]>(
+          "/pacientes",
+          {
+            params: {
+              pesquisa: termoLimpo,
+            },
+          },
+        );
+
+      setResultadosBusca(response.data);
+      setBuscaFeita(true);
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível buscar os pacientes.",
+        ),
+      );
+    } finally {
+      setBuscandoPacientes(false);
+    }
+  }
+
+  async function carregarAgendamentosPaciente(
+    pacienteId: string,
+  ) {
+    try {
+      setCarregandoAgendamentosPaciente(true);
+
+      const hoje = new Date();
+      const fim = new Date(hoje);
+      fim.setDate(fim.getDate() + 30);
+
+      const response =
+        await api.get<{
+          agendamentos: Agendamento[];
+        }>(
+          "/agenda",
+          {
+            params: {
+              inicio: hoje.toISOString(),
+              fim: fim.toISOString(),
+              status: "TODOS",
+            },
+          },
+        );
+
+      setAgendamentosPaciente(
+        response.data.agendamentos.filter(
+          (item) =>
+            item.pacienteId === pacienteId &&
+            item.status !== "CANCELADO",
+        ),
+      );
+    } catch (error) {
+      console.error(error);
+
+      setAgendamentosPaciente([]);
+    } finally {
+      setCarregandoAgendamentosPaciente(false);
+    }
+  }
+
+  function selecionarPaciente(
+    pacienteSelecionado: Paciente,
+  ) {
+    setPaciente(pacienteSelecionado);
+    setAgendamento(null);
+    setOrcamentoSelecionado(null);
+    setContaSelecionada(null);
+    setPagamentoRegistrado(false);
+    setOrcamentos([]);
+    setContas([]);
+    setMostrarFormNovoPaciente(false);
+    limparAvisos();
+
+    setMensagem(
+      `Paciente ${pacienteSelecionado.nome || "sem nome"} selecionado. Próximo passo: agendar a consulta.`,
+    );
+
+    void carregarAgendamentosPaciente(
+      pacienteSelecionado.id,
+    );
+
+    setPassoAtual(2);
+  }
+
+  async function salvarNovoPaciente(
+    event: FormEvent,
+  ) {
+    event.preventDefault();
+
+    if (!formNovoPaciente.nome.trim()) {
+      setErro("Informe o nome do paciente.");
+      return;
+    }
+
+    try {
+      setSalvando(true);
+      limparAvisos();
+
+      const response =
+        await api.post<Paciente>(
+          "/pacientes",
+          formNovoPaciente,
+        );
+
+      const criado = response.data;
+
+      if (criado?.id) {
+        selecionarPaciente(criado);
+        return;
+      }
+
+      // Se a API não devolver o paciente criado, busca pelo nome.
+      await buscarPacientes(formNovoPaciente.nome);
+
+      setMensagem(
+        "Paciente cadastrado. Selecione-o na lista para continuar.",
+      );
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível cadastrar o paciente.",
+        ),
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  // ---- Passo 2: agenda ----
+  async function salvarAgendamento(
+    event: FormEvent,
+  ) {
+    event.preventDefault();
+
+    if (!paciente) {
+      setErro(
+        "Selecione um paciente no passo 1 antes de agendar.",
+      );
+      return;
+    }
+
+    if (!formAgendamento.inicio || !formAgendamento.fim) {
+      setErro("Informe a data e a hora de início e fim.");
+      return;
+    }
+
+    if (
+      new Date(formAgendamento.fim).getTime() <=
+      new Date(formAgendamento.inicio).getTime()
+    ) {
+      setErro(
+        "O fim do agendamento precisa ser depois do início.",
+      );
+      return;
+    }
+
+    try {
+      setSalvando(true);
+      limparAvisos();
+
+      const response =
+        await api.post<Agendamento>(
+          "/agendamentos",
+          {
+            pacienteId: paciente.id,
+            profissionalId:
+              formAgendamento.profissionalId || null,
+            titulo: formAgendamento.titulo.trim(),
+            procedimento:
+              formAgendamento.procedimento.trim() || null,
+            tipo: formAgendamento.tipo,
+            status: "AGENDADO",
+            origem: "MANUAL",
+            inicio: converterInputParaIso(
+              formAgendamento.inicio,
+            ),
+            fim: converterInputParaIso(
+              formAgendamento.fim,
+            ),
+            sala: formAgendamento.sala || null,
+            observacoes:
+              formAgendamento.observacoes.trim() || null,
+            cor: "#C6A96B",
+            motivoCancelamento: null,
+          },
+        );
+
+      const criado = response.data;
+
+      if (criado?.id) {
+        setAgendamento(criado);
+      } else {
+        await carregarAgendamentosPaciente(paciente.id);
+      }
+
+      setMensagem(
+        "Agendamento criado com sucesso. Próximo passo: enviar a confirmação pelo WhatsApp.",
+      );
+
+      setPassoAtual(3);
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível salvar o agendamento.",
+        ),
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  function selecionarAgendamentoExistente(
+    agendamentoExistente: Agendamento,
+  ) {
+    setAgendamento(agendamentoExistente);
+    limparAvisos();
+
+    setMensagem(
+      `Agendamento de ${formatarDataHora(agendamentoExistente.inicio)} selecionado. Próximo passo: enviar a confirmação pelo WhatsApp.`,
+    );
+
+    setPassoAtual(3);
+  }
+
+  // ---- Passo 3: confirmação via WhatsApp ----
+  // Mesmo fluxo da Central de Confirmações: a API prepara a mensagem
+  // (GET /agendamentos/:id/whatsapp?tipo=...), o WhatsApp abre com o texto
+  // pronto e o envio é registrado (PATCH .../whatsapp/enviado).
+  async function prepararMensagemWhatsApp(
+    tipo: TipoMensagemWhatsAppAgenda,
+  ) {
+    if (!agendamento) {
+      return null;
+    }
+
+    const response =
+      await api.get<MensagemWhatsAppAgenda>(
+        `/agendamentos/${agendamento.id}/whatsapp`,
+        {
+          params: { tipo },
+        },
+      );
+
+    return response.data;
+  }
+
+  async function registrarEnvioWhatsApp(
+    tipo: "CONFIRMACAO" | "LEMBRETE",
+  ) {
+    if (!agendamento) {
+      return;
+    }
+
+    const response =
+      await api.patch<RegistroMensagemWhatsAppAgenda>(
+        `/agendamentos/${agendamento.id}/whatsapp/enviado`,
+        { tipo },
+      );
+
+    const dataEnvio =
+      tipo === "CONFIRMACAO"
+        ? response.data.agendamento.confirmacaoEnviadaEm
+        : response.data.agendamento.lembreteEnviadoEm;
+
+    setAgendamento((atual) =>
+      atual
+        ? {
+            ...atual,
+            confirmacaoEnviadaEm:
+              tipo === "CONFIRMACAO"
+                ? dataEnvio
+                : atual.confirmacaoEnviadaEm,
+            lembreteEnviadoEm:
+              tipo === "LEMBRETE"
+                ? dataEnvio
+                : atual.lembreteEnviadoEm,
+          }
+        : atual,
+    );
+  }
+
+  async function abrirWhatsApp(
+    tipo: "CONFIRMACAO" | "LEMBRETE",
+  ) {
+    if (!agendamento) {
+      return;
+    }
+
+    const chaveProcessamento = `${agendamento.id}-${tipo}-WHATSAPP`;
+
+    const janelaWhatsApp = window.open("", "_blank");
+
+    if (!janelaWhatsApp) {
+      setErro(
+        "O navegador bloqueou a abertura do WhatsApp. Permita pop-ups para o sistema.",
+      );
+      return;
+    }
+
+    try {
+      setProcessandoWhatsApp(chaveProcessamento);
+      limparAvisos();
+
+      janelaWhatsApp.document.title = "Abrindo WhatsApp...";
+      janelaWhatsApp.document.body.innerHTML =
+        '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;color:#315d40;">Preparando mensagem do WhatsApp...</div>';
+
+      const dados = await prepararMensagemWhatsApp(tipo);
+
+      if (!dados) {
+        janelaWhatsApp.close();
+        return;
+      }
+
+      janelaWhatsApp.location.href = dados.url;
+
+      try {
+        await registrarEnvioWhatsApp(tipo);
+
+        setMensagem(
+          tipo === "CONFIRMACAO"
+            ? "WhatsApp aberto e envio da confirmação registrado."
+            : "WhatsApp aberto e envio do lembrete registrado.",
+        );
+      } catch (errorRegistro) {
+        console.error(errorRegistro);
+
+        setErro(
+          "O WhatsApp foi aberto, mas não foi possível registrar o envio.",
+        );
+      }
+    } catch (error) {
+      console.error(error);
+
+      janelaWhatsApp.close();
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível abrir o WhatsApp.",
+        ),
+      );
+    } finally {
+      setProcessandoWhatsApp("");
+    }
+  }
+
+  async function copiarMensagemWhatsApp(
+    tipo: "CONFIRMACAO" | "LEMBRETE",
+  ) {
+    if (!agendamento) {
+      return;
+    }
+
+    const chaveProcessamento = `${agendamento.id}-${tipo}-COPIAR`;
+
+    try {
+      setProcessandoWhatsApp(chaveProcessamento);
+      limparAvisos();
+
+      const dados = await prepararMensagemWhatsApp(tipo);
+
+      if (!dados) {
+        return;
+      }
+
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(dados.mensagem);
+      } else {
+        const areaTexto = document.createElement("textarea");
+        areaTexto.value = dados.mensagem;
+        document.body.appendChild(areaTexto);
+        areaTexto.select();
+        document.execCommand("copy");
+        document.body.removeChild(areaTexto);
+      }
+
+      setMensagem(
+        tipo === "CONFIRMACAO"
+          ? "Mensagem de confirmação copiada."
+          : "Mensagem de lembrete copiada.",
+      );
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível copiar a mensagem.",
+        ),
+      );
+    } finally {
+      setProcessandoWhatsApp("");
+    }
+  }
+
+  async function alterarStatusAgendamento(
+    novoStatus: StatusAgendamento,
+  ) {
+    if (!agendamento) {
+      return;
+    }
+
+    try {
+      setSalvando(true);
+      limparAvisos();
+
+      const response =
+        await api.patch<Agendamento>(
+          `/agendamentos/${agendamento.id}/status`,
+          { status: novoStatus },
+        );
+
+      setAgendamento(response.data);
+
+      setMensagem(
+        `Agendamento alterado para ${nomesStatusAgendamento[novoStatus].toLowerCase()}.`,
+      );
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível alterar o status do agendamento.",
+        ),
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  // ---- Passo 4: prontuário ----
+  async function carregarProntuario() {
+    if (!paciente) {
+      return;
+    }
+
+    try {
+      setCarregandoProntuario(true);
+
+      const evolucoesCarregadas =
+        await listarEvolucoesPaciente(paciente.id);
+
+      setEvolucoes(evolucoesCarregadas);
+
+      if (ehOdontologia) {
+        const anamneses =
+          await listarAnamnesesOdontologicasPaciente(
+            paciente.id,
+          );
+
+        setAnamnesesOdonto(anamneses);
+      } else {
+        const anamneses =
+          await listarAnamnesesPaciente(paciente.id);
+
+        setAnamnesesHarmonizacao(anamneses);
+      }
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível carregar o prontuário do paciente.",
+        ),
+      );
+    } finally {
+      setCarregandoProntuario(false);
+    }
+  }
+
+  useEffect(() => {
+    if (paciente && passoAtual === 4) {
+      void carregarProntuario();
+    }
+    // Carrega o prontuário ao entrar no passo 4.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paciente, passoAtual]);
+
+  async function salvarEvolucao(
+    event: FormEvent,
+  ) {
+    event.preventDefault();
+
+    if (!paciente) {
+      return;
+    }
+
+    if (formEvolucao.descricao.trim().length < 3) {
+      setErro(
+        "Informe uma descrição clínica com pelo menos 3 caracteres.",
+      );
+      return;
+    }
+
+    try {
+      setSalvando(true);
+      limparAvisos();
+
+      await criarEvolucaoPaciente(
+        paciente.id,
+        formEvolucao,
+      );
+
+      setMensagem("Evolução salva como rascunho.");
+      setEvolucaoCriada(true);
+      setFormEvolucao(criarEvolucaoFormInicial());
+
+      await carregarProntuario();
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível salvar a evolução clínica.",
+        ),
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function finalizarEvolucao(
+    evolucaoId: string,
+  ) {
+    try {
+      setSalvando(true);
+      limparAvisos();
+
+      await finalizarEvolucaoPaciente(evolucaoId);
+
+      setMensagem("Evolução finalizada com sucesso.");
+
+      await carregarProntuario();
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível finalizar a evolução.",
+        ),
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function salvarAnamnese(
+    event: FormEvent,
+  ) {
+    event.preventDefault();
+
+    if (!paciente) {
+      return;
+    }
+
+    try {
+      setSalvando(true);
+      limparAvisos();
+
+      if (ehOdontologia) {
+        await criarAnamneseOdontologicaPaciente(
+          paciente.id,
+          converterAnamneseOdonto(formAnamneseOdonto),
+        );
+
+        setFormAnamneseOdonto(criarAnamneseOdontoInicial());
+      } else {
+        await criarAnamnesePaciente(
+          paciente.id,
+          formAnamneseHarmonizacao,
+        );
+
+        setFormAnamneseHarmonizacao(
+          criarAnamneseHarmonizacaoInicial(),
+        );
+      }
+
+      setMensagem("Anamnese criada como rascunho.");
+      setAnamneseRegistrada(true);
+
+      await carregarProntuario();
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível salvar a anamnese.",
+        ),
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  // ---- Passo 5: orçamento ----
+  async function carregarOrcamentos() {
+    if (!paciente) {
+      return;
+    }
+
+    try {
+      setCarregandoOrcamentos(true);
+
+      const response =
+        await api.get<Orcamento[]>(
+          `/pacientes/${paciente.id}/orcamentos`,
+        );
+
+      setOrcamentos(response.data);
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível carregar os orçamentos.",
+        ),
+      );
+    } finally {
+      setCarregandoOrcamentos(false);
+    }
+  }
+
+  useEffect(() => {
+    if (paciente && passoAtual === 5) {
+      void carregarOrcamentos();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paciente, passoAtual]);
+
+  const resumoOrcamento = useMemo(() => {
+    const subtotal = formOrcamento.itens.reduce(
+      (total, item) =>
+        total +
+        converterNumero(item.quantidade) *
+          converterNumero(item.valorUnitario),
+      0,
+    );
+
+    const desconto = Math.max(
+      0,
+      converterNumero(formOrcamento.desconto),
+    );
+
+    const acrescimo = Math.max(
+      0,
+      converterNumero(formOrcamento.acrescimo),
+    );
+
+    const total = Math.max(
+      0,
+      subtotal - desconto + acrescimo,
+    );
+
+    const parcelas = Math.max(
+      1,
+      Math.floor(
+        converterNumero(formOrcamento.parcelas),
+      ) || 1,
+    );
+
+    return {
+      subtotal,
+      desconto,
+      acrescimo,
+      total,
+      parcelas,
+      valorParcela: total / parcelas,
+    };
+  }, [formOrcamento]);
+
+  function alterarItemOrcamento(
+    localId: string,
+    campo: keyof ItemOrcamentoLocal,
+    valor: string,
+  ) {
+    setFormOrcamento((atual) => ({
+      ...atual,
+      itens: atual.itens.map((item) =>
+        item.localId === localId
+          ? { ...item, [campo]: valor }
+          : item,
+      ),
+    }));
+  }
+
+  function escolherProcedimentoItem(
+    localId: string,
+    procedimentoId: string,
+  ) {
+    const procedimento = procedimentos.find(
+      (item) => item.id === procedimentoId,
+    );
+
+    if (!procedimento) {
+      return;
+    }
+
+    setFormOrcamento((atual) => ({
+      ...atual,
+      itens: atual.itens.map((item) =>
+        item.localId === localId
+          ? {
+              ...item,
+              procedimento: procedimento.nome,
+              valorUnitario: String(
+                procedimento.valorPadrao,
+              ),
+            }
+          : item,
+      ),
+    }));
+  }
+
+  function adicionarItemOrcamento() {
+    const proximoId = `item-${contadorItemOrcamento}`;
+
+    setContadorItemOrcamento(
+      (atual) => atual + 1,
+    );
+
+    setFormOrcamento((atual) => ({
+      ...atual,
+      itens: [
+        ...atual.itens,
+        criarItemOrcamento(proximoId),
+      ],
+    }));
+  }
+
+  function removerItemOrcamento(
+    localId: string,
+  ) {
+    setFormOrcamento((atual) => ({
+      ...atual,
+      itens:
+        atual.itens.length > 1
+          ? atual.itens.filter(
+              (item) => item.localId !== localId,
+            )
+          : atual.itens,
+    }));
+  }
+
+  async function salvarOrcamento(
+    event: FormEvent,
+  ) {
+    event.preventDefault();
+
+    if (!paciente) {
+      return;
+    }
+
+    const itensValidos =
+      formOrcamento.itens.filter(
+        (item) =>
+          item.procedimento.trim() &&
+          converterNumero(item.valorUnitario) > 0,
+      );
+
+    if (itensValidos.length === 0) {
+      setErro(
+        "Adicione ao menos um procedimento com valor maior que zero.",
+      );
+      return;
+    }
+
+    try {
+      setSalvando(true);
+      limparAvisos();
+
+      const dados = {
+        titulo: formOrcamento.titulo.trim() || null,
+        data: formOrcamento.data
+          ? `${formOrcamento.data}T12:00:00`
+          : undefined,
+        validade: formOrcamento.validade
+          ? `${formOrcamento.validade}T12:00:00`
+          : null,
+        status: "RASCUNHO",
+        desconto: resumoOrcamento.desconto,
+        acrescimo: resumoOrcamento.acrescimo,
+        formaPagamento:
+          formOrcamento.formaPagamento.trim() || null,
+        parcelas: resumoOrcamento.parcelas,
+        observacoes:
+          formOrcamento.observacoes.trim() || null,
+        itens: itensValidos.map((item, index) => ({
+          ordem: index + 1,
+          procedimento: item.procedimento.trim(),
+          descricao: item.descricao.trim() || null,
+          quantidade: converterNumero(item.quantidade),
+          valorUnitario: converterNumero(
+            item.valorUnitario,
+          ),
+        })),
+        pontosAplicacao: [],
+      };
+
+      const response =
+        await api.post<Orcamento>(
+          `/pacientes/${paciente.id}/orcamentos`,
+          dados,
+        );
+
+      const criado = response.data;
+
+      setMensagem("Orçamento criado com sucesso.");
+      setFormOrcamento(criarOrcamentoFormInicial());
+
+      await carregarOrcamentos();
+
+      if (criado?.id) {
+        setOrcamentoSelecionado(criado);
+      }
+
+      setPassoAtual(6);
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível salvar o orçamento.",
+        ),
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function aprovarOrcamento(
+    orcamento: Orcamento,
+  ) {
+    try {
+      setSalvando(true);
+      limparAvisos();
+
+      await api.patch(
+        `/orcamentos/${orcamento.id}/status`,
+        { status: "APROVADO" },
+      );
+
+      setMensagem("Orçamento aprovado com sucesso.");
+
+      await carregarOrcamentos();
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível aprovar o orçamento.",
+        ),
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  // ---- Passo 6: pagamento ----
+  async function carregarContas() {
+    if (!paciente) {
+      return;
+    }
+
+    try {
+      setCarregandoContas(true);
+
+      const response =
+        await api.get<ContaReceber[]>(
+          `/pacientes/${paciente.id}/contas-receber`,
+        );
+
+      setContas(response.data);
+
+      setContaSelecionada((atual) => {
+        if (!atual) {
+          return atual;
+        }
+
+        return (
+          response.data.find(
+            (conta) => conta.id === atual.id,
+          ) ?? atual
+        );
+      });
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível carregar as contas a receber.",
+        ),
+      );
+    } finally {
+      setCarregandoContas(false);
+    }
+  }
+
+  useEffect(() => {
+    if (paciente && passoAtual === 6) {
+      void carregarContas();
+
+      if (orcamentoSelecionado) {
+        setFormConta((atual) => ({
+          ...atual,
+          orcamentoId: orcamentoSelecionado.id,
+          descricao:
+            atual.descricao ||
+            `Orçamento ${orcamentoSelecionado.titulo || `#${orcamentoSelecionado.id.slice(-8)}`}`,
+          valorTotal:
+            atual.valorTotal ||
+            String(orcamentoSelecionado.total),
+          numeroParcelas:
+            atual.numeroParcelas ||
+            String(orcamentoSelecionado.parcelas),
+        }));
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paciente, passoAtual]);
+
+  async function criarContaReceber(
+    event: FormEvent,
+  ) {
+    event.preventDefault();
+
+    if (!paciente) {
+      return;
+    }
+
+    const valorTotal = converterNumero(formConta.valorTotal);
+    const numeroParcelas = Math.max(
+      1,
+      Math.floor(converterNumero(formConta.numeroParcelas)) || 1,
+    );
+
+    if (!formConta.descricao.trim()) {
+      setErro("Informe a descrição da conta a receber.");
+      return;
+    }
+
+    if (valorTotal <= 0) {
+      setErro("Informe um valor total maior que zero.");
+      return;
+    }
+
+    try {
+      setSalvando(true);
+      limparAvisos();
+
+      const idsAnteriores = new Set(
+        contas.map((conta) => conta.id),
+      );
+
+      const response =
+        await api.post<ContaReceber>(
+          `/pacientes/${paciente.id}/contas-receber`,
+          {
+            orcamentoId: formConta.orcamentoId || null,
+            descricao: formConta.descricao.trim(),
+            dataCompetencia: formConta.dataCompetencia,
+            valorTotal,
+            numeroParcelas,
+            primeiroVencimento: formConta.primeiroVencimento,
+            observacoes: formConta.observacoes.trim() || null,
+          },
+        );
+
+      const criada = response.data;
+
+      setMensagem("Conta a receber criada com sucesso.");
+      setFormConta(criarContaFormInicial());
+
+      const listaResponse =
+        await api.get<ContaReceber[]>(
+          `/pacientes/${paciente.id}/contas-receber`,
+        );
+
+      setContas(listaResponse.data);
+
+      if (criada?.id) {
+        setContaSelecionada(
+          listaResponse.data.find(
+            (conta) => conta.id === criada.id,
+          ) ?? criada,
+        );
+      } else {
+        const nova = listaResponse.data.find(
+          (conta) => !idsAnteriores.has(conta.id),
+        );
+
+        if (nova) {
+          setContaSelecionada(nova);
+        }
+      }
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível criar a conta a receber.",
+        ),
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  function selecionarParcelaParaPagamento(
+    parcela: ParcelaReceber,
+  ) {
+    setParcelaSelecionada(parcela);
+    setFormPagamento(
+      criarPagamentoFormInicial(parcela.saldo),
+    );
+  }
+
+  async function registrarPagamento(
+    event: FormEvent,
+  ) {
+    event.preventDefault();
+
+    if (!parcelaSelecionada) {
+      return;
+    }
+
+    const valor = converterNumero(formPagamento.valor);
+
+    if (!Number.isFinite(valor) || valor <= 0) {
+      setErro(
+        "Informe um valor de pagamento maior que zero.",
+      );
+      return;
+    }
+
+    if (valor > parcelaSelecionada.saldo) {
+      setErro(
+        `O valor não pode ser maior que o saldo de ${formatarMoeda(parcelaSelecionada.saldo)}.`,
+      );
+      return;
+    }
+
+    try {
+      setSalvando(true);
+      limparAvisos();
+
+      await api.post(
+        `/parcelas-receber/${parcelaSelecionada.id}/pagamentos`,
+        {
+          valor,
+          formaPagamento: formPagamento.formaPagamento,
+          dataPagamento: formPagamento.dataPagamento,
+          numeroDocumento:
+            formPagamento.numeroDocumento.trim() || null,
+          observacoes:
+            formPagamento.observacoes.trim() || null,
+        },
+      );
+
+      setMensagem("Pagamento registrado com sucesso.");
+      setPagamentoRegistrado(true);
+      setParcelaSelecionada(null);
+      setFormPagamento(criarPagamentoFormInicial(0));
+
+      await carregarContas();
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        extrairErro(
+          error,
+          "Não foi possível registrar o pagamento.",
+        ),
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  // ---- Render ----
+  const IconePassoAtual =
+    ICONES_PASSO[passoAtualMeta.id - 1] ?? FiClipboard;
+
+  return (
+    <main className="atendimento-page">
+      <header className="atendimento-page-header">
+        <div>
+          <span className="atendimento-page-eyebrow">
+            Fluxo de atendimento
+          </span>
+
+          <h1>Atendimento</h1>
+
+          <p>
+            Siga o fluxo natural do atendimento, do primeiro contato na
+            recepção até o pagamento. Cada passo mostra o que falta fazer e
+            o próximo passo está sempre visível.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="atendimento-button atendimento-button-secondary"
+          onClick={reiniciarAtendimento}
+        >
+          <FiRefreshCw />
+          Novo atendimento
+        </button>
+      </header>
+
+      {passosOcultos.length > 0 && (
+        <div className="atendimento-alert atendimento-alert-info">
+          Algumas etapas deste fluxo estão desligadas para esta clínica
+          e foram ocultadas:{" "}
+          {passosOcultos
+            .map((passo) => passo.titulo)
+            .join(", ")}
+          .
+        </div>
+      )}
+
+      {paciente && (
+        <section
+          className="atendimento-contexto"
+          aria-label="Resumo do atendimento em andamento"
+        >
+          <div className="atendimento-contexto-item">
+            <span>Paciente</span>
+            <strong>{paciente.nome || "Sem nome"}</strong>
+            {paciente.whatsapp && (
+              <small>{paciente.whatsapp}</small>
+            )}
+          </div>
+
+          <div className="atendimento-contexto-item">
+            <span>Agendamento</span>
+            <strong>
+              {agendamento
+                ? formatarDataHora(agendamento.inicio)
+                : "Não agendado"}
+            </strong>
+            {agendamento && (
+              <small>
+                {nomesStatusAgendamento[agendamento.status]}
+                {agendamento.procedimento
+                  ? ` · ${agendamento.procedimento}`
+                  : ""}
+              </small>
+            )}
+          </div>
+
+          <div className="atendimento-contexto-item">
+            <span>Orçamento</span>
+            <strong>
+              {orcamentoSelecionado
+                ? formatarMoeda(orcamentoSelecionado.total)
+                : "Sem orçamento"}
+            </strong>
+            {orcamentoSelecionado && (
+              <small>
+                {orcamentoSelecionado.titulo || "Orçamento"} ·{" "}
+                {orcamentoSelecionado.status}
+              </small>
+            )}
+          </div>
+
+          <div className="atendimento-contexto-item">
+            <span>Conta a receber</span>
+            <strong>
+              {contaSelecionada
+                ? formatarMoeda(contaSelecionada.saldo)
+                : "Sem conta"}
+            </strong>
+            {contaSelecionada && (
+              <small>
+                Saldo em aberto ·{" "}
+                {contaSelecionada.numeroParcelas} parcela(s)
+              </small>
+            )}
+          </div>
+
+          <Link
+            className="atendimento-button atendimento-button-secondary"
+            to={`/pacientes/${paciente.id}`}
+          >
+            Ver ficha completa
+          </Link>
+        </section>
+      )}
+
+      <nav
+        className="atendimento-stepper"
+        aria-label="Passos do atendimento"
+      >
+        {passosVisiveis.map((passo) => {
+          const IconePasso =
+            ICONES_PASSO[passo.id - 1] ?? FiClipboard;
+          const concluido = passosConcluidos.has(passo.id);
+          const atual = passo.id === passoAtual;
+          const alcancavel = passoAlcancavel(passo.id);
+
+          return (
+            <button
+              key={passo.id}
+              type="button"
+              className={[
+                "atendimento-step",
+                atual ? "atendimento-step--atual" : "",
+                concluido ? "atendimento-step--concluido" : "",
+                !alcancavel ? "atendimento-step--bloqueado" : "",
+              ]
+                .join(" ")
+                .trim()}
+              onClick={() => irParaPasso(passo.id)}
+              disabled={!alcancavel}
+              aria-current={atual ? "step" : undefined}
+            >
+              <span className="atendimento-step-icone">
+                {concluido ? <FiCheck /> : <IconePasso />}
+              </span>
+
+              <span className="atendimento-step-texto">
+                <span className="atendimento-step-numero">
+                  Passo {passo.id}
+                </span>
+
+                <span className="atendimento-step-titulo">
+                  {passo.titulo}
+                </span>
+
+                <span className="atendimento-step-estado">
+                  {concluido
+                    ? "Concluído"
+                    : atual
+                      ? "Em andamento"
+                      : alcancavel
+                        ? "Pendente"
+                        : "Aguardando passo anterior"}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {erro && (
+        <div
+          className="atendimento-alert atendimento-alert-error"
+          role="alert"
+        >
+          {erro}
+        </div>
+      )}
+
+      {mensagem && (
+        <div
+          className="atendimento-alert atendimento-alert-success"
+          role="status"
+        >
+          {mensagem}
+        </div>
+      )}
+
+      <section className="atendimento-passo">
+        <header className="atendimento-passo-header">
+          <span className="atendimento-passo-icone">
+            <IconePassoAtual />
+          </span>
+
+          <div>
+            <span className="atendimento-passo-eyebrow">
+              Passo {passoAtualMeta.id} de {passosVisiveis.length}
+            </span>
+
+            <h2>{passoAtualMeta.titulo}</h2>
+
+            <p>{passoAtualMeta.descricao}</p>
+          </div>
+        </header>
+
+        {passoAtual === 1 && (
+          <div className="atendimento-passo-conteudo">
+            {paciente ? (
+              <div className="atendimento-selecionado">
+                <FiCheckCircle />
+
+                <div>
+                  <strong>{paciente.nome || "Sem nome"}</strong>
+                  <span>
+                    {[
+                      paciente.cpf,
+                      paciente.whatsapp || paciente.telefone,
+                      paciente.email,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "Sem contato cadastrado"}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  className="atendimento-button atendimento-button-secondary"
+                  onClick={() => {
+                    setPaciente(null);
+                    setAgendamento(null);
+                    setOrcamentoSelecionado(null);
+                    setContaSelecionada(null);
+                    setPagamentoRegistrado(false);
+                    limparAvisos();
+                  }}
+                >
+                  Trocar paciente
+                </button>
+              </div>
+            ) : (
+              <>
+                <form
+                  className="atendimento-busca"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void buscarPacientes(buscaPaciente);
+                  }}
+                >
+                  <label className="atendimento-field atendimento-field--flex">
+                    <span>Buscar paciente</span>
+                    <input
+                      type="search"
+                      value={buscaPaciente}
+                      onChange={(event) =>
+                        setBuscaPaciente(event.target.value)
+                      }
+                      placeholder="Nome, CPF ou telefone"
+                    />
+                  </label>
+
+                  <button
+                    type="submit"
+                    className="atendimento-button atendimento-button-primary"
+                    disabled={buscandoPacientes}
+                  >
+                    <FiSearch />
+                    {buscandoPacientes
+                      ? "Buscando..."
+                      : "Buscar"}
+                  </button>
+                </form>
+
+                {buscaFeita && resultadosBusca.length === 0 && (
+                  <p className="atendimento-vazio">
+                    Nenhum paciente encontrado para essa busca. Confira
+                    o termo ou cadastre um novo paciente abaixo.
+                  </p>
+                )}
+
+                {resultadosBusca.length > 0 && (
+                  <ul className="atendimento-lista">
+                    {resultadosBusca.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => selecionarPaciente(item)}
+                        >
+                          <strong>
+                            {item.nome || "Sem nome"}
+                          </strong>
+                          <span>
+                            {[
+                              item.cpf,
+                              item.whatsapp || item.telefone,
+                              item.email,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") ||
+                              "Sem contato cadastrado"}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="atendimento-divisor">
+                  <button
+                    type="button"
+                    className="atendimento-button atendimento-button-secondary"
+                    onClick={() =>
+                      setMostrarFormNovoPaciente(
+                        (atual) => !atual,
+                      )
+                    }
+                  >
+                    <FiUserPlus />
+                    {mostrarFormNovoPaciente
+                      ? "Fechar cadastro"
+                      : "Cadastrar novo paciente"}
+                  </button>
+                </div>
+
+                {mostrarFormNovoPaciente && (
+                  <form
+                    className="atendimento-form"
+                    onSubmit={salvarNovoPaciente}
+                  >
+                    <div className="atendimento-form-grid">
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Nome completo *</span>
+                        <input
+                          type="text"
+                          value={formNovoPaciente.nome}
+                          onChange={(event) =>
+                            setFormNovoPaciente((atual) => ({
+                              ...atual,
+                              nome: event.target.value,
+                            }))
+                          }
+                          required
+                        />
+                      </label>
+
+                      <label className="atendimento-field">
+                        <span>WhatsApp</span>
+                        <input
+                          type="tel"
+                          value={formNovoPaciente.whatsapp}
+                          onChange={(event) =>
+                            setFormNovoPaciente((atual) => ({
+                              ...atual,
+                              whatsapp: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field">
+                        <span>Telefone</span>
+                        <input
+                          type="tel"
+                          value={formNovoPaciente.telefone}
+                          onChange={(event) =>
+                            setFormNovoPaciente((atual) => ({
+                              ...atual,
+                              telefone: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field">
+                        <span>CPF</span>
+                        <input
+                          type="text"
+                          value={formNovoPaciente.cpf}
+                          onChange={(event) =>
+                            setFormNovoPaciente((atual) => ({
+                              ...atual,
+                              cpf: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field">
+                        <span>Data de nascimento</span>
+                        <input
+                          type="date"
+                          value={formNovoPaciente.dataNascimento}
+                          onChange={(event) =>
+                            setFormNovoPaciente((atual) => ({
+                              ...atual,
+                              dataNascimento:
+                                event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field">
+                        <span>E-mail</span>
+                        <input
+                          type="email"
+                          value={formNovoPaciente.email}
+                          onChange={(event) =>
+                            setFormNovoPaciente((atual) => ({
+                              ...atual,
+                              email: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Observações</span>
+                        <textarea
+                          value={formNovoPaciente.observacoes}
+                          onChange={(event) =>
+                            setFormNovoPaciente((atual) => ({
+                              ...atual,
+                              observacoes:
+                                event.target.value,
+                            }))
+                          }
+                          rows={2}
+                        />
+                      </label>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="atendimento-button atendimento-button-primary"
+                      disabled={salvando}
+                    >
+                      <FiPlus />
+                      {salvando
+                        ? "Cadastrando..."
+                        : "Cadastrar e continuar"}
+                    </button>
+                  </form>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {passoAtual === 2 && paciente && (
+          <div className="atendimento-passo-conteudo">
+            {carregandoAgendamentosPaciente ? (
+              <p className="atendimento-vazio">
+                Carregando agendamentos do paciente...
+              </p>
+            ) : (
+              agendamentosPaciente.length > 0 && (
+                <div className="atendimento-bloco">
+                  <h3>Agendamentos já marcados para este paciente</h3>
+
+                  <ul className="atendimento-lista">
+                    {agendamentosPaciente.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            selecionarAgendamentoExistente(item)
+                          }
+                        >
+                          <strong>
+                            {formatarDataHora(item.inicio)}
+                          </strong>
+                          <span>
+                            {item.titulo}
+                            {item.procedimento
+                              ? ` · ${item.procedimento}`
+                              : ""}
+                            {item.profissional
+                              ? ` · ${item.profissional.nome}`
+                              : ""}
+                            {` · ${nomesStatusAgendamento[item.status]}`}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            )}
+
+            <form
+              className="atendimento-form"
+              onSubmit={salvarAgendamento}
+            >
+              <h3>Novo agendamento</h3>
+
+              <div className="atendimento-form-grid">
+                <label className="atendimento-field">
+                  <span>Profissional</span>
+                  <select
+                    value={formAgendamento.profissionalId}
+                    onChange={(event) =>
+                      setFormAgendamento((atual) => ({
+                        ...atual,
+                        profissionalId: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">
+                      Sem profissional definido
+                    </option>
+                    {profissionais.map((profissional) => (
+                      <option
+                        key={profissional.id}
+                        value={profissional.id}
+                      >
+                        {profissional.nome}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Tipo</span>
+                  <select
+                    value={formAgendamento.tipo}
+                    onChange={(event) =>
+                      setFormAgendamento((atual) => ({
+                        ...atual,
+                        tipo: event.target
+                          .value as TipoAgendamento,
+                      }))
+                    }
+                  >
+                    {(
+                      Object.keys(
+                        nomesTipoAgendamento,
+                      ) as TipoAgendamento[]
+                    ).map((tipo) => (
+                      <option key={tipo} value={tipo}>
+                        {nomesTipoAgendamento[tipo]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Título</span>
+                  <input
+                    type="text"
+                    value={formAgendamento.titulo}
+                    onChange={(event) =>
+                      setFormAgendamento((atual) => ({
+                        ...atual,
+                        titulo: event.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Procedimento</span>
+                  <select
+                    value={formAgendamento.procedimento}
+                    onChange={(event) =>
+                      setFormAgendamento((atual) => ({
+                        ...atual,
+                        procedimento: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">
+                      Sem procedimento definido
+                    </option>
+                    {procedimentos.map((procedimento) => (
+                      <option
+                        key={procedimento.id}
+                        value={procedimento.nome}
+                      >
+                        {procedimento.nome}
+                        {` — ${formatarMoeda(procedimento.valorPadrao)}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Início *</span>
+                  <input
+                    type="datetime-local"
+                    value={formAgendamento.inicio}
+                    onChange={(event) =>
+                      setFormAgendamento((atual) => ({
+                        ...atual,
+                        inicio: event.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Fim *</span>
+                  <input
+                    type="datetime-local"
+                    value={formAgendamento.fim}
+                    onChange={(event) =>
+                      setFormAgendamento((atual) => ({
+                        ...atual,
+                        fim: event.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Sala</span>
+                  <select
+                    value={formAgendamento.sala}
+                    onChange={(event) =>
+                      setFormAgendamento((atual) => ({
+                        ...atual,
+                        sala: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">
+                      Sem sala definida
+                    </option>
+                    {salas.map((sala) => (
+                      <option key={sala.id} value={sala.nome}>
+                        {sala.nome}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Observações</span>
+                  <input
+                    type="text"
+                    value={formAgendamento.observacoes}
+                    onChange={(event) =>
+                      setFormAgendamento((atual) => ({
+                        ...atual,
+                        observacoes: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                className="atendimento-button atendimento-button-primary"
+                disabled={salvando || carregandoCadastros}
+              >
+                <FiCalendar />
+                {salvando
+                  ? "Agendando..."
+                  : "Agendar e ir para a confirmação"}
+              </button>
+            </form>
+
+            {carregandoCadastros && (
+              <p className="atendimento-vazio">
+                Carregando profissionais, procedimentos e salas...
+              </p>
+            )}
+          </div>
+        )}
+
+        {passoAtual === 3 && agendamento && (
+          <div className="atendimento-passo-conteudo">
+            <div className="atendimento-resumo-linha">
+              <div>
+                <span>Paciente</span>
+                <strong>
+                  {agendamento.paciente?.nome ||
+                    paciente?.nome ||
+                    "Sem nome"}
+                </strong>
+              </div>
+
+              <div>
+                <span>Quando</span>
+                <strong>
+                  {formatarDataHora(agendamento.inicio)}
+                </strong>
+              </div>
+
+              <div>
+                <span>Status</span>
+                <strong>
+                  {nomesStatusAgendamento[agendamento.status]}
+                </strong>
+              </div>
+
+              <div>
+                <span>Confirmação enviada</span>
+                <strong>
+                  {agendamento.confirmacaoEnviadaEm
+                    ? formatarDataHora(
+                        agendamento.confirmacaoEnviadaEm,
+                      )
+                    : "Ainda não"}
+                </strong>
+              </div>
+
+              <div>
+                <span>Lembrete enviado</span>
+                <strong>
+                  {agendamento.lembreteEnviadoEm
+                    ? formatarDataHora(
+                        agendamento.lembreteEnviadoEm,
+                      )
+                    : "Ainda não"}
+                </strong>
+              </div>
+            </div>
+
+            <p className="atendimento-explicacao">
+              A mensagem é preparada pela API com os dados do agendamento
+              e o WhatsApp abre com o texto pronto para enviar. O envio
+              fica registrado no agendamento.
+            </p>
+
+            <div className="atendimento-acoes">
+              <button
+                type="button"
+                className="atendimento-button atendimento-button-primary"
+                onClick={() => void abrirWhatsApp("CONFIRMACAO")}
+                disabled={
+                  processandoWhatsApp ===
+                  `${agendamento.id}-CONFIRMACAO-WHATSAPP`
+                }
+              >
+                <FiMessageCircle />
+                Enviar confirmação no WhatsApp
+              </button>
+
+              <button
+                type="button"
+                className="atendimento-button atendimento-button-secondary"
+                onClick={() => void abrirWhatsApp("LEMBRETE")}
+                disabled={
+                  processandoWhatsApp ===
+                  `${agendamento.id}-LEMBRETE-WHATSAPP`
+                }
+              >
+                <FiMessageCircle />
+                Enviar lembrete no WhatsApp
+              </button>
+
+              <button
+                type="button"
+                className="atendimento-button atendimento-button-secondary"
+                onClick={() =>
+                  void copiarMensagemWhatsApp("CONFIRMACAO")
+                }
+                disabled={
+                  processandoWhatsApp ===
+                  `${agendamento.id}-CONFIRMACAO-COPIAR`
+                }
+              >
+                Copiar mensagem de confirmação
+              </button>
+            </div>
+
+            {agendamento.status === "AGENDADO" && (
+              <div className="atendimento-bloco">
+                <h3>Paciente confirmou por outro canal?</h3>
+
+                <p className="atendimento-explicacao">
+                  Se o paciente confirmou por telefone, pessoalmente ou
+                  por outro meio, marque a consulta como confirmada sem
+                  enviar a mensagem.
+                </p>
+
+                <button
+                  type="button"
+                  className="atendimento-button atendimento-button-secondary"
+                  onClick={() =>
+                    void alterarStatusAgendamento("CONFIRMADO")
+                  }
+                  disabled={salvando}
+                >
+                  <FiCheck />
+                  Marcar como confirmada
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {passoAtual === 4 && paciente && (
+          <div className="atendimento-passo-conteudo">
+            {carregandoProntuario ? (
+              <p className="atendimento-vazio">
+                Carregando prontuário do paciente...
+              </p>
+            ) : (
+              <>
+                <div className="atendimento-bloco">
+                  <h3>
+                    Evoluções registradas ({evolucoes.length})
+                  </h3>
+
+                  {evolucoes.length === 0 ? (
+                    <p className="atendimento-vazio">
+                      Nenhuma evolução registrada ainda. Use o formulário
+                      abaixo para registrar a primeira.
+                    </p>
+                  ) : (
+                    <ul className="atendimento-lista atendimento-lista--simples">
+                      {evolucoes.slice(0, 5).map((evolucao) => (
+                        <li key={evolucao.id}>
+                          <div>
+                            <strong>
+                              {formatarData(evolucao.data)}
+                              {" — "}
+                              {nomesTipoEvolucao[evolucao.tipo]}
+                              {evolucao.titulo
+                                ? ` — ${evolucao.titulo}`
+                                : ""}
+                            </strong>
+                            <span>{evolucao.descricao}</span>
+                          </div>
+
+                          {evolucao.status === "RASCUNHO" && (
+                            <button
+                              type="button"
+                              className="atendimento-button atendimento-button-secondary"
+                              onClick={() =>
+                                void finalizarEvolucao(evolucao.id)
+                              }
+                              disabled={salvando}
+                            >
+                              Finalizar
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <form
+                  className="atendimento-form"
+                  onSubmit={salvarEvolucao}
+                >
+                  <h3>Registrar evolução</h3>
+
+                  <div className="atendimento-form-grid">
+                    <label className="atendimento-field">
+                      <span>Data</span>
+                      <input
+                        type="date"
+                        value={formEvolucao.data}
+                        onChange={(event) =>
+                          setFormEvolucao((atual) => ({
+                            ...atual,
+                            data: event.target.value,
+                          }))
+                        }
+                        required
+                      />
+                    </label>
+
+                    <label className="atendimento-field">
+                      <span>Tipo</span>
+                      <select
+                        value={formEvolucao.tipo}
+                        onChange={(event) =>
+                          setFormEvolucao((atual) => ({
+                            ...atual,
+                            tipo: event.target
+                              .value as TipoEvolucaoClinica,
+                          }))
+                        }
+                      >
+                        {(
+                          Object.keys(
+                            nomesTipoEvolucao,
+                          ) as TipoEvolucaoClinica[]
+                        ).map((tipo) => (
+                          <option key={tipo} value={tipo}>
+                            {nomesTipoEvolucao[tipo]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    {formEvolucao.tipo === "PROCEDIMENTO" && (
+                      <label className="atendimento-field">
+                        <span>Procedimento realizado</span>
+                        <select
+                          value={formEvolucao.procedimentoId || ""}
+                          onChange={(event) =>
+                            setFormEvolucao((atual) => ({
+                              ...atual,
+                              procedimentoId:
+                                event.target.value,
+                            }))
+                          }
+                        >
+                          <option value="">
+                            Selecione o procedimento
+                          </option>
+                          {procedimentos.map((procedimento) => (
+                            <option
+                              key={procedimento.id}
+                              value={procedimento.id}
+                            >
+                              {procedimento.nome}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+
+                    <label className="atendimento-field">
+                      <span>Título</span>
+                      <input
+                        type="text"
+                        value={formEvolucao.titulo}
+                        onChange={(event) =>
+                          setFormEvolucao((atual) => ({
+                            ...atual,
+                            titulo: event.target.value,
+                          }))
+                        }
+                        placeholder="Ex.: Avaliação inicial"
+                      />
+                    </label>
+
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Descrição clínica *</span>
+                      <textarea
+                        value={formEvolucao.descricao}
+                        onChange={(event) =>
+                          setFormEvolucao((atual) => ({
+                            ...atual,
+                            descricao: event.target.value,
+                          }))
+                        }
+                        rows={3}
+                        required
+                      />
+                    </label>
+
+                    <label className="atendimento-field">
+                      <span>Produtos utilizados</span>
+                      <input
+                        type="text"
+                        value={formEvolucao.produtosUtilizados}
+                        onChange={(event) =>
+                          setFormEvolucao((atual) => ({
+                            ...atual,
+                            produtosUtilizados:
+                              event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <label className="atendimento-field">
+                      <span>Próximo retorno</span>
+                      <input
+                        type="date"
+                        value={formEvolucao.proximoRetorno}
+                        onChange={(event) =>
+                          setFormEvolucao((atual) => ({
+                            ...atual,
+                            proximoRetorno:
+                              event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Observações</span>
+                      <textarea
+                        value={formEvolucao.observacoes}
+                        onChange={(event) =>
+                          setFormEvolucao((atual) => ({
+                            ...atual,
+                            observacoes: event.target.value,
+                          }))
+                        }
+                        rows={2}
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="atendimento-button atendimento-button-primary"
+                    disabled={salvando}
+                  >
+                    <FiClipboard />
+                    {salvando
+                      ? "Salvando..."
+                      : "Salvar evolução"}
+                  </button>
+                </form>
+
+                <form
+                  className="atendimento-form"
+                  onSubmit={salvarAnamnese}
+                >
+                  <h3>
+                    Anamnese resumida (
+                    {ehOdontologia
+                      ? "Odontologia"
+                      : "Harmonização"}
+                    )
+                  </h3>
+
+                  <p className="atendimento-explicacao">
+                    Anamnese resumida para o atendimento. A ficha
+                    completa, com todos os campos, está no prontuário do
+                    paciente.
+                  </p>
+
+                  {ehOdontologia ? (
+                    <div className="atendimento-form-grid">
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Queixa principal</span>
+                        <input
+                          type="text"
+                          value={
+                            formAnamneseOdonto.queixaPrincipal
+                          }
+                          onChange={(event) =>
+                            setFormAnamneseOdonto((atual) => ({
+                              ...atual,
+                              queixaPrincipal:
+                                event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Histórico odontológico</span>
+                        <textarea
+                          value={
+                            formAnamneseOdonto.historicoOdontologico
+                          }
+                          onChange={(event) =>
+                            setFormAnamneseOdonto((atual) => ({
+                              ...atual,
+                              historicoOdontologico:
+                                event.target.value,
+                            }))
+                          }
+                          rows={2}
+                        />
+                      </label>
+
+                      <fieldset className="atendimento-checks">
+                        <legend>Condições de saúde</legend>
+                        {(
+                          [
+                            ["diabetes", "Diabetes"],
+                            ["hipertensao", "Hipertensão"],
+                            ["cardiopatias", "Cardiopatias"],
+                            ["gestante", "Gestante"],
+                            ["usaAnticoagulante", "Usa anticoagulante"],
+                            ["possuiAlergias", "Possui alergias"],
+                            ["tabagismo", "Tabagismo"],
+                            ["consumoAlcool", "Consome álcool"],
+                          ] as const
+                        ).map(([campo, rotulo]) => (
+                          <label key={campo}>
+                            <input
+                              type="checkbox"
+                              checked={
+                                formAnamneseOdonto[campo]
+                              }
+                              onChange={(event) =>
+                                setFormAnamneseOdonto(
+                                  (atual) => ({
+                                    ...atual,
+                                    [campo]:
+                                      event.target.checked,
+                                  }),
+                                )
+                              }
+                            />
+                            {rotulo}
+                          </label>
+                        ))}
+                      </fieldset>
+
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Medicamentos em uso</span>
+                        <input
+                          type="text"
+                          value={
+                            formAnamneseOdonto.medicamentosUso
+                          }
+                          onChange={(event) =>
+                            setFormAnamneseOdonto((atual) => ({
+                              ...atual,
+                              medicamentosUso:
+                                event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Descrição das alergias</span>
+                        <input
+                          type="text"
+                          value={
+                            formAnamneseOdonto.alergiasDescricao
+                          }
+                          onChange={(event) =>
+                            setFormAnamneseOdonto((atual) => ({
+                              ...atual,
+                              alergiasDescricao:
+                                event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Observações</span>
+                        <textarea
+                          value={formAnamneseOdonto.observacoes}
+                          onChange={(event) =>
+                            setFormAnamneseOdonto((atual) => ({
+                              ...atual,
+                              observacoes:
+                                event.target.value,
+                            }))
+                          }
+                          rows={2}
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <div className="atendimento-form-grid">
+                      <fieldset className="atendimento-checks">
+                        <legend>Condições de saúde</legend>
+                        {(
+                          [
+                            ["diabetes", "Diabetes"],
+                            ["hipertensao", "Hipertensão"],
+                            ["cardiopatias", "Cardiopatias"],
+                            ["gestante", "Gestante"],
+                            ["alergias", "Alergias"],
+                            ["epilepsia", "Epilepsia"],
+                            ["autoimunes", "Doença autoimune"],
+                            ["herpes", "Herpes"],
+                            ["tabagismo", "Tabagismo"],
+                            ["consumoAlcool", "Consome álcool"],
+                          ] as const
+                        ).map(([campo, rotulo]) => (
+                          <label key={campo}>
+                            <input
+                              type="checkbox"
+                              checked={
+                                formAnamneseHarmonizacao[campo]
+                              }
+                              onChange={(event) =>
+                                setFormAnamneseHarmonizacao(
+                                  (atual) => ({
+                                    ...atual,
+                                    [campo]:
+                                      event.target.checked,
+                                  }),
+                                )
+                              }
+                            />
+                            {rotulo}
+                          </label>
+                        ))}
+                      </fieldset>
+
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Medicamentos em uso</span>
+                        <input
+                          type="text"
+                          value={
+                            formAnamneseHarmonizacao.medicamentosUso
+                          }
+                          onChange={(event) =>
+                            setFormAnamneseHarmonizacao(
+                              (atual) => ({
+                                ...atual,
+                                medicamentosUso:
+                                  event.target.value,
+                              }),
+                            )
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Procedimentos estéticos anteriores</span>
+                        <input
+                          type="text"
+                          value={
+                            formAnamneseHarmonizacao.procedimentosEsteticos
+                          }
+                          onChange={(event) =>
+                            setFormAnamneseHarmonizacao(
+                              (atual) => ({
+                                ...atual,
+                                procedimentosEsteticos:
+                                  event.target.value,
+                              }),
+                            )
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Descrição das alergias</span>
+                        <input
+                          type="text"
+                          value={
+                            formAnamneseHarmonizacao.alergiasDescricao
+                          }
+                          onChange={(event) =>
+                            setFormAnamneseHarmonizacao(
+                              (atual) => ({
+                                ...atual,
+                                alergiasDescricao:
+                                  event.target.value,
+                              }),
+                            )
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Observações</span>
+                        <textarea
+                          value={
+                            formAnamneseHarmonizacao.observacoes
+                          }
+                          onChange={(event) =>
+                            setFormAnamneseHarmonizacao(
+                              (atual) => ({
+                                ...atual,
+                                observacoes:
+                                  event.target.value,
+                              }),
+                            )
+                          }
+                          rows={2}
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="atendimento-button atendimento-button-primary"
+                    disabled={salvando}
+                  >
+                    <FiClipboard />
+                    {salvando
+                      ? "Salvando..."
+                      : "Salvar anamnese"}
+                  </button>
+                </form>
+
+                {(anamnesesOdonto.length > 0 ||
+                  anamnesesHarmonizacao.length > 0) && (
+                  <p className="atendimento-vazio">
+                    {ehOdontologia
+                      ? `${anamnesesOdonto.length} anamnese(s) odontológica(s) registrada(s) para este paciente.`
+                      : `${anamnesesHarmonizacao.length} anamnese(s) registrada(s) para este paciente.`}{" "}
+                    Veja o histórico completo na ficha do paciente.
+                  </p>
+                )}
+
+                {agendamento &&
+                  (agendamento.status === "CONFIRMADO" ||
+                    agendamento.status === "EM_ATENDIMENTO") && (
+                    <div className="atendimento-bloco">
+                      <h3>Encerrar o atendimento</h3>
+
+                      <p className="atendimento-explicacao">
+                        Depois de registrar a evolução, marque a consulta
+                        como atendida para fechar o atendimento na agenda.
+                      </p>
+
+                      <button
+                        type="button"
+                        className="atendimento-button atendimento-button-secondary"
+                        onClick={() =>
+                          void alterarStatusAgendamento("ATENDIDO")
+                        }
+                        disabled={salvando}
+                      >
+                        <FiCheck />
+                        Marcar consulta como atendida
+                      </button>
+                    </div>
+                  )}
+              </>
+            )}
+          </div>
+        )}
+
+        {passoAtual === 5 && paciente && (
+          <div className="atendimento-passo-conteudo">
+            {carregandoOrcamentos ? (
+              <p className="atendimento-vazio">
+                Carregando orçamentos do paciente...
+              </p>
+            ) : (
+              orcamentos.length > 0 && (
+                <div className="atendimento-bloco">
+                  <h3>Orçamentos deste paciente</h3>
+
+                  <ul className="atendimento-lista">
+                    {orcamentos.map((orcamento) => (
+                      <li key={orcamento.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOrcamentoSelecionado(orcamento);
+                            setMensagem(
+                              `Orçamento de ${formatarMoeda(orcamento.total)} selecionado para o pagamento.`,
+                            );
+                            setPassoAtual(6);
+                          }}
+                        >
+                          <strong>
+                            {orcamento.titulo || "Orçamento"}
+                            {" — "}
+                            {formatarMoeda(orcamento.total)}
+                          </strong>
+                          <span>
+                            {formatarData(orcamento.data)}
+                            {` · ${orcamento.status}`}
+                            {` · ${orcamento.parcelas} parcela(s)`}
+                          </span>
+                        </button>
+
+                        {orcamento.status === "RASCUNHO" ||
+                        orcamento.status === "ENVIADO" ? (
+                          <button
+                            type="button"
+                            className="atendimento-button atendimento-button-secondary"
+                            onClick={() =>
+                              void aprovarOrcamento(orcamento)
+                            }
+                            disabled={salvando}
+                          >
+                            Aprovar
+                          </button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            )}
+
+            <form
+              className="atendimento-form"
+              onSubmit={salvarOrcamento}
+            >
+              <h3>Novo orçamento</h3>
+
+              <div className="atendimento-form-grid">
+                <label className="atendimento-field">
+                  <span>Título</span>
+                  <input
+                    type="text"
+                    value={formOrcamento.titulo}
+                    onChange={(event) =>
+                      setFormOrcamento((atual) => ({
+                        ...atual,
+                        titulo: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Data</span>
+                  <input
+                    type="date"
+                    value={formOrcamento.data}
+                    onChange={(event) =>
+                      setFormOrcamento((atual) => ({
+                        ...atual,
+                        data: event.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Validade</span>
+                  <input
+                    type="date"
+                    value={formOrcamento.validade}
+                    onChange={(event) =>
+                      setFormOrcamento((atual) => ({
+                        ...atual,
+                        validade: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Forma de pagamento</span>
+                  <input
+                    type="text"
+                    list="atendimento-formas-pagamento"
+                    value={formOrcamento.formaPagamento}
+                    onChange={(event) =>
+                      setFormOrcamento((atual) => ({
+                        ...atual,
+                        formaPagamento: event.target.value,
+                      }))
+                    }
+                  />
+                  <datalist id="atendimento-formas-pagamento">
+                    {formasPagamento.map((forma) => (
+                      <option
+                        key={forma.id}
+                        value={forma.nome}
+                      />
+                    ))}
+                  </datalist>
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Parcelas</span>
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={formOrcamento.parcelas}
+                    onChange={(event) =>
+                      setFormOrcamento((atual) => ({
+                        ...atual,
+                        parcelas: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Desconto (R$)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={formOrcamento.desconto}
+                    onChange={(event) =>
+                      setFormOrcamento((atual) => ({
+                        ...atual,
+                        desconto: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Acréscimo (R$)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={formOrcamento.acrescimo}
+                    onChange={(event) =>
+                      setFormOrcamento((atual) => ({
+                        ...atual,
+                        acrescimo: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <h3>Procedimentos do orçamento</h3>
+
+              {formOrcamento.itens.map((item) => (
+                <div
+                  key={item.localId}
+                  className="atendimento-item-orcamento"
+                >
+                  <label className="atendimento-field">
+                    <span>Procedimento *</span>
+                    <select
+                      value={
+                        procedimentos.find(
+                          (procedimento) =>
+                            procedimento.nome ===
+                            item.procedimento,
+                        )?.id ?? ""
+                      }
+                      onChange={(event) =>
+                        escolherProcedimentoItem(
+                          item.localId,
+                          event.target.value,
+                        )
+                      }
+                    >
+                      <option value="">
+                        Selecione o procedimento
+                      </option>
+                      {procedimentos.map((procedimento) => (
+                        <option
+                          key={procedimento.id}
+                          value={procedimento.id}
+                        >
+                          {procedimento.nome}
+                          {` — ${formatarMoeda(procedimento.valorPadrao)}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="atendimento-field">
+                    <span>Qtd.</span>
+                    <input
+                      type="number"
+                      min={1}
+                      step="1"
+                      value={item.quantidade}
+                      onChange={(event) =>
+                        alterarItemOrcamento(
+                          item.localId,
+                          "quantidade",
+                          event.target.value,
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="atendimento-field">
+                    <span>Valor unitário (R$) *</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={item.valorUnitario}
+                      onChange={(event) =>
+                        alterarItemOrcamento(
+                          item.localId,
+                          "valorUnitario",
+                          event.target.value,
+                        )
+                      }
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    className="atendimento-button atendimento-button-secondary"
+                    onClick={() =>
+                      removerItemOrcamento(item.localId)
+                    }
+                    disabled={formOrcamento.itens.length <= 1}
+                    aria-label="Remover procedimento"
+                  >
+                    <FiX />
+                  </button>
+                </div>
+              ))}
+
+              <button
+                type="button"
+                className="atendimento-button atendimento-button-secondary"
+                onClick={adicionarItemOrcamento}
+              >
+                <FiPlus />
+                Adicionar procedimento
+              </button>
+
+              <div className="atendimento-resumo-valores">
+                <div>
+                  <span>Subtotal</span>
+                  <strong>
+                    {formatarMoeda(resumoOrcamento.subtotal)}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Desconto</span>
+                  <strong>
+                    − {formatarMoeda(resumoOrcamento.desconto)}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Acréscimo</span>
+                  <strong>
+                    + {formatarMoeda(resumoOrcamento.acrescimo)}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Total</span>
+                  <strong>
+                    {formatarMoeda(resumoOrcamento.total)}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>
+                    {resumoOrcamento.parcelas} parcela(s) de
+                  </span>
+                  <strong>
+                    {formatarMoeda(resumoOrcamento.valorParcela)}
+                  </strong>
+                </div>
+              </div>
+
+              <label className="atendimento-field atendimento-field--largo">
+                <span>Observações</span>
+                <textarea
+                  value={formOrcamento.observacoes}
+                  onChange={(event) =>
+                    setFormOrcamento((atual) => ({
+                      ...atual,
+                      observacoes: event.target.value,
+                    }))
+                  }
+                  rows={2}
+                />
+              </label>
+
+              <button
+                type="submit"
+                className="atendimento-button atendimento-button-primary"
+                disabled={salvando}
+              >
+                <FiFileText />
+                {salvando
+                  ? "Salvando..."
+                  : "Criar orçamento e ir para o pagamento"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {passoAtual === 6 && paciente && (
+          <div className="atendimento-passo-conteudo">
+            {carregandoContas ? (
+              <p className="atendimento-vazio">
+                Carregando contas a receber do paciente...
+              </p>
+            ) : (
+              contas.length > 0 && (
+                <div className="atendimento-bloco">
+                  <h3>Contas a receber deste paciente</h3>
+
+                  <ul className="atendimento-lista">
+                    {contas.map((conta) => (
+                      <li key={conta.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setContaSelecionada(conta);
+                            setParcelaSelecionada(null);
+                            limparAvisos();
+                          }}
+                        >
+                          <strong>
+                            {conta.descricao}
+                            {" — "}
+                            {formatarMoeda(conta.valorTotal)}
+                          </strong>
+                          <span>
+                            {`Saldo: ${formatarMoeda(conta.saldo)} · ${conta.status}`}
+                            {` · ${conta.numeroParcelas} parcela(s)`}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            )}
+
+            {contaSelecionada && (
+              <div className="atendimento-bloco">
+                <h3>
+                  Parcelas — {contaSelecionada.descricao}
+                </h3>
+
+                <ul className="atendimento-lista atendimento-lista--simples">
+                  {contaSelecionada.parcelas.map((parcela) => (
+                    <li key={parcela.id}>
+                      <div>
+                        <strong>
+                          Parcela {parcela.numero}
+                          {" — "}
+                          {formatarMoeda(parcela.valor)}
+                        </strong>
+                        <span>
+                          {`Vencimento: ${formatarData(parcela.vencimento)} · Saldo: ${formatarMoeda(parcela.saldo)} · ${parcela.status}`}
+                        </span>
+                      </div>
+
+                      {parcela.saldo > 0 && (
+                        <button
+                          type="button"
+                          className="atendimento-button atendimento-button-secondary"
+                          onClick={() =>
+                            selecionarParcelaParaPagamento(parcela)
+                          }
+                        >
+                          <FiCreditCard />
+                          Registrar pagamento
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+
+                {parcelaSelecionada && (
+                  <form
+                    className="atendimento-form"
+                    onSubmit={registrarPagamento}
+                  >
+                    <h3>
+                      Pagamento — parcela{" "}
+                      {parcelaSelecionada.numero} (
+                      {formatarMoeda(parcelaSelecionada.saldo)}{" "}
+                      em aberto)
+                    </h3>
+
+                    <div className="atendimento-form-grid">
+                      <label className="atendimento-field">
+                        <span>Valor (R$) *</span>
+                        <input
+                          type="number"
+                          min={0.01}
+                          step="0.01"
+                          value={formPagamento.valor}
+                          onChange={(event) =>
+                            setFormPagamento((atual) => ({
+                              ...atual,
+                              valor: event.target.value,
+                            }))
+                          }
+                          required
+                        />
+                      </label>
+
+                      <label className="atendimento-field">
+                        <span>Forma de pagamento</span>
+                        <select
+                          value={formPagamento.formaPagamento}
+                          onChange={(event) =>
+                            setFormPagamento((atual) => ({
+                              ...atual,
+                              formaPagamento:
+                                event.target
+                                  .value as FormaPagamentoFinanceiro,
+                            }))
+                          }
+                        >
+                          {(
+                            Object.keys(
+                              nomesFormaPagamentoFinanceiro,
+                            ) as FormaPagamentoFinanceiro[]
+                          ).map((forma) => (
+                            <option key={forma} value={forma}>
+                              {
+                                nomesFormaPagamentoFinanceiro[
+                                  forma
+                                ]
+                              }
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="atendimento-field">
+                        <span>Data do pagamento</span>
+                        <input
+                          type="date"
+                          value={formPagamento.dataPagamento}
+                          onChange={(event) =>
+                            setFormPagamento((atual) => ({
+                              ...atual,
+                              dataPagamento:
+                                event.target.value,
+                            }))
+                          }
+                          required
+                        />
+                      </label>
+
+                      <label className="atendimento-field">
+                        <span>Nº do documento</span>
+                        <input
+                          type="text"
+                          value={formPagamento.numeroDocumento}
+                          onChange={(event) =>
+                            setFormPagamento((atual) => ({
+                              ...atual,
+                              numeroDocumento:
+                                event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+
+                      <label className="atendimento-field atendimento-field--largo">
+                        <span>Observações</span>
+                        <input
+                          type="text"
+                          value={formPagamento.observacoes}
+                          onChange={(event) =>
+                            setFormPagamento((atual) => ({
+                              ...atual,
+                              observacoes:
+                                event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                    </div>
+
+                    <div className="atendimento-acoes">
+                      <button
+                        type="submit"
+                        className="atendimento-button atendimento-button-primary"
+                        disabled={salvando}
+                      >
+                        <FiCheck />
+                        {salvando
+                          ? "Registrando..."
+                          : "Registrar pagamento"}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="atendimento-button atendimento-button-secondary"
+                        onClick={() =>
+                          setParcelaSelecionada(null)
+                        }
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            <form
+              className="atendimento-form"
+              onSubmit={criarContaReceber}
+            >
+              <h3>Nova conta a receber</h3>
+
+              <p className="atendimento-explicacao">
+                {orcamentoSelecionado
+                  ? `Vinculada ao orçamento selecionado de ${formatarMoeda(orcamentoSelecionado.total)}.`
+                  : "Sem orçamento vinculado — a conta será avulsa. Para vincular, volte ao passo 5 e selecione um orçamento."}
+              </p>
+
+              <div className="atendimento-form-grid">
+                <label className="atendimento-field atendimento-field--largo">
+                  <span>Descrição *</span>
+                  <input
+                    type="text"
+                    value={formConta.descricao}
+                    onChange={(event) =>
+                      setFormConta((atual) => ({
+                        ...atual,
+                        descricao: event.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Valor total (R$) *</span>
+                  <input
+                    type="number"
+                    min={0.01}
+                    step="0.01"
+                    value={formConta.valorTotal}
+                    onChange={(event) =>
+                      setFormConta((atual) => ({
+                        ...atual,
+                        valorTotal: event.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Número de parcelas</span>
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={formConta.numeroParcelas}
+                    onChange={(event) =>
+                      setFormConta((atual) => ({
+                        ...atual,
+                        numeroParcelas: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Data de competência</span>
+                  <input
+                    type="date"
+                    value={formConta.dataCompetencia}
+                    onChange={(event) =>
+                      setFormConta((atual) => ({
+                        ...atual,
+                        dataCompetencia: event.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+
+                <label className="atendimento-field">
+                  <span>Primeiro vencimento</span>
+                  <input
+                    type="date"
+                    value={formConta.primeiroVencimento}
+                    onChange={(event) =>
+                      setFormConta((atual) => ({
+                        ...atual,
+                        primeiroVencimento:
+                          event.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+
+                <label className="atendimento-field atendimento-field--largo">
+                  <span>Observações</span>
+                  <input
+                    type="text"
+                    value={formConta.observacoes}
+                    onChange={(event) =>
+                      setFormConta((atual) => ({
+                        ...atual,
+                        observacoes: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                className="atendimento-button atendimento-button-primary"
+                disabled={salvando}
+              >
+                <FiDollarSign />
+                {salvando
+                  ? "Criando..."
+                  : "Criar conta a receber"}
+              </button>
+            </form>
+
+            {contaSelecionada &&
+              contaSelecionada.saldo <= 0 && (
+                <div className="atendimento-alert atendimento-alert-success">
+                  Conta quitada. Atendimento concluído — você pode
+                  iniciar um novo atendimento ou voltar ao passo 1 para
+                  atender outro paciente.
+                </div>
+              )}
+          </div>
+        )}
+
+        <footer className="atendimento-passo-footer">
+          <button
+            type="button"
+            className="atendimento-button atendimento-button-secondary"
+            onClick={voltarPasso}
+            disabled={passoAtual === passosVisiveis[0]?.id}
+          >
+            <FiArrowLeft />
+            Voltar
+          </button>
+
+          {passoAtualMeta.podePular &&
+            !passosConcluidos.has(passoAtualMeta.id) && (
+              <button
+                type="button"
+                className="atendimento-button atendimento-button-secondary"
+                onClick={avancarPasso}
+              >
+                Pular esta etapa
+              </button>
+            )}
+
+          {!ehUltimoPassoVisivel ? (
+            <button
+              type="button"
+              className="atendimento-button atendimento-button-primary"
+              onClick={avancarPasso}
+            >
+              Próximo passo
+              <FiArrowRight />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="atendimento-button atendimento-button-primary"
+              onClick={reiniciarAtendimento}
+            >
+              <FiRefreshCw />
+              Concluir e iniciar novo atendimento
+            </button>
+          )}
+        </footer>
+      </section>
+    </main>
+  );
+}
+
+export default Atendimento;

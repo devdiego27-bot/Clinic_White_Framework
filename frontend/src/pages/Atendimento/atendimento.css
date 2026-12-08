@@ -1,0 +1,608 @@
+/* ATENDIMENTO_FLUXO_GUIADO_V1 — estilos próprios da página Atendimento. */
+
+.atendimento-page {
+  width: min(1200px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 40px 0 80px;
+  color: #252525;
+}
+
+.atendimento-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.atendimento-page-header h1 {
+  margin: 6px 0;
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1;
+  color: #191919;
+}
+
+.atendimento-page-header p {
+  margin: 0;
+  max-width: 720px;
+  color: #737373;
+}
+
+.atendimento-page-eyebrow {
+  color: #a17f3d;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Botões (mesmo padrão visual do projeto). */
+.atendimento-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.atendimento-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.atendimento-button-primary {
+  background: var(--primary, #c6a96b);
+  color: var(--primary-foreground, #211f1b);
+}
+
+.atendimento-button-primary:hover:not(:disabled) {
+  background: var(--primary-hover, #aa915c);
+}
+
+.atendimento-button-secondary {
+  background: #fff;
+  color: #252525;
+  border-color: #e0ddd6;
+}
+
+.atendimento-button-secondary:hover:not(:disabled) {
+  border-color: var(--primary, #c6a96b);
+}
+
+/* Alertas. */
+.atendimento-alert {
+  padding: 12px 16px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.atendimento-alert-error {
+  background: #fdecea;
+  color: #8f1d1d;
+  border: 1px solid #f5c6c0;
+}
+
+.atendimento-alert-success {
+  background: #e9f6ec;
+  color: #1f5c2e;
+  border: 1px solid #bfe3c6;
+}
+
+.atendimento-alert-info {
+  background: #eef4fb;
+  color: #1d4e89;
+  border: 1px solid #c3d9ef;
+}
+
+/* Barra de contexto do atendimento em andamento. */
+.atendimento-contexto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+  background: #191919;
+  color: #f8f6f2;
+  border-radius: 16px;
+}
+
+.atendimento-contexto-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+}
+
+.atendimento-contexto-item span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c6a96b;
+}
+
+.atendimento-contexto-item strong {
+  font-size: 15px;
+}
+
+.atendimento-contexto-item small {
+  font-size: 12px;
+  color: #c9c4bb;
+}
+
+.atendimento-contexto .atendimento-button-secondary {
+  margin-left: auto;
+  background: transparent;
+  color: #f8f6f2;
+  border-color: rgba(248, 246, 242, 0.4);
+}
+
+/* Stepper. */
+.atendimento-stepper {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.atendimento-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #e0ddd6;
+  border-radius: 14px;
+  cursor: pointer;
+  color: #252525;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.atendimento-step:hover:not(:disabled) {
+  border-color: var(--primary, #c6a96b);
+}
+
+.atendimento-step--atual {
+  border-color: var(--primary, #c6a96b);
+  box-shadow: 0 0 0 3px var(--primary-muted, rgba(198, 169, 107, 0.14));
+}
+
+.atendimento-step--concluido .atendimento-step-icone {
+  background: #1f5c2e;
+  color: #fff;
+}
+
+.atendimento-step--bloqueado {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.atendimento-step-icone {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--primary-muted, rgba(198, 169, 107, 0.14));
+  color: #8a6d2b;
+  font-size: 16px;
+}
+
+.atendimento-step--atual .atendimento-step-icone {
+  background: var(--primary, #c6a96b);
+  color: var(--primary-foreground, #211f1b);
+}
+
+.atendimento-step-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.atendimento-step-numero {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a17f3d;
+}
+
+.atendimento-step-titulo {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.atendimento-step-estado {
+  font-size: 12px;
+  color: #737373;
+}
+
+/* Painel do passo atual. */
+.atendimento-passo {
+  background: #fff;
+  border: 1px solid #e0ddd6;
+  border-radius: 18px;
+  padding: 28px;
+}
+
+.atendimento-passo-header {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #eee;
+}
+
+.atendimento-passo-icone {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--primary, #c6a96b);
+  color: var(--primary-foreground, #211f1b);
+  font-size: 22px;
+}
+
+.atendimento-passo-eyebrow {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a17f3d;
+}
+
+.atendimento-passo-header h2 {
+  margin: 4px 0;
+  font-size: 26px;
+  line-height: 1.15;
+  color: #191919;
+}
+
+.atendimento-passo-header p {
+  margin: 0;
+  color: #737373;
+  max-width: 760px;
+}
+
+.atendimento-passo-conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.atendimento-explicacao {
+  margin: 0;
+  color: #737373;
+  font-size: 14px;
+}
+
+.atendimento-vazio {
+  margin: 0;
+  color: #737373;
+  font-size: 14px;
+}
+
+.atendimento-bloco h3,
+.atendimento-form h3 {
+  margin: 0 0 12px;
+  font-size: 17px;
+  color: #191919;
+}
+
+/* Formulários. */
+.atendimento-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: #faf9f6;
+  border: 1px solid #eee;
+  border-radius: 14px;
+}
+
+.atendimento-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.atendimento-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.atendimento-field > span {
+  font-weight: 700;
+  font-size: 13px;
+  color: #444;
+}
+
+.atendimento-field--largo {
+  grid-column: 1 / -1;
+}
+
+.atendimento-field--flex {
+  flex: 1;
+}
+
+.atendimento-field input,
+.atendimento-field select,
+.atendimento-field textarea {
+  padding: 10px 12px;
+  border: 1px solid #d8d4cc;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+  color: #252525;
+  width: 100%;
+}
+
+.atendimento-field input:focus,
+.atendimento-field select:focus,
+.atendimento-field textarea:focus {
+  outline: none;
+  border-color: var(--primary, #c6a96b);
+  box-shadow: 0 0 0 3px var(--focus-ring, rgba(198, 169, 107, 0.34));
+}
+
+.atendimento-checks {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 14px 16px;
+  border: 1px solid #e0ddd6;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.atendimento-checks legend {
+  font-weight: 700;
+  font-size: 13px;
+  color: #444;
+  padding: 0 6px;
+}
+
+.atendimento-checks label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.atendimento-checks input {
+  accent-color: var(--primary, #c6a96b);
+  width: 16px;
+  height: 16px;
+}
+
+/* Busca e listas. */
+.atendimento-busca {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.atendimento-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.atendimento-lista li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.atendimento-lista li > button:first-child {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #e0ddd6;
+  border-radius: 12px;
+  cursor: pointer;
+  color: #252525;
+}
+
+.atendimento-lista li > button:first-child:hover {
+  border-color: var(--primary, #c6a96b);
+}
+
+.atendimento-lista strong {
+  font-size: 14px;
+}
+
+.atendimento-lista span {
+  font-size: 13px;
+  color: #737373;
+}
+
+.atendimento-lista--simples li {
+  padding: 12px 14px;
+  background: #faf9f6;
+  border: 1px solid #eee;
+  border-radius: 12px;
+}
+
+.atendimento-lista--simples li > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.atendimento-divisor {
+  padding-top: 4px;
+  border-top: 1px dashed #e0ddd6;
+}
+
+.atendimento-selecionado {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  background: #e9f6ec;
+  border: 1px solid #bfe3c6;
+  border-radius: 14px;
+}
+
+.atendimento-selecionado > svg {
+  flex: none;
+  font-size: 26px;
+  color: #1f5c2e;
+}
+
+.atendimento-selecionado > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.atendimento-selecionado span {
+  font-size: 13px;
+  color: #4c6b52;
+}
+
+/* Resumo em linha (passo 3) e valores (passo 5). */
+.atendimento-resumo-linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  padding: 16px;
+  background: #faf9f6;
+  border: 1px solid #eee;
+  border-radius: 12px;
+}
+
+.atendimento-resumo-linha > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.atendimento-resumo-linha span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a17f3d;
+}
+
+.atendimento-resumo-linha strong {
+  font-size: 14px;
+}
+
+.atendimento-resumo-valores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding: 14px 16px;
+  background: #191919;
+  color: #f8f6f2;
+  border-radius: 12px;
+}
+
+.atendimento-resumo-valores > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.atendimento-resumo-valores span {
+  font-size: 12px;
+  color: #c9c4bb;
+}
+
+.atendimento-resumo-valores strong {
+  font-size: 16px;
+}
+
+.atendimento-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.atendimento-item-orcamento {
+  display: grid;
+  grid-template-columns: 1fr 90px 150px auto;
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e0ddd6;
+  border-radius: 12px;
+}
+
+/* Rodapé do passo. */
+.atendimento-passo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 24px;
+  margin-top: 24px;
+  border-top: 1px solid #eee;
+}
+
+@media (max-width: 900px) {
+  .atendimento-stepper {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .atendimento-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .atendimento-item-orcamento {
+    grid-template-columns: 1fr;
+  }
+
+  .atendimento-page-header {
+    flex-direction: column;
+  }
+
+  .atendimento-passo {
+    padding: 20px;
+  }
+
+  .atendimento-passo-footer {
+    flex-wrap: wrap;
+  }
+
+  .atendimento-busca {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

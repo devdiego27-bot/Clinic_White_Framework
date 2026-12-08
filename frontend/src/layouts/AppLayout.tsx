@@ -50,6 +50,7 @@ function AppLayout() {
     usuario,
     areaAtiva,
     definirAreaAtiva,
+    contextoTenant,
   } =
     useAuth();
 
@@ -154,7 +155,9 @@ function AppLayout() {
 
           <div className="app-mobile-brand">
             <strong>
-              Marcella ERP
+              {contextoTenant?.tema.nomeExibicao?.trim() ||
+                contextoTenant?.nomeSistema?.trim() ||
+                "Marcella ERP"}
             </strong>
 
             <span>
