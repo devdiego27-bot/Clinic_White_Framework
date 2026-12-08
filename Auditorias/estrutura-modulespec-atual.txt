@@ -1,0 +1,1584 @@
+﻿============================================================
+ESTRUTURA ATUAL DO MODULESPEC — MARCELLAERP
+============================================================
+
+Projeto:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP
+
+Gerado em:
+23/07/2026 16:39:24
+
+============================================================
+1. SCHEMA DO CONSTRUTOR IA
+============================================================
+
+Arquivo encontrado:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\schemas\modulo.schema.js
+
+CONTEÚDO COMPLETO:
+
+import * as z from "zod";
+
+export const perfisUsuarioPermitidos = [
+  "ADMIN",
+  "RECEPCAO",
+  "PROFISSIONAL",
+  "FINANCEIRO",
+];
+
+export const tiposCampoPermitidos = [
+  "texto",
+  "texto_longo",
+  "email",
+  "telefone",
+  "cpf",
+  "cnpj",
+  "data",
+  "data_hora",
+  "inteiro",
+  "decimal",
+  "moeda",
+  "booleano",
+  "selecao",
+];
+
+export const secoesMenuPermitidas = [
+  "GESTAO",
+  "CLINICA",
+  "FINANCEIRO",
+  "ADMINISTRACAO",
+];
+
+const camposReservados =
+  new Set([
+    "id",
+    "createdAt",
+    "updatedAt",
+    "deletedAt",
+    "criadoEm",
+    "atualizadoEm",
+    "excluidoEm",
+  ]);
+
+const perfilUsuarioSchema =
+  z.enum(
+    perfisUsuarioPermitidos,
+  );
+
+const tipoCampoSchema =
+  z.enum(
+    tiposCampoPermitidos,
+  );
+
+const secaoMenuSchema =
+  z.enum(
+    secoesMenuPermitidas,
+  );
+
+const nomeModuloSchema =
+  z
+    .string()
+    .trim()
+    .min(
+      2,
+      "O nome tÃ©cnico do mÃ³dulo deve possuir pelo menos 2 caracteres.",
+    )
+    .max(
+      60,
+      "O nome tÃ©cnico do mÃ³dulo deve possuir no mÃ¡ximo 60 caracteres.",
+    )
+    .regex(
+      /^[A-Z][A-Za-z0-9]*$/,
+      "O nome tÃ©cnico deve usar PascalCase. Exemplo: ConveniosOdontologicos.",
+    );
+
+const nomeCampoSchema =
+  z
+    .string()
+    .trim()
+    .min(
+      2,
+      "O nome do campo deve possuir pelo menos 2 caracteres.",
+    )
+    .max(
+      60,
+      "O nome do campo deve possuir no mÃ¡ximo 60 caracteres.",
+    )
+    .regex(
+      /^[a-z][A-Za-z0-9]*$/,
+      "O nome do campo deve usar camelCase. Exemplo: percentualRepasse.",
+    )
+    .refine(
+      (
+        nome,
+      ) =>
+        !camposReservados.has(
+          nome,
+        ),
+      {
+        message:
+          "Este nome de campo Ã© reservado pelo sistema.",
+      },
+    );
+
+const nomeTabelaSchema =
+  z
+    .string()
+    .trim()
+    .min(
+      2,
+      "O nome da tabela deve possuir pelo menos 2 caracteres.",
+    )
+    .max(
+      70,
+      "O nome da tabela deve possuir no mÃ¡ximo 70 caracteres.",
+    )
+    .regex(
+      /^[a-z][a-z0-9_]*$/,
+      "O nome da tabela deve usar letras minÃºsculas, nÃºmeros e underscore.",
+    );
+
+const rotaModuloSchema =
+  z
+    .string()
+    .trim()
+    .min(
+      2,
+      "A rota deve possuir pelo menos 2 caracteres.",
+    )
+    .max(
+      70,
+      "A rota deve possuir no mÃ¡ximo 70 caracteres.",
+    )
+    .regex(
+      /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/,
+      "A rota deve usar letras minÃºsculas, nÃºmeros e hÃ­fens.",
+    );
+
+const opcaoSelecaoSchema =
+  z
+    .string()
+    .trim()
+    .min(
+      1,
+      "Uma opÃ§Ã£o de seleÃ§Ã£o nÃ£o pode estar vazia.",
+    )
+    .max(
+      80,
+      "Uma opÃ§Ã£o de seleÃ§Ã£o deve possuir no mÃ¡ximo 80 caracteres.",
+    );
+
+export const campoModuloSchema =
+  z
+    .object({
+      nome:
+        nomeCampoSchema,
+
+      rotulo:
+        z
+          .string()
+          .trim()
+          .min(
+            2,
+            "O rÃ³tulo do campo deve possuir pelo menos 2 caracteres.",
+          )
+          .max(
+            80,
+            "O rÃ³tulo do campo deve possuir no mÃ¡ximo 80 caracteres.",
+          ),
+
+      tipo:
+        tipoCampoSchema,
+
+      obrigatorio:
+        z
+          .boolean()
+          .default(
+            false,
+          ),
+
+      unico:
+        z
+          .boolean()
+          .default(
+            false,
+          ),
+
+      exibirNaListagem:
+        z
+          .boolean()
+          .default(
+            true,
+          ),
+
+      permitirFiltro:
+        z
+          .boolean()
+          .default(
+            false,
+          ),
+
+      permitirPesquisa:
+        z
+          .boolean()
+          .default(
+            false,
+          ),
+
+      placeholder:
+        z
+          .string()
+          .trim()
+          .max(
+            120,
+            "O placeholder deve possuir no mÃ¡ximo 120 caracteres.",
+          )
+          .optional(),
+
+      opcoes:
+        z
+          .array(
+            opcaoSelecaoSchema,
+          )
+          .min(
+            1,
+            "Campos do tipo seleÃ§Ã£o devem possuir pelo menos uma opÃ§Ã£o.",
+          )
+          .max(
+            30,
+            "Campos do tipo seleÃ§Ã£o devem possuir no mÃ¡ximo 30 opÃ§Ãµes.",
+          )
+          .optional(),
+    })
+    .strict()
+    .refine(
+      (
+        campo,
+      ) => {
+        if (
+          campo.tipo !==
+          "selecao"
+        ) {
+          return true;
+        }
+
+        return (
+          Array.isArray(
+            campo.opcoes,
+          ) &&
+          campo.opcoes.length >
+            0
+        );
+      },
+      {
+        message:
+          "Campos do tipo seleÃ§Ã£o precisam informar a propriedade opcoes.",
+        path: [
+          "opcoes",
+        ],
+      },
+    );
+
+export const modeloModuloSchema =
+  z
+    .object({
+      nome:
+        nomeModuloSchema,
+
+      tabela:
+        nomeTabelaSchema,
+
+      campos:
+        z
+          .array(
+            campoModuloSchema,
+          )
+          .min(
+            1,
+            "O mÃ³dulo deve possuir pelo menos um campo.",
+          )
+          .max(
+            40,
+            "O mÃ³dulo deve possuir no mÃ¡ximo 40 campos na primeira versÃ£o.",
+          ),
+    })
+    .strict()
+    .refine(
+      (
+        modelo,
+      ) => {
+        const nomes =
+          modelo.campos.map(
+            (
+              campo,
+            ) =>
+              campo.nome,
+          );
+
+        return (
+          new Set(
+            nomes,
+          ).size ===
+          nomes.length
+        );
+      },
+      {
+        message:
+          "Existem campos com nomes duplicados.",
+        path: [
+          "campos",
+        ],
+      },
+    );
+
+const permissoesModuloSchema =
+  z
+    .object({
+      visualizar:
+        z
+          .array(
+            perfilUsuarioSchema,
+          )
+          .min(
+            1,
+            "Informe pelo menos um perfil para visualizar.",
+          )
+          .default([
+            "ADMIN",
+          ]),
+
+      criar:
+        z
+          .array(
+            perfilUsuarioSchema,
+          )
+          .min(
+            1,
+            "Informe pelo menos um perfil para criar.",
+          )
+          .default([
+            "ADMIN",
+          ]),
+
+      editar:
+        z
+          .array(
+            perfilUsuarioSchema,
+          )
+          .min(
+            1,
+            "Informe pelo menos um perfil para editar.",
+          )
+          .default([
+            "ADMIN",
+          ]),
+
+      excluir:
+        z
+          .array(
+            perfilUsuarioSchema,
+          )
+          .min(
+            1,
+            "Informe pelo menos um perfil para excluir.",
+          )
+          .default([
+            "ADMIN",
+          ]),
+    })
+    .strict();
+
+const recursosModuloSchema =
+  z
+    .object({
+      listagem:
+        z
+          .boolean()
+          .default(
+            true,
+          ),
+
+      cadastro:
+        z
+          .boolean()
+          .default(
+            true,
+          ),
+
+      edicao:
+        z
+          .boolean()
+          .default(
+            true,
+          ),
+
+      exclusao:
+        z
+          .boolean()
+          .default(
+            true,
+          ),
+
+      filtros:
+        z
+          .boolean()
+          .default(
+            true,
+          ),
+
+      paginacao:
+        z
+          .boolean()
+          .default(
+            true,
+          ),
+
+      auditoria:
+        z
+          .boolean()
+          .default(
+            true,
+          ),
+
+      exclusaoLogica:
+        z
+          .boolean()
+          .default(
+            true,
+          ),
+    })
+    .strict();
+
+const menuModuloSchema =
+  z
+    .object({
+      titulo:
+        z
+          .string()
+          .trim()
+          .min(
+            2,
+            "O tÃ­tulo do menu deve possuir pelo menos 2 caracteres.",
+          )
+          .max(
+            40,
+            "O tÃ­tulo do menu deve possuir no mÃ¡ximo 40 caracteres.",
+          ),
+
+      secao:
+        secaoMenuSchema,
+
+      ordem:
+        z
+          .number()
+          .int(
+            "A ordem do menu deve ser um nÃºmero inteiro.",
+          )
+          .min(
+            1,
+            "A ordem do menu deve ser maior que zero.",
+          )
+          .max(
+            999,
+            "A ordem do menu deve ser menor que 1000.",
+          ),
+
+      icone:
+        z
+          .string()
+          .trim()
+          .min(
+            2,
+            "Informe o nome do Ã­cone.",
+          )
+          .max(
+            60,
+            "O nome do Ã­cone deve possuir no mÃ¡ximo 60 caracteres.",
+          )
+          .default(
+            "FiGrid",
+          ),
+    })
+    .strict();
+
+export const especificacaoModuloSchema =
+  z
+    .object({
+      versao:
+        z
+          .literal(
+            "1.0",
+          )
+          .default(
+            "1.0",
+          ),
+
+      nome:
+        nomeModuloSchema,
+
+      titulo:
+        z
+          .string()
+          .trim()
+          .min(
+            2,
+            "O tÃ­tulo do mÃ³dulo deve possuir pelo menos 2 caracteres.",
+          )
+          .max(
+            80,
+            "O tÃ­tulo do mÃ³dulo deve possuir no mÃ¡ximo 80 caracteres.",
+          ),
+
+      descricao:
+        z
+          .string()
+          .trim()
+          .min(
+            10,
+            "A descriÃ§Ã£o deve possuir pelo menos 10 caracteres.",
+          )
+          .max(
+            500,
+            "A descriÃ§Ã£o deve possuir no mÃ¡ximo 500 caracteres.",
+          ),
+
+      rota:
+        rotaModuloSchema,
+
+      modelo:
+        modeloModuloSchema,
+
+      menu:
+        menuModuloSchema,
+
+      permissoes:
+        permissoesModuloSchema,
+
+      recursos:
+        recursosModuloSchema,
+    })
+    .strict();
+
+============================================================
+2. ESPECIFICAÇÕES JÁ EXISTENTES
+============================================================
+
+Total de especificações encontradas: 12
+
+------------------------------------------------------------
+ESPECIFICAÇÃO 1: tipos-documentos.json
+------------------------------------------------------------
+
+Caminho:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\.ai-builder\especificacoes\tipos-documentos.json
+
+Última alteração:
+21/07/2026 14:22:07
+
+CONTEÚDO COMPLETO:
+
+{
+  "versao": "1.0",
+  "nome": "TiposDocumentos",
+  "titulo": "Tipos de Documentos",
+  "descricao": "Cadastro dos tipos de documentos utilizados pela clÃ­nica em pacientes, prontuÃ¡rios, procedimentos, orÃ§amentos, contratos, exames, fotografias e assinaturas digitais.",
+  "rota": "tipos-documentos",
+  "modelo": {
+    "nome": "TipoDocumento",
+    "tabela": "tipos_documentos",
+    "campos": [
+      {
+        "nome": "nome",
+        "rotulo": "Nome do tipo de documento",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Termo de consentimento"
+      },
+      {
+        "nome": "codigo",
+        "rotulo": "CÃ³digo interno",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: TERMO-CONSENT"
+      },
+      {
+        "nome": "categoriaDocumento",
+        "rotulo": "Categoria do documento",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "placeholder": "Selecione a categoria",
+        "opcoes": [
+          "Documento pessoal",
+          "Termo de consentimento",
+          "Contrato",
+          "Anamnese",
+          "Exame",
+          "Fotografia clÃ­nica",
+          "Receita",
+          "Atestado",
+          "OrÃ§amento",
+          "Comprovante",
+          "ProntuÃ¡rio",
+          "Documento administrativo",
+          "Outro"
+        ]
+      },
+      {
+        "nome": "aplicacao",
+        "rotulo": "Ãrea de utilizaÃ§Ã£o",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "placeholder": "Selecione a utilizaÃ§Ã£o",
+        "opcoes": [
+          "Paciente",
+          "ProntuÃ¡rio",
+          "Procedimento",
+          "OrÃ§amento",
+          "Financeiro",
+          "Profissional",
+          "Fornecedor",
+          "Equipamento",
+          "Administrativo",
+          "Uso geral"
+        ]
+      },
+      {
+        "nome": "exigeAssinatura",
+        "rotulo": "Exige assinatura",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "assinaturaPaciente",
+        "rotulo": "Exige assinatura do paciente",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "assinaturaProfissional",
+        "rotulo": "Exige assinatura do profissional",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "obrigatorioNoProntuario",
+        "rotulo": "ObrigatÃ³rio no prontuÃ¡rio",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "permiteMultiplosArquivos",
+        "rotulo": "Permitir vÃ¡rios arquivos",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "possuiValidade",
+        "rotulo": "Documento possui validade",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "validadePadraoDias",
+        "rotulo": "Validade padrÃ£o em dias",
+        "tipo": "inteiro",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "Ex.: 365"
+      },
+      {
+        "nome": "formatosPermitidos",
+        "rotulo": "Formatos de arquivo permitidos",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: PDF, JPG, PNG"
+      },
+      {
+        "nome": "descricao",
+        "rotulo": "DescriÃ§Ã£o e orientaÃ§Ãµes",
+        "tipo": "texto_longo",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Finalidade do documento e orientaÃ§Ãµes para utilizaÃ§Ã£o"
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Tipo de documento ativo",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Tipos de Documentos",
+    "secao": "ADMINISTRACAO",
+    "ordem": 34,
+    "icone": "FiFileText"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO",
+      "PROFISSIONAL",
+      "FINANCEIRO"
+    ],
+    "criar": [
+      "ADMIN",
+      "RECEPCAO"
+    ],
+    "editar": [
+      "ADMIN",
+      "RECEPCAO"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": true,
+    "edicao": true,
+    "exclusao": true,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": true
+  }
+}
+
+
+------------------------------------------------------------
+ESPECIFICAÇÃO 2: origens-pacientes.json
+------------------------------------------------------------
+
+Caminho:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\.ai-builder\especificacoes\origens-pacientes.json
+
+Última alteração:
+21/07/2026 12:05:55
+
+CONTEÚDO COMPLETO:
+
+{
+  "versao": "1.0",
+  "nome": "OrigensPacientes",
+  "titulo": "Origens de Pacientes",
+  "descricao": "Cadastro dos canais, campanhas, indicaÃ§Ãµes e meios pelos quais os pacientes conheceram a clÃ­nica, permitindo anÃ¡lises de marketing, conversÃ£o, faturamento e retorno por origem.",
+  "rota": "origens-pacientes",
+  "modelo": {
+    "nome": "OrigemPaciente",
+    "tabela": "origens_pacientes",
+    "campos": [
+      {
+        "nome": "nome",
+        "rotulo": "Nome da origem",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Instagram"
+      },
+      {
+        "nome": "codigo",
+        "rotulo": "CÃ³digo interno",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: INSTAGRAM"
+      },
+      {
+        "nome": "grupo",
+        "rotulo": "Grupo da origem",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "placeholder": "Selecione o grupo",
+        "opcoes": [
+          "Rede social",
+          "Mecanismo de busca",
+          "IndicaÃ§Ã£o",
+          "TrÃ¡fego pago",
+          "Contato direto",
+          "Evento ou campanha",
+          "Parceria",
+          "LocalizaÃ§Ã£o fÃ­sica",
+          "Outro"
+        ]
+      },
+      {
+        "nome": "canal",
+        "rotulo": "Canal de atendimento",
+        "tipo": "selecao",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "placeholder": "Selecione o canal",
+        "opcoes": [
+          "Instagram",
+          "Facebook",
+          "TikTok",
+          "Google",
+          "WhatsApp",
+          "Telefone",
+          "Site",
+          "Presencial",
+          "IndicaÃ§Ã£o",
+          "Outro"
+        ]
+      },
+      {
+        "nome": "permiteIdentificarIndicador",
+        "rotulo": "Permitir informar quem indicou",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "permiteCampanha",
+        "rotulo": "Permitir vincular campanha",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "custoEstimadoAquisicao",
+        "rotulo": "Custo estimado por paciente",
+        "tipo": "moeda",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "0,00"
+      },
+      {
+        "nome": "descricao",
+        "rotulo": "DescriÃ§Ã£o",
+        "tipo": "texto_longo",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "InformaÃ§Ãµes adicionais sobre esta origem"
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Origem ativa",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Origens de Pacientes",
+    "secao": "ADMINISTRACAO",
+    "ordem": 33,
+    "icone": "FiShare2"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO",
+      "PROFISSIONAL",
+      "FINANCEIRO"
+    ],
+    "criar": [
+      "ADMIN",
+      "RECEPCAO"
+    ],
+    "editar": [
+      "ADMIN",
+      "RECEPCAO"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": true,
+    "edicao": true,
+    "exclusao": true,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": true
+  }
+}
+
+
+------------------------------------------------------------
+ESPECIFICAÇÃO 3: equipamentos.json
+------------------------------------------------------------
+
+Caminho:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\.ai-builder\especificacoes\equipamentos.json
+
+Última alteração:
+21/07/2026 12:00:29
+
+CONTEÚDO COMPLETO:
+
+{
+  "versao": "1.0",
+  "nome": "Equipamentos",
+  "titulo": "Equipamentos",
+  "descricao": "Cadastro e controle dos equipamentos, aparelhos, mobiliÃ¡rios e bens utilizados pela clÃ­nica, incluindo patrimÃ´nio, manutenÃ§Ã£o, garantia, localizaÃ§Ã£o e disponibilidade.",
+  "rota": "equipamentos",
+  "modelo": {
+    "nome": "Equipamento",
+    "tabela": "equipamentos",
+    "campos": [
+      {
+        "nome": "nome",
+        "rotulo": "Nome do equipamento",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Autoclave 21 litros"
+      },
+      {
+        "nome": "codigoPatrimonio",
+        "rotulo": "CÃ³digo de patrimÃ´nio",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: PAT-001"
+      },
+      {
+        "nome": "tipo",
+        "rotulo": "Tipo do equipamento",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "placeholder": "Selecione o tipo",
+        "opcoes": [
+          "Equipamento odontolÃ³gico",
+          "Equipamento de harmonizaÃ§Ã£o",
+          "Equipamento de fotografia",
+          "Equipamento de esterilizaÃ§Ã£o",
+          "Equipamento de informÃ¡tica",
+          "Equipamento administrativo",
+          "MobiliÃ¡rio",
+          "Instrumental",
+          "Outro"
+        ]
+      },
+      {
+        "nome": "marca",
+        "rotulo": "Marca",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: CristÃ³foli"
+      },
+      {
+        "nome": "modeloEquipamento",
+        "rotulo": "Modelo",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Vitale Class 21"
+      },
+      {
+        "nome": "numeroSerie",
+        "rotulo": "NÃºmero de sÃ©rie",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": true,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "NÃºmero de sÃ©rie do fabricante"
+      },
+      {
+        "nome": "salaAtual",
+        "rotulo": "Sala ou localizaÃ§Ã£o atual",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: ConsultÃ³rio 01"
+      },
+      {
+        "nome": "dataAquisicao",
+        "rotulo": "Data de aquisiÃ§Ã£o",
+        "tipo": "data",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "valorAquisicao",
+        "rotulo": "Valor de aquisiÃ§Ã£o",
+        "tipo": "moeda",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "0,00"
+      },
+      {
+        "nome": "garantiaAte",
+        "rotulo": "Garantia atÃ©",
+        "tipo": "data",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "ultimaManutencao",
+        "rotulo": "Ãšltima manutenÃ§Ã£o",
+        "tipo": "data",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "proximaManutencao",
+        "rotulo": "PrÃ³xima manutenÃ§Ã£o",
+        "tipo": "data",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "periodicidadeManutencaoDias",
+        "rotulo": "Periodicidade da manutenÃ§Ã£o em dias",
+        "tipo": "inteiro",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "Ex.: 180"
+      },
+      {
+        "nome": "exigeManutencao",
+        "rotulo": "Exige manutenÃ§Ã£o periÃ³dica",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "statusEquipamento",
+        "rotulo": "SituaÃ§Ã£o do equipamento",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "placeholder": "Selecione a situaÃ§Ã£o",
+        "opcoes": [
+          "DisponÃ­vel",
+          "Em uso",
+          "Em manutenÃ§Ã£o",
+          "IndisponÃ­vel",
+          "Baixado"
+        ]
+      },
+      {
+        "nome": "observacoes",
+        "rotulo": "ObservaÃ§Ãµes tÃ©cnicas",
+        "tipo": "texto_longo",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "InformaÃ§Ãµes tÃ©cnicas, acessÃ³rios, restriÃ§Ãµes e histÃ³rico"
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Equipamento ativo",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Equipamentos",
+    "secao": "ADMINISTRACAO",
+    "ordem": 32,
+    "icone": "FiTool"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO",
+      "PROFISSIONAL"
+    ],
+    "criar": [
+      "ADMIN",
+      "RECEPCAO"
+    ],
+    "editar": [
+      "ADMIN",
+      "RECEPCAO"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": true,
+    "edicao": true,
+    "exclusao": true,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": true
+  }
+}
+
+
+------------------------------------------------------------
+ESPECIFICAÇÃO 4: salas-atendimento.json
+------------------------------------------------------------
+
+Caminho:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\.ai-builder\especificacoes\salas-atendimento.json
+
+Última alteração:
+21/07/2026 11:55:58
+
+CONTEÚDO COMPLETO:
+
+{
+  "versao": "1.0",
+  "nome": "SalasAtendimento",
+  "titulo": "Salas de Atendimento",
+  "descricao": "Cadastro das salas, consultÃ³rios e ambientes utilizados nos atendimentos, procedimentos, avaliaÃ§Ãµes e atividades administrativas da clÃ­nica.",
+  "rota": "salas-atendimento",
+  "modelo": {
+    "nome": "SalaAtendimento",
+    "tabela": "salas_atendimento",
+    "campos": [
+      {
+        "nome": "nome",
+        "rotulo": "Nome da sala",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: ConsultÃ³rio 1"
+      },
+      {
+        "nome": "codigo",
+        "rotulo": "CÃ³digo ou identificaÃ§Ã£o",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: SALA-01"
+      },
+      {
+        "nome": "tipo",
+        "rotulo": "Tipo da sala",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "placeholder": "Selecione o tipo da sala",
+        "opcoes": [
+          "ConsultÃ³rio",
+          "Sala de procedimentos",
+          "Sala de avaliaÃ§Ã£o",
+          "Sala de fotografia",
+          "Sala de esterilizaÃ§Ã£o",
+          "Sala administrativa",
+          "RecepÃ§Ã£o",
+          "Estoque",
+          "Outra"
+        ]
+      },
+      {
+        "nome": "localizacao",
+        "rotulo": "LocalizaÃ§Ã£o",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Primeiro andar, corredor direito"
+      },
+      {
+        "nome": "capacidade",
+        "rotulo": "Capacidade de pessoas",
+        "tipo": "inteiro",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "Ex.: 3"
+      },
+      {
+        "nome": "permiteAgendamento",
+        "rotulo": "DisponÃ­vel para agendamento",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "usoExclusivo",
+        "rotulo": "Sala de uso exclusivo",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "corAgenda",
+        "rotulo": "Cor de identificaÃ§Ã£o na agenda",
+        "tipo": "texto",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "Ex.: #C6A96B"
+      },
+      {
+        "nome": "observacoes",
+        "rotulo": "ObservaÃ§Ãµes",
+        "tipo": "texto_longo",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Equipamentos disponÃ­veis, restriÃ§Ãµes e outras informaÃ§Ãµes"
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Sala ativa",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Salas de Atendimento",
+    "secao": "ADMINISTRACAO",
+    "ordem": 31,
+    "icone": "FiMapPin"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO",
+      "PROFISSIONAL"
+    ],
+    "criar": [
+      "ADMIN",
+      "RECEPCAO"
+    ],
+    "editar": [
+      "ADMIN",
+      "RECEPCAO"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": true,
+    "edicao": true,
+    "exclusao": true,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": true
+  }
+}
+
+
+------------------------------------------------------------
+ESPECIFICAÇÃO 5: unidades-medida.json
+------------------------------------------------------------
+
+Caminho:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\.ai-builder\especificacoes\unidades-medida.json
+
+Última alteração:
+20/07/2026 17:14:25
+
+CONTEÚDO COMPLETO:
+
+{
+  "versao": "1.0",
+  "nome": "UnidadesMedida",
+  "titulo": "Unidades de Medida",
+  "descricao": "Cadastro das unidades utilizadas para controlar produtos, materiais, medicamentos e insumos da clÃ­nica.",
+  "rota": "unidades-medida",
+  "modelo": {
+    "nome": "UnidadeMedida",
+    "tabela": "unidades_medida",
+    "campos": [
+      {
+        "nome": "nome",
+        "rotulo": "Nome da unidade",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: Unidade"
+      },
+      {
+        "nome": "sigla",
+        "rotulo": "Sigla",
+        "tipo": "texto",
+        "obrigatorio": true,
+        "unico": true,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "Ex.: UN"
+      },
+      {
+        "nome": "tipo",
+        "rotulo": "Tipo de medida",
+        "tipo": "selecao",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false,
+        "placeholder": "Selecione o tipo",
+        "opcoes": [
+          "Quantidade",
+          "Peso",
+          "Volume",
+          "Comprimento",
+          "Ãrea",
+          "Tempo",
+          "Outro"
+        ]
+      },
+      {
+        "nome": "permiteFracionamento",
+        "rotulo": "Permitir fracionamento",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      },
+      {
+        "nome": "casasDecimais",
+        "rotulo": "Casas decimais",
+        "tipo": "inteiro",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": false,
+        "permitirPesquisa": false,
+        "placeholder": "Ex.: 2"
+      },
+      {
+        "nome": "descricao",
+        "rotulo": "DescriÃ§Ã£o",
+        "tipo": "texto_longo",
+        "obrigatorio": false,
+        "unico": false,
+        "exibirNaListagem": false,
+        "permitirFiltro": false,
+        "permitirPesquisa": true,
+        "placeholder": "InformaÃ§Ãµes adicionais sobre a utilizaÃ§Ã£o desta unidade"
+      },
+      {
+        "nome": "ativo",
+        "rotulo": "Unidade ativa",
+        "tipo": "booleano",
+        "obrigatorio": true,
+        "unico": false,
+        "exibirNaListagem": true,
+        "permitirFiltro": true,
+        "permitirPesquisa": false
+      }
+    ]
+  },
+  "menu": {
+    "titulo": "Unidades de Medida",
+    "secao": "CLINICA",
+    "ordem": 43,
+    "icone": "FiBox"
+  },
+  "permissoes": {
+    "visualizar": [
+      "ADMIN",
+      "RECEPCAO",
+      "PROFISSIONAL",
+      "FINANCEIRO"
+    ],
+    "criar": [
+      "ADMIN",
+      "FINANCEIRO"
+    ],
+    "editar": [
+      "ADMIN",
+      "FINANCEIRO"
+    ],
+    "excluir": [
+      "ADMIN"
+    ]
+  },
+  "recursos": {
+    "listagem": true,
+    "cadastro": true,
+    "edicao": true,
+    "exclusao": true,
+    "filtros": true,
+    "paginacao": true,
+    "auditoria": true,
+    "exclusaoLogica": true
+  }
+}
+
+
+============================================================
+3. ARQUIVOS DO GERADOR E PUBLICAÇÃO
+============================================================
+
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\controllers\gerador-especificacao-ia.controller.js
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\controllers\publicacao-assincrona.controller.js
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\middlewares\seguranca-publicacao.middleware.js
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\schemas\modulo.schema.js
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\services\conclusao-publicacao.service.js
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\services\especificacao.service.js
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\services\gerador-crud-backend.service.js
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\services\gerador-especificacao-ia.service.js
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\services\plano-publicacao.service.js
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\services\publicacao-assincrona.service.js
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\modules\construtor-ia\services\publicacao-preparada.service.js

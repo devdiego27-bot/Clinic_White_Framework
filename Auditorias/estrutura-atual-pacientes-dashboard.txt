@@ -1,0 +1,3648 @@
+﻿ESTRUTURA ATUAL DE PACIENTES E DASHBOARD
+Projeto: E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP
+Gerado em: 23/07/2026 16:42:09
+
+============================================================
+1. SCHEMA PRISMA COMPLETO
+============================================================
+
+CAMINHO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\prisma\schema.prisma
+
+CONTEÚDO COMPLETO:
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PerfilUsuario {
+  ADMIN
+  RECEPCAO
+  PROFISSIONAL
+  FINANCEIRO
+}
+
+enum StatusAnamnese {
+  RASCUNHO
+  FINALIZADA
+  ASSINADA
+  CANCELADA
+}
+
+enum TipoFotoAnamnese {
+  ANTES
+  DEPOIS
+  PERFIL
+  FRONTAL
+  ANGULO_45
+}
+
+enum TipoEvolucaoClinica {
+  AVALIACAO
+  PROCEDIMENTO
+  RETORNO
+  INTERCORRENCIA
+  OBSERVACAO
+}
+
+enum StatusEvolucaoClinica {
+  RASCUNHO
+  FINALIZADA
+  ASSINADA
+  CANCELADA
+}
+
+enum TipoFotoPaciente {
+  ANTES
+  DEPOIS
+  FRONTAL
+  PERFIL
+  ANGULO_45
+  SORRISO
+  INTRAORAL
+  OUTRA
+}
+
+enum StatusOrcamento {
+  RASCUNHO
+  ENVIADO
+  APROVADO
+  RECUSADO
+  CANCELADO
+  CONCLUIDO
+}
+
+enum VistaMapaAplicacao {
+  FRONTAL
+  PERFIL_ESQUERDO
+  PERFIL_DIREITO
+}
+
+enum StatusContaReceber {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum StatusParcelaReceber {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum FormaPagamentoFinanceiro {
+  DINHEIRO
+  PIX
+  CARTAO_CREDITO
+  CARTAO_DEBITO
+  BOLETO
+  TRANSFERENCIA
+  CHEQUE
+  MISTO
+  OUTRO
+}
+
+enum TipoAgendamento {
+  AVALIACAO
+  PROCEDIMENTO
+  RETORNO
+  CONSULTA
+  MANUTENCAO
+  OUTRO
+}
+
+enum StatusAgendamento {
+  AGENDADO
+  CONFIRMADO
+  EM_ATENDIMENTO
+  ATENDIDO
+  FALTOU
+  CANCELADO
+}
+
+enum OrigemAgendamento {
+  MANUAL
+  WHATSAPP
+  TELEFONE
+  INSTAGRAM
+  SITE
+  GOOGLE_CALENDAR
+  OUTRO
+}
+
+model Usuario {
+  id     String        @id @default(cuid())
+  nome   String
+  email  String        @unique
+  senha  String
+  perfil PerfilUsuario
+
+  ativo Boolean @default(true)
+
+  agendamentos    Agendamento[]
+  bloqueiosAgenda BloqueioAgenda[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  modelosDocumentoCriados ModeloDocumento[]       @relation("ModelosDocumentosCriados")
+  versoesModeloDocumento  ModeloDocumentoVersao[] @relation("VersoesModelosDocumentosCriadas")
+  documentosEmitidos      DocumentoEmitido[]      @relation("DocumentosEmitidosProfissional")
+}
+
+model Paciente {
+  id String @id @default(cuid())
+
+  nome String?
+
+  cpf String? @unique
+  rg  String?
+
+  dataNascimento DateTime?
+
+  sexo        String?
+  telefone    String?
+  whatsapp    String?
+  email       String?
+  instagram   String?
+  profissao   String?
+  estadoCivil String?
+
+  cep         String?
+  rua         String?
+  numero      String?
+  bairro      String?
+  cidade      String?
+  estado      String?
+  complemento String?
+
+  observacoes String?
+
+  anamneses     Anamnese[]
+  evolucoes     EvolucaoClinica[]
+  fotos         FotoPaciente[]
+  orcamentos    Orcamento[]
+  contasReceber ContaReceber[]
+  agendamentos  Agendamento[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  documentosEmitidos DocumentoEmitido[]
+}
+
+model Anamnese {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  dataPreenchimento DateTime @default(now())
+
+  status StatusAnamnese @default(RASCUNHO)
+
+  diabetes      Boolean @default(false)
+  hipertensao   Boolean @default(false)
+  cardiopatias  Boolean @default(false)
+  gestante      Boolean @default(false)
+  lactante      Boolean @default(false)
+  alergias      Boolean @default(false)
+  epilepsia     Boolean @default(false)
+  autoimunes    Boolean @default(false)
+  herpes        Boolean @default(false)
+  hiv           Boolean @default(false)
+  hepatite      Boolean @default(false)
+  cancer        Boolean @default(false)
+  tabagismo     Boolean @default(false)
+  consumoAlcool Boolean @default(false)
+
+  medicamentosUso        String? @db.Text
+  cirurgiasAnteriores    String? @db.Text
+  procedimentosEsteticos String? @db.Text
+  alergiasDescricao      String? @db.Text
+  observacoes            String? @db.Text
+
+  frontal      Boolean @default(false)
+  glabela      Boolean @default(false)
+  olheiras     Boolean @default(false)
+  nariz        Boolean @default(false)
+  malar        Boolean @default(false)
+  bigodeChines Boolean @default(false)
+  mandibula    Boolean @default(false)
+  queixo       Boolean @default(false)
+  labios       Boolean @default(false)
+  mento        Boolean @default(false)
+  pescoco      Boolean @default(false)
+  papada       Boolean @default(false)
+  pele         Boolean @default(false)
+  flacidez     Boolean @default(false)
+  assimetria   Boolean @default(false)
+
+  fototipo            String?
+  classificacaoGlogau String?
+
+  assinaturaPacienteUrl     String?
+  assinaturaProfissionalUrl String?
+
+  finalizadaEm DateTime?
+  canceladaEm  DateTime?
+
+  motivoCancelamento String? @db.Text
+
+  dadosSnapshot Json?
+  hashDocumento String?
+
+  pdfUrl      String?
+  nomeArquivo String?
+
+  assinadoProfissionalEm DateTime?
+
+  certificadoTitular    String?
+  certificadoEmissor    String?
+  certificadoThumbprint String?
+  assinaturaPadrao      String?
+
+  fotos AnamneseFoto[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([status])
+  @@index([pacienteId, status])
+}
+
+model AnamneseFoto {
+  id         String   @id @default(cuid())
+  anamneseId String
+  anamnese   Anamnese @relation(fields: [anamneseId], references: [id], onDelete: Cascade)
+
+  tipo TipoFotoAnamnese
+  url  String
+
+  createdAt DateTime @default(now())
+
+  @@index([anamneseId])
+}
+
+model EvolucaoClinica {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  data DateTime @default(now())
+
+  tipo TipoEvolucaoClinica @default(AVALIACAO)
+
+  titulo    String?
+  descricao String  @db.Text
+
+  produtosUtilizados String? @db.Text
+  fotos              String? @db.Text
+  observacoes        String? @db.Text
+
+  proximoRetorno DateTime?
+
+  status StatusEvolucaoClinica @default(RASCUNHO)
+
+  profissionalId   String?
+  profissionalNome String?
+
+  finalizadaEm DateTime?
+  canceladaEm  DateTime?
+
+  motivoCancelamento String? @db.Text
+
+  dadosSnapshot Json?
+  hashDocumento String?
+
+  pdfUrl      String?
+  nomeArquivo String?
+
+  assinadoProfissionalEm DateTime?
+
+  certificadoTitular    String?
+  certificadoEmissor    String?
+  certificadoThumbprint String?
+  assinaturaPadrao      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, data])
+  @@index([status])
+  @@index([pacienteId, status])
+}
+
+model FotoPaciente {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  tipo TipoFotoPaciente @default(OUTRA)
+
+  titulo    String?
+  descricao String? @db.Text
+
+  dataFoto DateTime @default(now())
+
+  arquivoNome     String
+  arquivoOriginal String
+  arquivoUrl      String
+  mimeType        String
+  tamanhoBytes    Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, tipo])
+  @@index([pacienteId, dataFoto])
+}
+
+model Orcamento {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  data     DateTime  @default(now())
+  validade DateTime?
+
+  status StatusOrcamento @default(RASCUNHO)
+
+  titulo String?
+
+  desconto  Decimal @default(0) @db.Decimal(10, 2)
+  acrescimo Decimal @default(0) @db.Decimal(10, 2)
+
+  formaPagamento String?
+  parcelas       Int     @default(1)
+  observacoes    String? @db.Text
+
+  itens           OrcamentoItem[]
+  pontosAplicacao OrcamentoPontoAplicacao[]
+  contaReceber    ContaReceber?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, data])
+  @@index([status])
+}
+
+model OrcamentoItem {
+  id          String    @id @default(cuid())
+  orcamentoId String
+  orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  ordem Int @default(0)
+
+  procedimento String
+  descricao    String? @db.Text
+
+  quantidade    Decimal @default(1) @db.Decimal(10, 2)
+  valorUnitario Decimal @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orcamentoId])
+}
+
+model OrcamentoPontoAplicacao {
+  id          String    @id @default(cuid())
+  orcamentoId String
+  orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vista VistaMapaAplicacao @default(FRONTAL)
+
+  posicaoX Decimal @db.Decimal(5, 2)
+  posicaoY Decimal @db.Decimal(5, 2)
+
+  regiao String?
+
+  produto String
+  marca   String?
+
+  quantidade Decimal @db.Decimal(10, 2)
+  unidade    String
+
+  lote       String?
+  observacao String? @db.Text
+
+  cor String @default("#B38B49")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orcamentoId, numero])
+  @@index([orcamentoId])
+  @@index([orcamentoId, vista])
+}
+
+model ContaReceber {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  orcamentoId String?    @unique
+  orcamento   Orcamento? @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
+
+  descricao String
+
+  dataCompetencia DateTime @default(now())
+
+  valorTotal Decimal @db.Decimal(12, 2)
+
+  numeroParcelas Int @default(1)
+
+  status StatusContaReceber @default(PENDENTE)
+
+  observacoes String? @db.Text
+
+  parcelas   ParcelaReceber[]
+  pagamentos PagamentoReceber[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, dataCompetencia])
+  @@index([status])
+  @@index([orcamentoId])
+}
+
+model ParcelaReceber {
+  id             String       @id @default(cuid())
+  contaReceberId String
+  contaReceber   ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vencimento DateTime
+
+  valor     Decimal @db.Decimal(12, 2)
+  valorPago Decimal @default(0) @db.Decimal(12, 2)
+
+  status StatusParcelaReceber @default(PENDENTE)
+
+  dataQuitacao DateTime?
+
+  observacoes String? @db.Text
+
+  pagamentos PagamentoReceber[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([contaReceberId, numero])
+  @@index([contaReceberId])
+  @@index([vencimento])
+  @@index([status])
+  @@index([contaReceberId, vencimento])
+}
+
+model PagamentoReceber {
+  id             String       @id @default(cuid())
+  contaReceberId String
+  contaReceber   ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+
+  parcelaId String?
+  parcela   ParcelaReceber? @relation(fields: [parcelaId], references: [id], onDelete: SetNull)
+
+  dataPagamento DateTime @default(now())
+
+  valor Decimal @db.Decimal(12, 2)
+
+  formaPagamento FormaPagamentoFinanceiro
+
+  numeroDocumento String?
+
+  observacoes String? @db.Text
+
+  estornado Boolean @default(false)
+
+  dataEstorno DateTime?
+
+  motivoEstorno String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([contaReceberId])
+  @@index([parcelaId])
+  @@index([dataPagamento])
+  @@index([formaPagamento])
+  @@index([estornado])
+}
+
+model Agendamento {
+  id String @id @default(cuid())
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  profissionalId String?
+  profissional   Usuario? @relation(fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  titulo       String
+  procedimento String?
+
+  tipo   TipoAgendamento   @default(AVALIACAO)
+  status StatusAgendamento @default(AGENDADO)
+  origem OrigemAgendamento @default(MANUAL)
+
+  inicio DateTime
+  fim    DateTime
+
+  sala String?
+
+  observacoes String? @db.Text
+
+  cor String @default("#B38B49")
+
+  confirmadoEm DateTime?
+  atendidoEm   DateTime?
+  canceladoEm  DateTime?
+
+  motivoCancelamento String? @db.Text
+
+  lembreteEnviadoEm    DateTime?
+  confirmacaoEnviadaEm DateTime?
+
+  googleCalendarEventId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([profissionalId])
+  @@index([inicio])
+  @@index([fim])
+  @@index([status])
+  @@index([pacienteId, inicio])
+  @@index([profissionalId, inicio])
+  @@index([inicio, fim])
+}
+
+model BloqueioAgenda {
+  id String @id @default(cuid())
+
+  profissionalId String?
+  profissional   Usuario? @relation(fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  titulo String
+
+  inicio DateTime
+  fim    DateTime
+
+  diaInteiro Boolean @default(false)
+
+  motivo String? @db.Text
+
+  cor String @default("#7B746A")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([profissionalId])
+  @@index([inicio])
+  @@index([fim])
+  @@index([profissionalId, inicio])
+  @@index([inicio, fim])
+}
+
+model Auditoria {
+  id            String  @id @default(cuid())
+  usuarioId     String?
+  usuarioNome   String?
+  usuarioEmail  String?
+  usuarioPerfil String?
+
+  acao       String
+  modulo     String
+  entidade   String?
+  entidadeId String?
+  descricao  String
+
+  dadosAnteriores Json?
+  dadosNovos      Json?
+
+  metodoHttp String?
+  rota       String?
+  ip         String?
+  userAgent  String?
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([usuarioId, createdAt])
+  @@index([modulo, createdAt])
+  @@index([acao, createdAt])
+  @@index([entidade, entidadeId])
+  @@map("auditorias")
+}
+
+enum TipoCategoriaFinanceira {
+  RECEITA
+  DESPESA
+}
+
+enum NaturezaCategoriaFinanceira {
+  FIXA
+  VARIAVEL
+  ESTOQUE
+  IMPOSTO
+  FOLHA
+  INVESTIMENTO
+  OUTRA
+}
+
+enum StatusContaPagar {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum StatusParcelaPagar {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum OrigemContaPagar {
+  MANUAL
+  RECORRENTE
+  ESTOQUE
+  MANUTENCAO
+  IMPOSTO
+  FOLHA
+  OUTRA
+}
+
+enum PeriodicidadeFinanceira {
+  NAO_RECORRENTE
+  SEMANAL
+  QUINZENAL
+  MENSAL
+  BIMESTRAL
+  TRIMESTRAL
+  SEMESTRAL
+  ANUAL
+}
+
+model CategoriaFinanceira {
+  id String @id @default(cuid())
+
+  nome      String
+  descricao String? @db.Text
+
+  tipo     TipoCategoriaFinanceira     @default(DESPESA)
+  natureza NaturezaCategoriaFinanceira @default(VARIAVEL)
+
+  categoriaPaiId String?
+
+  categoriaPai  CategoriaFinanceira?  @relation("SubcategoriasFinanceiras", fields: [categoriaPaiId], references: [id], onDelete: SetNull)
+  subcategorias CategoriaFinanceira[] @relation("SubcategoriasFinanceiras")
+
+  ativa Boolean @default(true)
+
+  contasPagar ContaPagar[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([nome])
+  @@index([tipo])
+  @@index([natureza])
+  @@index([categoriaPaiId])
+  @@index([ativa])
+}
+
+model Fornecedor {
+  id String @id @default(cuid())
+
+  nomeFantasia String
+  razaoSocial  String?
+
+  cpfCnpj String? @unique
+
+  telefone String?
+  whatsapp String?
+  email    String?
+
+  cep         String?
+  rua         String?
+  numero      String?
+  bairro      String?
+  cidade      String?
+  estado      String?
+  complemento String?
+
+  contatoResponsavel String?
+
+  observacoes String? @db.Text
+
+  ativo Boolean @default(true)
+
+  contasPagar ContaPagar[]
+
+  produtos Produto[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([nomeFantasia])
+  @@index([razaoSocial])
+  @@index([ativo])
+}
+
+model ContaPagar {
+  id String @id @default(cuid())
+
+  categoriaId String?
+  categoria   CategoriaFinanceira? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+
+  fornecedorId String?
+  fornecedor   Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+
+  descricao String
+
+  dataCompetencia DateTime  @default(now())
+  dataEmissao     DateTime?
+
+  valorTotal Decimal @db.Decimal(12, 2)
+
+  numeroParcelas Int @default(1)
+
+  status StatusContaPagar @default(PENDENTE)
+
+  origem        OrigemContaPagar        @default(MANUAL)
+  periodicidade PeriodicidadeFinanceira @default(NAO_RECORRENTE)
+
+  grupoRecorrenciaId String?
+
+  numeroDocumento String?
+  observacoes     String? @db.Text
+
+  parcelas   ParcelaPagar[]
+  pagamentos PagamentoPagar[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoriaId])
+  @@index([fornecedorId])
+  @@index([dataCompetencia])
+  @@index([status])
+  @@index([origem])
+  @@index([periodicidade])
+  @@index([grupoRecorrenciaId])
+}
+
+model ParcelaPagar {
+  id String @id @default(cuid())
+
+  contaPagarId String
+  contaPagar   ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vencimento DateTime
+
+  valor     Decimal @db.Decimal(12, 2)
+  valorPago Decimal @default(0) @db.Decimal(12, 2)
+
+  status StatusParcelaPagar @default(PENDENTE)
+
+  dataQuitacao DateTime?
+
+  observacoes String? @db.Text
+
+  pagamentos PagamentoPagar[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([contaPagarId, numero])
+  @@index([contaPagarId])
+  @@index([vencimento])
+  @@index([status])
+  @@index([contaPagarId, vencimento])
+}
+
+model PagamentoPagar {
+  id String @id @default(cuid())
+
+  contaPagarId String
+  contaPagar   ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+
+  parcelaId String?
+  parcela   ParcelaPagar? @relation(fields: [parcelaId], references: [id], onDelete: SetNull)
+
+  dataPagamento DateTime @default(now())
+
+  valor Decimal @db.Decimal(12, 2)
+
+  formaPagamento FormaPagamentoFinanceiro
+
+  numeroDocumento String?
+  comprovanteUrl  String?
+
+  observacoes String? @db.Text
+
+  estornado Boolean @default(false)
+
+  dataEstorno   DateTime?
+  motivoEstorno String?   @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([contaPagarId])
+  @@index([parcelaId])
+  @@index([dataPagamento])
+  @@index([formaPagamento])
+  @@index([estornado])
+}
+
+// CONSTRUTOR_IA_MODELO_Convenio_INICIO
+model Convenio {
+  id                String    @id @default(cuid())
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+  nome              String    @unique
+  cnpj              String?   @unique
+  telefone          String?
+  email             String?
+  percentualRepasse Decimal?
+  ativo             Boolean   @default(true)
+
+  @@map("convenios")
+}
+
+// CONSTRUTOR_IA_MODELO_Convenio_FIM
+
+// CONSTRUTOR_IA_MODELO_FormaPagamento_INICIO
+model FormaPagamento {
+  id                   String    @id @default(cuid())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
+  nome                 String    @unique
+  tipo                 String
+  taxaPercentual       Decimal?
+  prazoRecebimentoDias Int?
+  observacoes          String?
+  ativo                Boolean   @default(true)
+
+  @@map("formas_pagamento")
+}
+
+// CONSTRUTOR_IA_MODELO_FormaPagamento_FIM
+
+// CONSTRUTOR_IA_MODELO_Procedimento_INICIO
+model Procedimento {
+  id               String    @id @default(cuid())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+  nome             String    @unique
+  categoria        String
+  descricao        String?
+  valorPadrao      Decimal
+  custoEstimado    Decimal?
+  duracaoMinutos   Int
+  prazoRetornoDias Int?
+  controlaEstoque  Boolean   @default(false)
+  ativo            Boolean   @default(true)
+
+  @@map("procedimentos")
+}
+
+// CONSTRUTOR_IA_MODELO_Procedimento_FIM
+
+// CONSTRUTOR_IA_MODELO_Produto_INICIO
+model Produto {
+  id               String    @id @default(cuid())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+  nome             String    @unique
+  codigoInterno    String?   @unique
+  categoria        String
+  fabricante       String?
+  fornecedor       String?
+  unidadeMedida    String
+  lote             String?
+  dataValidade     DateTime?
+  custoUnitario    Decimal
+  estoqueAtual     Decimal   @db.Decimal(14, 3)
+  estoqueMinimo    Decimal   @db.Decimal(14, 3)
+  localizacao      String?
+  controlaValidade Boolean   @default(false)
+  ativo            Boolean   @default(true)
+  observacoes      String?
+
+  categoriaId       String?
+  categoriaCadastro CategoriaProduto? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+
+  marcaId       String?
+  marcaCadastro MarcaProduto? @relation(fields: [marcaId], references: [id], onDelete: SetNull)
+
+  fornecedorId       String?
+  fornecedorCadastro Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+
+  unidadeMedidaId String?
+  unidadeCadastro UnidadeMedida? @relation(fields: [unidadeMedidaId], references: [id], onDelete: SetNull)
+
+  @@index([categoriaId])
+  @@index([marcaId])
+  @@index([fornecedorId])
+  @@index([unidadeMedidaId])
+  @@map("produtos")
+}
+
+// CONSTRUTOR_IA_MODELO_Produto_FIM
+
+// CONSTRUTOR_IA_MODELO_CategoriaProduto_INICIO
+model CategoriaProduto {
+  id                     String    @id @default(cuid())
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  deletedAt              DateTime?
+  nome                   String    @unique
+  codigo                 String?   @unique
+  grupo                  String
+  controlaLote           Boolean   @default(false)
+  controlaValidade       Boolean   @default(false)
+  permiteEstoqueNegativo Boolean   @default(false)
+  descricao              String?
+  ativo                  Boolean   @default(true)
+  produtos               Produto[]
+
+  @@map("categorias_produtos")
+}
+
+// CONSTRUTOR_IA_MODELO_CategoriaProduto_FIM
+
+// CONSTRUTOR_IA_MODELO_MarcaProduto_INICIO
+model MarcaProduto {
+  id         String    @id @default(cuid())
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+  nome       String    @unique
+  codigo     String?   @unique
+  fabricante String?
+  paisOrigem String?
+  telefone   String?
+  email      String?
+  site       String?
+  descricao  String?
+  ativo      Boolean   @default(true)
+  produtos   Produto[]
+
+  @@map("marcas_produtos")
+}
+
+// CONSTRUTOR_IA_MODELO_MarcaProduto_FIM
+
+// CONSTRUTOR_IA_MODELO_UnidadeMedida_INICIO
+model UnidadeMedida {
+  id                   String    @id @default(cuid())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
+  nome                 String    @unique
+  sigla                String    @unique
+  tipo                 String
+  permiteFracionamento Boolean   @default(false)
+  casasDecimais        Int
+  descricao            String?
+  ativo                Boolean   @default(true)
+  produtos             Produto[]
+
+  @@map("unidades_medida")
+}
+
+// CONSTRUTOR_IA_MODELO_UnidadeMedida_FIM
+
+// CONSTRUTOR_IA_MODELO_SalaAtendimento_INICIO
+model SalaAtendimento {
+  id                 String    @id @default(cuid())
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+  nome               String    @unique
+  codigo             String?   @unique
+  tipo               String
+  localizacao        String?
+  capacidade         Int
+  permiteAgendamento Boolean   @default(false)
+  usoExclusivo       Boolean   @default(false)
+  corAgenda          String?
+  observacoes        String?
+  ativo              Boolean   @default(true)
+
+  @@map("salas_atendimento")
+}
+
+// CONSTRUTOR_IA_MODELO_SalaAtendimento_FIM
+
+// CONSTRUTOR_IA_MODELO_Equipamento_INICIO
+model Equipamento {
+  id                          String    @id @default(cuid())
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+  deletedAt                   DateTime?
+  nome                        String    @unique
+  codigoPatrimonio            String?   @unique
+  tipo                        String
+  marca                       String?
+  modeloEquipamento           String?
+  numeroSerie                 String?   @unique
+  salaAtual                   String?
+  dataAquisicao               DateTime?
+  valorAquisicao              Decimal?
+  garantiaAte                 DateTime?
+  ultimaManutencao            DateTime?
+  proximaManutencao           DateTime?
+  periodicidadeManutencaoDias Int?
+  exigeManutencao             Boolean   @default(false)
+  statusEquipamento           String
+  observacoes                 String?
+  ativo                       Boolean   @default(true)
+
+  @@map("equipamentos")
+}
+
+// CONSTRUTOR_IA_MODELO_Equipamento_FIM
+
+// CONSTRUTOR_IA_MODELO_OrigemPaciente_INICIO
+model OrigemPaciente {
+  id                          String    @id @default(cuid())
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+  deletedAt                   DateTime?
+  nome                        String    @unique
+  codigo                      String?   @unique
+  grupo                       String
+  canal                       String?
+  permiteIdentificarIndicador Boolean   @default(false)
+  permiteCampanha             Boolean   @default(false)
+  custoEstimadoAquisicao      Decimal?
+  descricao                   String?
+  ativo                       Boolean   @default(true)
+
+  @@map("origens_pacientes")
+}
+
+// CONSTRUTOR_IA_MODELO_OrigemPaciente_FIM
+
+// CONSTRUTOR_IA_MODELO_TipoDocumento_INICIO
+model TipoDocumento {
+  id                       String    @id @default(cuid())
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+  deletedAt                DateTime?
+  nome                     String    @unique
+  codigo                   String?   @unique
+  categoriaDocumento       String
+  aplicacao                String
+  exigeAssinatura          Boolean   @default(false)
+  assinaturaPaciente       Boolean   @default(false)
+  assinaturaProfissional   Boolean   @default(false)
+  obrigatorioNoProntuario  Boolean   @default(false)
+  permiteMultiplosArquivos Boolean   @default(false)
+  possuiValidade           Boolean   @default(false)
+  validadePadraoDias       Int?
+  formatosPermitidos       String?
+  descricao                String?
+  ativo                    Boolean   @default(true)
+
+  modelosDocumento   ModeloDocumento[]
+  documentosEmitidos DocumentoEmitido[]
+
+  @@map("tipos_documentos")
+}
+
+// CONSTRUTOR_IA_MODELO_TipoDocumento_FIM
+
+model ModeloDocumento {
+  id String @id @default(cuid())
+
+  nome      String  @unique
+  descricao String? @db.Text
+
+  tipoDocumentoId String
+  tipoDocumento   TipoDocumento @relation(fields: [tipoDocumentoId], references: [id], onDelete: Restrict)
+
+  conteudoHtml String @db.Text
+  parametros   Json
+
+  cabecalhoHtml String? @db.Text
+  rodapeHtml    String? @db.Text
+
+  orientacao   String @default("RETRATO")
+  tamanhoPapel String @default("A4")
+  margens      Json?
+
+  exigeAssinaturaPaciente     Boolean @default(false)
+  exigeAssinaturaProfissional Boolean @default(false)
+
+  ativo       Boolean @default(true)
+  versaoAtual Int     @default(1)
+
+  criadoPorId String?
+  criadoPor   Usuario? @relation("ModelosDocumentosCriados", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  versoes    ModeloDocumentoVersao[]
+  documentos DocumentoEmitido[]
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([tipoDocumentoId])
+  @@index([criadoPorId])
+  @@index([ativo])
+  @@index([deletedAt])
+  @@map("modelos_documentos")
+}
+
+model ModeloDocumentoVersao {
+  id String @id @default(cuid())
+
+  modeloId String
+  modelo   ModeloDocumento @relation(fields: [modeloId], references: [id], onDelete: Cascade)
+
+  numero       Int
+  conteudoHtml String @db.Text
+  parametros   Json
+
+  cabecalhoHtml String? @db.Text
+  rodapeHtml    String? @db.Text
+
+  criadoPorId String?
+  criadoPor   Usuario? @relation("VersoesModelosDocumentosCriadas", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@unique([modeloId, numero])
+  @@index([modeloId])
+  @@index([criadoPorId])
+  @@map("modelos_documentos_versoes")
+}
+
+model DocumentoEmitido {
+  id String @id @default(cuid())
+
+  modeloId String?
+  modelo   ModeloDocumento? @relation(fields: [modeloId], references: [id], onDelete: SetNull)
+
+  modeloVersao Int?
+
+  tipoDocumentoId String
+  tipoDocumento   TipoDocumento @relation(fields: [tipoDocumentoId], references: [id], onDelete: Restrict)
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  profissionalId String?
+  profissional   Usuario? @relation("DocumentosEmitidosProfissional", fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  titulo       String
+  conteudoHtml String @db.Text
+
+  dadosSnapshot Json?
+  parametros    Json?
+
+  status String @default("RASCUNHO")
+
+  pdfUrl        String?
+  nomeArquivo   String?
+  hashDocumento String?
+
+  exigeAssinaturaPaciente     Boolean @default(false)
+  exigeAssinaturaProfissional Boolean @default(false)
+
+  assinadoPacienteEm     DateTime?
+  assinadoProfissionalEm DateTime?
+  emitidoEm              DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([modeloId])
+  @@index([tipoDocumentoId])
+  @@index([profissionalId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("documentos_emitidos")
+}
+
+
+============================================================
+2. ARQUIVOS RELACIONADOS A PACIENTES
+============================================================
+
+
+============================================================
+3. ROTAS E IMPORTAÇÕES DE PACIENTES
+============================================================
+
+
+ARQUIVO: backend\src\app.js
+Linha 19: auditarOperacoesPaciente,
+Linha 20: } from "./middlewares/auditoria-paciente.middleware.js";
+Linha 34: import fotoPacienteRoutes from "./routes/foto-paciente.routes.js";
+Linha 36: import pacienteRoutes from "./routes/paciente.routes.js";
+Linha 219: * Auditoria do cadastro básico de pacientes.
+Linha 222: "/api/pacientes",
+Linha 223: auditarOperacoesPaciente,
+Linha 227: "/api/pacientes",
+Linha 228: pacienteRoutes,
+Linha 251: fotoPacienteRoutes,
+Linha 255: * Orçamentos e financeiro do paciente.
+
+ARQUIVO: backend\src\controllers\whatsapp-agenda.controller.js
+Linha 100: "O paciente não possui WhatsApp ou telefone cadastrado.",
+Linha 133: "O número de WhatsApp do paciente é inválido. Cadastre o DDD e o número corretamente.",
+Linha 146: "paciente",
+Linha 152: "paciente"
+Linha 276: agendamento.paciente
+Linha 314: agendamento.paciente
+Linha 352: agendamento.paciente
+Linha 392: agendamento.paciente
+Linha 466: paciente: {
+Linha 576: agendamento.paciente
+Linha 578: agendamento.paciente
+Linha 599: paciente: {
+Linha 601: agendamento.paciente
+Linha 605: agendamento.paciente
+
+ARQUIVO: backend\src\routes\agenda.routes.js
+Linha 15: listarAgendamentosPaciente,
+Linha 33: "/pacientes/:pacienteId/agendamentos",
+Linha 34: listarAgendamentosPaciente,
+
+ARQUIVO: backend\src\routes\anamnese.routes.js
+Linha 140: "/pacientes/:pacienteId/anamneses",
+Linha 145: "/pacientes/:pacienteId/anamneses",
+
+ARQUIVO: backend\src\routes\documentos-pacientes.routes.js
+Linha 13: cancelarDocumentoPaciente,
+Linha 14: emitirDocumentoPaciente,
+Linha 15: listarDocumentosPaciente,
+Linha 16: } from "../controllers/documentos-pacientes.controller.js";
+Linha 361: "/paciente/:pacienteId",
+Linha 368: listarDocumentosPaciente,
+Linha 372: "/paciente/:pacienteId",
+Linha 378: emitirDocumentoPaciente,
+Linha 387: cancelarDocumentoPaciente,
+
+ARQUIVO: backend\src\routes\evolucao.routes.js
+Linha 140: "/pacientes/:pacienteId/evolucoes",
+Linha 145: "/pacientes/:pacienteId/evolucoes",
+
+ARQUIVO: backend\src\routes\financeiro.routes.js
+Linha 12: listarContasPaciente,
+Linha 14: resumoFinanceiroPaciente,
+Linha 21: "/pacientes/:pacienteId/financeiro/resumo",
+Linha 22: resumoFinanceiroPaciente,
+Linha 26: "/pacientes/:pacienteId/contas-receber",
+Linha 27: listarContasPaciente,
+Linha 31: "/pacientes/:pacienteId/contas-receber",
+
+ARQUIVO: backend\src\routes\foto-paciente.routes.js
+Linha 4: atualizarFotoPaciente,
+Linha 5: buscarFotoPaciente,
+Linha 6: criarFotoPaciente,
+Linha 7: excluirFotoPaciente,
+Linha 8: listarFotosPaciente,
+Linha 9: } from "../controllers/foto-paciente.controller.js";
+Linha 13: const fotoPacienteRoutes = Router();
+Linha 15: fotoPacienteRoutes.get(
+Linha 16: "/pacientes/:pacienteId/fotos",
+Linha 17: listarFotosPaciente,
+Linha 20: fotoPacienteRoutes.post(
+Linha 21: "/pacientes/:pacienteId/fotos",
+Linha 23: criarFotoPaciente,
+Linha 26: fotoPacienteRoutes.get(
+Linha 28: buscarFotoPaciente,
+Linha 31: fotoPacienteRoutes.put(
+Linha 33: atualizarFotoPaciente,
+Linha 36: fotoPacienteRoutes.delete(
+Linha 38: excluirFotoPaciente,
+Linha 41: export default fotoPacienteRoutes;
+
+ARQUIVO: backend\src\routes\orcamento.routes.js
+Linha 11: listarOrcamentosPaciente,
+Linha 18: "/pacientes/:pacienteId/orcamentos",
+Linha 19: listarOrcamentosPaciente,
+Linha 23: "/pacientes/:pacienteId/orcamentos",
+
+ARQUIVO: backend\src\routes\origens-pacientes.routes.js
+Linha 16: } from "../controllers/origens-pacientes.controller.js";
+
+ARQUIVO: backend\src\routes\paciente.routes.js
+Linha 4: atualizarPaciente,
+Linha 5: buscarPaciente,
+Linha 6: criarPaciente,
+Linha 7: excluirPaciente,
+Linha 8: listarPacientes,
+Linha 9: } from "../controllers/paciente.controller.js";
+Linha 11: const pacienteRoutes = Router();
+Linha 13: pacienteRoutes.get("/", listarPacientes);
+Linha 14: pacienteRoutes.get("/:id", buscarPaciente);
+Linha 15: pacienteRoutes.post("/", criarPaciente);
+Linha 16: pacienteRoutes.put("/:id", atualizarPaciente);
+Linha 17: pacienteRoutes.delete("/:id", excluirPaciente);
+Linha 19: export default pacienteRoutes;
+
+============================================================
+4. ARQUIVOS PRINCIPAIS COMPLETOS
+============================================================
+
+
+============================================================
+Controller de pacientes
+============================================================
+
+ARQUIVO NÃO ENCONTRADO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\controllers\pacientes.controller.js
+
+============================================================
+Rotas de pacientes
+============================================================
+
+ARQUIVO NÃO ENCONTRADO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\routes\pacientes.routes.js
+
+============================================================
+Service de pacientes do backend
+============================================================
+
+ARQUIVO NÃO ENCONTRADO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\src\services\pacientes.service.js
+
+============================================================
+Página de pacientes
+============================================================
+
+CAMINHO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\frontend\src\pages\Pacientes\index.tsx
+
+CONTEÚDO COMPLETO:
+
+import { Link } from "react-router-dom";
+import { type FormEvent, useEffect, useState } from "react";
+import axios from "axios";
+
+import api from "../../services/api";
+import type {
+  Paciente,
+  PacienteFormData,
+} from "../../types/paciente";
+
+import "./pacientes.css";
+
+const formularioInicial: PacienteFormData = {
+  nome: "",
+  cpf: "",
+  rg: "",
+  dataNascimento: "",
+  sexo: "",
+  telefone: "",
+  whatsapp: "",
+  email: "",
+  instagram: "",
+  profissao: "",
+  estadoCivil: "",
+  cep: "",
+  rua: "",
+  numero: "",
+  bairro: "",
+  cidade: "",
+  estado: "",
+  complemento: "",
+  observacoes: "",
+};
+
+function Pacientes() {
+  const [pacientes, setPacientes] = useState<Paciente[]>([]);
+  const [formulario, setFormulario] =
+    useState<PacienteFormData>(formularioInicial);
+
+  const [pacienteEmEdicao, setPacienteEmEdicao] =
+    useState<string | null>(null);
+
+  const [pesquisa, setPesquisa] = useState("");
+  const [carregando, setCarregando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [mensagem, setMensagem] = useState("");
+  const [erro, setErro] = useState("");
+
+  async function carregarPacientes(termo = "") {
+    try {
+      setCarregando(true);
+      setErro("");
+
+      const response = await api.get<Paciente[]>("/pacientes", {
+        params: termo ? { pesquisa: termo } : undefined,
+      });
+
+      setPacientes(response.data);
+    } catch (error) {
+      console.error(error);
+      setErro("NÃ£o foi possÃ­vel carregar os pacientes.");
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  useEffect(() => {
+    carregarPacientes();
+  }, []);
+
+  function alterarCampo(
+    campo: keyof PacienteFormData,
+    valor: string,
+  ) {
+    setFormulario((estadoAtual) => ({
+      ...estadoAtual,
+      [campo]: valor,
+    }));
+  }
+
+  function limparFormulario() {
+    setFormulario(formularioInicial);
+    setPacienteEmEdicao(null);
+    setErro("");
+    setMensagem("");
+  }
+
+  async function salvarPaciente(event: FormEvent) {
+    event.preventDefault();
+
+    try {
+      setSalvando(true);
+      setErro("");
+      setMensagem("");
+
+      if (pacienteEmEdicao) {
+        await api.put(
+          `/pacientes/${pacienteEmEdicao}`,
+          formulario,
+        );
+
+        setMensagem("Paciente atualizado com sucesso.");
+      } else {
+        await api.post("/pacientes", formulario);
+        setMensagem("Paciente cadastrado com sucesso.");
+      }
+
+      limparFormulario();
+      await carregarPacientes(pesquisa);
+    } catch (error) {
+      console.error(error);
+
+      if (axios.isAxiosError(error)) {
+        setErro(
+          error.response?.data?.erro ||
+            "NÃ£o foi possÃ­vel salvar o paciente.",
+        );
+      } else {
+        setErro("NÃ£o foi possÃ­vel salvar o paciente.");
+      }
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  function editarPaciente(paciente: Paciente) {
+    setPacienteEmEdicao(paciente.id);
+
+    setFormulario({
+      nome: paciente.nome ?? "",
+      cpf: paciente.cpf ?? "",
+      rg: paciente.rg ?? "",
+      dataNascimento: paciente.dataNascimento
+        ? paciente.dataNascimento.slice(0, 10)
+        : "",
+      sexo: paciente.sexo ?? "",
+      telefone: paciente.telefone ?? "",
+      whatsapp: paciente.whatsapp ?? "",
+      email: paciente.email ?? "",
+      instagram: paciente.instagram ?? "",
+      profissao: paciente.profissao ?? "",
+      estadoCivil: paciente.estadoCivil ?? "",
+      cep: paciente.cep ?? "",
+      rua: paciente.rua ?? "",
+      numero: paciente.numero ?? "",
+      bairro: paciente.bairro ?? "",
+      cidade: paciente.cidade ?? "",
+      estado: paciente.estado ?? "",
+      complemento: paciente.complemento ?? "",
+      observacoes: paciente.observacoes ?? "",
+    });
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  }
+
+  async function excluirPaciente(paciente: Paciente) {
+    const nomePaciente =
+      paciente.nome || "este paciente";
+
+    const confirmou = window.confirm(
+      `Tem certeza que deseja excluir ${nomePaciente}?`,
+    );
+
+    if (!confirmou) {
+      return;
+    }
+
+    try {
+      setErro("");
+      setMensagem("");
+
+      await api.delete(`/pacientes/${paciente.id}`);
+
+      setMensagem("Paciente excluÃ­do com sucesso.");
+
+      if (pacienteEmEdicao === paciente.id) {
+        limparFormulario();
+      }
+
+      await carregarPacientes(pesquisa);
+    } catch (error) {
+      console.error(error);
+      setErro("NÃ£o foi possÃ­vel excluir o paciente.");
+    }
+  }
+
+  function pesquisarPacientes(event: FormEvent) {
+    event.preventDefault();
+    carregarPacientes(pesquisa);
+  }
+
+  function formatarData(data: string | null) {
+    if (!data) {
+      return "NÃ£o informada";
+    }
+
+    return new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "UTC",
+    }).format(new Date(data));
+  }
+
+  return (
+    <main className="pacientes-page">
+      <header className="page-header">
+        <div>
+          <span className="page-eyebrow">
+            GestÃ£o clÃ­nica
+          </span>
+
+          <h1>Pacientes</h1>
+
+          <p>
+            Cadastre e gerencie os pacientes da clÃ­nica
+            Marcella Caetano.
+          </p>
+        </div>
+
+        <div className="header-counter">
+          <strong>{pacientes.length}</strong>
+          <span>pacientes encontrados</span>
+        </div>
+      </header>
+
+      {mensagem && (
+        <div className="alert alert-success">
+          {mensagem}
+        </div>
+      )}
+
+      {erro && (
+        <div className="alert alert-error">{erro}</div>
+      )}
+
+      <section className="patient-form-card">
+        <div className="section-title">
+          <div>
+            <h2>
+              {pacienteEmEdicao
+                ? "Editar paciente"
+                : "Novo paciente"}
+            </h2>
+
+            <p>Todos os campos sÃ£o opcionais.</p>
+          </div>
+
+          {pacienteEmEdicao && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={limparFormulario}
+            >
+              Cancelar ediÃ§Ã£o
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={salvarPaciente}>
+          <h3>Dados pessoais</h3>
+
+          <div className="form-grid">
+            <label className="field field-large">
+              <span>Nome</span>
+              <input
+                value={formulario.nome}
+                onChange={(event) =>
+                  alterarCampo("nome", event.target.value)
+                }
+                placeholder="Nome completo"
+              />
+            </label>
+
+            <label className="field">
+              <span>CPF</span>
+              <input
+                value={formulario.cpf}
+                onChange={(event) =>
+                  alterarCampo("cpf", event.target.value)
+                }
+                placeholder="000.000.000-00"
+              />
+            </label>
+
+            <label className="field">
+              <span>RG</span>
+              <input
+                value={formulario.rg}
+                onChange={(event) =>
+                  alterarCampo("rg", event.target.value)
+                }
+                placeholder="NÃºmero do RG"
+              />
+            </label>
+
+            <label className="field">
+              <span>Data de nascimento</span>
+              <input
+                type="date"
+                value={formulario.dataNascimento}
+                onChange={(event) =>
+                  alterarCampo(
+                    "dataNascimento",
+                    event.target.value,
+                  )
+                }
+              />
+            </label>
+
+            <label className="field">
+              <span>Sexo</span>
+              <select
+                value={formulario.sexo}
+                onChange={(event) =>
+                  alterarCampo("sexo", event.target.value)
+                }
+              >
+                <option value="">NÃ£o informado</option>
+                <option value="Feminino">Feminino</option>
+                <option value="Masculino">Masculino</option>
+                <option value="Outro">Outro</option>
+                <option value="Prefere nÃ£o informar">
+                  Prefere nÃ£o informar
+                </option>
+              </select>
+            </label>
+
+            <label className="field">
+              <span>Estado civil</span>
+              <select
+                value={formulario.estadoCivil}
+                onChange={(event) =>
+                  alterarCampo(
+                    "estadoCivil",
+                    event.target.value,
+                  )
+                }
+              >
+                <option value="">NÃ£o informado</option>
+                <option value="Solteiro(a)">
+                  Solteiro(a)
+                </option>
+                <option value="Casado(a)">Casado(a)</option>
+                <option value="Divorciado(a)">
+                  Divorciado(a)
+                </option>
+                <option value="ViÃºvo(a)">ViÃºvo(a)</option>
+                <option value="UniÃ£o estÃ¡vel">
+                  UniÃ£o estÃ¡vel
+                </option>
+              </select>
+            </label>
+
+            <label className="field">
+              <span>ProfissÃ£o</span>
+              <input
+                value={formulario.profissao}
+                onChange={(event) =>
+                  alterarCampo(
+                    "profissao",
+                    event.target.value,
+                  )
+                }
+                placeholder="ProfissÃ£o"
+              />
+            </label>
+          </div>
+
+          <h3>Contato</h3>
+
+          <div className="form-grid">
+            <label className="field">
+              <span>Telefone</span>
+              <input
+                value={formulario.telefone}
+                onChange={(event) =>
+                  alterarCampo(
+                    "telefone",
+                    event.target.value,
+                  )
+                }
+                placeholder="(00) 0000-0000"
+              />
+            </label>
+
+            <label className="field">
+              <span>WhatsApp</span>
+              <input
+                value={formulario.whatsapp}
+                onChange={(event) =>
+                  alterarCampo(
+                    "whatsapp",
+                    event.target.value,
+                  )
+                }
+                placeholder="(00) 00000-0000"
+              />
+            </label>
+
+            <label className="field field-large">
+              <span>Email</span>
+              <input
+                type="email"
+                value={formulario.email}
+                onChange={(event) =>
+                  alterarCampo("email", event.target.value)
+                }
+                placeholder="paciente@email.com"
+              />
+            </label>
+
+            <label className="field">
+              <span>Instagram</span>
+              <input
+                value={formulario.instagram}
+                onChange={(event) =>
+                  alterarCampo(
+                    "instagram",
+                    event.target.value,
+                  )
+                }
+                placeholder="@usuario"
+              />
+            </label>
+          </div>
+
+          <h3>EndereÃ§o</h3>
+
+          <div className="form-grid">
+            <label className="field">
+              <span>CEP</span>
+              <input
+                value={formulario.cep}
+                onChange={(event) =>
+                  alterarCampo("cep", event.target.value)
+                }
+                placeholder="00000-000"
+              />
+            </label>
+
+            <label className="field field-large">
+              <span>Rua</span>
+              <input
+                value={formulario.rua}
+                onChange={(event) =>
+                  alterarCampo("rua", event.target.value)
+                }
+                placeholder="Rua ou avenida"
+              />
+            </label>
+
+            <label className="field">
+              <span>NÃºmero</span>
+              <input
+                value={formulario.numero}
+                onChange={(event) =>
+                  alterarCampo(
+                    "numero",
+                    event.target.value,
+                  )
+                }
+                placeholder="NÃºmero"
+              />
+            </label>
+
+            <label className="field">
+              <span>Bairro</span>
+              <input
+                value={formulario.bairro}
+                onChange={(event) =>
+                  alterarCampo(
+                    "bairro",
+                    event.target.value,
+                  )
+                }
+                placeholder="Bairro"
+              />
+            </label>
+
+            <label className="field">
+              <span>Cidade</span>
+              <input
+                value={formulario.cidade}
+                onChange={(event) =>
+                  alterarCampo(
+                    "cidade",
+                    event.target.value,
+                  )
+                }
+                placeholder="Cidade"
+              />
+            </label>
+
+            <label className="field">
+              <span>Estado</span>
+              <input
+                maxLength={2}
+                value={formulario.estado}
+                onChange={(event) =>
+                  alterarCampo(
+                    "estado",
+                    event.target.value.toUpperCase(),
+                  )
+                }
+                placeholder="UF"
+              />
+            </label>
+
+            <label className="field field-large">
+              <span>Complemento</span>
+              <input
+                value={formulario.complemento}
+                onChange={(event) =>
+                  alterarCampo(
+                    "complemento",
+                    event.target.value,
+                  )
+                }
+                placeholder="Apartamento, sala ou referÃªncia"
+              />
+            </label>
+
+            <label className="field field-full">
+              <span>ObservaÃ§Ãµes</span>
+              <textarea
+                rows={4}
+                value={formulario.observacoes}
+                onChange={(event) =>
+                  alterarCampo(
+                    "observacoes",
+                    event.target.value,
+                  )
+                }
+                placeholder="InformaÃ§Ãµes adicionais sobre o paciente"
+              />
+            </label>
+          </div>
+
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={limparFormulario}
+            >
+              Limpar
+            </button>
+
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={salvando}
+            >
+              {salvando
+                ? "Salvando..."
+                : pacienteEmEdicao
+                  ? "Atualizar paciente"
+                  : "Cadastrar paciente"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="patient-list-card">
+        <div className="section-title">
+          <div>
+            <h2>Pacientes cadastrados</h2>
+            <p>Pesquise, edite ou exclua um cadastro.</p>
+          </div>
+        </div>
+
+        <form
+          className="search-bar"
+          onSubmit={pesquisarPacientes}
+        >
+          <input
+            value={pesquisa}
+            onChange={(event) =>
+              setPesquisa(event.target.value)
+            }
+            placeholder="Pesquisar por nome, CPF, telefone ou email"
+          />
+
+          <button
+            type="submit"
+            className="button button-primary"
+          >
+            Pesquisar
+          </button>
+
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => {
+              setPesquisa("");
+              carregarPacientes();
+            }}
+          >
+            Limpar pesquisa
+          </button>
+        </form>
+
+        {carregando ? (
+          <div className="empty-state">
+            Carregando pacientes...
+          </div>
+        ) : pacientes.length === 0 ? (
+          <div className="empty-state">
+            Nenhum paciente encontrado.
+          </div>
+        ) : (
+          <div className="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Paciente</th>
+                  <th>Contato</th>
+                  <th>CPF</th>
+                  <th>Nascimento</th>
+                  <th>AÃ§Ãµes</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {pacientes.map((paciente) => (
+                  <tr key={paciente.id}>
+                    <td>
+                      <strong>
+                        {paciente.nome ||
+                          "Nome nÃ£o informado"}
+                      </strong>
+
+                      <small>
+                        {paciente.email ||
+                          "Email nÃ£o informado"}
+                      </small>
+                    </td>
+
+                    <td>
+                      {paciente.whatsapp ||
+                        paciente.telefone ||
+                        "NÃ£o informado"}
+                    </td>
+
+                    <td>
+                      {paciente.cpf || "NÃ£o informado"}
+                    </td>
+
+                    <td>
+                      {formatarData(
+                        paciente.dataNascimento,
+                      )}
+                    </td>
+
+                    <td>
+                      <div className="table-actions">
+                        <Link
+  to={`/pacientes/${paciente.id}`}
+  className="action-button view-button"
+>
+  Abrir
+</Link>
+                        <button
+                          type="button"
+                          className="action-button edit-button"
+                          onClick={() =>
+                            editarPaciente(paciente)
+                          }
+                          
+                        >
+                          Editar
+                        </button>
+
+                        <button
+                          type="button"
+                          className="action-button delete-button"
+                          onClick={() =>
+                            excluirPaciente(paciente)
+                          }
+                        >
+                          Excluir
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+export default Pacientes;
+
+============================================================
+Página de detalhes do paciente
+============================================================
+
+CAMINHO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\frontend\src\pages\PacienteDetalhes\index.tsx
+
+CONTEÚDO COMPLETO:
+
+import {
+  useEffect,
+  useState,
+} from "react";
+
+import {
+  Link,
+  useParams,
+} from "react-router-dom";
+
+import api from "../../services/api";
+
+import type {
+  Anamnese,
+} from "../../types/anamnese";
+
+import type {
+  EvolucaoClinica,
+} from "../../types/evolucao";
+
+import type {
+  Paciente,
+} from "../../types/paciente";
+
+import FotosPaciente from "./FotosPaciente";
+import OrcamentosPaciente from "./OrcamentosPaciente";
+import DocumentosPaciente from "./DocumentosPaciente";
+import FinanceiroPaciente from "./FinanceiroPaciente";
+import AnamnesePaciente from "./AnamnesePaciente";
+import ProntuarioPaciente from "./ProntuarioPaciente";
+
+import "./paciente-detalhes.css";
+import "./prontuario.css";
+
+type Aba =
+  | "dados"
+  | "anamnese"
+  | "prontuario"
+  | "fotos"
+  | "orcamentos"
+  | "documentos"
+  | "financeiro";
+
+function PacienteDetalhes() {
+  const { id } = useParams<{
+    id: string;
+  }>();
+
+  const [paciente, setPaciente] =
+    useState<Paciente | null>(null);
+
+  const [anamneses, setAnamneses] =
+    useState<Anamnese[]>([]);
+
+  const [evolucoes, setEvolucoes] =
+    useState<EvolucaoClinica[]>([]);
+
+  const [abaAtiva, setAbaAtiva] =
+    useState<Aba>("anamnese");
+
+  const [carregando, setCarregando] =
+    useState(true);
+
+  const [erro, setErro] =
+    useState("");
+
+  async function carregarDados(
+    mostrarCarregamento = true,
+  ) {
+    if (!id) {
+      return;
+    }
+
+    try {
+      if (mostrarCarregamento) {
+        setCarregando(true);
+      }
+
+      setErro("");
+
+      const [
+        pacienteResponse,
+        anamnesesResponse,
+        evolucoesResponse,
+      ] = await Promise.all([
+        api.get<Paciente>(
+          `/pacientes/${id}`,
+        ),
+
+        api.get<Anamnese[]>(
+          `/pacientes/${id}/anamneses`,
+        ),
+
+        api.get<EvolucaoClinica[]>(
+          `/pacientes/${id}/evolucoes`,
+        ),
+      ]);
+
+      setPaciente(pacienteResponse.data);
+      setAnamneses(anamnesesResponse.data);
+      setEvolucoes(evolucoesResponse.data);
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        "NÃ£o foi possÃ­vel carregar os dados do paciente.",
+      );
+    } finally {
+      if (mostrarCarregamento) {
+        setCarregando(false);
+      }
+    }
+  }
+
+  useEffect(() => {
+    void carregarDados();
+  }, [id]);
+
+  function formatarData(
+    data: string | null,
+  ) {
+    if (!data) {
+      return "NÃ£o informada";
+    }
+
+    return new Intl.DateTimeFormat(
+      "pt-BR",
+      {
+        timeZone: "UTC",
+      },
+    ).format(new Date(data));
+  }
+
+  if (carregando) {
+    return (
+      <main className="patient-profile-page">
+        <div className="profile-loading">
+          Carregando paciente...
+        </div>
+      </main>
+    );
+  }
+
+  if (!paciente) {
+    return (
+      <main className="patient-profile-page">
+        <div className="profile-loading">
+          Paciente nÃ£o encontrado.
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="patient-profile-page">
+      <div className="profile-topbar">
+        <Link
+          to="/pacientes"
+          className="back-link"
+        >
+          â† Voltar para pacientes
+        </Link>
+      </div>
+
+      <header className="patient-profile-header">
+        <div className="patient-avatar">
+          {(paciente.nome || "P")
+            .charAt(0)
+            .toUpperCase()}
+        </div>
+
+        <div className="patient-profile-title">
+          <span>Perfil do paciente</span>
+
+          <h1>
+            {paciente.nome ||
+              "Nome nÃ£o informado"}
+          </h1>
+
+          <p>
+            {paciente.whatsapp ||
+              paciente.telefone ||
+              "Telefone nÃ£o informado"}
+
+            {" â€¢ "}
+
+            {paciente.email ||
+              "Email nÃ£o informado"}
+          </p>
+        </div>
+
+        <div className="profile-summary-group">
+          <div className="profile-summary">
+            <strong>
+              {anamneses.length}
+            </strong>
+
+            <span>
+              Anamneses cadastradas
+            </span>
+          </div>
+
+          <div className="profile-summary">
+            <strong>
+              {evolucoes.length}
+            </strong>
+
+            <span>
+              EvoluÃ§Ãµes clÃ­nicas
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {erro && (
+        <div className="profile-alert error">
+          {erro}
+        </div>
+      )}
+
+      <nav className="patient-tabs">
+        <button
+          type="button"
+          className={
+            abaAtiva === "dados"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("dados")
+          }
+        >
+          Dados
+        </button>
+
+        <button
+          type="button"
+          className={
+            abaAtiva === "anamnese"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("anamnese")
+          }
+        >
+          Anamnese
+        </button>
+
+        <button
+          type="button"
+          className={
+            abaAtiva === "prontuario"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("prontuario")
+          }
+        >
+          ProntuÃ¡rio
+        </button>
+
+        <button
+          type="button"
+          className={
+            abaAtiva === "fotos"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("fotos")
+          }
+        >
+          Fotos
+        </button>
+
+        <button
+          type="button"
+          className={
+            abaAtiva === "orcamentos"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("orcamentos")
+          }
+        >
+          OrÃ§amentos
+        </button>
+
+        <button
+          type="button"
+          className={
+            abaAtiva === "financeiro"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("financeiro")
+          }
+        >
+          Financeiro
+        </button>
+
+        {/* INTEGRACAO_DOCUMENTOS_PACIENTE_ABA_INICIO */}
+        <button
+          type="button"
+          className={
+            abaAtiva === "documentos"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("documentos")
+          }
+        >
+          Documentos
+        </button>
+        {/* INTEGRACAO_DOCUMENTOS_PACIENTE_ABA_FIM */}
+
+</nav>
+
+      {abaAtiva === "dados" && (
+        <section className="profile-card">
+          <h2>Dados do paciente</h2>
+
+          <div className="patient-data-grid">
+            <div>
+              <span>Nome</span>
+
+              <strong>
+                {paciente.nome ||
+                  "NÃ£o informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>CPF</span>
+
+              <strong>
+                {paciente.cpf ||
+                  "NÃ£o informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>RG</span>
+
+              <strong>
+                {paciente.rg ||
+                  "NÃ£o informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>
+                Data de nascimento
+              </span>
+
+              <strong>
+                {formatarData(
+                  paciente.dataNascimento,
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>Telefone</span>
+
+              <strong>
+                {paciente.telefone ||
+                  "NÃ£o informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>WhatsApp</span>
+
+              <strong>
+                {paciente.whatsapp ||
+                  "NÃ£o informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>Email</span>
+
+              <strong>
+                {paciente.email ||
+                  "NÃ£o informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>Instagram</span>
+
+              <strong>
+                {paciente.instagram ||
+                  "NÃ£o informado"}
+              </strong>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* INTEGRACAO_ANAMNESE_CLINICA_V2_INICIO */}
+      {abaAtiva === "anamnese" && (
+        <AnamnesePaciente
+          paciente={paciente}
+          onAnamnesesAtualizadas={
+            setAnamneses
+          }
+        />
+      )}
+      {/* INTEGRACAO_ANAMNESE_CLINICA_V2_FIM */}
+
+      {/* INTEGRACAO_EVOLUCAO_CLINICA_V2_INICIO */}
+      {abaAtiva === "prontuario" && (
+        <ProntuarioPaciente
+          paciente={paciente}
+          onEvolucoesAtualizadas={
+            setEvolucoes
+          }
+        />
+      )}
+      {/* INTEGRACAO_EVOLUCAO_CLINICA_V2_FIM */}
+
+      {abaAtiva === "fotos" && (
+        <FotosPaciente
+          pacienteId={paciente.id}
+        />
+      )}
+
+      {abaAtiva === "orcamentos" && (
+        <OrcamentosPaciente
+          paciente={paciente}
+        />
+      )}
+
+      {abaAtiva === "financeiro" && (
+        <FinanceiroPaciente
+          pacienteId={paciente.id}
+        />
+      )}
+
+      {/* INTEGRACAO_DOCUMENTOS_PACIENTE_CONTEUDO_INICIO */}
+      {abaAtiva === "documentos" && (
+        <DocumentosPaciente
+          paciente={paciente}
+        />
+      )}
+      {/* INTEGRACAO_DOCUMENTOS_PACIENTE_CONTEUDO_FIM */}
+
+</main>
+  );
+}
+
+export default PacienteDetalhes;
+
+
+============================================================
+Service de pacientes do frontend
+============================================================
+
+ARQUIVO NÃO ENCONTRADO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\frontend\src\services\pacientes.ts
+
+============================================================
+Tipos de pacientes
+============================================================
+
+ARQUIVO NÃO ENCONTRADO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\frontend\src\types\pacientes.ts
+
+============================================================
+Aplicação principal do frontend
+============================================================
+
+CAMINHO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\frontend\src\App.tsx
+
+CONTEÚDO COMPLETO:
+
+import {
+  Suspense,
+} from "react";
+
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+} from "react-router-dom";
+
+import AuthorizedRoute from "./components/AuthorizedRoute";
+import ProtectedRoute from "./components/ProtectedRoute";
+
+import AuthProvider, {
+  useAuth,
+} from "./contexts/AuthContext";
+
+import AppLayout from "./layouts/AppLayout";
+
+import {
+  modulosPublicados,
+} from "./modules/modulos-publicados";
+
+import Agenda from "./pages/Agenda";
+import Auditoria from "./pages/Auditoria";
+import CentralConfirmacoes from "./pages/CentralConfirmacoes";
+import ConstrutorIA from "./pages/ConstrutorIA";
+import DashboardFinanceiro from "./pages/DashboardFinanceiro";
+import GestaoFinanceira from "./pages/GestaoFinanceira";
+import Login from "./pages/Login";
+import PacienteDetalhes from "./pages/PacienteDetalhes";
+import Pacientes from "./pages/Pacientes";
+import Usuarios from "./pages/Usuarios";
+
+import {
+  obterRotaInicialPerfil,
+} from "./utils/permissoes";
+
+function RedirecionamentoInicial() {
+  const {
+    usuario,
+  } =
+    useAuth();
+
+  if (!usuario) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+      />
+    );
+  }
+
+  return (
+    <Navigate
+      to={obterRotaInicialPerfil(
+        usuario.perfil,
+      )}
+      replace
+    />
+  );
+}
+
+function AppRoutes() {
+  const construtorIaHabilitado =
+    import.meta.env
+      .VITE_AI_BUILDER_ENABLED ===
+    "true";
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            <Login />
+          }
+        />
+
+        <Route
+          element={
+            <ProtectedRoute />
+          }
+        >
+          <Route
+            element={
+              <AppLayout />
+            }
+          >
+            <Route
+              path="/"
+              element={
+                <RedirecionamentoInicial />
+              }
+            />
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "FINANCEIRO",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/dashboard"
+                element={
+                  <DashboardFinanceiro />
+                }
+              />
+
+              <Route
+                path="/financeiro"
+                element={
+                  <GestaoFinanceira />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                    "PROFISSIONAL",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/agenda"
+                element={
+                  <Agenda />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/confirmacoes"
+                element={
+                  <CentralConfirmacoes />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                    "PROFISSIONAL",
+                    "FINANCEIRO",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/pacientes"
+                element={
+                  <Pacientes />
+                }
+              />
+
+              <Route
+                path="/pacientes/:id"
+                element={
+                  <PacienteDetalhes />
+                }
+              />
+            </Route>
+
+            {modulosPublicados.map(
+              (
+                modulo,
+              ) => {
+                const Componente =
+                  modulo.Componente;
+
+                return (
+                  <Route
+                    key={
+                      modulo.recurso
+                    }
+                    element={
+                      <AuthorizedRoute
+                        perfisPermitidos={[
+                          ...modulo
+                            .perfisVisualizar,
+                        ]}
+                      />
+                    }
+                  >
+                    <Route
+                      path={
+                        modulo.rota
+                      }
+                      element={
+                        <Suspense
+                          fallback={
+                            <div>
+                              Carregando mÃ³dulo...
+                            </div>
+                          }
+                        >
+                          <Componente />
+                        </Suspense>
+                      }
+                    />
+                  </Route>
+                );
+              },
+            )}
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/usuarios"
+                element={
+                  <Usuarios />
+                }
+              />
+
+              <Route
+                path="/auditoria"
+                element={
+                  <Auditoria />
+                }
+              />
+
+              {construtorIaHabilitado && (
+                <Route
+                  path="/construtor-ia"
+                  element={
+                    <ConstrutorIA />
+                  }
+                />
+              )}
+            </Route>
+          </Route>
+        </Route>
+
+        <Route
+          path="*"
+          element={
+            <RedirecionamentoInicial />
+          }
+        />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  );
+}
+
+export default App;
+
+============================================================
+Sidebar
+============================================================
+
+CAMINHO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\frontend\src\components\Sidebar.tsx
+
+CONTEÚDO COMPLETO:
+
+import {
+  FiActivity,
+  FiBarChart2,
+  FiCalendar,
+  FiCheckSquare,
+  FiChevronLeft,
+  FiCpu,
+  FiDollarSign,
+  FiLogOut,
+  FiSettings,
+  FiShield,
+  FiUsers,
+} from "react-icons/fi";
+
+import {
+  NavLink,
+} from "react-router-dom";
+
+import {
+  useAuth,
+} from "../contexts/AuthContext";
+
+import {
+  obterModulosPublicadosPorSecao,
+} from "../modules/modulos-publicados";
+
+import type {
+  ModuloPublicado,
+  SecaoModuloPublicado,
+} from "../modules/modulos-publicados";
+
+import type {
+  PerfilUsuario,
+} from "../types/auth";
+
+import {
+  usuarioPodeAcessar,
+} from "../utils/permissoes";
+
+import "./sidebar.css";
+
+interface SidebarProps {
+  aberto: boolean;
+  aoFechar: () => void;
+}
+
+const nomesPerfil: Record<
+  PerfilUsuario,
+  string
+> = {
+  ADMIN:
+    "Administrador",
+
+  RECEPCAO:
+    "RecepÃ§Ã£o",
+
+  PROFISSIONAL:
+    "Profissional",
+
+  FINANCEIRO:
+    "Financeiro",
+};
+
+function obterIniciais(
+  nome:
+    string |
+    null |
+    undefined,
+) {
+  const palavras =
+    String(
+      nome ||
+        "UsuÃ¡rio",
+    )
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+
+  if (
+    palavras.length ===
+    1
+  ) {
+    return palavras[0]
+      .slice(
+        0,
+        2,
+      )
+      .toUpperCase();
+  }
+
+  return (
+    `${palavras[0]?.charAt(0) || ""}${
+      palavras[
+        palavras.length - 1
+      ]?.charAt(0) || ""
+    }`
+  ).toUpperCase();
+}
+
+function ItemModuloPublicado({
+  modulo,
+  aoFechar,
+}: {
+  modulo:
+    ModuloPublicado;
+
+  aoFechar:
+    () => void;
+}) {
+  const Icone =
+    modulo.Icone;
+
+  return (
+    <NavLink
+      to={
+        modulo.rota
+      }
+      onClick={
+        aoFechar
+      }
+      className={({
+        isActive,
+      }) =>
+        isActive
+          ? "active"
+          : ""
+      }
+    >
+      <Icone />
+
+      <span>
+        {modulo.titulo}
+      </span>
+    </NavLink>
+  );
+}
+
+function obterModulosPermitidos(
+  secao:
+    SecaoModuloPublicado,
+  perfil:
+    PerfilUsuario,
+) {
+  return obterModulosPublicadosPorSecao(
+    secao,
+  ).filter(
+    (
+      modulo,
+    ) => {
+      const perfis =
+        modulo
+          .perfisVisualizar as
+          readonly PerfilUsuario[];
+
+      return perfis.includes(
+        perfil,
+      );
+    },
+  );
+}
+
+function SecaoModulos({
+  titulo,
+  modulos,
+  aoFechar,
+}: {
+  titulo:
+    string;
+
+  modulos:
+    readonly ModuloPublicado[];
+
+  aoFechar:
+    () => void;
+}) {
+  if (
+    modulos.length ===
+    0
+  ) {
+    return null;
+  }
+
+  return (
+    <div className="sidebar-section">
+      <span className="sidebar-section-title">
+        {titulo}
+      </span>
+
+      <nav className="sidebar-navigation">
+        {modulos.map(
+          (
+            modulo,
+          ) => (
+            <ItemModuloPublicado
+              key={
+                modulo.recurso
+              }
+              modulo={
+                modulo
+              }
+              aoFechar={
+                aoFechar
+              }
+            />
+          ),
+        )}
+      </nav>
+    </div>
+  );
+}
+
+function Sidebar({
+  aberto,
+  aoFechar,
+}: SidebarProps) {
+  const {
+    usuario,
+    sair,
+  } =
+    useAuth();
+
+  const construtorIaHabilitado =
+    import.meta.env
+      .VITE_AI_BUILDER_ENABLED ===
+    "true";
+
+  if (!usuario) {
+    return null;
+  }
+
+  function encerrarSessao() {
+    aoFechar();
+
+    sair();
+  }
+
+  const modulosGestao =
+    obterModulosPermitidos(
+      "GESTAO",
+      usuario.perfil,
+    );
+
+  const modulosClinica =
+    obterModulosPermitidos(
+      "CLINICA",
+      usuario.perfil,
+    );
+
+  const modulosFinanceiro =
+    obterModulosPermitidos(
+      "FINANCEIRO",
+      usuario.perfil,
+    );
+
+  const modulosAdministracao =
+    obterModulosPermitidos(
+      "ADMINISTRACAO",
+      usuario.perfil,
+    );
+
+  const exibirConstrutorIa =
+    construtorIaHabilitado &&
+    usuarioPodeAcessar(
+      usuario.perfil,
+      "CONSTRUTOR_IA",
+    );
+
+  const exibirAdministracao =
+    modulosAdministracao.length >
+      0 ||
+    usuarioPodeAcessar(
+      usuario.perfil,
+      "USUARIOS",
+    ) ||
+    usuarioPodeAcessar(
+      usuario.perfil,
+      "AUDITORIA",
+    ) ||
+    exibirConstrutorIa;
+
+  return (
+    <aside
+      className={`main-sidebar ${
+        aberto
+          ? "is-open"
+          : ""
+      }`}
+    >
+      <div className="sidebar-brand">
+        <div className="sidebar-logo">
+          MC
+        </div>
+
+        <div>
+          <strong>
+            Marcella ERP
+          </strong>
+
+          <span>
+            GestÃ£o da clÃ­nica
+          </span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        className="sidebar-mobile-close"
+        onClick={
+          aoFechar
+        }
+        aria-label="Fechar menu"
+      >
+        <FiChevronLeft />
+      </button>
+
+      <div className="sidebar-section">
+        <span className="sidebar-section-title">
+          GestÃ£o
+        </span>
+
+        <nav className="sidebar-navigation">
+          {usuarioPodeAcessar(
+            usuario.perfil,
+            "DASHBOARD",
+          ) && (
+            <NavLink
+              end
+              to="/dashboard"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiBarChart2 />
+
+              <span>
+                Dashboard
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessar(
+            usuario.perfil,
+            "GESTAO_FINANCEIRA",
+          ) && (
+            <NavLink
+              to="/financeiro"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiDollarSign />
+
+              <span>
+                GestÃ£o Financeira
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessar(
+            usuario.perfil,
+            "AGENDA",
+          ) && (
+            <NavLink
+              to="/agenda"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiCalendar />
+
+              <span>
+                Agenda
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessar(
+            usuario.perfil,
+            "CONFIRMACOES",
+          ) && (
+            <NavLink
+              to="/confirmacoes"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiCheckSquare />
+
+              <span>
+                ConfirmaÃ§Ãµes
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessar(
+            usuario.perfil,
+            "PACIENTES",
+          ) && (
+            <NavLink
+              to="/pacientes"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiUsers />
+
+              <span>
+                Pacientes
+              </span>
+            </NavLink>
+          )}
+
+          {modulosGestao.map(
+            (
+              modulo,
+            ) => (
+              <ItemModuloPublicado
+                key={
+                  modulo.recurso
+                }
+                modulo={
+                  modulo
+                }
+                aoFechar={
+                  aoFechar
+                }
+              />
+            ),
+          )}
+        </nav>
+      </div>
+
+      <SecaoModulos
+        titulo="ClÃ­nica"
+        modulos={
+          modulosClinica
+        }
+        aoFechar={
+          aoFechar
+        }
+      />
+
+      <SecaoModulos
+        titulo="Financeiro"
+        modulos={
+          modulosFinanceiro
+        }
+        aoFechar={
+          aoFechar
+        }
+      />
+
+      {exibirAdministracao && (
+        <div className="sidebar-section">
+          <span className="sidebar-section-title">
+            AdministraÃ§Ã£o
+          </span>
+
+          <nav className="sidebar-navigation">
+            {modulosAdministracao.map(
+              (
+                modulo,
+              ) => (
+                <ItemModuloPublicado
+                  key={
+                    modulo.recurso
+                  }
+                  modulo={
+                    modulo
+                  }
+                  aoFechar={
+                    aoFechar
+                  }
+                />
+              ),
+            )}
+
+            {usuarioPodeAcessar(
+              usuario.perfil,
+              "USUARIOS",
+            ) && (
+              <NavLink
+                to="/usuarios"
+                onClick={
+                  aoFechar
+                }
+                className={({
+                  isActive,
+                }) =>
+                  isActive
+                    ? "active"
+                    : ""
+                }
+              >
+                <FiSettings />
+
+                <span>
+                  UsuÃ¡rios e permissÃµes
+                </span>
+              </NavLink>
+            )}
+
+            {usuarioPodeAcessar(
+              usuario.perfil,
+              "AUDITORIA",
+            ) && (
+              <NavLink
+                to="/auditoria"
+                onClick={
+                  aoFechar
+                }
+                className={({
+                  isActive,
+                }) =>
+                  isActive
+                    ? "active"
+                    : ""
+                }
+              >
+                <FiActivity />
+
+                <span>
+                  Auditoria e histÃ³rico
+                </span>
+              </NavLink>
+            )}
+
+            {exibirConstrutorIa && (
+              <NavLink
+                to="/construtor-ia"
+                onClick={
+                  aoFechar
+                }
+                className={({
+                  isActive,
+                }) =>
+                  isActive
+                    ? "active"
+                    : ""
+                }
+              >
+                <FiCpu />
+
+                <span>
+                  Construtor IA
+                </span>
+              </NavLink>
+            )}
+          </nav>
+        </div>
+      )}
+
+      <div className="sidebar-footer">
+        <div className="sidebar-user-card">
+          <div className="sidebar-user-avatar">
+            {obterIniciais(
+              usuario.nome,
+            )}
+          </div>
+
+          <div className="sidebar-user-info">
+            <strong>
+              {usuario.nome}
+            </strong>
+
+            <span>
+              <FiShield />
+
+              {nomesPerfil[
+                usuario.perfil
+              ]}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="sidebar-logout-button"
+            onClick={
+              encerrarSessao
+            }
+            title="Sair do sistema"
+            aria-label="Sair do sistema"
+          >
+            <FiLogOut />
+          </button>
+        </div>
+
+        <div className="sidebar-footer-status">
+          <span />
+
+          <div>
+            <strong>
+              Sistema conectado
+            </strong>
+
+            <small>
+              Marcella Caetano
+            </small>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+export default Sidebar;
+
+============================================================
+5. PACKAGE.JSON
+============================================================
+
+
+============================================================
+Package do backend
+============================================================
+
+CAMINHO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\backend\package.json
+
+CONTEÚDO COMPLETO:
+
+{
+  "name": "marcella-erp-backend",
+  "version": "1.0.0",
+  "description": "API do sistema Marcella Caetano ERP",
+  "private": true,
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:studio": "prisma studio"
+  },
+  "keywords": [
+    "erp",
+    "clinica",
+    "harmonizacao-facial",
+    "express",
+    "prisma"
+  ],
+  "author": "Diego Martins",
+  "license": "ISC",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.16.2",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.2.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14",
+    "prisma": "^6.16.2"
+  }
+}
+
+
+============================================================
+Package do frontend
+============================================================
+
+CAMINHO:
+E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP\frontend\package.json
+
+CONTEÚDO COMPLETO:
+
+{
+  "name": "frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fullcalendar/core": "^6.1.21",
+    "@fullcalendar/daygrid": "^6.1.21",
+    "@fullcalendar/interaction": "^6.1.21",
+    "@fullcalendar/react": "^6.1.21",
+    "@fullcalendar/timegrid": "^6.1.21",
+    "@tailwindcss/vite": "^4.3.2",
+    "apexcharts": "^5.16.0",
+    "axios": "^1.18.1",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
+    "react": "^19.2.7",
+    "react-apexcharts": "^2.1.1",
+    "react-dom": "^19.2.7",
+    "react-icons": "^5.7.0",
+    "react-router-dom": "^7.18.1",
+    "sweetalert2": "^11.26.25",
+    "tailwindcss": "^4.3.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.3",
+    "oxlint": "^1.71.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.1.1"
+  }
+}
+

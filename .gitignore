@@ -1,0 +1,27 @@
+.ai-builder/previews/
+.ai-builder/backups/
+.ai-builder/logs/
+.ai-builder/execucoes-publicacao/
+
+# Motor local de assinatura digital
+backend/.tools/
+
+# PDFs clinicos assinados digitalmente
+backend/storage/documentos-assinados/
+backend/storage/anamneses-assinadas/
+
+# PDFs das evolucoes clinicas assinadas
+backend/storage/evolucoes-assinadas/
+
+# PDFs assinados gerados em tempo de execucao
+backend/storage/anamneses-odontologicas-assinadas/
+
+# PDFs assinados dos planos de tratamento odontológicos
+/backend/storage/planos-tratamento-odontologicos-assinados/
+# Fotos clinicas enviadas em tempo de execucao
+/backend/uploads/
+
+# Credenciais locais do ambiente isolado de homologacao
+/backend/.env.homologacao
+/backend/.env.production
+/frontend/.env.production.local

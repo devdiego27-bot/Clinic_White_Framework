@@ -1,0 +1,9211 @@
+﻿ARQUIVOS EXATOS — DASHBOARD DE PACIENTES
+Projeto: E:\Consultório\MarcellaERP\Marcella ERP - IA Construtor\MarcellaERP
+Data: 23/07/2026 16:45:29
+
+============================================================
+backend\prisma\schema.prisma
+============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PerfilUsuario {
+  ADMIN
+  RECEPCAO
+  PROFISSIONAL
+  FINANCEIRO
+}
+
+enum StatusAnamnese {
+  RASCUNHO
+  FINALIZADA
+  ASSINADA
+  CANCELADA
+}
+
+enum TipoFotoAnamnese {
+  ANTES
+  DEPOIS
+  PERFIL
+  FRONTAL
+  ANGULO_45
+}
+
+enum TipoEvolucaoClinica {
+  AVALIACAO
+  PROCEDIMENTO
+  RETORNO
+  INTERCORRENCIA
+  OBSERVACAO
+}
+
+enum StatusEvolucaoClinica {
+  RASCUNHO
+  FINALIZADA
+  ASSINADA
+  CANCELADA
+}
+
+enum TipoFotoPaciente {
+  ANTES
+  DEPOIS
+  FRONTAL
+  PERFIL
+  ANGULO_45
+  SORRISO
+  INTRAORAL
+  OUTRA
+}
+
+enum StatusOrcamento {
+  RASCUNHO
+  ENVIADO
+  APROVADO
+  RECUSADO
+  CANCELADO
+  CONCLUIDO
+}
+
+enum VistaMapaAplicacao {
+  FRONTAL
+  PERFIL_ESQUERDO
+  PERFIL_DIREITO
+}
+
+enum StatusContaReceber {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum StatusParcelaReceber {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum FormaPagamentoFinanceiro {
+  DINHEIRO
+  PIX
+  CARTAO_CREDITO
+  CARTAO_DEBITO
+  BOLETO
+  TRANSFERENCIA
+  CHEQUE
+  MISTO
+  OUTRO
+}
+
+enum TipoAgendamento {
+  AVALIACAO
+  PROCEDIMENTO
+  RETORNO
+  CONSULTA
+  MANUTENCAO
+  OUTRO
+}
+
+enum StatusAgendamento {
+  AGENDADO
+  CONFIRMADO
+  EM_ATENDIMENTO
+  ATENDIDO
+  FALTOU
+  CANCELADO
+}
+
+enum OrigemAgendamento {
+  MANUAL
+  WHATSAPP
+  TELEFONE
+  INSTAGRAM
+  SITE
+  GOOGLE_CALENDAR
+  OUTRO
+}
+
+model Usuario {
+  id     String        @id @default(cuid())
+  nome   String
+  email  String        @unique
+  senha  String
+  perfil PerfilUsuario
+
+  ativo Boolean @default(true)
+
+  agendamentos    Agendamento[]
+  bloqueiosAgenda BloqueioAgenda[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  modelosDocumentoCriados ModeloDocumento[]       @relation("ModelosDocumentosCriados")
+  versoesModeloDocumento  ModeloDocumentoVersao[] @relation("VersoesModelosDocumentosCriadas")
+  documentosEmitidos      DocumentoEmitido[]      @relation("DocumentosEmitidosProfissional")
+}
+
+model Paciente {
+  id String @id @default(cuid())
+
+  nome String?
+
+  cpf String? @unique
+  rg  String?
+
+  dataNascimento DateTime?
+
+  sexo        String?
+  telefone    String?
+  whatsapp    String?
+  email       String?
+  instagram   String?
+  profissao   String?
+  estadoCivil String?
+
+  cep         String?
+  rua         String?
+  numero      String?
+  bairro      String?
+  cidade      String?
+  estado      String?
+  complemento String?
+
+  observacoes String?
+
+  anamneses     Anamnese[]
+  evolucoes     EvolucaoClinica[]
+  fotos         FotoPaciente[]
+  orcamentos    Orcamento[]
+  contasReceber ContaReceber[]
+  agendamentos  Agendamento[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  documentosEmitidos DocumentoEmitido[]
+}
+
+model Anamnese {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  dataPreenchimento DateTime @default(now())
+
+  status StatusAnamnese @default(RASCUNHO)
+
+  diabetes      Boolean @default(false)
+  hipertensao   Boolean @default(false)
+  cardiopatias  Boolean @default(false)
+  gestante      Boolean @default(false)
+  lactante      Boolean @default(false)
+  alergias      Boolean @default(false)
+  epilepsia     Boolean @default(false)
+  autoimunes    Boolean @default(false)
+  herpes        Boolean @default(false)
+  hiv           Boolean @default(false)
+  hepatite      Boolean @default(false)
+  cancer        Boolean @default(false)
+  tabagismo     Boolean @default(false)
+  consumoAlcool Boolean @default(false)
+
+  medicamentosUso        String? @db.Text
+  cirurgiasAnteriores    String? @db.Text
+  procedimentosEsteticos String? @db.Text
+  alergiasDescricao      String? @db.Text
+  observacoes            String? @db.Text
+
+  frontal      Boolean @default(false)
+  glabela      Boolean @default(false)
+  olheiras     Boolean @default(false)
+  nariz        Boolean @default(false)
+  malar        Boolean @default(false)
+  bigodeChines Boolean @default(false)
+  mandibula    Boolean @default(false)
+  queixo       Boolean @default(false)
+  labios       Boolean @default(false)
+  mento        Boolean @default(false)
+  pescoco      Boolean @default(false)
+  papada       Boolean @default(false)
+  pele         Boolean @default(false)
+  flacidez     Boolean @default(false)
+  assimetria   Boolean @default(false)
+
+  fototipo            String?
+  classificacaoGlogau String?
+
+  assinaturaPacienteUrl     String?
+  assinaturaProfissionalUrl String?
+
+  finalizadaEm DateTime?
+  canceladaEm  DateTime?
+
+  motivoCancelamento String? @db.Text
+
+  dadosSnapshot Json?
+  hashDocumento String?
+
+  pdfUrl      String?
+  nomeArquivo String?
+
+  assinadoProfissionalEm DateTime?
+
+  certificadoTitular    String?
+  certificadoEmissor    String?
+  certificadoThumbprint String?
+  assinaturaPadrao      String?
+
+  fotos AnamneseFoto[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([status])
+  @@index([pacienteId, status])
+}
+
+model AnamneseFoto {
+  id         String   @id @default(cuid())
+  anamneseId String
+  anamnese   Anamnese @relation(fields: [anamneseId], references: [id], onDelete: Cascade)
+
+  tipo TipoFotoAnamnese
+  url  String
+
+  createdAt DateTime @default(now())
+
+  @@index([anamneseId])
+}
+
+model EvolucaoClinica {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  data DateTime @default(now())
+
+  tipo TipoEvolucaoClinica @default(AVALIACAO)
+
+  titulo    String?
+  descricao String  @db.Text
+
+  produtosUtilizados String? @db.Text
+  fotos              String? @db.Text
+  observacoes        String? @db.Text
+
+  proximoRetorno DateTime?
+
+  status StatusEvolucaoClinica @default(RASCUNHO)
+
+  profissionalId   String?
+  profissionalNome String?
+
+  finalizadaEm DateTime?
+  canceladaEm  DateTime?
+
+  motivoCancelamento String? @db.Text
+
+  dadosSnapshot Json?
+  hashDocumento String?
+
+  pdfUrl      String?
+  nomeArquivo String?
+
+  assinadoProfissionalEm DateTime?
+
+  certificadoTitular    String?
+  certificadoEmissor    String?
+  certificadoThumbprint String?
+  assinaturaPadrao      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, data])
+  @@index([status])
+  @@index([pacienteId, status])
+}
+
+model FotoPaciente {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  tipo TipoFotoPaciente @default(OUTRA)
+
+  titulo    String?
+  descricao String? @db.Text
+
+  dataFoto DateTime @default(now())
+
+  arquivoNome     String
+  arquivoOriginal String
+  arquivoUrl      String
+  mimeType        String
+  tamanhoBytes    Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, tipo])
+  @@index([pacienteId, dataFoto])
+}
+
+model Orcamento {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  data     DateTime  @default(now())
+  validade DateTime?
+
+  status StatusOrcamento @default(RASCUNHO)
+
+  titulo String?
+
+  desconto  Decimal @default(0) @db.Decimal(10, 2)
+  acrescimo Decimal @default(0) @db.Decimal(10, 2)
+
+  formaPagamento String?
+  parcelas       Int     @default(1)
+  observacoes    String? @db.Text
+
+  itens           OrcamentoItem[]
+  pontosAplicacao OrcamentoPontoAplicacao[]
+  contaReceber    ContaReceber?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, data])
+  @@index([status])
+}
+
+model OrcamentoItem {
+  id          String    @id @default(cuid())
+  orcamentoId String
+  orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  ordem Int @default(0)
+
+  procedimento String
+  descricao    String? @db.Text
+
+  quantidade    Decimal @default(1) @db.Decimal(10, 2)
+  valorUnitario Decimal @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orcamentoId])
+}
+
+model OrcamentoPontoAplicacao {
+  id          String    @id @default(cuid())
+  orcamentoId String
+  orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vista VistaMapaAplicacao @default(FRONTAL)
+
+  posicaoX Decimal @db.Decimal(5, 2)
+  posicaoY Decimal @db.Decimal(5, 2)
+
+  regiao String?
+
+  produto String
+  marca   String?
+
+  quantidade Decimal @db.Decimal(10, 2)
+  unidade    String
+
+  lote       String?
+  observacao String? @db.Text
+
+  cor String @default("#B38B49")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orcamentoId, numero])
+  @@index([orcamentoId])
+  @@index([orcamentoId, vista])
+}
+
+model ContaReceber {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  orcamentoId String?    @unique
+  orcamento   Orcamento? @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
+
+  descricao String
+
+  dataCompetencia DateTime @default(now())
+
+  valorTotal Decimal @db.Decimal(12, 2)
+
+  numeroParcelas Int @default(1)
+
+  status StatusContaReceber @default(PENDENTE)
+
+  observacoes String? @db.Text
+
+  parcelas   ParcelaReceber[]
+  pagamentos PagamentoReceber[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, dataCompetencia])
+  @@index([status])
+  @@index([orcamentoId])
+}
+
+model ParcelaReceber {
+  id             String       @id @default(cuid())
+  contaReceberId String
+  contaReceber   ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vencimento DateTime
+
+  valor     Decimal @db.Decimal(12, 2)
+  valorPago Decimal @default(0) @db.Decimal(12, 2)
+
+  status StatusParcelaReceber @default(PENDENTE)
+
+  dataQuitacao DateTime?
+
+  observacoes String? @db.Text
+
+  pagamentos PagamentoReceber[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([contaReceberId, numero])
+  @@index([contaReceberId])
+  @@index([vencimento])
+  @@index([status])
+  @@index([contaReceberId, vencimento])
+}
+
+model PagamentoReceber {
+  id             String       @id @default(cuid())
+  contaReceberId String
+  contaReceber   ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+
+  parcelaId String?
+  parcela   ParcelaReceber? @relation(fields: [parcelaId], references: [id], onDelete: SetNull)
+
+  dataPagamento DateTime @default(now())
+
+  valor Decimal @db.Decimal(12, 2)
+
+  formaPagamento FormaPagamentoFinanceiro
+
+  numeroDocumento String?
+
+  observacoes String? @db.Text
+
+  estornado Boolean @default(false)
+
+  dataEstorno DateTime?
+
+  motivoEstorno String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([contaReceberId])
+  @@index([parcelaId])
+  @@index([dataPagamento])
+  @@index([formaPagamento])
+  @@index([estornado])
+}
+
+model Agendamento {
+  id String @id @default(cuid())
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  profissionalId String?
+  profissional   Usuario? @relation(fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  titulo       String
+  procedimento String?
+
+  tipo   TipoAgendamento   @default(AVALIACAO)
+  status StatusAgendamento @default(AGENDADO)
+  origem OrigemAgendamento @default(MANUAL)
+
+  inicio DateTime
+  fim    DateTime
+
+  sala String?
+
+  observacoes String? @db.Text
+
+  cor String @default("#B38B49")
+
+  confirmadoEm DateTime?
+  atendidoEm   DateTime?
+  canceladoEm  DateTime?
+
+  motivoCancelamento String? @db.Text
+
+  lembreteEnviadoEm    DateTime?
+  confirmacaoEnviadaEm DateTime?
+
+  googleCalendarEventId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([profissionalId])
+  @@index([inicio])
+  @@index([fim])
+  @@index([status])
+  @@index([pacienteId, inicio])
+  @@index([profissionalId, inicio])
+  @@index([inicio, fim])
+}
+
+model BloqueioAgenda {
+  id String @id @default(cuid())
+
+  profissionalId String?
+  profissional   Usuario? @relation(fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  titulo String
+
+  inicio DateTime
+  fim    DateTime
+
+  diaInteiro Boolean @default(false)
+
+  motivo String? @db.Text
+
+  cor String @default("#7B746A")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([profissionalId])
+  @@index([inicio])
+  @@index([fim])
+  @@index([profissionalId, inicio])
+  @@index([inicio, fim])
+}
+
+model Auditoria {
+  id            String  @id @default(cuid())
+  usuarioId     String?
+  usuarioNome   String?
+  usuarioEmail  String?
+  usuarioPerfil String?
+
+  acao       String
+  modulo     String
+  entidade   String?
+  entidadeId String?
+  descricao  String
+
+  dadosAnteriores Json?
+  dadosNovos      Json?
+
+  metodoHttp String?
+  rota       String?
+  ip         String?
+  userAgent  String?
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([usuarioId, createdAt])
+  @@index([modulo, createdAt])
+  @@index([acao, createdAt])
+  @@index([entidade, entidadeId])
+  @@map("auditorias")
+}
+
+enum TipoCategoriaFinanceira {
+  RECEITA
+  DESPESA
+}
+
+enum NaturezaCategoriaFinanceira {
+  FIXA
+  VARIAVEL
+  ESTOQUE
+  IMPOSTO
+  FOLHA
+  INVESTIMENTO
+  OUTRA
+}
+
+enum StatusContaPagar {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum StatusParcelaPagar {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum OrigemContaPagar {
+  MANUAL
+  RECORRENTE
+  ESTOQUE
+  MANUTENCAO
+  IMPOSTO
+  FOLHA
+  OUTRA
+}
+
+enum PeriodicidadeFinanceira {
+  NAO_RECORRENTE
+  SEMANAL
+  QUINZENAL
+  MENSAL
+  BIMESTRAL
+  TRIMESTRAL
+  SEMESTRAL
+  ANUAL
+}
+
+model CategoriaFinanceira {
+  id String @id @default(cuid())
+
+  nome      String
+  descricao String? @db.Text
+
+  tipo     TipoCategoriaFinanceira     @default(DESPESA)
+  natureza NaturezaCategoriaFinanceira @default(VARIAVEL)
+
+  categoriaPaiId String?
+
+  categoriaPai  CategoriaFinanceira?  @relation("SubcategoriasFinanceiras", fields: [categoriaPaiId], references: [id], onDelete: SetNull)
+  subcategorias CategoriaFinanceira[] @relation("SubcategoriasFinanceiras")
+
+  ativa Boolean @default(true)
+
+  contasPagar ContaPagar[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([nome])
+  @@index([tipo])
+  @@index([natureza])
+  @@index([categoriaPaiId])
+  @@index([ativa])
+}
+
+model Fornecedor {
+  id String @id @default(cuid())
+
+  nomeFantasia String
+  razaoSocial  String?
+
+  cpfCnpj String? @unique
+
+  telefone String?
+  whatsapp String?
+  email    String?
+
+  cep         String?
+  rua         String?
+  numero      String?
+  bairro      String?
+  cidade      String?
+  estado      String?
+  complemento String?
+
+  contatoResponsavel String?
+
+  observacoes String? @db.Text
+
+  ativo Boolean @default(true)
+
+  contasPagar ContaPagar[]
+
+  produtos Produto[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([nomeFantasia])
+  @@index([razaoSocial])
+  @@index([ativo])
+}
+
+model ContaPagar {
+  id String @id @default(cuid())
+
+  categoriaId String?
+  categoria   CategoriaFinanceira? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+
+  fornecedorId String?
+  fornecedor   Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+
+  descricao String
+
+  dataCompetencia DateTime  @default(now())
+  dataEmissao     DateTime?
+
+  valorTotal Decimal @db.Decimal(12, 2)
+
+  numeroParcelas Int @default(1)
+
+  status StatusContaPagar @default(PENDENTE)
+
+  origem        OrigemContaPagar        @default(MANUAL)
+  periodicidade PeriodicidadeFinanceira @default(NAO_RECORRENTE)
+
+  grupoRecorrenciaId String?
+
+  numeroDocumento String?
+  observacoes     String? @db.Text
+
+  parcelas   ParcelaPagar[]
+  pagamentos PagamentoPagar[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoriaId])
+  @@index([fornecedorId])
+  @@index([dataCompetencia])
+  @@index([status])
+  @@index([origem])
+  @@index([periodicidade])
+  @@index([grupoRecorrenciaId])
+}
+
+model ParcelaPagar {
+  id String @id @default(cuid())
+
+  contaPagarId String
+  contaPagar   ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vencimento DateTime
+
+  valor     Decimal @db.Decimal(12, 2)
+  valorPago Decimal @default(0) @db.Decimal(12, 2)
+
+  status StatusParcelaPagar @default(PENDENTE)
+
+  dataQuitacao DateTime?
+
+  observacoes String? @db.Text
+
+  pagamentos PagamentoPagar[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([contaPagarId, numero])
+  @@index([contaPagarId])
+  @@index([vencimento])
+  @@index([status])
+  @@index([contaPagarId, vencimento])
+}
+
+model PagamentoPagar {
+  id String @id @default(cuid())
+
+  contaPagarId String
+  contaPagar   ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+
+  parcelaId String?
+  parcela   ParcelaPagar? @relation(fields: [parcelaId], references: [id], onDelete: SetNull)
+
+  dataPagamento DateTime @default(now())
+
+  valor Decimal @db.Decimal(12, 2)
+
+  formaPagamento FormaPagamentoFinanceiro
+
+  numeroDocumento String?
+  comprovanteUrl  String?
+
+  observacoes String? @db.Text
+
+  estornado Boolean @default(false)
+
+  dataEstorno   DateTime?
+  motivoEstorno String?   @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([contaPagarId])
+  @@index([parcelaId])
+  @@index([dataPagamento])
+  @@index([formaPagamento])
+  @@index([estornado])
+}
+
+// CONSTRUTOR_IA_MODELO_Convenio_INICIO
+model Convenio {
+  id                String    @id @default(cuid())
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+  nome              String    @unique
+  cnpj              String?   @unique
+  telefone          String?
+  email             String?
+  percentualRepasse Decimal?
+  ativo             Boolean   @default(true)
+
+  @@map("convenios")
+}
+
+// CONSTRUTOR_IA_MODELO_Convenio_FIM
+
+// CONSTRUTOR_IA_MODELO_FormaPagamento_INICIO
+model FormaPagamento {
+  id                   String    @id @default(cuid())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
+  nome                 String    @unique
+  tipo                 String
+  taxaPercentual       Decimal?
+  prazoRecebimentoDias Int?
+  observacoes          String?
+  ativo                Boolean   @default(true)
+
+  @@map("formas_pagamento")
+}
+
+// CONSTRUTOR_IA_MODELO_FormaPagamento_FIM
+
+// CONSTRUTOR_IA_MODELO_Procedimento_INICIO
+model Procedimento {
+  id               String    @id @default(cuid())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+  nome             String    @unique
+  categoria        String
+  descricao        String?
+  valorPadrao      Decimal
+  custoEstimado    Decimal?
+  duracaoMinutos   Int
+  prazoRetornoDias Int?
+  controlaEstoque  Boolean   @default(false)
+  ativo            Boolean   @default(true)
+
+  @@map("procedimentos")
+}
+
+// CONSTRUTOR_IA_MODELO_Procedimento_FIM
+
+// CONSTRUTOR_IA_MODELO_Produto_INICIO
+model Produto {
+  id               String    @id @default(cuid())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+  nome             String    @unique
+  codigoInterno    String?   @unique
+  categoria        String
+  fabricante       String?
+  fornecedor       String?
+  unidadeMedida    String
+  lote             String?
+  dataValidade     DateTime?
+  custoUnitario    Decimal
+  estoqueAtual     Decimal   @db.Decimal(14, 3)
+  estoqueMinimo    Decimal   @db.Decimal(14, 3)
+  localizacao      String?
+  controlaValidade Boolean   @default(false)
+  ativo            Boolean   @default(true)
+  observacoes      String?
+
+  categoriaId       String?
+  categoriaCadastro CategoriaProduto? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+
+  marcaId       String?
+  marcaCadastro MarcaProduto? @relation(fields: [marcaId], references: [id], onDelete: SetNull)
+
+  fornecedorId       String?
+  fornecedorCadastro Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+
+  unidadeMedidaId String?
+  unidadeCadastro UnidadeMedida? @relation(fields: [unidadeMedidaId], references: [id], onDelete: SetNull)
+
+  @@index([categoriaId])
+  @@index([marcaId])
+  @@index([fornecedorId])
+  @@index([unidadeMedidaId])
+  @@map("produtos")
+}
+
+// CONSTRUTOR_IA_MODELO_Produto_FIM
+
+// CONSTRUTOR_IA_MODELO_CategoriaProduto_INICIO
+model CategoriaProduto {
+  id                     String    @id @default(cuid())
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  deletedAt              DateTime?
+  nome                   String    @unique
+  codigo                 String?   @unique
+  grupo                  String
+  controlaLote           Boolean   @default(false)
+  controlaValidade       Boolean   @default(false)
+  permiteEstoqueNegativo Boolean   @default(false)
+  descricao              String?
+  ativo                  Boolean   @default(true)
+  produtos               Produto[]
+
+  @@map("categorias_produtos")
+}
+
+// CONSTRUTOR_IA_MODELO_CategoriaProduto_FIM
+
+// CONSTRUTOR_IA_MODELO_MarcaProduto_INICIO
+model MarcaProduto {
+  id         String    @id @default(cuid())
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+  nome       String    @unique
+  codigo     String?   @unique
+  fabricante String?
+  paisOrigem String?
+  telefone   String?
+  email      String?
+  site       String?
+  descricao  String?
+  ativo      Boolean   @default(true)
+  produtos   Produto[]
+
+  @@map("marcas_produtos")
+}
+
+// CONSTRUTOR_IA_MODELO_MarcaProduto_FIM
+
+// CONSTRUTOR_IA_MODELO_UnidadeMedida_INICIO
+model UnidadeMedida {
+  id                   String    @id @default(cuid())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
+  nome                 String    @unique
+  sigla                String    @unique
+  tipo                 String
+  permiteFracionamento Boolean   @default(false)
+  casasDecimais        Int
+  descricao            String?
+  ativo                Boolean   @default(true)
+  produtos             Produto[]
+
+  @@map("unidades_medida")
+}
+
+// CONSTRUTOR_IA_MODELO_UnidadeMedida_FIM
+
+// CONSTRUTOR_IA_MODELO_SalaAtendimento_INICIO
+model SalaAtendimento {
+  id                 String    @id @default(cuid())
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+  nome               String    @unique
+  codigo             String?   @unique
+  tipo               String
+  localizacao        String?
+  capacidade         Int
+  permiteAgendamento Boolean   @default(false)
+  usoExclusivo       Boolean   @default(false)
+  corAgenda          String?
+  observacoes        String?
+  ativo              Boolean   @default(true)
+
+  @@map("salas_atendimento")
+}
+
+// CONSTRUTOR_IA_MODELO_SalaAtendimento_FIM
+
+// CONSTRUTOR_IA_MODELO_Equipamento_INICIO
+model Equipamento {
+  id                          String    @id @default(cuid())
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+  deletedAt                   DateTime?
+  nome                        String    @unique
+  codigoPatrimonio            String?   @unique
+  tipo                        String
+  marca                       String?
+  modeloEquipamento           String?
+  numeroSerie                 String?   @unique
+  salaAtual                   String?
+  dataAquisicao               DateTime?
+  valorAquisicao              Decimal?
+  garantiaAte                 DateTime?
+  ultimaManutencao            DateTime?
+  proximaManutencao           DateTime?
+  periodicidadeManutencaoDias Int?
+  exigeManutencao             Boolean   @default(false)
+  statusEquipamento           String
+  observacoes                 String?
+  ativo                       Boolean   @default(true)
+
+  @@map("equipamentos")
+}
+
+// CONSTRUTOR_IA_MODELO_Equipamento_FIM
+
+// CONSTRUTOR_IA_MODELO_OrigemPaciente_INICIO
+model OrigemPaciente {
+  id                          String    @id @default(cuid())
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+  deletedAt                   DateTime?
+  nome                        String    @unique
+  codigo                      String?   @unique
+  grupo                       String
+  canal                       String?
+  permiteIdentificarIndicador Boolean   @default(false)
+  permiteCampanha             Boolean   @default(false)
+  custoEstimadoAquisicao      Decimal?
+  descricao                   String?
+  ativo                       Boolean   @default(true)
+
+  @@map("origens_pacientes")
+}
+
+// CONSTRUTOR_IA_MODELO_OrigemPaciente_FIM
+
+// CONSTRUTOR_IA_MODELO_TipoDocumento_INICIO
+model TipoDocumento {
+  id                       String    @id @default(cuid())
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+  deletedAt                DateTime?
+  nome                     String    @unique
+  codigo                   String?   @unique
+  categoriaDocumento       String
+  aplicacao                String
+  exigeAssinatura          Boolean   @default(false)
+  assinaturaPaciente       Boolean   @default(false)
+  assinaturaProfissional   Boolean   @default(false)
+  obrigatorioNoProntuario  Boolean   @default(false)
+  permiteMultiplosArquivos Boolean   @default(false)
+  possuiValidade           Boolean   @default(false)
+  validadePadraoDias       Int?
+  formatosPermitidos       String?
+  descricao                String?
+  ativo                    Boolean   @default(true)
+
+  modelosDocumento   ModeloDocumento[]
+  documentosEmitidos DocumentoEmitido[]
+
+  @@map("tipos_documentos")
+}
+
+// CONSTRUTOR_IA_MODELO_TipoDocumento_FIM
+
+model ModeloDocumento {
+  id String @id @default(cuid())
+
+  nome      String  @unique
+  descricao String? @db.Text
+
+  tipoDocumentoId String
+  tipoDocumento   TipoDocumento @relation(fields: [tipoDocumentoId], references: [id], onDelete: Restrict)
+
+  conteudoHtml String @db.Text
+  parametros   Json
+
+  cabecalhoHtml String? @db.Text
+  rodapeHtml    String? @db.Text
+
+  orientacao   String @default("RETRATO")
+  tamanhoPapel String @default("A4")
+  margens      Json?
+
+  exigeAssinaturaPaciente     Boolean @default(false)
+  exigeAssinaturaProfissional Boolean @default(false)
+
+  ativo       Boolean @default(true)
+  versaoAtual Int     @default(1)
+
+  criadoPorId String?
+  criadoPor   Usuario? @relation("ModelosDocumentosCriados", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  versoes    ModeloDocumentoVersao[]
+  documentos DocumentoEmitido[]
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([tipoDocumentoId])
+  @@index([criadoPorId])
+  @@index([ativo])
+  @@index([deletedAt])
+  @@map("modelos_documentos")
+}
+
+model ModeloDocumentoVersao {
+  id String @id @default(cuid())
+
+  modeloId String
+  modelo   ModeloDocumento @relation(fields: [modeloId], references: [id], onDelete: Cascade)
+
+  numero       Int
+  conteudoHtml String @db.Text
+  parametros   Json
+
+  cabecalhoHtml String? @db.Text
+  rodapeHtml    String? @db.Text
+
+  criadoPorId String?
+  criadoPor   Usuario? @relation("VersoesModelosDocumentosCriadas", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@unique([modeloId, numero])
+  @@index([modeloId])
+  @@index([criadoPorId])
+  @@map("modelos_documentos_versoes")
+}
+
+model DocumentoEmitido {
+  id String @id @default(cuid())
+
+  modeloId String?
+  modelo   ModeloDocumento? @relation(fields: [modeloId], references: [id], onDelete: SetNull)
+
+  modeloVersao Int?
+
+  tipoDocumentoId String
+  tipoDocumento   TipoDocumento @relation(fields: [tipoDocumentoId], references: [id], onDelete: Restrict)
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  profissionalId String?
+  profissional   Usuario? @relation("DocumentosEmitidosProfissional", fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  titulo       String
+  conteudoHtml String @db.Text
+
+  dadosSnapshot Json?
+  parametros    Json?
+
+  status String @default("RASCUNHO")
+
+  pdfUrl        String?
+  nomeArquivo   String?
+  hashDocumento String?
+
+  exigeAssinaturaPaciente     Boolean @default(false)
+  exigeAssinaturaProfissional Boolean @default(false)
+
+  assinadoPacienteEm     DateTime?
+  assinadoProfissionalEm DateTime?
+  emitidoEm              DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([modeloId])
+  @@index([tipoDocumentoId])
+  @@index([profissionalId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("documentos_emitidos")
+}
+
+
+============================================================
+backend\src\app.js
+============================================================
+
+import path from "node:path";
+
+import cors from "cors";
+import express from "express";
+
+import {
+  autenticarUsuario,
+} from "./middlewares/autenticacao.middleware.js";
+
+import {
+  auditarOperacoesAgenda,
+} from "./middlewares/auditoria-agenda.middleware.js";
+
+import {
+  auditarOperacoesClinicas,
+} from "./middlewares/auditoria-clinica.middleware.js";
+
+import {
+  auditarOperacoesPaciente,
+} from "./middlewares/auditoria-paciente.middleware.js";
+
+import {
+  autorizarAcessoPorModulo,
+} from "./middlewares/permissoes.middleware.js";
+
+import agendaRoutes from "./routes/agenda.routes.js";
+import anamneseRoutes from "./routes/anamnese.routes.js";
+import auditoriaRoutes from "./routes/auditoria.routes.js";
+import authRoutes from "./routes/auth.routes.js";
+import dashboardFinanceiroRoutes from "./routes/dashboard-financeiro.routes.js";
+import evolucaoRoutes from "./routes/evolucao.routes.js";
+import financeiroGestaoRoutes from "./routes/financeiro-gestao.routes.js";
+import financeiroRoutes from "./routes/financeiro.routes.js";
+import fotoPacienteRoutes from "./routes/foto-paciente.routes.js";
+import orcamentoRoutes from "./routes/orcamento.routes.js";
+import pacienteRoutes from "./routes/paciente.routes.js";
+import usuariosRoutes from "./routes/usuarios.routes.js";
+import whatsappAgendaRoutes from "./routes/whatsapp-agenda.routes.js";
+
+import construtorIaRoutes from "./modules/construtor-ia/routes/construtor-ia.routes.js";
+
+import {
+  carregarRotasPublicadas,
+} from "./modules/construtor-ia/integracoes/rotas-publicadas.js";
+
+const app =
+  express();
+
+const rotasPublicadas =
+  await carregarRotasPublicadas();
+
+app.disable(
+  "x-powered-by",
+);
+
+app.use(
+  cors({
+    origin: [
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      "http://localhost:5174",
+      "http://127.0.0.1:5174",
+    ],
+
+    methods: [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE",
+      "OPTIONS",
+    ],
+
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+    ],
+  }),
+);
+
+app.use(
+  express.json({
+    limit:
+      "15mb",
+  }),
+);
+
+app.use(
+  express.urlencoded({
+    extended:
+      true,
+
+    limit:
+      "15mb",
+  }),
+);
+
+app.use(
+  "/uploads",
+  express.static(
+    path.resolve(
+      "uploads",
+    ),
+    {
+      fallthrough:
+        false,
+
+      maxAge:
+        "1d",
+    },
+  ),
+);
+
+app.get(
+  "/",
+  (
+    request,
+    response,
+  ) => {
+    return response.json({
+      sistema:
+        "Marcella ERP",
+
+      mensagem:
+        "API funcionando corretamente.",
+    });
+  },
+);
+
+app.get(
+  "/api/health",
+  (
+    request,
+    response,
+  ) => {
+    return response
+      .status(200)
+      .json({
+        status:
+          "online",
+
+        sistema:
+          "Marcella ERP",
+
+        data:
+          new Date()
+            .toISOString(),
+      });
+  },
+);
+
+/*
+ * Status e recursos do Construtor IA.
+ */
+app.use(
+  "/api/construtor-ia",
+  construtorIaRoutes,
+);
+
+/*
+ * Autenticação.
+ */
+app.use(
+  "/api",
+  authRoutes,
+);
+
+/*
+ * Administração de usuários.
+ */
+app.use(
+  "/api/usuarios",
+  usuariosRoutes,
+);
+
+/*
+ * Consulta da auditoria.
+ */
+app.use(
+  "/api/auditorias",
+  auditoriaRoutes,
+);
+
+/*
+ * Gestão financeira administrativa.
+ */
+app.use(
+  "/api/financeiro",
+  financeiroGestaoRoutes,
+);
+
+/*
+ * Módulos publicados pelo Construtor IA.
+ *
+ * Cada router publicado possui sua própria autenticação
+ * e suas próprias regras de acesso.
+ */
+for (
+  const modulo of
+  rotasPublicadas
+) {
+  app.use(
+    modulo.rota,
+    modulo.router,
+  );
+}
+
+/*
+ * Todas as rotas abaixo exigem autenticação
+ * e autorização pelo perfil.
+ */
+app.use(
+  "/api",
+  autenticarUsuario,
+  autorizarAcessoPorModulo,
+);
+
+/*
+ * Auditoria do cadastro básico de pacientes.
+ */
+app.use(
+  "/api/pacientes",
+  auditarOperacoesPaciente,
+);
+
+app.use(
+  "/api/pacientes",
+  pacienteRoutes,
+);
+
+/*
+ * Auditoria dos módulos clínicos.
+ */
+app.use(
+  "/api",
+  auditarOperacoesClinicas,
+);
+
+app.use(
+  "/api",
+  anamneseRoutes,
+);
+
+app.use(
+  "/api",
+  evolucaoRoutes,
+);
+
+app.use(
+  "/api",
+  fotoPacienteRoutes,
+);
+
+/*
+ * Orçamentos e financeiro do paciente.
+ */
+app.use(
+  "/api",
+  orcamentoRoutes,
+);
+
+app.use(
+  "/api",
+  financeiroRoutes,
+);
+
+app.use(
+  "/api",
+  dashboardFinanceiroRoutes,
+);
+
+/*
+ * Auditoria da Agenda.
+ */
+app.use(
+  "/api",
+  auditarOperacoesAgenda,
+);
+
+app.use(
+  "/api",
+  agendaRoutes,
+);
+
+/*
+ * Comunicação da Agenda pelo WhatsApp.
+ */
+app.use(
+  "/api",
+  whatsappAgendaRoutes,
+);
+
+app.use(
+  (
+    request,
+    response,
+  ) => {
+    return response
+      .status(404)
+      .json({
+        erro:
+          "Rota não encontrada.",
+
+        metodo:
+          request.method,
+
+        rota:
+          request.originalUrl,
+      });
+  },
+);
+
+app.use(
+  (
+    error,
+    request,
+    response,
+    next,
+  ) => {
+    console.error(
+      "Erro não tratado:",
+      error,
+    );
+
+    if (
+      error.code ===
+      "LIMIT_FILE_SIZE"
+    ) {
+      return response
+        .status(400)
+        .json({
+          erro:
+            "A imagem deve possuir no máximo 10 MB.",
+        });
+    }
+
+    if (
+      error.message?.includes(
+        "Formato inválido",
+      )
+    ) {
+      return response
+        .status(400)
+        .json({
+          erro:
+            error.message,
+        });
+    }
+
+    return response
+      .status(500)
+      .json({
+        erro:
+          error.message ||
+          "Erro interno do servidor.",
+      });
+  },
+);
+
+export default app;
+
+============================================================
+backend\src\controllers\paciente.controller.js
+============================================================
+
+import prisma from "../lib/prisma.js";
+
+const camposTexto = [
+  "nome",
+  "cpf",
+  "rg",
+  "sexo",
+  "telefone",
+  "whatsapp",
+  "email",
+  "instagram",
+  "profissao",
+  "estadoCivil",
+  "cep",
+  "rua",
+  "numero",
+  "bairro",
+  "cidade",
+  "estado",
+  "complemento",
+  "observacoes",
+];
+
+function prepararDadosPaciente(body, edicao = false) {
+  const dados = {};
+
+  for (const campo of camposTexto) {
+    const campoFoiEnviado = Object.prototype.hasOwnProperty.call(body, campo);
+
+    if (!edicao || campoFoiEnviado) {
+      const valor = body[campo];
+
+      dados[campo] =
+        typeof valor === "string"
+          ? valor.trim() || null
+          : valor ?? null;
+    }
+  }
+
+  const nascimentoFoiEnviado = Object.prototype.hasOwnProperty.call(
+    body,
+    "dataNascimento",
+  );
+
+  if (!edicao || nascimentoFoiEnviado) {
+    if (!body.dataNascimento) {
+      dados.dataNascimento = null;
+    } else {
+      const data = new Date(`${body.dataNascimento}T00:00:00`);
+
+      if (Number.isNaN(data.getTime())) {
+        throw new Error("Data de nascimento inválida.");
+      }
+
+      dados.dataNascimento = data;
+    }
+  }
+
+  return dados;
+}
+
+function tratarErro(error, response) {
+  console.error(error);
+
+  if (error.code === "P2002") {
+    return response.status(409).json({
+      erro: "Já existe um paciente cadastrado com esse CPF.",
+    });
+  }
+
+  if (error.code === "P2025") {
+    return response.status(404).json({
+      erro: "Paciente não encontrado.",
+    });
+  }
+
+  return response.status(500).json({
+    erro: error.message || "Erro interno do servidor.",
+  });
+}
+
+export async function listarPacientes(request, response) {
+  try {
+    const pesquisa = String(request.query.pesquisa || "").trim();
+
+    const pacientes = await prisma.paciente.findMany({
+      where: pesquisa
+        ? {
+            OR: [
+              {
+                nome: {
+                  contains: pesquisa,
+                  mode: "insensitive",
+                },
+              },
+              {
+                cpf: {
+                  contains: pesquisa,
+                },
+              },
+              {
+                telefone: {
+                  contains: pesquisa,
+                },
+              },
+              {
+                whatsapp: {
+                  contains: pesquisa,
+                },
+              },
+              {
+                email: {
+                  contains: pesquisa,
+                  mode: "insensitive",
+                },
+              },
+            ],
+          }
+        : undefined,
+
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    return response.json(pacientes);
+  } catch (error) {
+    return tratarErro(error, response);
+  }
+}
+
+export async function buscarPaciente(request, response) {
+  try {
+    const paciente = await prisma.paciente.findUnique({
+      where: {
+        id: request.params.id,
+      },
+    });
+
+    if (!paciente) {
+      return response.status(404).json({
+        erro: "Paciente não encontrado.",
+      });
+    }
+
+    return response.json(paciente);
+  } catch (error) {
+    return tratarErro(error, response);
+  }
+}
+
+export async function criarPaciente(request, response) {
+  try {
+    const dados = prepararDadosPaciente(request.body);
+
+    const paciente = await prisma.paciente.create({
+      data: dados,
+    });
+
+    return response.status(201).json(paciente);
+  } catch (error) {
+    return tratarErro(error, response);
+  }
+}
+
+export async function atualizarPaciente(request, response) {
+  try {
+    const dados = prepararDadosPaciente(request.body, true);
+
+    const paciente = await prisma.paciente.update({
+      where: {
+        id: request.params.id,
+      },
+      data: dados,
+    });
+
+    return response.json(paciente);
+  } catch (error) {
+    return tratarErro(error, response);
+  }
+}
+
+export async function excluirPaciente(request, response) {
+  try {
+    await prisma.paciente.delete({
+      where: {
+        id: request.params.id,
+      },
+    });
+
+    return response.status(204).send();
+  } catch (error) {
+    return tratarErro(error, response);
+  }
+}
+
+============================================================
+backend\src\routes\paciente.routes.js
+============================================================
+
+import { Router } from "express";
+
+import {
+  atualizarPaciente,
+  buscarPaciente,
+  criarPaciente,
+  excluirPaciente,
+  listarPacientes,
+} from "../controllers/paciente.controller.js";
+
+const pacienteRoutes = Router();
+
+pacienteRoutes.get("/", listarPacientes);
+pacienteRoutes.get("/:id", buscarPaciente);
+pacienteRoutes.post("/", criarPaciente);
+pacienteRoutes.put("/:id", atualizarPaciente);
+pacienteRoutes.delete("/:id", excluirPaciente);
+
+export default pacienteRoutes;
+
+============================================================
+backend\package.json
+============================================================
+
+{
+  "name": "marcella-erp-backend",
+  "version": "1.0.0",
+  "description": "API do sistema Marcella Caetano ERP",
+  "private": true,
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:studio": "prisma studio"
+  },
+  "keywords": [
+    "erp",
+    "clinica",
+    "harmonizacao-facial",
+    "express",
+    "prisma"
+  ],
+  "author": "Diego Martins",
+  "license": "ISC",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.16.2",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.2.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14",
+    "prisma": "^6.16.2"
+  }
+}
+
+
+============================================================
+frontend\src\App.tsx
+============================================================
+
+import {
+  Suspense,
+} from "react";
+
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+} from "react-router-dom";
+
+import AuthorizedRoute from "./components/AuthorizedRoute";
+import ProtectedRoute from "./components/ProtectedRoute";
+
+import AuthProvider, {
+  useAuth,
+} from "./contexts/AuthContext";
+
+import AppLayout from "./layouts/AppLayout";
+
+import {
+  modulosPublicados,
+} from "./modules/modulos-publicados";
+
+import Agenda from "./pages/Agenda";
+import Auditoria from "./pages/Auditoria";
+import CentralConfirmacoes from "./pages/CentralConfirmacoes";
+import ConstrutorIA from "./pages/ConstrutorIA";
+import DashboardFinanceiro from "./pages/DashboardFinanceiro";
+import GestaoFinanceira from "./pages/GestaoFinanceira";
+import Login from "./pages/Login";
+import PacienteDetalhes from "./pages/PacienteDetalhes";
+import Pacientes from "./pages/Pacientes";
+import Usuarios from "./pages/Usuarios";
+
+import {
+  obterRotaInicialPerfil,
+} from "./utils/permissoes";
+
+function RedirecionamentoInicial() {
+  const {
+    usuario,
+  } =
+    useAuth();
+
+  if (!usuario) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+      />
+    );
+  }
+
+  return (
+    <Navigate
+      to={obterRotaInicialPerfil(
+        usuario.perfil,
+      )}
+      replace
+    />
+  );
+}
+
+function AppRoutes() {
+  const construtorIaHabilitado =
+    import.meta.env
+      .VITE_AI_BUILDER_ENABLED ===
+    "true";
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            <Login />
+          }
+        />
+
+        <Route
+          element={
+            <ProtectedRoute />
+          }
+        >
+          <Route
+            element={
+              <AppLayout />
+            }
+          >
+            <Route
+              path="/"
+              element={
+                <RedirecionamentoInicial />
+              }
+            />
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "FINANCEIRO",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/dashboard"
+                element={
+                  <DashboardFinanceiro />
+                }
+              />
+
+              <Route
+                path="/financeiro"
+                element={
+                  <GestaoFinanceira />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                    "PROFISSIONAL",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/agenda"
+                element={
+                  <Agenda />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/confirmacoes"
+                element={
+                  <CentralConfirmacoes />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                    "PROFISSIONAL",
+                    "FINANCEIRO",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/pacientes"
+                element={
+                  <Pacientes />
+                }
+              />
+
+              <Route
+                path="/pacientes/:id"
+                element={
+                  <PacienteDetalhes />
+                }
+              />
+            </Route>
+
+            {modulosPublicados.map(
+              (
+                modulo,
+              ) => {
+                const Componente =
+                  modulo.Componente;
+
+                return (
+                  <Route
+                    key={
+                      modulo.recurso
+                    }
+                    element={
+                      <AuthorizedRoute
+                        perfisPermitidos={[
+                          ...modulo
+                            .perfisVisualizar,
+                        ]}
+                      />
+                    }
+                  >
+                    <Route
+                      path={
+                        modulo.rota
+                      }
+                      element={
+                        <Suspense
+                          fallback={
+                            <div>
+                              Carregando módulo...
+                            </div>
+                          }
+                        >
+                          <Componente />
+                        </Suspense>
+                      }
+                    />
+                  </Route>
+                );
+              },
+            )}
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/usuarios"
+                element={
+                  <Usuarios />
+                }
+              />
+
+              <Route
+                path="/auditoria"
+                element={
+                  <Auditoria />
+                }
+              />
+
+              {construtorIaHabilitado && (
+                <Route
+                  path="/construtor-ia"
+                  element={
+                    <ConstrutorIA />
+                  }
+                />
+              )}
+            </Route>
+          </Route>
+        </Route>
+
+        <Route
+          path="*"
+          element={
+            <RedirecionamentoInicial />
+          }
+        />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  );
+}
+
+export default App;
+
+============================================================
+frontend\src\components\Sidebar.tsx
+============================================================
+
+import {
+  FiActivity,
+  FiBarChart2,
+  FiCalendar,
+  FiCheckSquare,
+  FiChevronLeft,
+  FiCpu,
+  FiDollarSign,
+  FiLogOut,
+  FiSettings,
+  FiShield,
+  FiUsers,
+} from "react-icons/fi";
+
+import {
+  NavLink,
+} from "react-router-dom";
+
+import {
+  useAuth,
+} from "../contexts/AuthContext";
+
+import {
+  obterModulosPublicadosPorSecao,
+} from "../modules/modulos-publicados";
+
+import type {
+  ModuloPublicado,
+  SecaoModuloPublicado,
+} from "../modules/modulos-publicados";
+
+import type {
+  PerfilUsuario,
+} from "../types/auth";
+
+import {
+  usuarioPodeAcessar,
+} from "../utils/permissoes";
+
+import "./sidebar.css";
+
+interface SidebarProps {
+  aberto: boolean;
+  aoFechar: () => void;
+}
+
+const nomesPerfil: Record<
+  PerfilUsuario,
+  string
+> = {
+  ADMIN:
+    "Administrador",
+
+  RECEPCAO:
+    "Recepção",
+
+  PROFISSIONAL:
+    "Profissional",
+
+  FINANCEIRO:
+    "Financeiro",
+};
+
+function obterIniciais(
+  nome:
+    string |
+    null |
+    undefined,
+) {
+  const palavras =
+    String(
+      nome ||
+        "Usuário",
+    )
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+
+  if (
+    palavras.length ===
+    1
+  ) {
+    return palavras[0]
+      .slice(
+        0,
+        2,
+      )
+      .toUpperCase();
+  }
+
+  return (
+    `${palavras[0]?.charAt(0) || ""}${
+      palavras[
+        palavras.length - 1
+      ]?.charAt(0) || ""
+    }`
+  ).toUpperCase();
+}
+
+function ItemModuloPublicado({
+  modulo,
+  aoFechar,
+}: {
+  modulo:
+    ModuloPublicado;
+
+  aoFechar:
+    () => void;
+}) {
+  const Icone =
+    modulo.Icone;
+
+  return (
+    <NavLink
+      to={
+        modulo.rota
+      }
+      onClick={
+        aoFechar
+      }
+      className={({
+        isActive,
+      }) =>
+        isActive
+          ? "active"
+          : ""
+      }
+    >
+      <Icone />
+
+      <span>
+        {modulo.titulo}
+      </span>
+    </NavLink>
+  );
+}
+
+function obterModulosPermitidos(
+  secao:
+    SecaoModuloPublicado,
+  perfil:
+    PerfilUsuario,
+) {
+  return obterModulosPublicadosPorSecao(
+    secao,
+  ).filter(
+    (
+      modulo,
+    ) => {
+      const perfis =
+        modulo
+          .perfisVisualizar as
+          readonly PerfilUsuario[];
+
+      return perfis.includes(
+        perfil,
+      );
+    },
+  );
+}
+
+function SecaoModulos({
+  titulo,
+  modulos,
+  aoFechar,
+}: {
+  titulo:
+    string;
+
+  modulos:
+    readonly ModuloPublicado[];
+
+  aoFechar:
+    () => void;
+}) {
+  if (
+    modulos.length ===
+    0
+  ) {
+    return null;
+  }
+
+  return (
+    <div className="sidebar-section">
+      <span className="sidebar-section-title">
+        {titulo}
+      </span>
+
+      <nav className="sidebar-navigation">
+        {modulos.map(
+          (
+            modulo,
+          ) => (
+            <ItemModuloPublicado
+              key={
+                modulo.recurso
+              }
+              modulo={
+                modulo
+              }
+              aoFechar={
+                aoFechar
+              }
+            />
+          ),
+        )}
+      </nav>
+    </div>
+  );
+}
+
+function Sidebar({
+  aberto,
+  aoFechar,
+}: SidebarProps) {
+  const {
+    usuario,
+    sair,
+  } =
+    useAuth();
+
+  const construtorIaHabilitado =
+    import.meta.env
+      .VITE_AI_BUILDER_ENABLED ===
+    "true";
+
+  if (!usuario) {
+    return null;
+  }
+
+  function encerrarSessao() {
+    aoFechar();
+
+    sair();
+  }
+
+  const modulosGestao =
+    obterModulosPermitidos(
+      "GESTAO",
+      usuario.perfil,
+    );
+
+  const modulosClinica =
+    obterModulosPermitidos(
+      "CLINICA",
+      usuario.perfil,
+    );
+
+  const modulosFinanceiro =
+    obterModulosPermitidos(
+      "FINANCEIRO",
+      usuario.perfil,
+    );
+
+  const modulosAdministracao =
+    obterModulosPermitidos(
+      "ADMINISTRACAO",
+      usuario.perfil,
+    );
+
+  const exibirConstrutorIa =
+    construtorIaHabilitado &&
+    usuarioPodeAcessar(
+      usuario.perfil,
+      "CONSTRUTOR_IA",
+    );
+
+  const exibirAdministracao =
+    modulosAdministracao.length >
+      0 ||
+    usuarioPodeAcessar(
+      usuario.perfil,
+      "USUARIOS",
+    ) ||
+    usuarioPodeAcessar(
+      usuario.perfil,
+      "AUDITORIA",
+    ) ||
+    exibirConstrutorIa;
+
+  return (
+    <aside
+      className={`main-sidebar ${
+        aberto
+          ? "is-open"
+          : ""
+      }`}
+    >
+      <div className="sidebar-brand">
+        <div className="sidebar-logo">
+          MC
+        </div>
+
+        <div>
+          <strong>
+            Marcella ERP
+          </strong>
+
+          <span>
+            Gestão da clínica
+          </span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        className="sidebar-mobile-close"
+        onClick={
+          aoFechar
+        }
+        aria-label="Fechar menu"
+      >
+        <FiChevronLeft />
+      </button>
+
+      <div className="sidebar-section">
+        <span className="sidebar-section-title">
+          Gestão
+        </span>
+
+        <nav className="sidebar-navigation">
+          {usuarioPodeAcessar(
+            usuario.perfil,
+            "DASHBOARD",
+          ) && (
+            <NavLink
+              end
+              to="/dashboard"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiBarChart2 />
+
+              <span>
+                Dashboard
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessar(
+            usuario.perfil,
+            "GESTAO_FINANCEIRA",
+          ) && (
+            <NavLink
+              to="/financeiro"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiDollarSign />
+
+              <span>
+                Gestão Financeira
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessar(
+            usuario.perfil,
+            "AGENDA",
+          ) && (
+            <NavLink
+              to="/agenda"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiCalendar />
+
+              <span>
+                Agenda
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessar(
+            usuario.perfil,
+            "CONFIRMACOES",
+          ) && (
+            <NavLink
+              to="/confirmacoes"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiCheckSquare />
+
+              <span>
+                Confirmações
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessar(
+            usuario.perfil,
+            "PACIENTES",
+          ) && (
+            <NavLink
+              to="/pacientes"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiUsers />
+
+              <span>
+                Pacientes
+              </span>
+            </NavLink>
+          )}
+
+          {modulosGestao.map(
+            (
+              modulo,
+            ) => (
+              <ItemModuloPublicado
+                key={
+                  modulo.recurso
+                }
+                modulo={
+                  modulo
+                }
+                aoFechar={
+                  aoFechar
+                }
+              />
+            ),
+          )}
+        </nav>
+      </div>
+
+      <SecaoModulos
+        titulo="Clínica"
+        modulos={
+          modulosClinica
+        }
+        aoFechar={
+          aoFechar
+        }
+      />
+
+      <SecaoModulos
+        titulo="Financeiro"
+        modulos={
+          modulosFinanceiro
+        }
+        aoFechar={
+          aoFechar
+        }
+      />
+
+      {exibirAdministracao && (
+        <div className="sidebar-section">
+          <span className="sidebar-section-title">
+            Administração
+          </span>
+
+          <nav className="sidebar-navigation">
+            {modulosAdministracao.map(
+              (
+                modulo,
+              ) => (
+                <ItemModuloPublicado
+                  key={
+                    modulo.recurso
+                  }
+                  modulo={
+                    modulo
+                  }
+                  aoFechar={
+                    aoFechar
+                  }
+                />
+              ),
+            )}
+
+            {usuarioPodeAcessar(
+              usuario.perfil,
+              "USUARIOS",
+            ) && (
+              <NavLink
+                to="/usuarios"
+                onClick={
+                  aoFechar
+                }
+                className={({
+                  isActive,
+                }) =>
+                  isActive
+                    ? "active"
+                    : ""
+                }
+              >
+                <FiSettings />
+
+                <span>
+                  Usuários e permissões
+                </span>
+              </NavLink>
+            )}
+
+            {usuarioPodeAcessar(
+              usuario.perfil,
+              "AUDITORIA",
+            ) && (
+              <NavLink
+                to="/auditoria"
+                onClick={
+                  aoFechar
+                }
+                className={({
+                  isActive,
+                }) =>
+                  isActive
+                    ? "active"
+                    : ""
+                }
+              >
+                <FiActivity />
+
+                <span>
+                  Auditoria e histórico
+                </span>
+              </NavLink>
+            )}
+
+            {exibirConstrutorIa && (
+              <NavLink
+                to="/construtor-ia"
+                onClick={
+                  aoFechar
+                }
+                className={({
+                  isActive,
+                }) =>
+                  isActive
+                    ? "active"
+                    : ""
+                }
+              >
+                <FiCpu />
+
+                <span>
+                  Construtor IA
+                </span>
+              </NavLink>
+            )}
+          </nav>
+        </div>
+      )}
+
+      <div className="sidebar-footer">
+        <div className="sidebar-user-card">
+          <div className="sidebar-user-avatar">
+            {obterIniciais(
+              usuario.nome,
+            )}
+          </div>
+
+          <div className="sidebar-user-info">
+            <strong>
+              {usuario.nome}
+            </strong>
+
+            <span>
+              <FiShield />
+
+              {nomesPerfil[
+                usuario.perfil
+              ]}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="sidebar-logout-button"
+            onClick={
+              encerrarSessao
+            }
+            title="Sair do sistema"
+            aria-label="Sair do sistema"
+          >
+            <FiLogOut />
+          </button>
+        </div>
+
+        <div className="sidebar-footer-status">
+          <span />
+
+          <div>
+            <strong>
+              Sistema conectado
+            </strong>
+
+            <small>
+              Marcella Caetano
+            </small>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+export default Sidebar;
+
+============================================================
+frontend\src\components\sidebar.css
+============================================================
+
+.main-sidebar,
+.main-sidebar * {
+  box-sizing: border-box;
+}
+
+.main-sidebar {
+  position: fixed;
+  z-index: 200;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  width: 260px;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 22px 17px;
+  border-right: 1px solid rgba(198, 169, 107, 0.2);
+  background:
+    radial-gradient(
+      circle at top left,
+      rgba(198, 169, 107, 0.14),
+      transparent 30%
+    ),
+    linear-gradient(
+      180deg,
+      #25231f,
+      #1d1b18
+    );
+  box-shadow: 10px 0 35px rgba(26, 23, 19, 0.08);
+  color: #ffffff;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 5px 23px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-logo {
+  display: flex;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 15px;
+  background:
+    linear-gradient(
+      135deg,
+      #d0b477,
+      #8d672d
+    );
+  box-shadow: 0 12px 25px rgba(0, 0, 0, 0.24);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+}
+
+.sidebar-brand > div:last-child {
+  min-width: 0;
+}
+
+.sidebar-brand strong {
+  display: block;
+  color: #ffffff;
+  font-size: 15px;
+}
+
+.sidebar-brand span {
+  display: block;
+  margin-top: 4px;
+  color: #aaa397;
+  font-size: 10px;
+}
+
+.sidebar-section {
+  margin-top: 25px;
+}
+
+.sidebar-section-title {
+  display: block;
+  margin: 0 11px 9px;
+  color: #827b71;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sidebar-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-navigation a {
+  position: relative;
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 13px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: #bcb6ad;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.sidebar-navigation a svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.sidebar-navigation a:hover {
+  border-color: rgba(198, 169, 107, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+  transform: translateX(2px);
+}
+
+.sidebar-navigation a.active {
+  border-color: rgba(211, 180, 116, 0.24);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(198, 169, 107, 0.28),
+      rgba(137, 100, 43, 0.17)
+    );
+  box-shadow: 0 9px 25px rgba(0, 0, 0, 0.13);
+  color: #f3dfb6;
+}
+
+.sidebar-navigation a.active::before {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 999px 999px 0;
+  background: #d3b474;
+  content: "";
+}
+
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 24px;
+}
+
+.sidebar-user-card {
+  display: grid;
+  grid-template-columns:
+    40px
+    minmax(0, 1fr)
+    34px;
+  gap: 10px;
+  align-items: center;
+  padding: 11px;
+  border: 1px solid rgba(211, 180, 116, 0.17);
+  border-radius: 14px;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(198, 169, 107, 0.1),
+      rgba(255, 255, 255, 0.035)
+    );
+}
+
+.sidebar-user-avatar {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background:
+    linear-gradient(
+      135deg,
+      #c5a568,
+      #87622c
+    );
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.sidebar-user-info {
+  min-width: 0;
+}
+
+.sidebar-user-info strong {
+  display: block;
+  overflow: hidden;
+  color: #f2efeb;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-info span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  overflow: hidden;
+  color: #a9a197;
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-info span svg {
+  flex-shrink: 0;
+  color: #c3a467;
+}
+
+.sidebar-logout-button {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+  color: #bcb5ab;
+  font-size: 15px;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.sidebar-logout-button:hover {
+  border-color: rgba(218, 107, 107, 0.28);
+  background: rgba(190, 66, 66, 0.12);
+  color: #f1a3a3;
+}
+
+.sidebar-footer-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.sidebar-footer-status > span {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #6bc38a;
+  box-shadow: 0 0 0 4px rgba(107, 195, 138, 0.1);
+}
+
+.sidebar-footer-status strong {
+  display: block;
+  color: #dcd8d2;
+  font-size: 9px;
+}
+
+.sidebar-footer-status small {
+  display: block;
+  margin-top: 3px;
+  color: #817b72;
+  font-size: 8px;
+}
+
+.sidebar-mobile-close {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .main-sidebar {
+    width: min(290px, 86vw);
+    transform: translateX(-105%);
+    transition: transform 0.25s ease;
+  }
+
+  .main-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-mobile-close {
+    position: absolute;
+    top: 17px;
+    right: 12px;
+    display: flex;
+    width: 35px;
+    height: 35px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #ded8ce;
+    font-size: 20px;
+  }
+
+  .sidebar-brand {
+    padding-right: 35px;
+  }
+}
+
+============================================================
+frontend\src\utils\permissoes.ts
+============================================================
+
+import {
+  obterPerfisModuloPublicado,
+  obterPrimeiroModuloPublicadoPermitido,
+} from "../modules/modulos-publicados";
+
+import type {
+  RecursoModuloPublicado,
+} from "../modules/modulos-publicados";
+
+import type {
+  PerfilUsuario,
+} from "../types/auth";
+
+type RecursoSistemaBase =
+  | "DASHBOARD"
+  | "GESTAO_FINANCEIRA"
+  | "AGENDA"
+  | "CONFIRMACOES"
+  | "PACIENTES"
+  | "USUARIOS"
+  | "AUDITORIA"
+  | "CONSTRUTOR_IA";
+
+export type RecursoSistema =
+  | RecursoSistemaBase
+  | RecursoModuloPublicado;
+
+const perfisPorRecursoBase: Record<
+  RecursoSistemaBase,
+  PerfilUsuario[]
+> = {
+  DASHBOARD: [
+    "ADMIN",
+    "FINANCEIRO",
+  ],
+
+  GESTAO_FINANCEIRA: [
+    "ADMIN",
+    "FINANCEIRO",
+  ],
+
+  AGENDA: [
+    "ADMIN",
+    "RECEPCAO",
+    "PROFISSIONAL",
+  ],
+
+  CONFIRMACOES: [
+    "ADMIN",
+    "RECEPCAO",
+  ],
+
+  PACIENTES: [
+    "ADMIN",
+    "RECEPCAO",
+    "PROFISSIONAL",
+    "FINANCEIRO",
+  ],
+
+  USUARIOS: [
+    "ADMIN",
+  ],
+
+  AUDITORIA: [
+    "ADMIN",
+  ],
+
+  CONSTRUTOR_IA: [
+    "ADMIN",
+  ],
+};
+
+function recursoEhBase(
+  recurso:
+    RecursoSistema,
+): recurso is RecursoSistemaBase {
+  return Object.prototype
+    .hasOwnProperty
+    .call(
+      perfisPorRecursoBase,
+      recurso,
+    );
+}
+
+export function usuarioPodeAcessar(
+  perfil:
+    PerfilUsuario,
+  recurso:
+    RecursoSistema,
+) {
+  if (
+    recursoEhBase(
+      recurso,
+    )
+  ) {
+    return perfisPorRecursoBase[
+      recurso
+    ].includes(
+      perfil,
+    );
+  }
+
+  const perfisModulo =
+    obterPerfisModuloPublicado(
+      recurso,
+    );
+
+  return (
+    perfisModulo?.includes(
+      perfil,
+    ) ??
+    false
+  );
+}
+
+export function obterRotaInicialPerfil(
+  perfil:
+    PerfilUsuario,
+) {
+  if (
+    usuarioPodeAcessar(
+      perfil,
+      "DASHBOARD",
+    )
+  ) {
+    return "/dashboard";
+  }
+
+  if (
+    usuarioPodeAcessar(
+      perfil,
+      "GESTAO_FINANCEIRA",
+    )
+  ) {
+    return "/financeiro";
+  }
+
+  if (
+    usuarioPodeAcessar(
+      perfil,
+      "AGENDA",
+    )
+  ) {
+    return "/agenda";
+  }
+
+  if (
+    usuarioPodeAcessar(
+      perfil,
+      "CONFIRMACOES",
+    )
+  ) {
+    return "/confirmacoes";
+  }
+
+  if (
+    usuarioPodeAcessar(
+      perfil,
+      "PACIENTES",
+    )
+  ) {
+    return "/pacientes";
+  }
+
+  const primeiroModulo =
+    obterPrimeiroModuloPublicadoPermitido(
+      perfil,
+    );
+
+  if (
+    primeiroModulo
+  ) {
+    return primeiroModulo
+      .rota;
+  }
+
+  return "/login";
+}
+
+============================================================
+frontend\src\types\paciente.ts
+============================================================
+
+export interface Paciente {
+  id: string;
+  nome: string | null;
+  cpf: string | null;
+  rg: string | null;
+  dataNascimento: string | null;
+  sexo: string | null;
+  telefone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  instagram: string | null;
+  profissao: string | null;
+  estadoCivil: string | null;
+  cep: string | null;
+  rua: string | null;
+  numero: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  estado: string | null;
+  complemento: string | null;
+  observacoes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PacienteFormData {
+  nome: string;
+  cpf: string;
+  rg: string;
+  dataNascimento: string;
+  sexo: string;
+  telefone: string;
+  whatsapp: string;
+  email: string;
+  instagram: string;
+  profissao: string;
+  estadoCivil: string;
+  cep: string;
+  rua: string;
+  numero: string;
+  bairro: string;
+  cidade: string;
+  estado: string;
+  complemento: string;
+  observacoes: string;
+}
+
+============================================================
+frontend\src\pages\Pacientes\index.tsx
+============================================================
+
+import { Link } from "react-router-dom";
+import { type FormEvent, useEffect, useState } from "react";
+import axios from "axios";
+
+import api from "../../services/api";
+import type {
+  Paciente,
+  PacienteFormData,
+} from "../../types/paciente";
+
+import "./pacientes.css";
+
+const formularioInicial: PacienteFormData = {
+  nome: "",
+  cpf: "",
+  rg: "",
+  dataNascimento: "",
+  sexo: "",
+  telefone: "",
+  whatsapp: "",
+  email: "",
+  instagram: "",
+  profissao: "",
+  estadoCivil: "",
+  cep: "",
+  rua: "",
+  numero: "",
+  bairro: "",
+  cidade: "",
+  estado: "",
+  complemento: "",
+  observacoes: "",
+};
+
+function Pacientes() {
+  const [pacientes, setPacientes] = useState<Paciente[]>([]);
+  const [formulario, setFormulario] =
+    useState<PacienteFormData>(formularioInicial);
+
+  const [pacienteEmEdicao, setPacienteEmEdicao] =
+    useState<string | null>(null);
+
+  const [pesquisa, setPesquisa] = useState("");
+  const [carregando, setCarregando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [mensagem, setMensagem] = useState("");
+  const [erro, setErro] = useState("");
+
+  async function carregarPacientes(termo = "") {
+    try {
+      setCarregando(true);
+      setErro("");
+
+      const response = await api.get<Paciente[]>("/pacientes", {
+        params: termo ? { pesquisa: termo } : undefined,
+      });
+
+      setPacientes(response.data);
+    } catch (error) {
+      console.error(error);
+      setErro("Não foi possível carregar os pacientes.");
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  useEffect(() => {
+    carregarPacientes();
+  }, []);
+
+  function alterarCampo(
+    campo: keyof PacienteFormData,
+    valor: string,
+  ) {
+    setFormulario((estadoAtual) => ({
+      ...estadoAtual,
+      [campo]: valor,
+    }));
+  }
+
+  function limparFormulario() {
+    setFormulario(formularioInicial);
+    setPacienteEmEdicao(null);
+    setErro("");
+    setMensagem("");
+  }
+
+  async function salvarPaciente(event: FormEvent) {
+    event.preventDefault();
+
+    try {
+      setSalvando(true);
+      setErro("");
+      setMensagem("");
+
+      if (pacienteEmEdicao) {
+        await api.put(
+          `/pacientes/${pacienteEmEdicao}`,
+          formulario,
+        );
+
+        setMensagem("Paciente atualizado com sucesso.");
+      } else {
+        await api.post("/pacientes", formulario);
+        setMensagem("Paciente cadastrado com sucesso.");
+      }
+
+      limparFormulario();
+      await carregarPacientes(pesquisa);
+    } catch (error) {
+      console.error(error);
+
+      if (axios.isAxiosError(error)) {
+        setErro(
+          error.response?.data?.erro ||
+            "Não foi possível salvar o paciente.",
+        );
+      } else {
+        setErro("Não foi possível salvar o paciente.");
+      }
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  function editarPaciente(paciente: Paciente) {
+    setPacienteEmEdicao(paciente.id);
+
+    setFormulario({
+      nome: paciente.nome ?? "",
+      cpf: paciente.cpf ?? "",
+      rg: paciente.rg ?? "",
+      dataNascimento: paciente.dataNascimento
+        ? paciente.dataNascimento.slice(0, 10)
+        : "",
+      sexo: paciente.sexo ?? "",
+      telefone: paciente.telefone ?? "",
+      whatsapp: paciente.whatsapp ?? "",
+      email: paciente.email ?? "",
+      instagram: paciente.instagram ?? "",
+      profissao: paciente.profissao ?? "",
+      estadoCivil: paciente.estadoCivil ?? "",
+      cep: paciente.cep ?? "",
+      rua: paciente.rua ?? "",
+      numero: paciente.numero ?? "",
+      bairro: paciente.bairro ?? "",
+      cidade: paciente.cidade ?? "",
+      estado: paciente.estado ?? "",
+      complemento: paciente.complemento ?? "",
+      observacoes: paciente.observacoes ?? "",
+    });
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  }
+
+  async function excluirPaciente(paciente: Paciente) {
+    const nomePaciente =
+      paciente.nome || "este paciente";
+
+    const confirmou = window.confirm(
+      `Tem certeza que deseja excluir ${nomePaciente}?`,
+    );
+
+    if (!confirmou) {
+      return;
+    }
+
+    try {
+      setErro("");
+      setMensagem("");
+
+      await api.delete(`/pacientes/${paciente.id}`);
+
+      setMensagem("Paciente excluído com sucesso.");
+
+      if (pacienteEmEdicao === paciente.id) {
+        limparFormulario();
+      }
+
+      await carregarPacientes(pesquisa);
+    } catch (error) {
+      console.error(error);
+      setErro("Não foi possível excluir o paciente.");
+    }
+  }
+
+  function pesquisarPacientes(event: FormEvent) {
+    event.preventDefault();
+    carregarPacientes(pesquisa);
+  }
+
+  function formatarData(data: string | null) {
+    if (!data) {
+      return "Não informada";
+    }
+
+    return new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "UTC",
+    }).format(new Date(data));
+  }
+
+  return (
+    <main className="pacientes-page">
+      <header className="page-header">
+        <div>
+          <span className="page-eyebrow">
+            Gestão clínica
+          </span>
+
+          <h1>Pacientes</h1>
+
+          <p>
+            Cadastre e gerencie os pacientes da clínica
+            Marcella Caetano.
+          </p>
+        </div>
+
+        <div className="header-counter">
+          <strong>{pacientes.length}</strong>
+          <span>pacientes encontrados</span>
+        </div>
+      </header>
+
+      {mensagem && (
+        <div className="alert alert-success">
+          {mensagem}
+        </div>
+      )}
+
+      {erro && (
+        <div className="alert alert-error">{erro}</div>
+      )}
+
+      <section className="patient-form-card">
+        <div className="section-title">
+          <div>
+            <h2>
+              {pacienteEmEdicao
+                ? "Editar paciente"
+                : "Novo paciente"}
+            </h2>
+
+            <p>Todos os campos são opcionais.</p>
+          </div>
+
+          {pacienteEmEdicao && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={limparFormulario}
+            >
+              Cancelar edição
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={salvarPaciente}>
+          <h3>Dados pessoais</h3>
+
+          <div className="form-grid">
+            <label className="field field-large">
+              <span>Nome</span>
+              <input
+                value={formulario.nome}
+                onChange={(event) =>
+                  alterarCampo("nome", event.target.value)
+                }
+                placeholder="Nome completo"
+              />
+            </label>
+
+            <label className="field">
+              <span>CPF</span>
+              <input
+                value={formulario.cpf}
+                onChange={(event) =>
+                  alterarCampo("cpf", event.target.value)
+                }
+                placeholder="000.000.000-00"
+              />
+            </label>
+
+            <label className="field">
+              <span>RG</span>
+              <input
+                value={formulario.rg}
+                onChange={(event) =>
+                  alterarCampo("rg", event.target.value)
+                }
+                placeholder="Número do RG"
+              />
+            </label>
+
+            <label className="field">
+              <span>Data de nascimento</span>
+              <input
+                type="date"
+                value={formulario.dataNascimento}
+                onChange={(event) =>
+                  alterarCampo(
+                    "dataNascimento",
+                    event.target.value,
+                  )
+                }
+              />
+            </label>
+
+            <label className="field">
+              <span>Sexo</span>
+              <select
+                value={formulario.sexo}
+                onChange={(event) =>
+                  alterarCampo("sexo", event.target.value)
+                }
+              >
+                <option value="">Não informado</option>
+                <option value="Feminino">Feminino</option>
+                <option value="Masculino">Masculino</option>
+                <option value="Outro">Outro</option>
+                <option value="Prefere não informar">
+                  Prefere não informar
+                </option>
+              </select>
+            </label>
+
+            <label className="field">
+              <span>Estado civil</span>
+              <select
+                value={formulario.estadoCivil}
+                onChange={(event) =>
+                  alterarCampo(
+                    "estadoCivil",
+                    event.target.value,
+                  )
+                }
+              >
+                <option value="">Não informado</option>
+                <option value="Solteiro(a)">
+                  Solteiro(a)
+                </option>
+                <option value="Casado(a)">Casado(a)</option>
+                <option value="Divorciado(a)">
+                  Divorciado(a)
+                </option>
+                <option value="Viúvo(a)">Viúvo(a)</option>
+                <option value="União estável">
+                  União estável
+                </option>
+              </select>
+            </label>
+
+            <label className="field">
+              <span>Profissão</span>
+              <input
+                value={formulario.profissao}
+                onChange={(event) =>
+                  alterarCampo(
+                    "profissao",
+                    event.target.value,
+                  )
+                }
+                placeholder="Profissão"
+              />
+            </label>
+          </div>
+
+          <h3>Contato</h3>
+
+          <div className="form-grid">
+            <label className="field">
+              <span>Telefone</span>
+              <input
+                value={formulario.telefone}
+                onChange={(event) =>
+                  alterarCampo(
+                    "telefone",
+                    event.target.value,
+                  )
+                }
+                placeholder="(00) 0000-0000"
+              />
+            </label>
+
+            <label className="field">
+              <span>WhatsApp</span>
+              <input
+                value={formulario.whatsapp}
+                onChange={(event) =>
+                  alterarCampo(
+                    "whatsapp",
+                    event.target.value,
+                  )
+                }
+                placeholder="(00) 00000-0000"
+              />
+            </label>
+
+            <label className="field field-large">
+              <span>Email</span>
+              <input
+                type="email"
+                value={formulario.email}
+                onChange={(event) =>
+                  alterarCampo("email", event.target.value)
+                }
+                placeholder="paciente@email.com"
+              />
+            </label>
+
+            <label className="field">
+              <span>Instagram</span>
+              <input
+                value={formulario.instagram}
+                onChange={(event) =>
+                  alterarCampo(
+                    "instagram",
+                    event.target.value,
+                  )
+                }
+                placeholder="@usuario"
+              />
+            </label>
+          </div>
+
+          <h3>Endereço</h3>
+
+          <div className="form-grid">
+            <label className="field">
+              <span>CEP</span>
+              <input
+                value={formulario.cep}
+                onChange={(event) =>
+                  alterarCampo("cep", event.target.value)
+                }
+                placeholder="00000-000"
+              />
+            </label>
+
+            <label className="field field-large">
+              <span>Rua</span>
+              <input
+                value={formulario.rua}
+                onChange={(event) =>
+                  alterarCampo("rua", event.target.value)
+                }
+                placeholder="Rua ou avenida"
+              />
+            </label>
+
+            <label className="field">
+              <span>Número</span>
+              <input
+                value={formulario.numero}
+                onChange={(event) =>
+                  alterarCampo(
+                    "numero",
+                    event.target.value,
+                  )
+                }
+                placeholder="Número"
+              />
+            </label>
+
+            <label className="field">
+              <span>Bairro</span>
+              <input
+                value={formulario.bairro}
+                onChange={(event) =>
+                  alterarCampo(
+                    "bairro",
+                    event.target.value,
+                  )
+                }
+                placeholder="Bairro"
+              />
+            </label>
+
+            <label className="field">
+              <span>Cidade</span>
+              <input
+                value={formulario.cidade}
+                onChange={(event) =>
+                  alterarCampo(
+                    "cidade",
+                    event.target.value,
+                  )
+                }
+                placeholder="Cidade"
+              />
+            </label>
+
+            <label className="field">
+              <span>Estado</span>
+              <input
+                maxLength={2}
+                value={formulario.estado}
+                onChange={(event) =>
+                  alterarCampo(
+                    "estado",
+                    event.target.value.toUpperCase(),
+                  )
+                }
+                placeholder="UF"
+              />
+            </label>
+
+            <label className="field field-large">
+              <span>Complemento</span>
+              <input
+                value={formulario.complemento}
+                onChange={(event) =>
+                  alterarCampo(
+                    "complemento",
+                    event.target.value,
+                  )
+                }
+                placeholder="Apartamento, sala ou referência"
+              />
+            </label>
+
+            <label className="field field-full">
+              <span>Observações</span>
+              <textarea
+                rows={4}
+                value={formulario.observacoes}
+                onChange={(event) =>
+                  alterarCampo(
+                    "observacoes",
+                    event.target.value,
+                  )
+                }
+                placeholder="Informações adicionais sobre o paciente"
+              />
+            </label>
+          </div>
+
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={limparFormulario}
+            >
+              Limpar
+            </button>
+
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={salvando}
+            >
+              {salvando
+                ? "Salvando..."
+                : pacienteEmEdicao
+                  ? "Atualizar paciente"
+                  : "Cadastrar paciente"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="patient-list-card">
+        <div className="section-title">
+          <div>
+            <h2>Pacientes cadastrados</h2>
+            <p>Pesquise, edite ou exclua um cadastro.</p>
+          </div>
+        </div>
+
+        <form
+          className="search-bar"
+          onSubmit={pesquisarPacientes}
+        >
+          <input
+            value={pesquisa}
+            onChange={(event) =>
+              setPesquisa(event.target.value)
+            }
+            placeholder="Pesquisar por nome, CPF, telefone ou email"
+          />
+
+          <button
+            type="submit"
+            className="button button-primary"
+          >
+            Pesquisar
+          </button>
+
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => {
+              setPesquisa("");
+              carregarPacientes();
+            }}
+          >
+            Limpar pesquisa
+          </button>
+        </form>
+
+        {carregando ? (
+          <div className="empty-state">
+            Carregando pacientes...
+          </div>
+        ) : pacientes.length === 0 ? (
+          <div className="empty-state">
+            Nenhum paciente encontrado.
+          </div>
+        ) : (
+          <div className="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Paciente</th>
+                  <th>Contato</th>
+                  <th>CPF</th>
+                  <th>Nascimento</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {pacientes.map((paciente) => (
+                  <tr key={paciente.id}>
+                    <td>
+                      <strong>
+                        {paciente.nome ||
+                          "Nome não informado"}
+                      </strong>
+
+                      <small>
+                        {paciente.email ||
+                          "Email não informado"}
+                      </small>
+                    </td>
+
+                    <td>
+                      {paciente.whatsapp ||
+                        paciente.telefone ||
+                        "Não informado"}
+                    </td>
+
+                    <td>
+                      {paciente.cpf || "Não informado"}
+                    </td>
+
+                    <td>
+                      {formatarData(
+                        paciente.dataNascimento,
+                      )}
+                    </td>
+
+                    <td>
+                      <div className="table-actions">
+                        <Link
+  to={`/pacientes/${paciente.id}`}
+  className="action-button view-button"
+>
+  Abrir
+</Link>
+                        <button
+                          type="button"
+                          className="action-button edit-button"
+                          onClick={() =>
+                            editarPaciente(paciente)
+                          }
+                          
+                        >
+                          Editar
+                        </button>
+
+                        <button
+                          type="button"
+                          className="action-button delete-button"
+                          onClick={() =>
+                            excluirPaciente(paciente)
+                          }
+                        >
+                          Excluir
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+export default Pacientes;
+
+============================================================
+frontend\src\pages\Pacientes\pacientes.css
+============================================================
+
+:root {
+  font-family:
+    Inter, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  color: #252525;
+  background: #f8f7f4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(
+      circle at top right,
+      rgba(198, 169, 107, 0.12),
+      transparent 30%
+    ),
+    #f8f7f4;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.pacientes-page {
+  width: min(1500px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 40px 0 80px;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  margin-bottom: 28px;
+}
+
+.page-header h1 {
+  margin: 6px 0 6px;
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1;
+  color: #191919;
+}
+
+.page-header p {
+  margin: 0;
+  color: #737373;
+}
+
+.page-eyebrow {
+  color: #a17f3d;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.header-counter {
+  min-width: 190px;
+  padding: 20px;
+  border: 1px solid #ece7dc;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 14px 35px rgba(40, 34, 22, 0.07);
+}
+
+.header-counter strong {
+  display: block;
+  color: #9b793a;
+  font-size: 30px;
+}
+
+.header-counter span {
+  color: #777;
+  font-size: 13px;
+}
+
+.patient-form-card,
+.patient-list-card {
+  margin-bottom: 28px;
+  padding: 30px;
+  border: 1px solid #ece7dc;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 18px 45px rgba(42, 36, 24, 0.07);
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+
+.section-title h2 {
+  margin: 0 0 5px;
+  font-size: 23px;
+}
+
+.section-title p {
+  margin: 0;
+  color: #888;
+}
+
+.patient-form-card h3 {
+  margin: 30px 0 15px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eeeae2;
+  color: #3b372f;
+  font-size: 16px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field-large {
+  grid-column: span 2;
+}
+
+.field-full {
+  grid-column: 1 / -1;
+}
+
+.field span {
+  color: #57534b;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.field input,
+.field select,
+.field textarea,
+.search-bar input {
+  width: 100%;
+  border: 1px solid #ded9ce;
+  border-radius: 13px;
+  outline: none;
+  background: #fff;
+  color: #272727;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.field input,
+.field select,
+.search-bar input {
+  height: 46px;
+  padding: 0 14px;
+}
+
+.field textarea {
+  min-height: 110px;
+  padding: 13px 14px;
+  resize: vertical;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus,
+.search-bar input:focus {
+  border-color: #b49350;
+  box-shadow: 0 0 0 4px rgba(198, 169, 107, 0.14);
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: 750;
+  transition:
+    transform 0.2s,
+    opacity 0.2s,
+    box-shadow 0.2s;
+}
+
+.button:hover {
+  transform: translateY(-1px);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.button-primary {
+  background: linear-gradient(135deg, #b08b44, #cfb46f);
+  color: #fff;
+  box-shadow: 0 10px 22px rgba(176, 139, 68, 0.22);
+}
+
+.button-secondary {
+  border: 1px solid #ded8cc;
+  background: #f9f8f5;
+  color: #5b554a;
+}
+
+.search-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto auto;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+  border: 1px solid #eee9df;
+  border-radius: 16px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 850px;
+}
+
+thead {
+  background: #f7f4ed;
+}
+
+th,
+td {
+  padding: 17px 18px;
+  border-bottom: 1px solid #eeeae2;
+  text-align: left;
+}
+
+th {
+  color: #6c6559;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover {
+  background: #fcfbf8;
+}
+
+td strong,
+td small {
+  display: block;
+}
+
+td small {
+  margin-top: 5px;
+  color: #8a8a8a;
+}
+
+.table-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.action-button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.edit-button {
+  background: #f3ecdd;
+  color: #8a672b;
+}
+
+.delete-button {
+  background: #fff0f0;
+  color: #b53b3b;
+}
+
+.alert {
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  border-radius: 13px;
+  font-weight: 650;
+}
+
+.alert-success {
+  border: 1px solid #cce8d8;
+  background: #edfaf2;
+  color: #24764a;
+}
+
+.alert-error {
+  border: 1px solid #f1cccc;
+  background: #fff1f1;
+  color: #a23131;
+}
+
+.empty-state {
+  padding: 50px 20px;
+  border: 1px dashed #d9d3c8;
+  border-radius: 16px;
+  color: #888;
+  text-align: center;
+}
+
+@media (max-width: 1000px) {
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .field-large {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 700px) {
+  .pacientes-page {
+    width: min(100% - 24px, 1500px);
+    padding-top: 24px;
+  }
+
+  .page-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .header-counter {
+    min-width: auto;
+  }
+
+  .patient-form-card,
+  .patient-list-card {
+    padding: 20px;
+    border-radius: 20px;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .field-large,
+  .field-full {
+    grid-column: span 1;
+  }
+
+  .search-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .button {
+    width: 100%;
+  }
+
+  .section-title {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+.action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.view-button {
+  background: #eee7d7;
+  color: #795b27;
+}
+
+============================================================
+frontend\src\pages\PacienteDetalhes\index.tsx
+============================================================
+
+import {
+  useEffect,
+  useState,
+} from "react";
+
+import {
+  Link,
+  useParams,
+} from "react-router-dom";
+
+import api from "../../services/api";
+
+import type {
+  Anamnese,
+} from "../../types/anamnese";
+
+import type {
+  EvolucaoClinica,
+} from "../../types/evolucao";
+
+import type {
+  Paciente,
+} from "../../types/paciente";
+
+import FotosPaciente from "./FotosPaciente";
+import OrcamentosPaciente from "./OrcamentosPaciente";
+import DocumentosPaciente from "./DocumentosPaciente";
+import FinanceiroPaciente from "./FinanceiroPaciente";
+import AnamnesePaciente from "./AnamnesePaciente";
+import ProntuarioPaciente from "./ProntuarioPaciente";
+
+import "./paciente-detalhes.css";
+import "./prontuario.css";
+
+type Aba =
+  | "dados"
+  | "anamnese"
+  | "prontuario"
+  | "fotos"
+  | "orcamentos"
+  | "documentos"
+  | "financeiro";
+
+function PacienteDetalhes() {
+  const { id } = useParams<{
+    id: string;
+  }>();
+
+  const [paciente, setPaciente] =
+    useState<Paciente | null>(null);
+
+  const [anamneses, setAnamneses] =
+    useState<Anamnese[]>([]);
+
+  const [evolucoes, setEvolucoes] =
+    useState<EvolucaoClinica[]>([]);
+
+  const [abaAtiva, setAbaAtiva] =
+    useState<Aba>("anamnese");
+
+  const [carregando, setCarregando] =
+    useState(true);
+
+  const [erro, setErro] =
+    useState("");
+
+  async function carregarDados(
+    mostrarCarregamento = true,
+  ) {
+    if (!id) {
+      return;
+    }
+
+    try {
+      if (mostrarCarregamento) {
+        setCarregando(true);
+      }
+
+      setErro("");
+
+      const [
+        pacienteResponse,
+        anamnesesResponse,
+        evolucoesResponse,
+      ] = await Promise.all([
+        api.get<Paciente>(
+          `/pacientes/${id}`,
+        ),
+
+        api.get<Anamnese[]>(
+          `/pacientes/${id}/anamneses`,
+        ),
+
+        api.get<EvolucaoClinica[]>(
+          `/pacientes/${id}/evolucoes`,
+        ),
+      ]);
+
+      setPaciente(pacienteResponse.data);
+      setAnamneses(anamnesesResponse.data);
+      setEvolucoes(evolucoesResponse.data);
+    } catch (error) {
+      console.error(error);
+
+      setErro(
+        "Não foi possível carregar os dados do paciente.",
+      );
+    } finally {
+      if (mostrarCarregamento) {
+        setCarregando(false);
+      }
+    }
+  }
+
+  useEffect(() => {
+    void carregarDados();
+  }, [id]);
+
+  function formatarData(
+    data: string | null,
+  ) {
+    if (!data) {
+      return "Não informada";
+    }
+
+    return new Intl.DateTimeFormat(
+      "pt-BR",
+      {
+        timeZone: "UTC",
+      },
+    ).format(new Date(data));
+  }
+
+  if (carregando) {
+    return (
+      <main className="patient-profile-page">
+        <div className="profile-loading">
+          Carregando paciente...
+        </div>
+      </main>
+    );
+  }
+
+  if (!paciente) {
+    return (
+      <main className="patient-profile-page">
+        <div className="profile-loading">
+          Paciente não encontrado.
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="patient-profile-page">
+      <div className="profile-topbar">
+        <Link
+          to="/pacientes"
+          className="back-link"
+        >
+          ← Voltar para pacientes
+        </Link>
+      </div>
+
+      <header className="patient-profile-header">
+        <div className="patient-avatar">
+          {(paciente.nome || "P")
+            .charAt(0)
+            .toUpperCase()}
+        </div>
+
+        <div className="patient-profile-title">
+          <span>Perfil do paciente</span>
+
+          <h1>
+            {paciente.nome ||
+              "Nome não informado"}
+          </h1>
+
+          <p>
+            {paciente.whatsapp ||
+              paciente.telefone ||
+              "Telefone não informado"}
+
+            {" • "}
+
+            {paciente.email ||
+              "Email não informado"}
+          </p>
+        </div>
+
+        <div className="profile-summary-group">
+          <div className="profile-summary">
+            <strong>
+              {anamneses.length}
+            </strong>
+
+            <span>
+              Anamneses cadastradas
+            </span>
+          </div>
+
+          <div className="profile-summary">
+            <strong>
+              {evolucoes.length}
+            </strong>
+
+            <span>
+              Evoluções clínicas
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {erro && (
+        <div className="profile-alert error">
+          {erro}
+        </div>
+      )}
+
+      <nav className="patient-tabs">
+        <button
+          type="button"
+          className={
+            abaAtiva === "dados"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("dados")
+          }
+        >
+          Dados
+        </button>
+
+        <button
+          type="button"
+          className={
+            abaAtiva === "anamnese"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("anamnese")
+          }
+        >
+          Anamnese
+        </button>
+
+        <button
+          type="button"
+          className={
+            abaAtiva === "prontuario"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("prontuario")
+          }
+        >
+          Prontuário
+        </button>
+
+        <button
+          type="button"
+          className={
+            abaAtiva === "fotos"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("fotos")
+          }
+        >
+          Fotos
+        </button>
+
+        <button
+          type="button"
+          className={
+            abaAtiva === "orcamentos"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("orcamentos")
+          }
+        >
+          Orçamentos
+        </button>
+
+        <button
+          type="button"
+          className={
+            abaAtiva === "financeiro"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("financeiro")
+          }
+        >
+          Financeiro
+        </button>
+
+        {/* INTEGRACAO_DOCUMENTOS_PACIENTE_ABA_INICIO */}
+        <button
+          type="button"
+          className={
+            abaAtiva === "documentos"
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            setAbaAtiva("documentos")
+          }
+        >
+          Documentos
+        </button>
+        {/* INTEGRACAO_DOCUMENTOS_PACIENTE_ABA_FIM */}
+
+</nav>
+
+      {abaAtiva === "dados" && (
+        <section className="profile-card">
+          <h2>Dados do paciente</h2>
+
+          <div className="patient-data-grid">
+            <div>
+              <span>Nome</span>
+
+              <strong>
+                {paciente.nome ||
+                  "Não informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>CPF</span>
+
+              <strong>
+                {paciente.cpf ||
+                  "Não informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>RG</span>
+
+              <strong>
+                {paciente.rg ||
+                  "Não informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>
+                Data de nascimento
+              </span>
+
+              <strong>
+                {formatarData(
+                  paciente.dataNascimento,
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>Telefone</span>
+
+              <strong>
+                {paciente.telefone ||
+                  "Não informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>WhatsApp</span>
+
+              <strong>
+                {paciente.whatsapp ||
+                  "Não informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>Email</span>
+
+              <strong>
+                {paciente.email ||
+                  "Não informado"}
+              </strong>
+            </div>
+
+            <div>
+              <span>Instagram</span>
+
+              <strong>
+                {paciente.instagram ||
+                  "Não informado"}
+              </strong>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* INTEGRACAO_ANAMNESE_CLINICA_V2_INICIO */}
+      {abaAtiva === "anamnese" && (
+        <AnamnesePaciente
+          paciente={paciente}
+          onAnamnesesAtualizadas={
+            setAnamneses
+          }
+        />
+      )}
+      {/* INTEGRACAO_ANAMNESE_CLINICA_V2_FIM */}
+
+      {/* INTEGRACAO_EVOLUCAO_CLINICA_V2_INICIO */}
+      {abaAtiva === "prontuario" && (
+        <ProntuarioPaciente
+          paciente={paciente}
+          onEvolucoesAtualizadas={
+            setEvolucoes
+          }
+        />
+      )}
+      {/* INTEGRACAO_EVOLUCAO_CLINICA_V2_FIM */}
+
+      {abaAtiva === "fotos" && (
+        <FotosPaciente
+          pacienteId={paciente.id}
+        />
+      )}
+
+      {abaAtiva === "orcamentos" && (
+        <OrcamentosPaciente
+          paciente={paciente}
+        />
+      )}
+
+      {abaAtiva === "financeiro" && (
+        <FinanceiroPaciente
+          pacienteId={paciente.id}
+        />
+      )}
+
+      {/* INTEGRACAO_DOCUMENTOS_PACIENTE_CONTEUDO_INICIO */}
+      {abaAtiva === "documentos" && (
+        <DocumentosPaciente
+          paciente={paciente}
+        />
+      )}
+      {/* INTEGRACAO_DOCUMENTOS_PACIENTE_CONTEUDO_FIM */}
+
+</main>
+  );
+}
+
+export default PacienteDetalhes;
+
+
+============================================================
+frontend\src\pages\PacienteDetalhes\paciente-detalhes.css
+============================================================
+
+.patient-profile-page,
+.patient-profile-page * {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      circle at top right,
+      rgba(198, 169, 107, 0.13),
+      transparent 34%
+    ),
+    #f4f2ed;
+  color: #312e29;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.patient-profile-page {
+  width: min(1500px, calc(100% - 40px));
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 28px 0 60px;
+}
+
+.profile-topbar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #78613a;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.back-link:hover {
+  color: #a17c3f;
+  transform: translateX(-3px);
+}
+
+.patient-profile-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 26px;
+  border: 1px solid rgba(198, 169, 107, 0.28);
+  border-radius: 24px;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.98),
+      rgba(248, 244, 235, 0.96)
+    );
+  box-shadow:
+    0 20px 55px rgba(67, 57, 40, 0.08),
+    0 2px 8px rgba(67, 57, 40, 0.04);
+}
+
+.patient-avatar {
+  display: flex;
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid rgba(255, 255, 255, 0.88);
+  border-radius: 24px;
+  background:
+    linear-gradient(
+      135deg,
+      #c6a96b,
+      #8f6a31
+    );
+  box-shadow: 0 13px 28px rgba(143, 106, 49, 0.25);
+  color: #ffffff;
+  font-size: 31px;
+  font-weight: 800;
+}
+
+.patient-profile-title {
+  min-width: 0;
+  flex: 1;
+}
+
+.patient-profile-title > span {
+  display: block;
+  margin-bottom: 6px;
+  color: #a07c3f;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.patient-profile-title h1 {
+  margin: 0 0 8px;
+  color: #2f2b25;
+  font-size: clamp(26px, 3vw, 38px);
+  line-height: 1.1;
+}
+
+.patient-profile-title p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #7c756b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.profile-summary-group {
+  display: flex;
+  flex-shrink: 0;
+  gap: 12px;
+}
+
+.profile-summary {
+  display: flex;
+  min-width: 145px;
+  min-height: 82px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  border: 1px solid #e8dfd0;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.7);
+  text-align: center;
+}
+
+.profile-summary strong {
+  color: #84642f;
+  font-size: 25px;
+  line-height: 1;
+}
+
+.profile-summary span {
+  margin-top: 7px;
+  color: #827a6e;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.profile-alert {
+  margin-top: 18px;
+  padding: 14px 17px;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.profile-alert.success {
+  border: 1px solid #c9dfcf;
+  background: #edf7f0;
+  color: #3f6f4d;
+}
+
+.profile-alert.error {
+  border: 1px solid #efc4c4;
+  background: #fff0f0;
+  color: #a33d3d;
+}
+
+.patient-tabs {
+  display: flex;
+  gap: 7px;
+  margin: 22px 0;
+  padding: 7px;
+  overflow-x: auto;
+  border: 1px solid #e6ded1;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 8px 25px rgba(60, 52, 39, 0.05);
+}
+
+.patient-tabs button {
+  min-width: max-content;
+  padding: 11px 17px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #777065;
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.patient-tabs button:hover {
+  background: #f4efe5;
+  color: #745629;
+}
+
+.patient-tabs button.active {
+  background:
+    linear-gradient(
+      135deg,
+      #b58d4a,
+      #88652f
+    );
+  box-shadow: 0 8px 18px rgba(136, 101, 47, 0.22);
+  color: #ffffff;
+}
+
+.profile-card {
+  padding: 25px;
+  border: 1px solid #e8e1d6;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 16px 45px rgba(61, 54, 42, 0.07),
+    0 2px 6px rgba(61, 54, 42, 0.03);
+}
+
+.profile-card h2 {
+  margin: 0;
+  color: #312d27;
+  font-size: 21px;
+}
+
+.profile-card h3 {
+  margin: 28px 0 15px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eee8de;
+  color: #4a4134;
+  font-size: 15px;
+}
+
+.profile-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.profile-section-header h2 {
+  margin-bottom: 6px;
+}
+
+.profile-section-header p {
+  margin: 0;
+  color: #867f74;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.patient-data-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 22px;
+}
+
+.patient-data-grid > div {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #ede7dd;
+  border-radius: 14px;
+  background: #faf9f6;
+}
+
+.patient-data-grid span {
+  display: block;
+  margin-bottom: 7px;
+  color: #948b7e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.patient-data-grid strong {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #3c3730;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.anamnese-layout {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.25fr)
+    minmax(320px, 0.75fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.anamnese-form-card form,
+.evolution-form-card form {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.profile-field > span {
+  color: #665e52;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.profile-field input,
+.profile-field select,
+.profile-field textarea {
+  width: 100%;
+  outline: none;
+  border: 1px solid #dcd5ca;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #37332e;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.profile-field input,
+.profile-field select {
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.profile-field textarea {
+  min-height: 90px;
+  padding: 12px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.profile-field input:focus,
+.profile-field select:focus,
+.profile-field textarea:focus {
+  border-color: #b79252;
+  background: #fffefb;
+  box-shadow: 0 0 0 4px rgba(183, 146, 82, 0.12);
+}
+
+.profile-field input::placeholder,
+.profile-field textarea::placeholder {
+  color: #ada69a;
+}
+
+.date-field {
+  width: min(260px, 100%);
+}
+
+.checkbox-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.checkbox-card {
+  display: flex;
+  min-height: 45px;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid #e5dfd5;
+  border-radius: 11px;
+  background: #fbfaf7;
+  color: #5d574e;
+  font-size: 12px;
+  font-weight: 650;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.checkbox-card:hover {
+  border-color: #cfba91;
+  background: #f8f3e9;
+  transform: translateY(-1px);
+}
+
+.checkbox-card input {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: #a77f3e;
+}
+
+.clinical-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.full-field {
+  margin-top: 20px;
+}
+
+.profile-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 11px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #ece6dc;
+}
+
+.profile-button {
+  min-height: 43px;
+  padding: 0 18px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 750;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.profile-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.profile-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.profile-button.primary {
+  border: 1px solid #987237;
+  background:
+    linear-gradient(
+      135deg,
+      #bd9755,
+      #8b682f
+    );
+  box-shadow: 0 9px 20px rgba(139, 104, 47, 0.2);
+  color: #ffffff;
+}
+
+.profile-button.secondary {
+  border: 1px solid #d9d2c6;
+  background: #ffffff;
+  color: #686158;
+}
+
+.history-card {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.anamnese-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.anamnese-history-item {
+  padding: 16px;
+  border: 1px solid #e7e1d7;
+  border-radius: 14px;
+  background: #faf9f6;
+}
+
+.anamnese-history-item > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.anamnese-history-item > div:first-child span {
+  color: #94713a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.anamnese-history-item > div:first-child strong {
+  color: #4a443b;
+  font-size: 12px;
+}
+
+.anamnese-history-item p {
+  margin: 13px 0;
+  color: #746e65;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.history-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.history-actions button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #d8d1c5;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #655c4e;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.history-actions button:hover {
+  border-color: #bea67a;
+  background: #f7f1e7;
+}
+
+.history-actions button.danger {
+  border-color: #e7c1c1;
+  background: #fff8f8;
+  color: #ad4545;
+}
+
+.history-actions button.danger:hover {
+  background: #fdeaea;
+}
+
+.profile-empty {
+  margin-top: 20px;
+  padding: 30px 20px;
+  border: 1px dashed #d9d1c3;
+  border-radius: 14px;
+  background: #faf9f6;
+  color: #938b7e;
+  font-size: 13px;
+  text-align: center;
+}
+
+.placeholder-card {
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.placeholder-card p {
+  max-width: 500px;
+  margin: 10px 0 0;
+  color: #847d72;
+  line-height: 1.6;
+}
+
+.profile-loading {
+  display: flex;
+  min-height: 360px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e8e1d6;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #81796e;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 16px 45px rgba(61, 54, 42, 0.07);
+}
+
+@media (max-width: 1150px) {
+  .patient-profile-header {
+    flex-wrap: wrap;
+  }
+
+  .profile-summary-group {
+    width: 100%;
+  }
+
+  .profile-summary {
+    flex: 1;
+  }
+
+  .anamnese-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .history-card {
+    position: static;
+    max-height: none;
+  }
+
+  .patient-data-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .checkbox-grid {
+    grid-template-columns:
+      repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .patient-profile-page {
+    width: min(100% - 22px, 1500px);
+    padding-top: 16px;
+  }
+
+  .patient-profile-header {
+    padding: 19px;
+  }
+
+  .patient-avatar {
+    width: 62px;
+    height: 62px;
+    border-radius: 19px;
+    font-size: 25px;
+  }
+
+  .patient-profile-title {
+    min-width: calc(100% - 90px);
+  }
+
+  .profile-summary-group {
+    flex-direction: column;
+  }
+
+  .profile-card {
+    padding: 18px;
+    border-radius: 17px;
+  }
+
+  .profile-section-header {
+    flex-direction: column;
+  }
+
+  .clinical-grid,
+  .patient-data-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .checkbox-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .profile-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .checkbox-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-profile-header {
+    align-items: flex-start;
+  }
+
+  .patient-avatar {
+    width: 54px;
+    height: 54px;
+  }
+
+  .patient-profile-title {
+    min-width: 0;
+  }
+
+  .patient-profile-title h1 {
+    font-size: 24px;
+  }
+}
+
+============================================================
+frontend\package.json
+============================================================
+
+{
+  "name": "frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fullcalendar/core": "^6.1.21",
+    "@fullcalendar/daygrid": "^6.1.21",
+    "@fullcalendar/interaction": "^6.1.21",
+    "@fullcalendar/react": "^6.1.21",
+    "@fullcalendar/timegrid": "^6.1.21",
+    "@tailwindcss/vite": "^4.3.2",
+    "apexcharts": "^5.16.0",
+    "axios": "^1.18.1",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
+    "react": "^19.2.7",
+    "react-apexcharts": "^2.1.1",
+    "react-dom": "^19.2.7",
+    "react-icons": "^5.7.0",
+    "react-router-dom": "^7.18.1",
+    "sweetalert2": "^11.26.25",
+    "tailwindcss": "^4.3.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.3",
+    "oxlint": "^1.71.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.1.1"
+  }
+}
+
+
+============================================================
+ARQUIVOS DO DASHBOARD FINANCEIRO
+============================================================
+
+
+============================================================
+backend\src\controllers\dashboard-financeiro.controller.js
+============================================================
+
+import prisma from "../lib/prisma.js";
+
+function criarErroValidacao(
+  mensagem,
+  statusCode = 400,
+) {
+  const error = new Error(
+    mensagem,
+  );
+
+  error.statusCode =
+    statusCode;
+
+  return error;
+}
+
+function converterDataConsulta(
+  valor,
+  nomeCampo,
+  valorPadrao,
+) {
+  if (
+    valor === undefined ||
+    valor === null ||
+    valor === ""
+  ) {
+    return valorPadrao;
+  }
+
+  const texto =
+    String(valor).trim();
+
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(
+      texto,
+    )
+  ) {
+    throw criarErroValidacao(
+      `${nomeCampo} deve estar no formato AAAA-MM-DD.`,
+    );
+  }
+
+  const data =
+    new Date(
+      `${texto}T00:00:00.000Z`,
+    );
+
+  if (
+    Number.isNaN(
+      data.getTime(),
+    )
+  ) {
+    throw criarErroValidacao(
+      `${nomeCampo} inválida.`,
+    );
+  }
+
+  return data;
+}
+
+function adicionarDias(
+  dataOriginal,
+  quantidade,
+) {
+  const data =
+    new Date(
+      dataOriginal,
+    );
+
+  data.setUTCDate(
+    data.getUTCDate() +
+      quantidade,
+  );
+
+  return data;
+}
+
+function primeiroDiaMes(
+  dataOriginal,
+) {
+  return new Date(
+    Date.UTC(
+      dataOriginal.getUTCFullYear(),
+      dataOriginal.getUTCMonth(),
+      1,
+    ),
+  );
+}
+
+function adicionarMeses(
+  dataOriginal,
+  quantidade,
+) {
+  return new Date(
+    Date.UTC(
+      dataOriginal.getUTCFullYear(),
+      dataOriginal.getUTCMonth() +
+        quantidade,
+      1,
+    ),
+  );
+}
+
+function normalizarDia(
+  dataOriginal,
+) {
+  const data =
+    new Date(
+      dataOriginal,
+    );
+
+  return new Date(
+    Date.UTC(
+      data.getUTCFullYear(),
+      data.getUTCMonth(),
+      data.getUTCDate(),
+    ),
+  );
+}
+
+function dataParaTexto(
+  data,
+) {
+  return data
+    .toISOString()
+    .slice(0, 10);
+}
+
+function decimalParaCentavos(
+  valor,
+) {
+  return Math.round(
+    Number(valor || 0) *
+      100,
+  );
+}
+
+function centavosParaNumero(
+  valor,
+) {
+  return Number(
+    (
+      valor /
+      100
+    ).toFixed(2),
+  );
+}
+
+function obterChaveMes(
+  dataOriginal,
+) {
+  const data =
+    new Date(
+      dataOriginal,
+    );
+
+  return [
+    data.getUTCFullYear(),
+    String(
+      data.getUTCMonth() +
+        1,
+    ).padStart(
+      2,
+      "0",
+    ),
+  ].join("-");
+}
+
+function obterNomeMes(
+  dataOriginal,
+) {
+  const texto =
+    new Intl.DateTimeFormat(
+      "pt-BR",
+      {
+        month: "short",
+        year: "2-digit",
+        timeZone: "UTC",
+      },
+    ).format(
+      dataOriginal,
+    );
+
+  return texto.replace(
+    ".",
+    "",
+  );
+}
+
+function calcularValorPagoParcela(
+  parcela,
+) {
+  return parcela.pagamentos.reduce(
+    (
+      total,
+      pagamento,
+    ) =>
+      total +
+      decimalParaCentavos(
+        pagamento.valor,
+      ),
+    0,
+  );
+}
+
+function calcularSituacaoParcela(
+  parcela,
+  hoje,
+) {
+  const valorCentavos =
+    decimalParaCentavos(
+      parcela.valor,
+    );
+
+  const valorPagoCentavos =
+    calcularValorPagoParcela(
+      parcela,
+    );
+
+  const saldoCentavos =
+    Math.max(
+      0,
+      valorCentavos -
+        valorPagoCentavos,
+    );
+
+  const vencimento =
+    normalizarDia(
+      parcela.vencimento,
+    );
+
+  let status =
+    "PENDENTE";
+
+  if (
+    parcela.status ===
+    "CANCELADA"
+  ) {
+    status =
+      "CANCELADA";
+  } else if (
+    saldoCentavos ===
+    0
+  ) {
+    status =
+      "PAGA";
+  } else if (
+    vencimento <
+    hoje
+  ) {
+    status =
+      "ATRASADA";
+  } else if (
+    valorPagoCentavos >
+    0
+  ) {
+    status =
+      "PARCIAL";
+  }
+
+  return {
+    valorCentavos,
+    valorPagoCentavos,
+    saldoCentavos,
+    vencimento,
+    status,
+  };
+}
+
+function tratarErro(
+  error,
+  response,
+) {
+  console.error(
+    error,
+  );
+
+  if (
+    error.statusCode
+  ) {
+    return response
+      .status(
+        error.statusCode,
+      )
+      .json({
+        erro:
+          error.message,
+      });
+  }
+
+  return response
+    .status(500)
+    .json({
+      erro:
+        error.message ||
+        "Não foi possível carregar o dashboard financeiro.",
+    });
+}
+
+export async function obterDashboardFinanceiro(
+  request,
+  response,
+) {
+  try {
+    const agora =
+      new Date();
+
+    const hoje =
+      normalizarDia(
+        agora,
+      );
+
+    const inicioMesAtual =
+      new Date(
+        Date.UTC(
+          hoje.getUTCFullYear(),
+          hoje.getUTCMonth(),
+          1,
+        ),
+      );
+
+    const dataInicio =
+      converterDataConsulta(
+        request.query
+          .dataInicio,
+        "Data inicial",
+        inicioMesAtual,
+      );
+
+    const dataFim =
+      converterDataConsulta(
+        request.query
+          .dataFim,
+        "Data final",
+        hoje,
+      );
+
+    if (
+      dataInicio >
+      dataFim
+    ) {
+      throw criarErroValidacao(
+        "A data inicial não pode ser maior que a data final.",
+      );
+    }
+
+    const dataFimExclusiva =
+      adicionarDias(
+        dataFim,
+        1,
+      );
+
+    const inicioGrafico =
+      adicionarMeses(
+        primeiroDiaMes(
+          dataFim,
+        ),
+        -5,
+      );
+
+    const [
+      contas,
+      pagamentosPeriodo,
+      pagamentosGrafico,
+      pagamentosRecentes,
+    ] =
+      await Promise.all([
+        prisma.contaReceber.findMany({
+          where: {
+            status: {
+              not:
+                "CANCELADA",
+            },
+          },
+
+          include: {
+            paciente: {
+              select: {
+                id: true,
+                nome: true,
+                cpf: true,
+                telefone: true,
+                whatsapp: true,
+              },
+            },
+
+            parcelas: {
+              include: {
+                pagamentos: {
+                  where: {
+                    estornado:
+                      false,
+                  },
+
+                  orderBy: {
+                    dataPagamento:
+                      "asc",
+                  },
+                },
+              },
+
+              orderBy: {
+                vencimento:
+                  "asc",
+              },
+            },
+          },
+
+          orderBy: {
+            dataCompetencia:
+              "desc",
+          },
+        }),
+
+        prisma.pagamentoReceber.findMany({
+          where: {
+            estornado:
+              false,
+
+            dataPagamento: {
+              gte:
+                dataInicio,
+
+              lt:
+                dataFimExclusiva,
+            },
+
+            contaReceber: {
+              status: {
+                not:
+                  "CANCELADA",
+              },
+            },
+          },
+
+          select: {
+            id: true,
+            valor: true,
+          },
+        }),
+
+        prisma.pagamentoReceber.findMany({
+          where: {
+            estornado:
+              false,
+
+            dataPagamento: {
+              gte:
+                inicioGrafico,
+
+              lt:
+                dataFimExclusiva,
+            },
+
+            contaReceber: {
+              status: {
+                not:
+                  "CANCELADA",
+              },
+            },
+          },
+
+          select: {
+            id: true,
+            valor: true,
+            dataPagamento: true,
+          },
+        }),
+
+        prisma.pagamentoReceber.findMany({
+          where: {
+            estornado:
+              false,
+
+            contaReceber: {
+              status: {
+                not:
+                  "CANCELADA",
+              },
+            },
+          },
+
+          include: {
+            contaReceber: {
+              select: {
+                id: true,
+                descricao: true,
+
+                paciente: {
+                  select: {
+                    id: true,
+                    nome: true,
+                  },
+                },
+              },
+            },
+
+            parcela: {
+              select: {
+                id: true,
+                numero: true,
+                vencimento: true,
+              },
+            },
+          },
+
+          orderBy: [
+            {
+              dataPagamento:
+                "desc",
+            },
+            {
+              createdAt:
+                "desc",
+            },
+          ],
+
+          take: 10,
+        }),
+      ]);
+
+    const contasPeriodo =
+      contas.filter(
+        (
+          conta,
+        ) =>
+          conta.dataCompetencia >=
+            dataInicio &&
+          conta.dataCompetencia <
+            dataFimExclusiva,
+      );
+
+    const totalContratadoCentavos =
+      contasPeriodo.reduce(
+        (
+          total,
+          conta,
+        ) =>
+          total +
+          decimalParaCentavos(
+            conta.valorTotal,
+          ),
+        0,
+      );
+
+    const totalRecebidoCentavos =
+      pagamentosPeriodo.reduce(
+        (
+          total,
+          pagamento,
+        ) =>
+          total +
+          decimalParaCentavos(
+            pagamento.valor,
+          ),
+        0,
+      );
+
+    const parcelasDetalhadas =
+      contas.flatMap(
+        (
+          conta,
+        ) =>
+          conta.parcelas.map(
+            (
+              parcela,
+            ) => {
+              const situacao =
+                calcularSituacaoParcela(
+                  parcela,
+                  hoje,
+                );
+
+              return {
+                id:
+                  parcela.id,
+
+                contaId:
+                  conta.id,
+
+                paciente:
+                  conta.paciente,
+
+                descricao:
+                  conta.descricao,
+
+                numero:
+                  parcela.numero,
+
+                quantidadeParcelas:
+                  conta.numeroParcelas,
+
+                vencimento:
+                  parcela.vencimento,
+
+                valor:
+                  centavosParaNumero(
+                    situacao
+                      .valorCentavos,
+                  ),
+
+                valorPago:
+                  centavosParaNumero(
+                    situacao
+                      .valorPagoCentavos,
+                  ),
+
+                saldo:
+                  centavosParaNumero(
+                    situacao
+                      .saldoCentavos,
+                  ),
+
+                saldoCentavos:
+                  situacao
+                    .saldoCentavos,
+
+                status:
+                  situacao.status,
+              };
+            },
+          ),
+      );
+
+    const parcelasEmAberto =
+      parcelasDetalhadas.filter(
+        (
+          parcela,
+        ) =>
+          parcela.status !==
+            "PAGA" &&
+          parcela.status !==
+            "CANCELADA" &&
+          parcela.saldoCentavos >
+            0,
+      );
+
+    const parcelasAtrasadas =
+      parcelasEmAberto
+        .filter(
+          (
+            parcela,
+          ) =>
+            parcela.status ===
+            "ATRASADA",
+        )
+        .sort(
+          (
+            parcelaA,
+            parcelaB,
+          ) =>
+            new Date(
+              parcelaA.vencimento,
+            ).getTime() -
+            new Date(
+              parcelaB.vencimento,
+            ).getTime(),
+        );
+
+    const proximosVencimentos =
+      parcelasEmAberto
+        .filter(
+          (
+            parcela,
+          ) =>
+            normalizarDia(
+              parcela.vencimento,
+            ) >= hoje,
+        )
+        .sort(
+          (
+            parcelaA,
+            parcelaB,
+          ) =>
+            new Date(
+              parcelaA.vencimento,
+            ).getTime() -
+            new Date(
+              parcelaB.vencimento,
+            ).getTime(),
+        );
+
+    const totalPendenteCentavos =
+      parcelasEmAberto.reduce(
+        (
+          total,
+          parcela,
+        ) =>
+          total +
+          parcela.saldoCentavos,
+        0,
+      );
+
+    const totalAtrasadoCentavos =
+      parcelasAtrasadas.reduce(
+        (
+          total,
+          parcela,
+        ) =>
+          total +
+          parcela.saldoCentavos,
+        0,
+      );
+
+    const contasAbertasIds =
+      new Set(
+        parcelasEmAberto.map(
+          (
+            parcela,
+          ) =>
+            parcela.contaId,
+        ),
+      );
+
+    const contasAtrasadasIds =
+      new Set(
+        parcelasAtrasadas.map(
+          (
+            parcela,
+          ) =>
+            parcela.contaId,
+        ),
+      );
+
+    const mesesGrafico =
+      Array.from(
+        {
+          length: 6,
+        },
+        (
+          _,
+          index,
+        ) => {
+          const dataMes =
+            adicionarMeses(
+              inicioGrafico,
+              index,
+            );
+
+          return {
+            chave:
+              obterChaveMes(
+                dataMes,
+              ),
+
+            mes:
+              obterNomeMes(
+                dataMes,
+              ),
+
+            contratadoCentavos:
+              0,
+
+            recebidoCentavos:
+              0,
+          };
+        },
+      );
+
+    const mapaMeses =
+      new Map(
+        mesesGrafico.map(
+          (
+            mes,
+          ) => [
+            mes.chave,
+            mes,
+          ],
+        ),
+      );
+
+    contas.forEach(
+      (
+        conta,
+      ) => {
+        if (
+          conta.dataCompetencia <
+            inicioGrafico ||
+          conta.dataCompetencia >=
+            dataFimExclusiva
+        ) {
+          return;
+        }
+
+        const chave =
+          obterChaveMes(
+            conta.dataCompetencia,
+          );
+
+        const mes =
+          mapaMeses.get(
+            chave,
+          );
+
+        if (!mes) {
+          return;
+        }
+
+        mes.contratadoCentavos +=
+          decimalParaCentavos(
+            conta.valorTotal,
+          );
+      },
+    );
+
+    pagamentosGrafico.forEach(
+      (
+        pagamento,
+      ) => {
+        const chave =
+          obterChaveMes(
+            pagamento.dataPagamento,
+          );
+
+        const mes =
+          mapaMeses.get(
+            chave,
+          );
+
+        if (!mes) {
+          return;
+        }
+
+        mes.recebidoCentavos +=
+          decimalParaCentavos(
+            pagamento.valor,
+          );
+      },
+    );
+
+    const graficoMensal =
+      mesesGrafico.map(
+        (
+          mes,
+        ) => ({
+          chave:
+            mes.chave,
+
+          mes:
+            mes.mes,
+
+          contratado:
+            centavosParaNumero(
+              mes.contratadoCentavos,
+            ),
+
+          recebido:
+            centavosParaNumero(
+              mes.recebidoCentavos,
+            ),
+        }),
+      );
+
+    const pagamentosRecentesSerializados =
+      pagamentosRecentes.map(
+        (
+          pagamento,
+        ) => ({
+          id:
+            pagamento.id,
+
+          contaId:
+            pagamento
+              .contaReceberId,
+
+          parcelaId:
+            pagamento
+              .parcelaId,
+
+          paciente:
+            pagamento
+              .contaReceber
+              .paciente,
+
+          descricao:
+            pagamento
+              .contaReceber
+              .descricao,
+
+          parcelaNumero:
+            pagamento
+              .parcela
+              ?.numero ||
+            null,
+
+          vencimento:
+            pagamento
+              .parcela
+              ?.vencimento ||
+            null,
+
+          dataPagamento:
+            pagamento
+              .dataPagamento,
+
+          valor:
+            Number(
+              pagamento.valor,
+            ),
+
+          formaPagamento:
+            pagamento
+              .formaPagamento,
+
+          numeroDocumento:
+            pagamento
+              .numeroDocumento,
+
+          observacoes:
+            pagamento
+              .observacoes,
+        }),
+      );
+
+    return response.json({
+      periodo: {
+        dataInicio:
+          dataParaTexto(
+            dataInicio,
+          ),
+
+        dataFim:
+          dataParaTexto(
+            dataFim,
+          ),
+      },
+
+      resumo: {
+        totalContratado:
+          centavosParaNumero(
+            totalContratadoCentavos,
+          ),
+
+        totalRecebido:
+          centavosParaNumero(
+            totalRecebidoCentavos,
+          ),
+
+        totalPendente:
+          centavosParaNumero(
+            totalPendenteCentavos,
+          ),
+
+        totalAtrasado:
+          centavosParaNumero(
+            totalAtrasadoCentavos,
+          ),
+
+        contasNovas:
+          contasPeriodo.length,
+
+        contasAbertas:
+          contasAbertasIds.size,
+
+        contasAtrasadas:
+          contasAtrasadasIds.size,
+
+        parcelasAbertas:
+          parcelasEmAberto.length,
+
+        parcelasAtrasadas:
+          parcelasAtrasadas.length,
+
+        pagamentosRealizados:
+          pagamentosPeriodo.length,
+
+        ticketMedioRecebido:
+          pagamentosPeriodo.length >
+          0
+            ? centavosParaNumero(
+                Math.round(
+                  totalRecebidoCentavos /
+                    pagamentosPeriodo.length,
+                ),
+              )
+            : 0,
+      },
+
+      graficoMensal,
+
+      proximosVencimentos:
+        proximosVencimentos
+          .slice(
+            0,
+            10,
+          )
+          .map(
+            (
+              parcela,
+            ) => ({
+              id:
+                parcela.id,
+
+              contaId:
+                parcela.contaId,
+
+              paciente:
+                parcela.paciente,
+
+              descricao:
+                parcela.descricao,
+
+              numero:
+                parcela.numero,
+
+              quantidadeParcelas:
+                parcela.quantidadeParcelas,
+
+              vencimento:
+                parcela.vencimento,
+
+              valor:
+                parcela.valor,
+
+              valorPago:
+                parcela.valorPago,
+
+              saldo:
+                parcela.saldo,
+
+              status:
+                parcela.status,
+            }),
+          ),
+
+      parcelasAtrasadas:
+        parcelasAtrasadas
+          .slice(
+            0,
+            10,
+          )
+          .map(
+            (
+              parcela,
+            ) => ({
+              id:
+                parcela.id,
+
+              contaId:
+                parcela.contaId,
+
+              paciente:
+                parcela.paciente,
+
+              descricao:
+                parcela.descricao,
+
+              numero:
+                parcela.numero,
+
+              quantidadeParcelas:
+                parcela.quantidadeParcelas,
+
+              vencimento:
+                parcela.vencimento,
+
+              valor:
+                parcela.valor,
+
+              valorPago:
+                parcela.valorPago,
+
+              saldo:
+                parcela.saldo,
+
+              status:
+                parcela.status,
+            }),
+          ),
+
+      pagamentosRecentes:
+        pagamentosRecentesSerializados,
+    });
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+============================================================
+backend\src\routes\dashboard-financeiro.routes.js
+============================================================
+
+import {
+  Router,
+} from "express";
+
+import {
+  obterDashboardFinanceiro,
+} from "../controllers/dashboard-financeiro.controller.js";
+
+const dashboardFinanceiroRoutes =
+  Router();
+
+dashboardFinanceiroRoutes.get(
+  "/financeiro/dashboard",
+  obterDashboardFinanceiro,
+);
+
+export default dashboardFinanceiroRoutes;
+
+============================================================
+frontend\src\pages\DashboardFinanceiro\dashboard-financeiro.css
+============================================================
+
+.dashboard-page,
+.dashboard-page * {
+  box-sizing: border-box;
+}
+
+.dashboard-page {
+  width: min(1540px, calc(100% - 40px));
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 29px 0 60px;
+  color: #342f29;
+}
+
+.dashboard-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 25px;
+  margin-bottom: 22px;
+}
+
+.dashboard-eyebrow,
+.dashboard-card-label {
+  display: block;
+  margin-bottom: 7px;
+  color: #a07a3d;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+}
+
+.dashboard-header h1 {
+  margin: 0;
+  color: #2f2b25;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.08;
+}
+
+.dashboard-header > div > p {
+  margin: 9px 0 0;
+  color: #847c71;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.dashboard-period-filter {
+  display: flex;
+  align-items: flex-end;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid #e3dbcf;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 10px 30px rgba(61, 54, 42, 0.05);
+}
+
+.dashboard-period-filter label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dashboard-period-filter label span {
+  color: #80776c;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.dashboard-period-filter input {
+  min-height: 39px;
+  padding: 0 10px;
+  outline: none;
+  border: 1px solid #dcd4c8;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #484139;
+  font-size: 11px;
+}
+
+.dashboard-period-filter input:focus {
+  border-color: #b18b4c;
+  box-shadow: 0 0 0 3px rgba(177, 139, 76, 0.1);
+}
+
+.dashboard-period-filter button {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid #906b32;
+  border-radius: 9px;
+  background:
+    linear-gradient(
+      135deg,
+      #b7904e,
+      #85622d
+    );
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.dashboard-period-filter button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.dashboard-period-filter .dashboard-month-button {
+  border-color: #d9d1c5;
+  background: #ffffff;
+  color: #6c6459;
+}
+
+.is-spinning {
+  animation: dashboard-spin 0.8s linear infinite;
+}
+
+@keyframes dashboard-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dashboard-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid #edc4c4;
+  border-radius: 13px;
+  background: #fff0f0;
+  color: #a33d3d;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dashboard-error svg {
+  flex-shrink: 0;
+}
+
+.dashboard-loading {
+  display: flex;
+  min-height: 500px;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  border: 1px solid #e5ded2;
+  border-radius: 23px;
+  background: #ffffff;
+  color: #7f776c;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 18px 50px rgba(61, 54, 42, 0.06);
+}
+
+.dashboard-loading svg {
+  animation: dashboard-spin 1s linear infinite;
+}
+
+.dashboard-kpi-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 21px;
+}
+
+.dashboard-kpi {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 138px;
+  overflow: hidden;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid #e6ded2;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 15px 38px rgba(61, 54, 42, 0.065),
+    0 2px 6px rgba(61, 54, 42, 0.03);
+}
+
+.dashboard-kpi::after {
+  position: absolute;
+  right: -38px;
+  bottom: -55px;
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+  opacity: 0.045;
+}
+
+.dashboard-kpi-icon {
+  display: flex;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  font-size: 21px;
+}
+
+.dashboard-kpi > div:last-child {
+  min-width: 0;
+}
+
+.dashboard-kpi span {
+  display: block;
+  margin-bottom: 7px;
+  color: #82796d;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dashboard-kpi strong {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #342f29;
+  font-size: clamp(18px, 2vw, 25px);
+  line-height: 1.1;
+}
+
+.dashboard-kpi small {
+  display: block;
+  margin-top: 8px;
+  color: #92897e;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.dashboard-kpi.contracted {
+  color: #8f6a31;
+}
+
+.dashboard-kpi.contracted .dashboard-kpi-icon {
+  background: #f3ead9;
+  color: #88642d;
+}
+
+.dashboard-kpi.received {
+  color: #3e8058;
+}
+
+.dashboard-kpi.received .dashboard-kpi-icon {
+  background: #e4f2e9;
+  color: #397650;
+}
+
+.dashboard-kpi.pending {
+  color: #806a3c;
+}
+
+.dashboard-kpi.pending .dashboard-kpi-icon {
+  background: #f1ece1;
+  color: #80642d;
+}
+
+.dashboard-kpi.overdue {
+  color: #ae4545;
+}
+
+.dashboard-kpi.overdue .dashboard-kpi-icon {
+  background: #fae7e7;
+  color: #a33d3d;
+}
+
+.dashboard-primary-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.5fr)
+    minmax(300px, 0.5fr);
+  gap: 21px;
+  margin-bottom: 21px;
+}
+
+.dashboard-card {
+  min-width: 0;
+  padding: 23px;
+  border: 1px solid #e6ded2;
+  border-radius: 21px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 15px 42px rgba(61, 54, 42, 0.06),
+    0 2px 6px rgba(61, 54, 42, 0.025);
+}
+
+.dashboard-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.dashboard-card-header h2 {
+  margin: 0;
+  color: #332f29;
+  font-size: 19px;
+}
+
+.dashboard-card-header p {
+  margin: 6px 0 0;
+  color: #8a8277;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.dashboard-card-label.danger {
+  color: #ae4545;
+}
+
+.dashboard-chart-badge {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border-radius: 10px;
+  background: #f1ebdf;
+  color: #795a28;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.dashboard-chart {
+  margin-top: 15px;
+}
+
+.dashboard-operation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 19px;
+}
+
+.dashboard-operation-list > div {
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #e9e2d7;
+  border-radius: 13px;
+  background: #faf9f6;
+}
+
+.dashboard-operation-icon {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #eee6d7;
+  color: #82612c;
+  font-size: 17px;
+}
+
+.dashboard-operation-icon.success {
+  background: #e4f2e9;
+  color: #3e8058;
+}
+
+.dashboard-operation-icon.danger {
+  background: #fae7e7;
+  color: #a33d3d;
+}
+
+.dashboard-operation-list > div > div:last-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.dashboard-operation-list span:not(.dashboard-operation-icon) {
+  display: block;
+  margin-bottom: 4px;
+  color: #8b8277;
+  font-size: 9px;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.dashboard-operation-list strong {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #403a33;
+  font-size: 16px;
+}
+
+.dashboard-operation-list .dashboard-operation-date {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.dashboard-main-link {
+  display: flex;
+  min-height: 43px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 15px;
+  border: 1px solid #9a7439;
+  border-radius: 11px;
+  background:
+    linear-gradient(
+      135deg,
+      #b78f4d,
+      #89652f
+    );
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.dashboard-lists-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 21px;
+  margin-bottom: 21px;
+}
+
+.dashboard-count-badge {
+  display: flex;
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #efe7d8;
+  color: #81602b;
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.dashboard-count-badge.danger {
+  background: #fae7e7;
+  color: #a33d3d;
+}
+
+.dashboard-finance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 19px;
+}
+
+.dashboard-finance-item {
+  display: grid;
+  grid-template-columns:
+    50px
+    minmax(0, 1fr)
+    auto
+    34px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid #e8e1d6;
+  border-radius: 13px;
+  background: #faf9f6;
+}
+
+.dashboard-finance-item.is-overdue {
+  border-color: #edc3c3;
+  background: #fff9f9;
+}
+
+.dashboard-finance-date {
+  display: flex;
+  width: 50px;
+  height: 55px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: #efe6d5;
+  color: #7d5c27;
+}
+
+.dashboard-finance-item.is-overdue .dashboard-finance-date {
+  background: #f8e2e2;
+  color: #a13d3d;
+}
+
+.dashboard-finance-date span {
+  font-size: 8px;
+  font-weight: 850;
+}
+
+.dashboard-finance-date strong {
+  margin-top: 2px;
+  font-size: 19px;
+}
+
+.dashboard-finance-description {
+  min-width: 0;
+}
+
+.dashboard-finance-description > a {
+  display: block;
+  overflow: hidden;
+  margin-bottom: 4px;
+  color: #7f5e28;
+  font-size: 10px;
+  font-weight: 800;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-finance-description > strong {
+  display: block;
+  overflow: hidden;
+  color: #49433b;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-finance-description > span {
+  display: block;
+  margin-top: 5px;
+  color: #8e857a;
+  font-size: 9px;
+}
+
+.dashboard-finance-value {
+  min-width: 95px;
+  text-align: right;
+}
+
+.dashboard-finance-value strong {
+  display: block;
+  color: #494139;
+  font-size: 12px;
+}
+
+.dashboard-finance-item.is-overdue .dashboard-finance-value strong {
+  color: #a33d3d;
+}
+
+.dashboard-finance-value span {
+  display: block;
+  margin-top: 4px;
+  color: #948b80;
+  font-size: 8px;
+}
+
+.dashboard-item-link,
+.dashboard-table-link {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #ddd5c9;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #74572a;
+  text-decoration: none;
+}
+
+.dashboard-empty {
+  display: flex;
+  min-height: 210px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 25px;
+  border: 1px dashed #d8d0c3;
+  border-radius: 14px;
+  background: #faf9f6;
+  color: #8e8579;
+  text-align: center;
+}
+
+.dashboard-empty svg {
+  margin-bottom: 12px;
+  color: #a68143;
+  font-size: 27px;
+}
+
+.dashboard-empty.success svg {
+  color: #47825e;
+}
+
+.dashboard-empty strong {
+  color: #5a534a;
+  font-size: 13px;
+}
+
+.dashboard-empty p {
+  margin: 7px 0 0;
+  font-size: 10px;
+}
+
+.dashboard-payments-card {
+  margin-bottom: 0;
+}
+
+.dashboard-table-wrapper {
+  margin-top: 19px;
+  overflow-x: auto;
+}
+
+.dashboard-payments-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dashboard-payments-table th {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e6ded3;
+  color: #8c8378;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dashboard-payments-table td {
+  padding: 13px 12px;
+  border-bottom: 1px solid #eee8df;
+  color: #5c554c;
+  font-size: 11px;
+  vertical-align: middle;
+}
+
+.dashboard-payments-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dashboard-payments-table tbody tr:hover {
+  background: #fcfaf6;
+}
+
+.dashboard-patient-cell {
+  display: flex;
+  min-width: 160px;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.dashboard-patient-cell > span {
+  display: flex;
+  width: 35px;
+  height: 35px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background:
+    linear-gradient(
+      135deg,
+      #d0b477,
+      #966e31
+    );
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.dashboard-patient-cell strong {
+  display: block;
+  color: #4a433b;
+  font-size: 11px;
+}
+
+.dashboard-patient-cell small,
+.dashboard-table-detail {
+  display: block;
+  margin-top: 3px;
+  color: #958c81;
+  font-size: 8px;
+}
+
+.dashboard-table-description,
+.dashboard-table-date {
+  display: block;
+  color: #554e45;
+  font-size: 10px;
+}
+
+.dashboard-payment-method {
+  display: inline-flex;
+  min-height: 25px;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #efe9dd;
+  color: #755929;
+  font-size: 8px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.dashboard-payment-value {
+  color: #3e8058;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1250px) {
+  .dashboard-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dashboard-period-filter {
+    width: 100%;
+  }
+
+  .dashboard-period-filter label {
+    flex: 1;
+  }
+
+  .dashboard-kpi-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-primary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .dashboard-page {
+    width: min(100% - 24px, 1540px);
+    padding-top: 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  .dashboard-period-filter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dashboard-period-filter button {
+    width: 100%;
+  }
+
+  .dashboard-lists-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-finance-item {
+    grid-template-columns:
+      50px
+      minmax(0, 1fr)
+      34px;
+  }
+
+  .dashboard-finance-value {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: left;
+  }
+
+  .dashboard-item-link {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
+
+@media (max-width: 560px) {
+  .dashboard-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-kpi {
+    min-height: 115px;
+  }
+
+  .dashboard-card {
+    padding: 18px;
+    border-radius: 17px;
+  }
+
+  .dashboard-card-header {
+    align-items: flex-start;
+  }
+
+  .dashboard-finance-item {
+    grid-template-columns:
+      46px
+      minmax(0, 1fr);
+  }
+
+  .dashboard-finance-date {
+    width: 46px;
+  }
+
+  .dashboard-finance-value {
+    grid-column: 2;
+  }
+
+  .dashboard-item-link {
+    display: none;
+  }
+}
+
+============================================================
+frontend\src\pages\DashboardFinanceiro\index.tsx
+============================================================
+
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import type {
+  FormEvent,
+} from "react";
+
+import axios from "axios";
+
+import type {
+  ApexOptions,
+} from "apexcharts";
+
+import ReactApexChart from "react-apexcharts";
+
+import {
+  FiAlertTriangle,
+  FiArrowRight,
+  FiCalendar,
+  FiCheckCircle,
+  FiClock,
+  FiDollarSign,
+  FiFileText,
+  FiRefreshCw,
+  FiTrendingUp,
+  FiUsers,
+} from "react-icons/fi";
+
+import {
+  Link,
+} from "react-router-dom";
+
+import api from "../../services/api";
+
+import type {
+  DashboardFinanceiro as DashboardFinanceiroType,
+  PagamentoRecenteDashboard,
+  ParcelaDashboardFinanceiro,
+} from "../../types/dashboard-financeiro";
+
+import type {
+  FormaPagamentoFinanceiro,
+} from "../../types/financeiro";
+
+import "./dashboard-financeiro.css";
+
+interface FiltroPeriodo {
+  dataInicio: string;
+  dataFim: string;
+}
+
+const nomesFormaPagamento: Record<
+  FormaPagamentoFinanceiro,
+  string
+> = {
+  DINHEIRO: "Dinheiro",
+  PIX: "Pix",
+  CARTAO_CREDITO:
+    "Cartão de crédito",
+  CARTAO_DEBITO:
+    "Cartão de débito",
+  BOLETO: "Boleto",
+  TRANSFERENCIA:
+    "Transferência",
+  CHEQUE: "Cheque",
+  MISTO: "Misto",
+  OUTRO: "Outro",
+};
+
+function obterDataLocal(
+  data: Date,
+) {
+  const dataLocal =
+    new Date(
+      data.getTime() -
+        data.getTimezoneOffset() *
+          60 *
+          1000,
+    );
+
+  return dataLocal
+    .toISOString()
+    .slice(0, 10);
+}
+
+function criarFiltroInicial():
+  FiltroPeriodo {
+  const hoje =
+    new Date();
+
+  const primeiroDia =
+    new Date(
+      hoje.getFullYear(),
+      hoje.getMonth(),
+      1,
+    );
+
+  return {
+    dataInicio:
+      obterDataLocal(
+        primeiroDia,
+      ),
+
+    dataFim:
+      obterDataLocal(
+        hoje,
+      ),
+  };
+}
+
+function formatarMoeda(
+  valor: number,
+) {
+  return new Intl.NumberFormat(
+    "pt-BR",
+    {
+      style: "currency",
+      currency: "BRL",
+    },
+  ).format(
+    Number(
+      valor || 0,
+    ),
+  );
+}
+
+function formatarData(
+  valor:
+    | string
+    | null
+    | undefined,
+) {
+  if (!valor) {
+    return "Não informada";
+  }
+
+  return new Intl.DateTimeFormat(
+    "pt-BR",
+    {
+      timeZone: "UTC",
+    },
+  ).format(
+    new Date(valor),
+  );
+}
+
+function formatarDataHora(
+  valor:
+    | string
+    | null
+    | undefined,
+) {
+  if (!valor) {
+    return "Não informada";
+  }
+
+  return new Intl.DateTimeFormat(
+    "pt-BR",
+    {
+      dateStyle: "short",
+      timeStyle: "short",
+    },
+  ).format(
+    new Date(valor),
+  );
+}
+
+function extrairMensagemErro(
+  error: unknown,
+) {
+  if (
+    axios.isAxiosError(
+      error,
+    )
+  ) {
+    return (
+      error.response?.data
+        ?.erro ||
+      "Não foi possível carregar o dashboard financeiro."
+    );
+  }
+
+  return "Não foi possível carregar o dashboard financeiro.";
+}
+
+function calcularDiasAteVencimento(
+  valor: string,
+) {
+  const hoje =
+    new Date();
+
+  hoje.setHours(
+    0,
+    0,
+    0,
+    0,
+  );
+
+  const vencimento =
+    new Date(valor);
+
+  vencimento.setHours(
+    0,
+    0,
+    0,
+    0,
+  );
+
+  return Math.round(
+    (
+      vencimento.getTime() -
+      hoje.getTime()
+    ) /
+      (
+        1000 *
+        60 *
+        60 *
+        24
+      ),
+  );
+}
+
+function obterTextoVencimento(
+  parcela:
+    ParcelaDashboardFinanceiro,
+) {
+  const dias =
+    calcularDiasAteVencimento(
+      parcela.vencimento,
+    );
+
+  if (
+    dias === 0
+  ) {
+    return "Vence hoje";
+  }
+
+  if (
+    dias === 1
+  ) {
+    return "Vence amanhã";
+  }
+
+  if (
+    dias > 1
+  ) {
+    return `Vence em ${dias} dias`;
+  }
+
+  const diasAtraso =
+    Math.abs(
+      dias,
+    );
+
+  return diasAtraso === 1
+    ? "Atrasada há 1 dia"
+    : `Atrasada há ${diasAtraso} dias`;
+}
+
+function obterNomePaciente(
+  nome:
+    | string
+    | null
+    | undefined,
+) {
+  return (
+    nome ||
+    "Paciente sem nome"
+  );
+}
+
+function DashboardFinanceiro() {
+  const [
+    dashboard,
+    setDashboard,
+  ] =
+    useState<DashboardFinanceiroType | null>(
+      null,
+    );
+
+  const [
+    filtro,
+    setFiltro,
+  ] =
+    useState<FiltroPeriodo>(
+      criarFiltroInicial(),
+    );
+
+  const [
+    carregando,
+    setCarregando,
+  ] =
+    useState(true);
+
+  const [
+    atualizando,
+    setAtualizando,
+  ] =
+    useState(false);
+
+  const [
+    erro,
+    setErro,
+  ] =
+    useState("");
+
+  async function carregarDashboard(
+    periodo:
+      FiltroPeriodo,
+    mostrarCarregamento = true,
+  ) {
+    try {
+      if (
+        mostrarCarregamento
+      ) {
+        setCarregando(
+          true,
+        );
+      } else {
+        setAtualizando(
+          true,
+        );
+      }
+
+      setErro("");
+
+      const response =
+        await api.get<DashboardFinanceiroType>(
+          "/financeiro/dashboard",
+          {
+            params: {
+              dataInicio:
+                periodo.dataInicio,
+
+              dataFim:
+                periodo.dataFim,
+            },
+          },
+        );
+
+      setDashboard(
+        response.data,
+      );
+    } catch (error) {
+      console.error(
+        error,
+      );
+
+      setErro(
+        extrairMensagemErro(
+          error,
+        ),
+      );
+    } finally {
+      setCarregando(
+        false,
+      );
+
+      setAtualizando(
+        false,
+      );
+    }
+  }
+
+  useEffect(() => {
+    void carregarDashboard(
+      filtro,
+    );
+  }, []);
+
+  function alterarFiltro(
+    campo:
+      keyof FiltroPeriodo,
+    valor: string,
+  ) {
+    setFiltro(
+      (
+        estadoAtual,
+      ) => ({
+        ...estadoAtual,
+        [campo]: valor,
+      }),
+    );
+  }
+
+  function aplicarFiltro(
+    event: FormEvent,
+  ) {
+    event.preventDefault();
+
+    void carregarDashboard(
+      filtro,
+      false,
+    );
+  }
+
+  function usarMesAtual() {
+    const novoFiltro =
+      criarFiltroInicial();
+
+    setFiltro(
+      novoFiltro,
+    );
+
+    void carregarDashboard(
+      novoFiltro,
+      false,
+    );
+  }
+
+  const seriesGrafico =
+    useMemo(
+      () => [
+        {
+          name:
+            "Contratado",
+
+          data:
+            dashboard?.graficoMensal.map(
+              (
+                item,
+              ) =>
+                item.contratado,
+            ) || [],
+        },
+
+        {
+          name:
+            "Recebido",
+
+          data:
+            dashboard?.graficoMensal.map(
+              (
+                item,
+              ) =>
+                item.recebido,
+            ) || [],
+        },
+      ],
+      [
+        dashboard,
+      ],
+    );
+
+  const opcoesGrafico =
+    useMemo<ApexOptions>(
+      () => ({
+        chart: {
+          type:
+            "area",
+
+          toolbar: {
+            show:
+              false,
+          },
+
+          zoom: {
+            enabled:
+              false,
+          },
+
+          fontFamily:
+            "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        },
+
+        colors: [
+          "#B38B49",
+          "#4D9368",
+        ],
+
+        dataLabels: {
+          enabled:
+            false,
+        },
+
+        stroke: {
+          curve:
+            "smooth",
+
+          width:
+            3,
+        },
+
+        fill: {
+          type:
+            "gradient",
+
+          gradient: {
+            shadeIntensity:
+              1,
+
+            opacityFrom:
+              0.26,
+
+            opacityTo:
+              0.03,
+
+            stops: [
+              0,
+              90,
+              100,
+            ],
+          },
+        },
+
+        grid: {
+          borderColor:
+            "#ECE6DD",
+
+          strokeDashArray:
+            4,
+
+          padding: {
+            left:
+              4,
+
+            right:
+              12,
+          },
+        },
+
+        xaxis: {
+          categories:
+            dashboard?.graficoMensal.map(
+              (
+                item,
+              ) =>
+                item.mes,
+            ) || [],
+
+          axisBorder: {
+            show:
+              false,
+          },
+
+          axisTicks: {
+            show:
+              false,
+          },
+
+          labels: {
+            style: {
+              colors:
+                "#8C8479",
+
+              fontSize:
+                "10px",
+            },
+          },
+        },
+
+        yaxis: {
+          labels: {
+            formatter: (
+              valor,
+            ) =>
+              new Intl.NumberFormat(
+                "pt-BR",
+                {
+                  notation:
+                    "compact",
+
+                  maximumFractionDigits:
+                    1,
+                },
+              ).format(
+                valor,
+              ),
+
+            style: {
+              colors:
+                "#8C8479",
+
+              fontSize:
+                "10px",
+            },
+          },
+        },
+
+        tooltip: {
+          y: {
+            formatter: (
+              valor,
+            ) =>
+              formatarMoeda(
+                valor,
+              ),
+          },
+        },
+
+        legend: {
+          position:
+            "top",
+
+          horizontalAlign:
+            "right",
+
+          fontSize:
+            "11px",
+
+          labels: {
+            colors:
+              "#665E53",
+          },
+        },
+
+        markers: {
+          size:
+            4,
+
+          strokeWidth:
+            3,
+
+          hover: {
+            size:
+              6,
+          },
+        },
+      }),
+      [
+        dashboard,
+      ],
+    );
+
+  if (
+    carregando
+  ) {
+    return (
+      <main className="dashboard-page">
+        <div className="dashboard-loading">
+          <FiRefreshCw />
+
+          <span>
+            Carregando dashboard financeiro...
+          </span>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="dashboard-page">
+      <header className="dashboard-header">
+        <div>
+          <span className="dashboard-eyebrow">
+            VISÃO EXECUTIVA
+          </span>
+
+          <h1>
+            Dashboard financeiro
+          </h1>
+
+          <p>
+            Acompanhe os recebimentos, contas em aberto e vencimentos da clínica.
+          </p>
+        </div>
+
+        <form
+          className="dashboard-period-filter"
+          onSubmit={
+            aplicarFiltro
+          }
+        >
+          <label>
+            <span>
+              Data inicial
+            </span>
+
+            <input
+              type="date"
+              value={
+                filtro.dataInicio
+              }
+              onChange={(
+                event,
+              ) =>
+                alterarFiltro(
+                  "dataInicio",
+                  event.target
+                    .value,
+                )
+              }
+            />
+          </label>
+
+          <label>
+            <span>
+              Data final
+            </span>
+
+            <input
+              type="date"
+              value={
+                filtro.dataFim
+              }
+              onChange={(
+                event,
+              ) =>
+                alterarFiltro(
+                  "dataFim",
+                  event.target
+                    .value,
+                )
+              }
+            />
+          </label>
+
+          <button
+            type="submit"
+            disabled={
+              atualizando
+            }
+          >
+            <FiRefreshCw
+              className={
+                atualizando
+                  ? "is-spinning"
+                  : ""
+              }
+            />
+
+            {atualizando
+              ? "Atualizando"
+              : "Aplicar"}
+          </button>
+
+          <button
+            type="button"
+            className="dashboard-month-button"
+            onClick={
+              usarMesAtual
+            }
+          >
+            Mês atual
+          </button>
+        </form>
+      </header>
+
+      {erro && (
+        <div className="dashboard-error">
+          <FiAlertTriangle />
+
+          <span>
+            {erro}
+          </span>
+        </div>
+      )}
+
+      <section className="dashboard-kpi-grid">
+        <article className="dashboard-kpi contracted">
+          <div className="dashboard-kpi-icon">
+            <FiFileText />
+          </div>
+
+          <div>
+            <span>
+              Contratado no período
+            </span>
+
+            <strong>
+              {formatarMoeda(
+                dashboard?.resumo
+                  .totalContratado ||
+                  0,
+              )}
+            </strong>
+
+            <small>
+              {dashboard?.resumo
+                .contasNovas ||
+                0}{" "}
+              novas contas
+            </small>
+          </div>
+        </article>
+
+        <article className="dashboard-kpi received">
+          <div className="dashboard-kpi-icon">
+            <FiCheckCircle />
+          </div>
+
+          <div>
+            <span>
+              Recebido no período
+            </span>
+
+            <strong>
+              {formatarMoeda(
+                dashboard?.resumo
+                  .totalRecebido ||
+                  0,
+              )}
+            </strong>
+
+            <small>
+              {dashboard?.resumo
+                .pagamentosRealizados ||
+                0}{" "}
+              recebimentos
+            </small>
+          </div>
+        </article>
+
+        <article className="dashboard-kpi pending">
+          <div className="dashboard-kpi-icon">
+            <FiClock />
+          </div>
+
+          <div>
+            <span>
+              Total a receber
+            </span>
+
+            <strong>
+              {formatarMoeda(
+                dashboard?.resumo
+                  .totalPendente ||
+                  0,
+              )}
+            </strong>
+
+            <small>
+              {dashboard?.resumo
+                .parcelasAbertas ||
+                0}{" "}
+              parcelas em aberto
+            </small>
+          </div>
+        </article>
+
+        <article className="dashboard-kpi overdue">
+          <div className="dashboard-kpi-icon">
+            <FiAlertTriangle />
+          </div>
+
+          <div>
+            <span>
+              Total atrasado
+            </span>
+
+            <strong>
+              {formatarMoeda(
+                dashboard?.resumo
+                  .totalAtrasado ||
+                  0,
+              )}
+            </strong>
+
+            <small>
+              {dashboard?.resumo
+                .parcelasAtrasadas ||
+                0}{" "}
+              parcelas vencidas
+            </small>
+          </div>
+        </article>
+      </section>
+
+      <section className="dashboard-primary-grid">
+        <article className="dashboard-card dashboard-chart-card">
+          <div className="dashboard-card-header">
+            <div>
+              <span className="dashboard-card-label">
+                EVOLUÇÃO FINANCEIRA
+              </span>
+
+              <h2>
+                Contratado x recebido
+              </h2>
+
+              <p>
+                Comparativo dos últimos seis meses.
+              </p>
+            </div>
+
+            <div className="dashboard-chart-badge">
+              <FiTrendingUp />
+
+              <span>
+                6 meses
+              </span>
+            </div>
+          </div>
+
+          <div className="dashboard-chart">
+            <ReactApexChart
+              type="area"
+              height={320}
+              options={
+                opcoesGrafico
+              }
+              series={
+                seriesGrafico
+              }
+            />
+          </div>
+        </article>
+
+        <aside className="dashboard-card dashboard-operation-card">
+          <div className="dashboard-card-header">
+            <div>
+              <span className="dashboard-card-label">
+                RESUMO OPERACIONAL
+              </span>
+
+              <h2>
+                Indicadores do período
+              </h2>
+            </div>
+          </div>
+
+          <div className="dashboard-operation-list">
+            <div>
+              <span className="dashboard-operation-icon">
+                <FiUsers />
+              </span>
+
+              <div>
+                <span>
+                  Contas em aberto
+                </span>
+
+                <strong>
+                  {dashboard?.resumo
+                    .contasAbertas ||
+                    0}
+                </strong>
+              </div>
+            </div>
+
+            <div>
+              <span className="dashboard-operation-icon danger">
+                <FiAlertTriangle />
+              </span>
+
+              <div>
+                <span>
+                  Contas atrasadas
+                </span>
+
+                <strong>
+                  {dashboard?.resumo
+                    .contasAtrasadas ||
+                    0}
+                </strong>
+              </div>
+            </div>
+
+            <div>
+              <span className="dashboard-operation-icon success">
+                <FiDollarSign />
+              </span>
+
+              <div>
+                <span>
+                  Ticket médio recebido
+                </span>
+
+                <strong>
+                  {formatarMoeda(
+                    dashboard?.resumo
+                      .ticketMedioRecebido ||
+                      0,
+                  )}
+                </strong>
+              </div>
+            </div>
+
+            <div>
+              <span className="dashboard-operation-icon">
+                <FiCalendar />
+              </span>
+
+              <div>
+                <span>
+                  Período analisado
+                </span>
+
+                <strong className="dashboard-operation-date">
+                  {formatarData(
+                    dashboard?.periodo
+                      .dataInicio,
+                  )}
+                  {" até "}
+                  {formatarData(
+                    dashboard?.periodo
+                      .dataFim,
+                  )}
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          <Link
+            to="/pacientes"
+            className="dashboard-main-link"
+          >
+            Ver pacientes
+
+            <FiArrowRight />
+          </Link>
+        </aside>
+      </section>
+
+      <section className="dashboard-lists-grid">
+        <article className="dashboard-card">
+          <div className="dashboard-card-header">
+            <div>
+              <span className="dashboard-card-label">
+                AGENDA FINANCEIRA
+              </span>
+
+              <h2>
+                Próximos vencimentos
+              </h2>
+
+              <p>
+                Parcelas que ainda irão vencer.
+              </p>
+            </div>
+
+            <span className="dashboard-count-badge">
+              {dashboard
+                ?.proximosVencimentos
+                .length || 0}
+            </span>
+          </div>
+
+          <div className="dashboard-finance-list">
+            {dashboard
+              ?.proximosVencimentos
+              .length ? (
+              dashboard.proximosVencimentos.map(
+                (
+                  parcela,
+                ) => (
+                  <ParcelaFinanceiraItem
+                    key={
+                      parcela.id
+                    }
+                    parcela={
+                      parcela
+                    }
+                    atrasada={
+                      false
+                    }
+                  />
+                ),
+              )
+            ) : (
+              <div className="dashboard-empty">
+                <FiCalendar />
+
+                <strong>
+                  Nenhum vencimento futuro
+                </strong>
+
+                <p>
+                  Não existem parcelas futuras pendentes.
+                </p>
+              </div>
+            )}
+          </div>
+        </article>
+
+        <article className="dashboard-card">
+          <div className="dashboard-card-header">
+            <div>
+              <span className="dashboard-card-label danger">
+                ATENÇÃO NECESSÁRIA
+              </span>
+
+              <h2>
+                Parcelas atrasadas
+              </h2>
+
+              <p>
+                Valores que precisam de acompanhamento.
+              </p>
+            </div>
+
+            <span className="dashboard-count-badge danger">
+              {dashboard
+                ?.parcelasAtrasadas
+                .length || 0}
+            </span>
+          </div>
+
+          <div className="dashboard-finance-list">
+            {dashboard
+              ?.parcelasAtrasadas
+              .length ? (
+              dashboard.parcelasAtrasadas.map(
+                (
+                  parcela,
+                ) => (
+                  <ParcelaFinanceiraItem
+                    key={
+                      parcela.id
+                    }
+                    parcela={
+                      parcela
+                    }
+                    atrasada
+                  />
+                ),
+              )
+            ) : (
+              <div className="dashboard-empty success">
+                <FiCheckCircle />
+
+                <strong>
+                  Nenhuma parcela atrasada
+                </strong>
+
+                <p>
+                  Os pagamentos estão em dia.
+                </p>
+              </div>
+            )}
+          </div>
+        </article>
+      </section>
+
+      <section className="dashboard-card dashboard-payments-card">
+        <div className="dashboard-card-header">
+          <div>
+            <span className="dashboard-card-label">
+              MOVIMENTAÇÕES
+            </span>
+
+            <h2>
+              Pagamentos recentes
+            </h2>
+
+            <p>
+              Últimos recebimentos registrados no sistema.
+            </p>
+          </div>
+
+          <span className="dashboard-count-badge">
+            {dashboard
+              ?.pagamentosRecentes
+              .length || 0}
+          </span>
+        </div>
+
+        {dashboard
+          ?.pagamentosRecentes
+          .length ? (
+          <div className="dashboard-table-wrapper">
+            <table className="dashboard-payments-table">
+              <thead>
+                <tr>
+                  <th>
+                    Paciente
+                  </th>
+
+                  <th>
+                    Descrição
+                  </th>
+
+                  <th>
+                    Data
+                  </th>
+
+                  <th>
+                    Forma
+                  </th>
+
+                  <th>
+                    Valor
+                  </th>
+
+                  <th />
+                </tr>
+              </thead>
+
+              <tbody>
+                {dashboard.pagamentosRecentes.map(
+                  (
+                    pagamento,
+                  ) => (
+                    <PagamentoRecenteLinha
+                      key={
+                        pagamento.id
+                      }
+                      pagamento={
+                        pagamento
+                      }
+                    />
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="dashboard-empty">
+            <FiDollarSign />
+
+            <strong>
+              Nenhum pagamento encontrado
+            </strong>
+
+            <p>
+              Não existem pagamentos registrados.
+            </p>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+interface ParcelaFinanceiraItemProps {
+  parcela:
+    ParcelaDashboardFinanceiro;
+
+  atrasada:
+    boolean;
+}
+
+function ParcelaFinanceiraItem({
+  parcela,
+  atrasada,
+}: ParcelaFinanceiraItemProps) {
+  return (
+    <article
+      className={`dashboard-finance-item ${
+        atrasada
+          ? "is-overdue"
+          : ""
+      }`}
+    >
+      <div className="dashboard-finance-date">
+        <span>
+          {new Intl.DateTimeFormat(
+            "pt-BR",
+            {
+              month:
+                "short",
+
+              timeZone:
+                "UTC",
+            },
+          )
+            .format(
+              new Date(
+                parcela.vencimento,
+              ),
+            )
+            .replace(
+              ".",
+              "",
+            )
+            .toUpperCase()}
+        </span>
+
+        <strong>
+          {new Date(
+            parcela.vencimento,
+          )
+            .getUTCDate()
+            .toString()
+            .padStart(
+              2,
+              "0",
+            )}
+        </strong>
+      </div>
+
+      <div className="dashboard-finance-description">
+        <Link
+          to={`/pacientes/${parcela.paciente.id}`}
+        >
+          {obterNomePaciente(
+            parcela.paciente
+              .nome,
+          )}
+        </Link>
+
+        <strong>
+          {
+            parcela.descricao
+          }
+        </strong>
+
+        <span>
+          Parcela{" "}
+          {parcela.numero}/
+          {
+            parcela.quantidadeParcelas
+          }
+          {" • "}
+          {obterTextoVencimento(
+            parcela,
+          )}
+        </span>
+      </div>
+
+      <div className="dashboard-finance-value">
+        <strong>
+          {formatarMoeda(
+            parcela.saldo,
+          )}
+        </strong>
+
+        <span>
+          Saldo
+        </span>
+      </div>
+
+      <Link
+        to={`/pacientes/${parcela.paciente.id}`}
+        className="dashboard-item-link"
+        aria-label="Abrir paciente"
+      >
+        <FiArrowRight />
+      </Link>
+    </article>
+  );
+}
+
+interface PagamentoRecenteLinhaProps {
+  pagamento:
+    PagamentoRecenteDashboard;
+}
+
+function PagamentoRecenteLinha({
+  pagamento,
+}: PagamentoRecenteLinhaProps) {
+  return (
+    <tr>
+      <td>
+        <Link
+          to={`/pacientes/${pagamento.paciente.id}`}
+          className="dashboard-patient-cell"
+        >
+          <span>
+            {obterNomePaciente(
+              pagamento
+                .paciente.nome,
+            )
+              .charAt(0)
+              .toUpperCase()}
+          </span>
+
+          <div>
+            <strong>
+              {obterNomePaciente(
+                pagamento
+                  .paciente.nome,
+              )}
+            </strong>
+
+            <small>
+              Paciente
+            </small>
+          </div>
+        </Link>
+      </td>
+
+      <td>
+        <strong className="dashboard-table-description">
+          {
+            pagamento.descricao
+          }
+        </strong>
+
+        <small className="dashboard-table-detail">
+          {pagamento.parcelaNumero
+            ? `Parcela ${pagamento.parcelaNumero}`
+            : "Pagamento"}
+        </small>
+      </td>
+
+      <td>
+        <strong className="dashboard-table-date">
+          {formatarDataHora(
+            pagamento.dataPagamento,
+          )}
+        </strong>
+      </td>
+
+      <td>
+        <span className="dashboard-payment-method">
+          {
+            nomesFormaPagamento[
+              pagamento
+                .formaPagamento
+            ]
+          }
+        </span>
+      </td>
+
+      <td>
+        <strong className="dashboard-payment-value">
+          {formatarMoeda(
+            pagamento.valor,
+          )}
+        </strong>
+      </td>
+
+      <td>
+        <Link
+          to={`/pacientes/${pagamento.paciente.id}`}
+          className="dashboard-table-link"
+          aria-label="Abrir paciente"
+        >
+          <FiArrowRight />
+        </Link>
+      </td>
+    </tr>
+  );
+}
+
+export default DashboardFinanceiro;
+
+============================================================
+frontend\src\types\dashboard-financeiro.ts
+============================================================
+
+import type {
+  FormaPagamentoFinanceiro,
+  StatusParcelaReceber,
+} from "./financeiro";
+
+export interface DashboardPaciente {
+  id: string;
+  nome: string | null;
+  cpf?: string | null;
+  telefone?: string | null;
+  whatsapp?: string | null;
+}
+
+export interface ResumoDashboardFinanceiro {
+  totalContratado: number;
+  totalRecebido: number;
+  totalPendente: number;
+  totalAtrasado: number;
+
+  contasNovas: number;
+  contasAbertas: number;
+  contasAtrasadas: number;
+
+  parcelasAbertas: number;
+  parcelasAtrasadas: number;
+
+  pagamentosRealizados: number;
+  ticketMedioRecebido: number;
+}
+
+export interface MesDashboardFinanceiro {
+  chave: string;
+  mes: string;
+  contratado: number;
+  recebido: number;
+}
+
+export interface ParcelaDashboardFinanceiro {
+  id: string;
+  contaId: string;
+
+  paciente: DashboardPaciente;
+
+  descricao: string;
+
+  numero: number;
+  quantidadeParcelas: number;
+
+  vencimento: string;
+
+  valor: number;
+  valorPago: number;
+  saldo: number;
+
+  status: StatusParcelaReceber;
+}
+
+export interface PagamentoRecenteDashboard {
+  id: string;
+  contaId: string;
+  parcelaId: string | null;
+
+  paciente: DashboardPaciente;
+
+  descricao: string;
+
+  parcelaNumero: number | null;
+  vencimento: string | null;
+
+  dataPagamento: string;
+  valor: number;
+
+  formaPagamento:
+    FormaPagamentoFinanceiro;
+
+  numeroDocumento: string | null;
+  observacoes: string | null;
+}
+
+export interface DashboardFinanceiro {
+  periodo: {
+    dataInicio: string;
+    dataFim: string;
+  };
+
+  resumo:
+    ResumoDashboardFinanceiro;
+
+  graficoMensal:
+    MesDashboardFinanceiro[];
+
+  proximosVencimentos:
+    ParcelaDashboardFinanceiro[];
+
+  parcelasAtrasadas:
+    ParcelaDashboardFinanceiro[];
+
+  pagamentosRecentes:
+    PagamentoRecenteDashboard[];
+}
+
+============================================================
+MIGRATIONS EXISTENTES
+============================================================
+
+20260715181555_init
+20260715184110_create_anamnese
+20260715194923_create_evolucao_clinica
+20260715195754_create_fotos_paciente
+20260716101819_create_orcamentos_mapa_aplicacao
+20260716180027_create_financeiro_paciente
+20260716191840_create_modulo_agenda
+20260717171921_adicionar_auditoria
+20260717181414_adicionar_contas_pagar
+20260719232611_adiciona_convenios
+20260720122437_adiciona_formas_pagamento
+20260720145457_adiciona_procedimentos
+20260720181048_adiciona_produtos
+20260720200613_adiciona_categorias_produtos
+20260720201145_adiciona_marcas_produtos
+20260720201522_adiciona_unidades_medida
+20260721112000_relaciona_produtos_cadastros
+20260721145650_adiciona_salas_atendimento
+20260721150127_adiciona_equipamentos
+20260721150656_adiciona_origens_pacientes
+20260721172258_adiciona_tipos_documentos
+20260721175505_adiciona_modelos_documentos
+20260722111242_anamnese_clinica_v2
+20260722193506_evolucao_clinica_v2

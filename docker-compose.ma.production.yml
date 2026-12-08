@@ -1,0 +1,20 @@
+services:
+  backend:
+    environment:
+      MA_ENABLED: "true"
+      MA_ACTIONS_ENABLED: "false"
+      MA_EXTERNAL_PROVIDERS_ENABLED: "false"
+      MA_ASSISTENTE_WRITE_ENABLED: "true"
+      MA_SECRETARIA_AGENDA_WRITE_ENABLED: "true"
+      MA_CLINICA_ENABLED: "true"
+      MA_CLINICA_RASCUNHO_WRITE_ENABLED: "true"
+      MA_VOICE_ENABLED: "true"
+      MA_VOICE_TIMEOUT_MS: "900000"
+      MA_VOICE_MAX_BYTES: "41943040"
+      MA_VOICE_INTERNAL_TOKEN: "${MA_VOICE_INTERNAL_TOKEN}"
+      MA_VOICE_BASE_URL: "http://172.18.0.1:11436"
+      OLLAMA_BASE_URL: "http://172.18.0.1:11437"
+      OLLAMA_MODEL: "qwen2.5:1.5b-instruct"
+      MA_OLLAMA_MODEL: "qwen2.5:1.5b-instruct"
+      MA_PLANNER_MODEL: "qwen2.5:1.5b-instruct"
+      MA_INTERNAL_API_BASE_URL: "http://127.0.0.1:3333"
