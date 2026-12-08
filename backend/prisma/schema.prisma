@@ -1,0 +1,3062 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PerfilUsuario {
+  ADMIN
+  RECEPCAO
+  PROFISSIONAL
+  FINANCEIRO
+}
+
+enum AreaSistema {
+  HARMONIZACAO
+  ODONTOLOGIA
+}
+
+enum StatusPedidoCompra {
+  RASCUNHO
+  PENDENTE_APROVACAO
+  APROVADO
+  PARCIALMENTE_RECEBIDO
+  RECEBIDO
+  CANCELADO
+}
+
+enum ModoClinica {
+  HARMONIZACAO
+  ODONTOLOGIA
+  AMBOS
+}
+
+enum ProfissaoUsuario {
+  ADMINISTRADOR
+  DENTISTA
+  BIOMEDICO
+  HARMONIZADOR
+  RECEPCIONISTA
+  FINANCEIRO
+  OUTRO
+}
+
+enum TipoPrescricaoOdontologica {
+  RECEITA
+  FORMULA
+  EXAME_CIRURGIA
+  ATESTADO
+}
+
+enum StatusPrescricaoOdontologica {
+  RASCUNHO
+  EMITIDA
+  ASSINADA
+  CANCELADA
+}
+
+enum TipoItemPrescricaoOdontologica {
+  MEDICAMENTO
+  FORMULA
+  EXAME
+  CIRURGIA
+  ATESTADO
+  TEXTO_LIVRE
+}
+
+enum StatusAnamnese {
+  RASCUNHO
+  FINALIZADA
+  ASSINADA
+  CANCELADA
+}
+
+enum TipoFotoAnamnese {
+  ANTES
+  DEPOIS
+  PERFIL
+  FRONTAL
+  ANGULO_45
+}
+
+enum TipoEvolucaoClinica {
+  AVALIACAO
+  PROCEDIMENTO
+  RETORNO
+  INTERCORRENCIA
+  OBSERVACAO
+}
+
+enum StatusEvolucaoClinica {
+  RASCUNHO
+  FINALIZADA
+  ASSINADA
+  CANCELADA
+}
+
+enum TipoFotoPaciente {
+  ANTES
+  DEPOIS
+  FRONTAL
+  PERFIL
+  ANGULO_45
+  SORRISO
+  INTRAORAL
+  OUTRA
+}
+
+enum StatusOrcamento {
+  RASCUNHO
+  ENVIADO
+  APROVADO
+  RECUSADO
+  CANCELADO
+  CONCLUIDO
+}
+
+enum VistaMapaAplicacao {
+  FRONTAL
+  PERFIL_ESQUERDO
+  PERFIL_DIREITO
+}
+
+enum StatusContaReceber {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum StatusParcelaReceber {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum FormaPagamentoFinanceiro {
+  DINHEIRO
+  PIX
+  CARTAO_CREDITO
+  CARTAO_DEBITO
+  BOLETO
+  TRANSFERENCIA
+  CHEQUE
+  MISTO
+  OUTRO
+}
+
+enum TipoAgendamento {
+  AVALIACAO
+  PROCEDIMENTO
+  RETORNO
+  CONSULTA
+  MANUTENCAO
+  OUTRO
+}
+
+enum StatusAgendamento {
+  AGENDADO
+  CONFIRMADO
+  EM_ATENDIMENTO
+  ATENDIDO
+  FALTOU
+  CANCELADO
+}
+
+enum OrigemAgendamento {
+  MANUAL
+  WHATSAPP
+  TELEFONE
+  INSTAGRAM
+  SITE
+  GOOGLE_CALENDAR
+  OUTRO
+}
+
+enum StatusPaciente {
+  ATIVO
+  INATIVO
+  PERDIDO
+}
+
+enum ClassificacaoPaciente {
+  PADRAO
+  BRONZE
+  PRATA
+  OURO
+  VIP
+}
+
+enum PreferenciaContatoPaciente {
+  WHATSAPP
+  TELEFONE
+  EMAIL
+  INSTAGRAM
+  NAO_CONTATAR
+}
+
+model Usuario {
+  id     String        @id @default(cuid())
+  nome   String
+  email  String        @unique
+  senha  String
+  perfil PerfilUsuario
+
+  profissao         ProfissaoUsuario @default(OUTRO)
+  areaInicial       AreaSistema      @default(HARMONIZACAO)
+  areasPermitidas   AreaSistema[]    @default([HARMONIZACAO])
+  modulosPermitidos String[]         @default([])
+  ativo             Boolean          @default(true)
+  exigirTrocaSenha Boolean          @default(false)
+  corPrincipal      String?
+
+  conselhoProfissional       String?
+  numeroRegistroProfissional String?
+  ufRegistroProfissional     String?
+  especialidadeProfissional  String?
+
+  agendamentos                    Agendamento[]
+  bloqueiosAgenda                 BloqueioAgenda[]
+  pacientesResponsavelAtendimento Paciente[]       @relation("PacienteResponsavelAtendimento")
+
+  prontuariosOdontologicosResponsavel ProntuarioOdontologico[] @relation("ProntuarioOdontologicoResponsavel")
+  odontogramasProfissional            Odontograma[]            @relation("OdontogramaProfissional")
+  historicosOdontograma               OdontogramaHistorico[]   @relation("OdontogramaHistoricoUsuario")
+
+  planosTratamentoOdontologicoResponsavel PlanoTratamentoOdontologico[] @relation("PlanoTratamentoOdontologicoResponsavel")
+  planosTratamentoOdontologicoCriados     PlanoTratamentoOdontologico[] @relation("PlanoTratamentoOdontologicoCriadoPor")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  modelosDocumentoCriados  ModeloDocumento[]        @relation("ModelosDocumentosCriados")
+  versoesModeloDocumento   ModeloDocumentoVersao[]  @relation("VersoesModelosDocumentosCriadas")
+  documentosEmitidos       DocumentoEmitido[]       @relation("DocumentosEmitidosProfissional")
+  prescricoesOdontologicas PrescricaoOdontologica[] @relation("PrescricaoOdontologicaProfissional")
+
+  producoesProfissionais ProducaoProfissional[]
+
+  fechamentosRepasseProfissional FechamentoRepasseProfissional[] @relation("ProfissionalFechamentosRepasse")
+  pedidosCompraCriados           PedidoCompra[]                  @relation("PedidoCompraCriadoPor")
+  pedidosCompraAprovados         PedidoCompra[]                  @relation("PedidoCompraAprovadoPor")
+  recebimentosCompraCriados      RecebimentoCompra[]             @relation("RecebimentoCompraCriadoPor")
+  recebimentosCompraEstornados   RecebimentoCompra[]             @relation("RecebimentoCompraEstornadoPor")
+  pagamentosPagarRegistrados     PagamentoPagar[]                @relation("PagamentoPagarRegistradoPor")
+  pagamentosPagarEstornados      PagamentoPagar[]                @relation("PagamentoPagarEstornadoPor")
+
+  recibosPagamentoCriados        ReciboPagamento[]                @relation("RecibosPagamentoCriados")
+  recibosPagamentoCancelados     ReciboPagamento[]                @relation("RecibosPagamentoCancelados")
+}
+
+model ConfiguracaoClinica {
+  id String @id @default("principal")
+
+  nomeSistema String @default("Marcella ERP")
+
+  modoClinica      ModoClinica   @default(HARMONIZACAO)
+  areasHabilitadas AreaSistema[] @default([HARMONIZACAO])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Paciente {
+  id String @id @default(cuid())
+
+  nome String?
+
+  cpf String? @unique
+  rg  String?
+
+  dataNascimento DateTime?
+
+  sexo        String?
+  telefone    String?
+  whatsapp    String?
+  email       String?
+  instagram   String?
+  profissao   String?
+  estadoCivil String?
+
+  cep         String?
+  rua         String?
+  numero      String?
+  bairro      String?
+  cidade      String?
+  estado      String?
+  complemento String?
+
+  statusPaciente        StatusPaciente        @default(ATIVO)
+  classificacaoPaciente ClassificacaoPaciente @default(PADRAO)
+
+  dataUltimoContato   DateTime?
+  dataPrevistaRetorno DateTime?
+
+  autorizaContato    Boolean                    @default(true)
+  preferenciaContato PreferenciaContatoPaciente @default(WHATSAPP)
+
+  origemPacienteId String?
+  origemPaciente   OrigemPaciente? @relation(fields: [origemPacienteId], references: [id], onDelete: SetNull)
+
+  indicadorNome    String?
+  campanhaOrigem   String?
+  observacaoOrigem String? @db.Text
+
+  responsavelAtendimentoId String?
+  responsavelAtendimento   Usuario? @relation("PacienteResponsavelAtendimento", fields: [responsavelAtendimentoId], references: [id], onDelete: SetNull)
+
+  nps Int?
+
+  motivoInatividade String? @db.Text
+  motivoPerda       String? @db.Text
+
+  observacoes String?
+
+  anamneses              Anamnese[]
+  anamnesesOdontologicas AnamneseOdontologica[]
+  evolucoes              EvolucaoClinica[]
+  fotos                  FotoPaciente[]
+  orcamentos             Orcamento[]
+  contasReceber          ContaReceber[]
+  recibosPagamento       ReciboPagamento[]
+  agendamentos           Agendamento[]
+
+  prontuariosOdontologicos ProntuarioOdontologico[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  documentosEmitidos       DocumentoEmitido[]
+  prescricoesOdontologicas PrescricaoOdontologica[]
+
+  producoesProfissionais ProducaoProfissional[]
+  areasAtendimento     PacienteArea[]
+
+  @@index([statusPaciente])
+  @@index([classificacaoPaciente])
+  @@index([origemPacienteId])
+  @@index([responsavelAtendimentoId])
+  @@index([dataPrevistaRetorno])
+  @@index([createdAt])
+}
+
+model PacienteArea {
+  pacienteId  String
+  paciente    Paciente    @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+  areaSistema AreaSistema
+  createdAt   DateTime    @default(now())
+
+  @@id([pacienteId, areaSistema])
+  @@index([areaSistema])
+  @@map("paciente_areas")
+}
+
+
+model Anamnese {
+  areaSistema AreaSistema @default(HARMONIZACAO)
+
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  dataPreenchimento DateTime @default(now())
+
+  status StatusAnamnese @default(RASCUNHO)
+
+  diabetes      Boolean @default(false)
+  hipertensao   Boolean @default(false)
+  cardiopatias  Boolean @default(false)
+  gestante      Boolean @default(false)
+  lactante      Boolean @default(false)
+  alergias      Boolean @default(false)
+  epilepsia     Boolean @default(false)
+  autoimunes    Boolean @default(false)
+  herpes        Boolean @default(false)
+  hiv           Boolean @default(false)
+  hepatite      Boolean @default(false)
+  cancer        Boolean @default(false)
+  tabagismo     Boolean @default(false)
+  consumoAlcool Boolean @default(false)
+
+  medicamentosUso        String? @db.Text
+  cirurgiasAnteriores    String? @db.Text
+  procedimentosEsteticos String? @db.Text
+  alergiasDescricao      String? @db.Text
+  observacoes            String? @db.Text
+
+  frontal      Boolean @default(false)
+  glabela      Boolean @default(false)
+  olheiras     Boolean @default(false)
+  nariz        Boolean @default(false)
+  malar        Boolean @default(false)
+  bigodeChines Boolean @default(false)
+  mandibula    Boolean @default(false)
+  queixo       Boolean @default(false)
+  labios       Boolean @default(false)
+  mento        Boolean @default(false)
+  pescoco      Boolean @default(false)
+  papada       Boolean @default(false)
+  pele         Boolean @default(false)
+  flacidez     Boolean @default(false)
+  assimetria   Boolean @default(false)
+
+  fototipo            String?
+  classificacaoGlogau String?
+
+  assinaturaPacienteUrl     String?
+  assinaturaProfissionalUrl String?
+
+  finalizadaEm DateTime?
+  canceladaEm  DateTime?
+
+  motivoCancelamento String? @db.Text
+
+  dadosSnapshot Json?
+  hashDocumento String?
+
+  pdfUrl      String?
+  nomeArquivo String?
+
+  assinadoProfissionalEm DateTime?
+
+  certificadoTitular    String?
+  certificadoEmissor    String?
+  certificadoThumbprint String?
+  assinaturaPadrao      String?
+
+  fotos AnamneseFoto[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([status])
+  @@index([pacienteId, status])
+  @@index([areaSistema])
+  @@index([areaSistema, pacienteId, status])
+}
+
+model AnamneseFoto {
+  id         String   @id @default(cuid())
+  anamneseId String
+  anamnese   Anamnese @relation(fields: [anamneseId], references: [id], onDelete: Cascade)
+
+  tipo TipoFotoAnamnese
+  url  String
+
+  createdAt DateTime @default(now())
+
+  @@index([anamneseId])
+}
+
+model EvolucaoClinica {
+  areaSistema AreaSistema @default(HARMONIZACAO)
+
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  data DateTime @default(now())
+
+  tipo TipoEvolucaoClinica @default(AVALIACAO)
+
+  procedimentoId      String?
+  procedimento        Procedimento? @relation(fields: [procedimentoId], references: [id], onDelete: SetNull)
+  quantidadeRealizada Decimal?      @db.Decimal(14, 3)
+
+  titulo    String?
+  descricao String  @db.Text
+
+  produtosUtilizados String? @db.Text
+  fotos              String? @db.Text
+  observacoes        String? @db.Text
+
+  proximoRetorno DateTime?
+
+  status StatusEvolucaoClinica @default(RASCUNHO)
+
+  profissionalId   String?
+  profissionalNome String?
+
+  finalizadaEm DateTime?
+  canceladaEm  DateTime?
+
+  motivoCancelamento String? @db.Text
+
+  dadosSnapshot Json?
+  hashDocumento String?
+
+  pdfUrl      String?
+  nomeArquivo String?
+
+  assinadoProfissionalEm DateTime?
+
+  certificadoTitular    String?
+  certificadoEmissor    String?
+  certificadoThumbprint String?
+  assinaturaPadrao      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, data])
+  @@index([status])
+  @@index([pacienteId, status])
+  @@index([areaSistema])
+  @@index([areaSistema, pacienteId, data])
+  @@index([procedimentoId])
+}
+
+model FotoPaciente {
+  areaSistema AreaSistema @default(HARMONIZACAO)
+
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  tipo TipoFotoPaciente @default(OUTRA)
+
+  titulo    String?
+  descricao String? @db.Text
+
+  dataFoto DateTime @default(now())
+
+  arquivoNome     String
+  arquivoOriginal String
+  arquivoUrl      String
+  mimeType        String
+  tamanhoBytes    Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, tipo])
+  @@index([pacienteId, dataFoto])
+  @@index([areaSistema])
+  @@index([areaSistema, pacienteId, dataFoto])
+}
+
+model Orcamento {
+  areaSistema AreaSistema @default(HARMONIZACAO)
+
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  data     DateTime  @default(now())
+  validade DateTime?
+
+  status StatusOrcamento @default(RASCUNHO)
+
+  titulo String?
+
+  desconto  Decimal @default(0) @db.Decimal(10, 2)
+  acrescimo Decimal @default(0) @db.Decimal(10, 2)
+
+  formaPagamento String?
+  parcelas       Int     @default(1)
+  observacoes    String? @db.Text
+
+  itens           OrcamentoItem[]
+  pontosAplicacao OrcamentoPontoAplicacao[]
+  contaReceber    ContaReceber?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, data])
+  @@index([status])
+  @@index([areaSistema])
+  @@index([areaSistema, pacienteId, data])
+  @@index([areaSistema, status])
+}
+
+model OrcamentoItem {
+  id          String    @id @default(cuid())
+  orcamentoId String
+  orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  ordem Int @default(0)
+
+  procedimento String
+  descricao    String? @db.Text
+
+  quantidade    Decimal @default(1) @db.Decimal(10, 2)
+  valorUnitario Decimal @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orcamentoId])
+}
+
+model OrcamentoPontoAplicacao {
+  id          String    @id @default(cuid())
+  orcamentoId String
+  orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vista VistaMapaAplicacao @default(FRONTAL)
+
+  posicaoX Decimal @db.Decimal(5, 2)
+  posicaoY Decimal @db.Decimal(5, 2)
+
+  regiao String?
+
+  produto String
+  marca   String?
+
+  quantidade Decimal @db.Decimal(10, 2)
+  unidade    String
+
+  lote       String?
+  observacao String? @db.Text
+
+  cor String @default("#B38B49")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orcamentoId, numero])
+  @@index([orcamentoId])
+  @@index([orcamentoId, vista])
+}
+
+model ContaReceber {
+  areaSistema AreaSistema @default(HARMONIZACAO)
+
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  orcamentoId String?    @unique
+  orcamento   Orcamento? @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
+
+  planoTratamentoOdontologicoItemId String?                          @unique
+  planoTratamentoOdontologicoItem   PlanoTratamentoOdontologicoItem? @relation("ContaReceberItemPlanoOdontologico", fields: [planoTratamentoOdontologicoItemId], references: [id], onDelete: SetNull)
+
+  descricao String
+
+  dataCompetencia DateTime @default(now())
+
+  valorTotal Decimal @db.Decimal(12, 2)
+
+  numeroParcelas Int @default(1)
+
+  status StatusContaReceber @default(PENDENTE)
+
+  observacoes String? @db.Text
+
+  parcelas   ParcelaReceber[]
+  pagamentos PagamentoReceber[]
+
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  producoesProfissionais ProducaoProfissional[]
+
+  @@index([pacienteId])
+  @@index([pacienteId, dataCompetencia])
+  @@index([status])
+  @@index([orcamentoId])
+  @@index([areaSistema])
+  @@index([areaSistema, dataCompetencia])
+  @@index([areaSistema, status])
+}
+
+model ParcelaReceber {
+  id             String       @id @default(cuid())
+  contaReceberId String
+  contaReceber   ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vencimento DateTime
+
+  valor     Decimal @db.Decimal(12, 2)
+  valorPago Decimal @default(0) @db.Decimal(12, 2)
+
+  status StatusParcelaReceber @default(PENDENTE)
+
+  dataQuitacao DateTime?
+
+  observacoes String? @db.Text
+
+  pagamentos PagamentoReceber[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([contaReceberId, numero])
+  @@index([contaReceberId])
+  @@index([vencimento])
+  @@index([status])
+  @@index([contaReceberId, vencimento])
+}
+
+model PagamentoReceber {
+  id             String       @id @default(cuid())
+  contaReceberId String
+  contaReceber   ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+
+  parcelaId String?
+  parcela   ParcelaReceber? @relation(fields: [parcelaId], references: [id], onDelete: SetNull)
+
+  dataPagamento DateTime @default(now())
+
+  valor Decimal @db.Decimal(12, 2)
+
+  formaPagamento FormaPagamentoFinanceiro
+
+  numeroDocumento String?
+
+  observacoes String? @db.Text
+
+  estornado Boolean @default(false)
+
+  dataEstorno DateTime?
+
+  motivoEstorno String? @db.Text
+
+  recibosPagamento ReciboPagamento[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([contaReceberId])
+  @@index([parcelaId])
+  @@index([dataPagamento])
+  @@index([formaPagamento])
+  @@index([estornado])
+}
+
+
+enum TipoReciboPagamento {
+  PAGAMENTO
+  MANUAL
+}
+
+enum StatusReciboPagamento {
+  RASCUNHO
+  EMITIDO
+  ASSINADO
+  CANCELADO
+}
+
+model ReciboPagamento {
+  id String @id @default(cuid())
+
+  areaSistema AreaSistema
+
+  numero     String? @unique
+  ano        Int?
+  sequencial Int?
+
+  tipo   TipoReciboPagamento
+  status StatusReciboPagamento @default(RASCUNHO)
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
+
+  pagamentoReceberId String?
+  pagamentoReceber   PagamentoReceber? @relation(fields: [pagamentoReceberId], references: [id], onDelete: Restrict)
+
+  documentoEmitidoId String? @unique
+  documentoEmitido   DocumentoEmitido? @relation("ReciboDocumentoEmitido", fields: [documentoEmitidoId], references: [id], onDelete: Restrict)
+
+  valor          Decimal                   @db.Decimal(12, 2)
+  dataPagamento  DateTime
+  formaPagamento FormaPagamentoFinanceiro
+
+  referenteA String @db.Text
+
+  observacoes  String? @db.Text
+  dadosSnapshot Json?
+
+  criadoPorId String
+  criadoPor   Usuario @relation("RecibosPagamentoCriados", fields: [criadoPorId], references: [id], onDelete: Restrict)
+
+  emitidoEm  DateTime?
+  assinadoEm DateTime?
+
+  canceladoEm DateTime?
+
+  canceladoPorId String?
+  canceladoPor   Usuario? @relation("RecibosPagamentoCancelados", fields: [canceladoPorId], references: [id], onDelete: SetNull)
+
+  motivoCancelamento String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([ano, sequencial])
+  @@index([pacienteId])
+  @@index([pacienteId, areaSistema])
+  @@index([pagamentoReceberId])
+  @@index([status])
+  @@index([areaSistema])
+  @@index([dataPagamento])
+  @@index([createdAt])
+
+  @@map("recibos_pagamento")
+}
+
+model ReciboPagamentoSequencia {
+  ano          Int @id
+  ultimoNumero Int @default(0)
+
+  updatedAt DateTime @updatedAt
+
+  @@map("recibos_pagamento_sequencias")
+}
+
+model Agendamento {
+  areaSistema AreaSistema @default(HARMONIZACAO)
+
+  id String @id @default(cuid())
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  profissionalId String?
+  profissional   Usuario? @relation(fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  titulo       String
+  procedimento String?
+
+  tipo   TipoAgendamento   @default(AVALIACAO)
+  status StatusAgendamento @default(AGENDADO)
+  origem OrigemAgendamento @default(MANUAL)
+
+  inicio DateTime
+  fim    DateTime
+
+  sala String?
+
+  observacoes String? @db.Text
+
+  cor String @default("#B38B49")
+
+  confirmadoEm DateTime?
+  atendidoEm   DateTime?
+  canceladoEm  DateTime?
+
+  motivoCancelamento String? @db.Text
+
+  lembreteEnviadoEm    DateTime?
+  confirmacaoEnviadaEm DateTime?
+
+  googleCalendarEventId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([profissionalId])
+  @@index([inicio])
+  @@index([fim])
+  @@index([status])
+  @@index([pacienteId, inicio])
+  @@index([profissionalId, inicio])
+  @@index([inicio, fim])
+  @@index([areaSistema])
+  @@index([areaSistema, inicio])
+  @@index([areaSistema, profissionalId, inicio])
+}
+
+model BloqueioAgenda {
+  id String @id @default(cuid())
+
+  profissionalId String?
+  profissional   Usuario? @relation(fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  titulo String
+
+  inicio DateTime
+  fim    DateTime
+
+  diaInteiro Boolean @default(false)
+
+  motivo String? @db.Text
+
+  cor String @default("#7B746A")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([profissionalId])
+  @@index([inicio])
+  @@index([fim])
+  @@index([profissionalId, inicio])
+  @@index([inicio, fim])
+}
+
+model Auditoria {
+  id            String  @id @default(cuid())
+  usuarioId     String?
+  usuarioNome   String?
+  usuarioEmail  String?
+  usuarioPerfil String?
+
+  acao       String
+  modulo     String
+  entidade   String?
+  entidadeId String?
+  descricao  String
+
+  dadosAnteriores Json?
+  dadosNovos      Json?
+
+  metodoHttp String?
+  rota       String?
+  ip         String?
+  userAgent  String?
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([usuarioId, createdAt])
+  @@index([modulo, createdAt])
+  @@index([acao, createdAt])
+  @@index([entidade, entidadeId])
+  @@map("auditorias")
+}
+
+enum TipoCategoriaFinanceira {
+  RECEITA
+  DESPESA
+}
+
+enum NaturezaCategoriaFinanceira {
+  FIXA
+  VARIAVEL
+  ESTOQUE
+  IMPOSTO
+  FOLHA
+  INVESTIMENTO
+  OUTRA
+}
+
+enum StatusContaPagar {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum StatusParcelaPagar {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum OrigemContaPagar {
+  MANUAL
+  RECORRENTE
+  ESTOQUE
+  MANUTENCAO
+  IMPOSTO
+  FOLHA
+  REPASSE_PROFISSIONAL
+  COMPRA
+  OUTRA
+}
+
+enum PeriodicidadeFinanceira {
+  NAO_RECORRENTE
+  SEMANAL
+  QUINZENAL
+  MENSAL
+  BIMESTRAL
+  TRIMESTRAL
+  SEMESTRAL
+  ANUAL
+}
+
+model CategoriaFinanceira {
+  id String @id @default(cuid())
+
+  nome      String
+  descricao String? @db.Text
+
+  tipo     TipoCategoriaFinanceira     @default(DESPESA)
+  natureza NaturezaCategoriaFinanceira @default(VARIAVEL)
+
+  categoriaPaiId String?
+
+  categoriaPai  CategoriaFinanceira?  @relation("SubcategoriasFinanceiras", fields: [categoriaPaiId], references: [id], onDelete: SetNull)
+  subcategorias CategoriaFinanceira[] @relation("SubcategoriasFinanceiras")
+
+  ativa Boolean @default(true)
+
+  contasPagar ContaPagar[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([nome])
+  @@index([tipo])
+  @@index([natureza])
+  @@index([categoriaPaiId])
+  @@index([ativa])
+}
+
+model Fornecedor {
+  id String @id @default(cuid())
+
+  nomeFantasia String
+  razaoSocial  String?
+
+  cpfCnpj String? @unique
+
+  telefone String?
+  whatsapp String?
+  email    String?
+
+  cep         String?
+  rua         String?
+  numero      String?
+  bairro      String?
+  cidade      String?
+  estado      String?
+  complemento String?
+
+  contatoResponsavel String?
+
+  observacoes String? @db.Text
+
+  ativo Boolean @default(true)
+
+  contasPagar ContaPagar[]
+
+  produtos      Produto[]
+  pedidosCompra PedidoCompra[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([nomeFantasia])
+  @@index([razaoSocial])
+  @@index([ativo])
+}
+
+model ContaPagar {
+  id String @id @default(cuid())
+
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  categoriaId String?
+  categoria   CategoriaFinanceira? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+
+  fornecedorId String?
+  fornecedor   Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+
+  descricao String
+
+  dataCompetencia DateTime  @default(now())
+  dataEmissao     DateTime?
+
+  valorTotal Decimal @db.Decimal(12, 2)
+
+  numeroParcelas Int @default(1)
+
+  status StatusContaPagar @default(PENDENTE)
+
+  origem        OrigemContaPagar        @default(MANUAL)
+  periodicidade PeriodicidadeFinanceira @default(NAO_RECORRENTE)
+
+  grupoRecorrenciaId String?
+
+  numeroDocumento String?
+  observacoes     String? @db.Text
+
+  parcelas   ParcelaPagar[]
+  pagamentos PagamentoPagar[]
+
+  fechamentoRepasseProfissional FechamentoRepasseProfissional?
+  pedidoCompraId                String?
+  pedidoCompra                  PedidoCompra?                  @relation(fields: [pedidoCompraId], references: [id], onDelete: Restrict)
+  recebimentoCompraId           String?                        @unique
+  recebimentoCompra             RecebimentoCompra?             @relation(fields: [recebimentoCompraId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoriaId])
+  @@index([areaSistema, status])
+  @@index([pedidoCompraId])
+  @@index([fornecedorId])
+  @@index([dataCompetencia])
+  @@index([status])
+  @@index([origem])
+  @@index([periodicidade])
+  @@index([grupoRecorrenciaId])
+}
+
+model ParcelaPagar {
+  id String @id @default(cuid())
+
+  contaPagarId String
+  contaPagar   ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vencimento DateTime
+
+  valor     Decimal @db.Decimal(12, 2)
+  valorPago Decimal @default(0) @db.Decimal(12, 2)
+
+  status StatusParcelaPagar @default(PENDENTE)
+
+  dataQuitacao DateTime?
+
+  observacoes String? @db.Text
+
+  pagamentos PagamentoPagar[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([contaPagarId, numero])
+  @@index([contaPagarId])
+  @@index([vencimento])
+  @@index([status])
+  @@index([contaPagarId, vencimento])
+}
+
+model PagamentoPagar {
+  id String @id @default(cuid())
+
+  contaPagarId String
+  contaPagar   ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+
+  parcelaId String?
+  parcela   ParcelaPagar? @relation(fields: [parcelaId], references: [id], onDelete: SetNull)
+
+  dataPagamento DateTime @default(now())
+
+  valor             Decimal  @db.Decimal(12, 2)
+  desconto          Decimal  @default(0) @db.Decimal(12, 2)
+  juros             Decimal  @default(0) @db.Decimal(12, 2)
+  multa             Decimal  @default(0) @db.Decimal(12, 2)
+  chaveIdempotencia String?  @unique
+  registradoPorId   String?
+  registradoPor     Usuario? @relation("PagamentoPagarRegistradoPor", fields: [registradoPorId], references: [id], onDelete: SetNull)
+  estornadoPorId    String?
+  estornadoPor      Usuario? @relation("PagamentoPagarEstornadoPor", fields: [estornadoPorId], references: [id], onDelete: SetNull)
+
+  formaPagamento FormaPagamentoFinanceiro
+
+  numeroDocumento String?
+  comprovanteUrl  String?
+
+  observacoes String? @db.Text
+
+  estornado Boolean @default(false)
+
+  dataEstorno   DateTime?
+  motivoEstorno String?   @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([contaPagarId])
+  @@index([parcelaId])
+  @@index([registradoPorId])
+  @@index([estornadoPorId])
+  @@index([dataPagamento])
+  @@index([formaPagamento])
+  @@index([estornado])
+}
+
+// CONSTRUTOR_IA_MODELO_Convenio_INICIO
+model Convenio {
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  id                String    @id @default(cuid())
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+  nome              String
+  cnpj              String?
+  telefone          String?
+  email             String?
+  percentualRepasse Decimal?
+  ativo             Boolean   @default(true)
+
+  @@unique([nome, areaSistema])
+  @@unique([cnpj, areaSistema])
+  @@index([areaSistema])
+  @@map("convenios")
+}
+
+// CONSTRUTOR_IA_MODELO_Convenio_FIM
+
+// CONSTRUTOR_IA_MODELO_FormaPagamento_INICIO
+model FormaPagamento {
+  id                   String    @id @default(cuid())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
+  nome                 String    @unique
+  tipo                 String
+  taxaPercentual       Decimal?
+  prazoRecebimentoDias Int?
+  observacoes          String?
+  ativo                Boolean   @default(true)
+
+  @@map("formas_pagamento")
+}
+
+// CONSTRUTOR_IA_MODELO_FormaPagamento_FIM
+
+// CONSTRUTOR_IA_MODELO_Procedimento_INICIO
+
+enum TipoRepasseProfissional {
+  NENHUM
+  PERCENTUAL
+  VALOR_FIXO
+}
+
+enum BaseCalculoRepasseProfissional {
+  VALOR_COBRADO
+  VALOR_TABELA
+}
+
+enum StatusRepasseProfissional {
+  PREVISTO
+  LIBERADO
+  EM_FECHAMENTO
+  COMPENSADO
+  PAGO
+  CANCELADO
+}
+
+enum StatusFechamentoRepasseProfissional {
+  AGUARDANDO_PAGAMENTO
+  LIQUIDADO
+  CANCELADO
+}
+
+enum StatusFechamentoFinanceiroProcedimento {
+  ABERTO
+  FECHADO
+  CANCELADO
+}
+
+enum TipoCustoProfissional {
+  PROTETICO
+  LABORATORIO
+  MATERIAL_ESPECIAL
+  EXAME_TERCEIRIZADO
+  OUTRO
+}
+
+enum StatusCustoProfissional {
+  PREVISTO
+  CONFIRMADO
+  PAGO
+  CANCELADO
+}
+
+enum OrigemProducaoProfissional {
+  HARMONIZACAO_EVOLUCAO
+  ODONTOLOGIA_PLANO_ITEM
+  MANUAL
+}
+
+model Procedimento {
+  areaSistema AreaSistema @default(HARMONIZACAO)
+
+  id            String    @id @default(cuid())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+  nome          String
+  categoria     String
+  descricao     String?
+  valorPadrao   Decimal
+  custoEstimado Decimal?
+
+  tipoRepasseProfissional        TipoRepasseProfissional        @default(NENHUM)
+  percentualRepasseProfissional  Decimal?                       @db.Decimal(5, 2)
+  valorFixoRepasseProfissional   Decimal?                       @db.Decimal(12, 2)
+  baseCalculoRepasseProfissional BaseCalculoRepasseProfissional @default(VALOR_COBRADO)
+  duracaoMinutos                 Int
+  prazoRetornoDias               Int?
+  controlaEstoque                Boolean                        @default(false)
+  ativo                          Boolean                        @default(true)
+
+  itensPlanosTratamentoOdontologico PlanoTratamentoOdontologicoItem[]
+
+  producoesProfissionais                               ProducaoProfissional[]
+  evolucoesClinicas                                    EvolucaoClinica[]
+  construtorIaProcedimentoInsumoProcedimentoId         ProcedimentoInsumo[]         @relation("ConstrutorIa_ProcedimentoInsumo_procedimentoId")
+  construtorIaConsumoEstoqueProcedimentoProcedimentoId ConsumoEstoqueProcedimento[] @relation("ConstrutorIa_ConsumoEstoqueProcedimento_procedimentoId")
+
+  @@unique([nome, areaSistema])
+  @@index([areaSistema])
+  @@index([areaSistema, ativo])
+  @@map("procedimentos")
+}
+
+// CONSTRUTOR_IA_MODELO_Procedimento_FIM
+
+// CONSTRUTOR_IA_MODELO_Produto_INICIO
+model Produto {
+  id               String    @id @default(cuid())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+  nome             String    @unique
+  codigoInterno    String?   @unique
+  categoria        String
+  fabricante       String?
+  fornecedor       String?
+  unidadeMedida    String
+  lote             String?
+  dataValidade     DateTime?
+  custoUnitario    Decimal
+  estoqueAtual     Decimal   @db.Decimal(14, 3)
+  estoqueMinimo    Decimal   @db.Decimal(14, 3)
+  localizacao      String?
+  controlaValidade Boolean   @default(false)
+  ativo            Boolean   @default(true)
+  observacoes      String?
+
+  categoriaId       String?
+  categoriaCadastro CategoriaProduto? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+
+  marcaId       String?
+  marcaCadastro MarcaProduto? @relation(fields: [marcaId], references: [id], onDelete: SetNull)
+
+  fornecedorId       String?
+  fornecedorCadastro Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+
+  unidadeMedidaId                          String?
+  unidadeCadastro                          UnidadeMedida?        @relation(fields: [unidadeMedidaId], references: [id], onDelete: SetNull)
+  construtorIaProdutoEstoqueProdutoId      ProdutoEstoque[]      @relation("ConstrutorIa_ProdutoEstoque_produtoId")
+  construtorIaMovimentacaoEstoqueProdutoId MovimentacaoEstoque[] @relation("ConstrutorIa_MovimentacaoEstoque_produtoId")
+  construtorIaProdutoLoteProdutoId         ProdutoLote[]         @relation("ConstrutorIa_ProdutoLote_produtoId")
+  construtorIaProcedimentoInsumoProdutoId  ProcedimentoInsumo[]  @relation("ConstrutorIa_ProcedimentoInsumo_produtoId")
+  itensPedidoCompra                        PedidoCompraItem[]
+
+  @@index([categoriaId])
+  @@index([marcaId])
+  @@index([fornecedorId])
+  @@index([unidadeMedidaId])
+  @@map("produtos")
+}
+
+// CONSTRUTOR_IA_MODELO_Produto_FIM
+
+// CONSTRUTOR_IA_MODELO_CategoriaProduto_INICIO
+model CategoriaProduto {
+  id                     String    @id @default(cuid())
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  deletedAt              DateTime?
+  nome                   String    @unique
+  codigo                 String?   @unique
+  grupo                  String
+  controlaLote           Boolean   @default(false)
+  controlaValidade       Boolean   @default(false)
+  permiteEstoqueNegativo Boolean   @default(false)
+  descricao              String?
+  ativo                  Boolean   @default(true)
+  produtos               Produto[]
+
+  @@map("categorias_produtos")
+}
+
+// CONSTRUTOR_IA_MODELO_CategoriaProduto_FIM
+
+// CONSTRUTOR_IA_MODELO_MarcaProduto_INICIO
+model MarcaProduto {
+  id         String    @id @default(cuid())
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+  nome       String    @unique
+  codigo     String?   @unique
+  fabricante String?
+  paisOrigem String?
+  telefone   String?
+  email      String?
+  site       String?
+  descricao  String?
+  ativo      Boolean   @default(true)
+  produtos   Produto[]
+
+  @@map("marcas_produtos")
+}
+
+// CONSTRUTOR_IA_MODELO_MarcaProduto_FIM
+
+// CONSTRUTOR_IA_MODELO_UnidadeMedida_INICIO
+model UnidadeMedida {
+  id                   String    @id @default(cuid())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
+  nome                 String    @unique
+  sigla                String    @unique
+  tipo                 String
+  permiteFracionamento Boolean   @default(false)
+  casasDecimais        Int
+  descricao            String?
+  ativo                Boolean   @default(true)
+  produtos             Produto[]
+
+  @@map("unidades_medida")
+}
+
+// CONSTRUTOR_IA_MODELO_UnidadeMedida_FIM
+
+// CONSTRUTOR_IA_MODELO_SalaAtendimento_INICIO
+model SalaAtendimento {
+  id                 String    @id @default(cuid())
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+  nome               String    @unique
+  codigo             String?   @unique
+  tipo               String
+  localizacao        String?
+  capacidade         Int
+  permiteAgendamento Boolean   @default(false)
+  usoExclusivo       Boolean   @default(false)
+  corAgenda          String?
+  observacoes        String?
+  ativo              Boolean   @default(true)
+
+  @@map("salas_atendimento")
+}
+
+// CONSTRUTOR_IA_MODELO_SalaAtendimento_FIM
+
+// CONSTRUTOR_IA_MODELO_Equipamento_INICIO
+model Equipamento {
+  id                          String    @id @default(cuid())
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+  deletedAt                   DateTime?
+  nome                        String    @unique
+  codigoPatrimonio            String?   @unique
+  tipo                        String
+  marca                       String?
+  modeloEquipamento           String?
+  numeroSerie                 String?   @unique
+  salaAtual                   String?
+  dataAquisicao               DateTime?
+  valorAquisicao              Decimal?
+  garantiaAte                 DateTime?
+  ultimaManutencao            DateTime?
+  proximaManutencao           DateTime?
+  periodicidadeManutencaoDias Int?
+  exigeManutencao             Boolean   @default(false)
+  statusEquipamento           String
+  observacoes                 String?
+  ativo                       Boolean   @default(true)
+
+  @@map("equipamentos")
+}
+
+// CONSTRUTOR_IA_MODELO_Equipamento_FIM
+
+// CONSTRUTOR_IA_MODELO_OrigemPaciente_INICIO
+model OrigemPaciente {
+  id                          String    @id @default(cuid())
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+  deletedAt                   DateTime?
+  nome                        String    @unique
+  codigo                      String?   @unique
+  grupo                       String
+  canal                       String?
+  permiteIdentificarIndicador Boolean   @default(false)
+  permiteCampanha             Boolean   @default(false)
+  custoEstimadoAquisicao      Decimal?
+  descricao                   String?
+  ativo                       Boolean   @default(true)
+
+  pacientes Paciente[]
+
+  @@map("origens_pacientes")
+}
+
+// CONSTRUTOR_IA_MODELO_OrigemPaciente_FIM
+
+model MedicamentoCatalogo {
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  id String @id @default(cuid())
+
+  nome           String
+  nomeComercial  String?
+  principioAtivo String?
+
+  apresentacao           String?
+  concentracao           String?
+  formaFarmaceutica      String?
+  fabricante             String?
+  viaAdministracaoPadrao String?
+
+  registroSanitario String?
+  fonte             String?
+  codigoFonte       String?
+
+  chaveNormalizada String  @unique
+  ativo            Boolean @default(true)
+  dadosOrigem      Json?
+
+  itens PrescricaoOdontologicaItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([areaSistema])
+  @@index([areaSistema, ativo])
+  @@index([nome])
+  @@index([nomeComercial])
+  @@index([principioAtivo])
+  @@index([registroSanitario])
+  @@map("medicamentos_catalogo")
+}
+
+model PrescricaoOdontologica {
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  id String @id @default(cuid())
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  profissionalId String?
+  profissional   Usuario? @relation("PrescricaoOdontologicaProfissional", fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  tipo   TipoPrescricaoOdontologica
+  status StatusPrescricaoOdontologica @default(RASCUNHO)
+
+  titulo        String?
+  conteudoLivre String? @db.Text
+  observacoes   String? @db.Text
+
+  alertasClinicos Json?
+  dadosSnapshot   Json?
+
+  codigoVerificacao String? @unique
+  hashConteudo      String?
+
+  documentoEmitidoId String?           @unique
+  documentoEmitido   DocumentoEmitido? @relation("PrescricaoDocumentoEmitido", fields: [documentoEmitidoId], references: [id], onDelete: SetNull)
+
+  itens PrescricaoOdontologicaItem[]
+
+  emitidaEm   DateTime?
+  assinadaEm  DateTime?
+  canceladaEm DateTime?
+
+  motivoCancelamento String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([areaSistema])
+  @@index([pacienteId])
+  @@index([profissionalId])
+  @@index([tipo])
+  @@index([status])
+  @@index([createdAt])
+  @@map("prescricoes_odontologicas")
+}
+
+model PrescricaoOdontologicaItem {
+  id String @id @default(cuid())
+
+  prescricaoId String
+  prescricao   PrescricaoOdontologica @relation(fields: [prescricaoId], references: [id], onDelete: Cascade)
+
+  medicamentoCatalogoId String?
+  medicamentoCatalogo   MedicamentoCatalogo? @relation(fields: [medicamentoCatalogoId], references: [id], onDelete: SetNull)
+
+  tipo  TipoItemPrescricaoOdontologica
+  ordem Int                            @default(0)
+
+  nome           String
+  nomeComercial  String?
+  principioAtivo String?
+
+  apresentacao      String?
+  concentracao      String?
+  formaFarmaceutica String?
+  fabricante        String?
+
+  viaAdministracao String?
+  posologia        String? @db.Text
+  frequencia       String?
+  duracao          String?
+  quantidade       String?
+  unidade          String?
+
+  instrucoes    String? @db.Text
+  observacoes   String? @db.Text
+  dadosSnapshot Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([prescricaoId])
+  @@index([prescricaoId, ordem])
+  @@index([medicamentoCatalogoId])
+  @@index([tipo])
+  @@map("prescricoes_odontologicas_itens")
+}
+
+// CONSTRUTOR_IA_MODELO_TipoDocumento_INICIO
+model TipoDocumento {
+  id                       String    @id @default(cuid())
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+  deletedAt                DateTime?
+  nome                     String    @unique
+  codigo                   String?   @unique
+  categoriaDocumento       String
+  aplicacao                String
+  exigeAssinatura          Boolean   @default(false)
+  assinaturaPaciente       Boolean   @default(false)
+  assinaturaProfissional   Boolean   @default(false)
+  obrigatorioNoProntuario  Boolean   @default(false)
+  permiteMultiplosArquivos Boolean   @default(false)
+  possuiValidade           Boolean   @default(false)
+  validadePadraoDias       Int?
+  formatosPermitidos       String?
+  descricao                String?
+  ativo                    Boolean   @default(true)
+
+  modelosDocumento   ModeloDocumento[]
+  documentosEmitidos DocumentoEmitido[]
+
+  @@map("tipos_documentos")
+}
+
+// CONSTRUTOR_IA_MODELO_TipoDocumento_FIM
+
+model ModeloDocumento {
+  areaSistema AreaSistema @default(HARMONIZACAO)
+
+  id String @id @default(cuid())
+
+  nome      String
+  descricao String? @db.Text
+
+  tipoDocumentoId String
+  tipoDocumento   TipoDocumento @relation(fields: [tipoDocumentoId], references: [id], onDelete: Restrict)
+
+  conteudoHtml String @db.Text
+  parametros   Json
+
+  cabecalhoHtml String? @db.Text
+  rodapeHtml    String? @db.Text
+
+  orientacao   String @default("RETRATO")
+  tamanhoPapel String @default("A4")
+  margens      Json?
+
+  exigeAssinaturaPaciente     Boolean @default(false)
+  exigeAssinaturaProfissional Boolean @default(false)
+
+  ativo       Boolean @default(true)
+  versaoAtual Int     @default(1)
+
+  criadoPorId String?
+  criadoPor   Usuario? @relation("ModelosDocumentosCriados", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  versoes    ModeloDocumentoVersao[]
+  documentos DocumentoEmitido[]
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([nome, areaSistema])
+  @@index([tipoDocumentoId])
+  @@index([criadoPorId])
+  @@index([ativo])
+  @@index([deletedAt])
+  @@index([areaSistema])
+  @@index([areaSistema, ativo])
+  @@map("modelos_documentos")
+}
+
+model ModeloDocumentoVersao {
+  id String @id @default(cuid())
+
+  modeloId String
+  modelo   ModeloDocumento @relation(fields: [modeloId], references: [id], onDelete: Cascade)
+
+  numero       Int
+  conteudoHtml String @db.Text
+  parametros   Json
+
+  cabecalhoHtml String? @db.Text
+  rodapeHtml    String? @db.Text
+
+  criadoPorId String?
+  criadoPor   Usuario? @relation("VersoesModelosDocumentosCriadas", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@unique([modeloId, numero])
+  @@index([modeloId])
+  @@index([criadoPorId])
+  @@map("modelos_documentos_versoes")
+}
+
+model DocumentoEmitido {
+  areaSistema AreaSistema @default(HARMONIZACAO)
+
+  id String @id @default(cuid())
+
+  modeloId String?
+  modelo   ModeloDocumento? @relation(fields: [modeloId], references: [id], onDelete: SetNull)
+
+  modeloVersao Int?
+
+  tipoDocumentoId String
+  tipoDocumento   TipoDocumento @relation(fields: [tipoDocumentoId], references: [id], onDelete: Restrict)
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  profissionalId String?
+  profissional   Usuario? @relation("DocumentosEmitidosProfissional", fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  prescricaoOdontologica PrescricaoOdontologica? @relation("PrescricaoDocumentoEmitido")
+  reciboPagamento       ReciboPagamento?       @relation("ReciboDocumentoEmitido")
+
+  titulo       String
+  conteudoHtml String @db.Text
+
+  dadosSnapshot Json?
+  parametros    Json?
+
+  status String @default("RASCUNHO")
+
+  pdfUrl        String?
+  nomeArquivo   String?
+  hashDocumento String?
+
+  exigeAssinaturaPaciente     Boolean @default(false)
+  exigeAssinaturaProfissional Boolean @default(false)
+
+  assinadoPacienteEm     DateTime?
+  assinadoProfissionalEm DateTime?
+  emitidoEm              DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([modeloId])
+  @@index([tipoDocumentoId])
+  @@index([profissionalId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([areaSistema])
+  @@index([areaSistema, pacienteId])
+  @@index([areaSistema, createdAt])
+  @@map("documentos_emitidos")
+}
+
+enum StatusProntuarioOdontologico {
+  ATIVO
+  ARQUIVADO
+}
+
+enum TipoDenticaoOdontograma {
+  PERMANENTE
+  DECIDUA
+  MISTA
+}
+
+enum StatusOdontograma {
+  RASCUNHO
+  ATIVO
+  FINALIZADO
+  ARQUIVADO
+}
+
+enum TipoDenteOdontograma {
+  PERMANENTE
+  DECIDUO
+}
+
+enum ArcadaOdontologica {
+  SUPERIOR
+  INFERIOR
+}
+
+enum LadoOdontologico {
+  DIREITO
+  ESQUERDO
+}
+
+enum FaceDentaria {
+  VESTIBULAR
+  LINGUAL
+  PALATINA
+  MESIAL
+  DISTAL
+  OCLUSAL
+  INCISAL
+  CERVICAL
+  RAIZ
+}
+
+enum StatusPlanoTratamentoOdontologico {
+  RASCUNHO
+  EM_ANALISE
+  APROVADO
+  EM_EXECUCAO
+  CONCLUIDO
+  RECUSADO
+  CANCELADO
+}
+
+enum StatusItemPlanoTratamentoOdontologico {
+  PLANEJADO
+  AUTORIZADO
+  AGENDADO
+  EM_ANDAMENTO
+  CONCLUIDO
+  CANCELADO
+}
+
+enum PrioridadePlanoTratamentoOdontologico {
+  BAIXA
+  NORMAL
+  ALTA
+  URGENTE
+}
+
+model AnamneseOdontologica {
+  id          String      @id @default(cuid())
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  dataPreenchimento DateTime       @default(now())
+  status            StatusAnamnese @default(RASCUNHO)
+  versao            Int            @default(1)
+
+  reabertaEm       DateTime?
+  motivoReabertura String?   @db.Text
+  reabertaPorId    String?
+  reabertaPorNome  String?
+
+  queixaPrincipal                    String?   @db.Text
+  historicoOdontologico              String?   @db.Text
+  ultimaConsultaOdontologica         DateTime?
+  tratamentosOdontologicosAnteriores String?   @db.Text
+
+  diabetes      Boolean @default(false)
+  hipertensao   Boolean @default(false)
+  cardiopatias  Boolean @default(false)
+  gestante      Boolean @default(false)
+  lactante      Boolean @default(false)
+  epilepsia     Boolean @default(false)
+  autoimunes    Boolean @default(false)
+  hiv           Boolean @default(false)
+  hepatite      Boolean @default(false)
+  cancer        Boolean @default(false)
+  tabagismo     Boolean @default(false)
+  consumoAlcool Boolean @default(false)
+
+  usaAnticoagulante    Boolean @default(false)
+  possuiAlergias       Boolean @default(false)
+  sangramentoExcessivo Boolean @default(false)
+  reacaoAnestesia      Boolean @default(false)
+
+  medicamentosUso          String? @db.Text
+  cirurgiasAnteriores      String? @db.Text
+  alergiasDescricao        String? @db.Text
+  reacaoAnestesiaDescricao String? @db.Text
+  observacoesSaude         String? @db.Text
+
+  frequenciaEscovacao String?
+  usaFioDental        Boolean @default(false)
+
+  sangramentoGengival   Boolean @default(false)
+  sensibilidadeDentaria Boolean @default(false)
+  dorDentaria           Boolean @default(false)
+
+  dorLocalizacao String?
+  dorIntensidade Int?
+
+  mauHalito     Boolean @default(false)
+  bocaSeca      Boolean @default(false)
+  feridasBucais Boolean @default(false)
+
+  bruxismo               Boolean @default(false)
+  apertamentoDentario    Boolean @default(false)
+  usaProteseDentaria     Boolean @default(false)
+  usaAparelhoOrtodontico Boolean @default(false)
+  respiracaoBucal        Boolean @default(false)
+
+  habitosBucais String? @db.Text
+
+  estalosAtm              Boolean @default(false)
+  dorAtm                  Boolean @default(false)
+  dificuldadeMastigacao   Boolean @default(false)
+  dificuldadeAberturaBoca Boolean @default(false)
+
+  observacoes String? @db.Text
+
+  profissionalId   String?
+  profissionalNome String?
+
+  finalizadaEm DateTime?
+  canceladaEm  DateTime?
+
+  motivoCancelamento String? @db.Text
+
+  dadosSnapshot             Json?
+  hashDocumento             String?
+  assinaturaPacienteUrl     String?
+  assinaturaProfissionalUrl String?
+
+  pdfUrl      String?
+  nomeArquivo String?
+
+  assinadoProfissionalEm DateTime?
+
+  certificadoTitular    String?
+  certificadoEmissor    String?
+  certificadoThumbprint String?
+  assinaturaPadrao      String?
+
+  versoes AnamneseOdontologicaVersao[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([areaSistema])
+  @@index([pacienteId])
+  @@index([status])
+  @@index([areaSistema, pacienteId, status])
+  @@index([profissionalId])
+  @@map("anamneses_odontologicas")
+}
+
+model AnamneseOdontologicaVersao {
+  id          String      @id @default(cuid())
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  anamneseId String
+  anamnese   AnamneseOdontologica @relation(fields: [anamneseId], references: [id], onDelete: Cascade)
+
+  numero         Int
+  statusOriginal StatusAnamnese
+
+  motivoReabertura String? @db.Text
+
+  dadosSnapshot Json?
+  hashDocumento String?
+
+  finalizadaEm DateTime?
+
+  profissionalId   String?
+  profissionalNome String?
+
+  reabertaPorId   String?
+  reabertaPorNome String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([anamneseId, numero])
+  @@index([areaSistema])
+  @@index([anamneseId, createdAt])
+  @@index([reabertaPorId])
+  @@map("anamnese_odontologica_versoes")
+}
+
+model ProntuarioOdontologico {
+  id          String      @id @default(cuid())
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  profissionalResponsavelId String?
+  profissionalResponsavel   Usuario? @relation("ProntuarioOdontologicoResponsavel", fields: [profissionalResponsavelId], references: [id], onDelete: SetNull)
+
+  status       StatusProntuarioOdontologico @default(ATIVO)
+  dataAbertura DateTime                     @default(now())
+
+  observacoesGerais String? @db.Text
+  alertasClinicos   String? @db.Text
+
+  odontogramas     Odontograma[]
+  planosTratamento PlanoTratamentoOdontologico[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([pacienteId, areaSistema])
+  @@index([areaSistema])
+  @@index([areaSistema, status])
+  @@index([profissionalResponsavelId])
+  @@map("prontuarios_odontologicos")
+}
+
+model Odontograma {
+  id          String      @id @default(cuid())
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  prontuarioId String
+  prontuario   ProntuarioOdontologico @relation(fields: [prontuarioId], references: [id], onDelete: Cascade)
+
+  profissionalId String?
+  profissional   Usuario? @relation("OdontogramaProfissional", fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  tipoDenticao TipoDenticaoOdontograma @default(PERMANENTE)
+  status       StatusOdontograma       @default(RASCUNHO)
+  versao       Int                     @default(1)
+
+  titulo        String?
+  dataAvaliacao DateTime @default(now())
+  observacoes   String?  @db.Text
+
+  finalizadoEm DateTime?
+  arquivadoEm  DateTime?
+
+  dentes                OdontogramaDente[]
+  historicos            OdontogramaHistorico[]
+  itensPlanosTratamento PlanoTratamentoOdontologicoItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([prontuarioId, versao])
+  @@index([areaSistema])
+  @@index([areaSistema, status])
+  @@index([prontuarioId, dataAvaliacao])
+  @@index([profissionalId])
+  @@map("odontogramas")
+}
+
+model OdontogramaDente {
+  id          String      @id @default(cuid())
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  odontogramaId String
+  odontograma   Odontograma @relation(fields: [odontogramaId], references: [id], onDelete: Cascade)
+
+  numero        String
+  tipoDente     TipoDenteOdontograma
+  arcada        ArcadaOdontologica
+  lado          LadoOdontologico
+  nome          String?
+  condicaoGeral String               @default("SAUDAVEL")
+  ausente       Boolean              @default(false)
+
+  diagnostico         String? @db.Text
+  tratamentoIndicado  String? @db.Text
+  tratamentoRealizado String? @db.Text
+  statusTratamento    String  @default("NAO_INICIADO")
+  observacoes         String? @db.Text
+
+  faces                 OdontogramaFace[]
+  historicos            OdontogramaHistorico[]
+  itensPlanosTratamento PlanoTratamentoOdontologicoItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([odontogramaId, numero])
+  @@index([areaSistema])
+  @@index([areaSistema, numero])
+  @@index([odontogramaId, tipoDente])
+  @@map("odontograma_dentes")
+}
+
+model OdontogramaFace {
+  id          String      @id @default(cuid())
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  denteId String
+  dente   OdontogramaDente @relation(fields: [denteId], references: [id], onDelete: Cascade)
+
+  face                FaceDentaria
+  condicao            String       @default("SAUDAVEL")
+  diagnostico         String?      @db.Text
+  tratamentoIndicado  String?      @db.Text
+  tratamentoRealizado String?      @db.Text
+  statusTratamento    String       @default("NAO_INICIADO")
+  observacoes         String?      @db.Text
+
+  historicos            OdontogramaHistorico[]
+  itensPlanosTratamento PlanoTratamentoOdontologicoItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([denteId, face])
+  @@index([areaSistema])
+  @@index([areaSistema, face])
+  @@index([denteId])
+  @@map("odontograma_faces")
+}
+
+model OdontogramaHistorico {
+  id          String      @id @default(cuid())
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  odontogramaId String
+  odontograma   Odontograma @relation(fields: [odontogramaId], references: [id], onDelete: Cascade)
+
+  denteId String?
+  dente   OdontogramaDente? @relation(fields: [denteId], references: [id], onDelete: Cascade)
+
+  faceId String?
+  face   OdontogramaFace? @relation(fields: [faceId], references: [id], onDelete: Cascade)
+
+  usuarioId String?
+  usuario   Usuario? @relation("OdontogramaHistoricoUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  usuarioNome   String?
+  entidade      String
+  tipoAlteracao String
+  campo         String?
+
+  valorAnterior Json?
+  valorNovo     Json?
+  dadosSnapshot Json?
+
+  observacao String? @db.Text
+
+  createdAt DateTime @default(now())
+
+  @@index([areaSistema])
+  @@index([odontogramaId, createdAt])
+  @@index([denteId])
+  @@index([faceId])
+  @@index([usuarioId])
+  @@map("odontograma_historicos")
+}
+
+model PlanoTratamentoOdontologico {
+  id          String      @id @default(cuid())
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  prontuarioId String
+  prontuario   ProntuarioOdontologico @relation(fields: [prontuarioId], references: [id], onDelete: Cascade)
+
+  profissionalResponsavelId String?
+  profissionalResponsavel   Usuario? @relation("PlanoTratamentoOdontologicoResponsavel", fields: [profissionalResponsavelId], references: [id], onDelete: SetNull)
+
+  criadoPorId String?
+  criadoPor   Usuario? @relation("PlanoTratamentoOdontologicoCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  status StatusPlanoTratamentoOdontologico @default(RASCUNHO)
+
+  titulo          String?
+  descricao       String? @db.Text
+  objetivoClinico String? @db.Text
+
+  dataPlano   DateTime  @default(now())
+  validadeAte DateTime?
+
+  aprovadoEm  DateTime?
+  iniciadoEm  DateTime?
+  concluidoEm DateTime?
+  canceladoEm DateTime?
+
+  desconto   Decimal @default(0) @db.Decimal(12, 2)
+  acrescimo  Decimal @default(0) @db.Decimal(12, 2)
+  valorTotal Decimal @default(0) @db.Decimal(12, 2)
+
+  observacoes String? @db.Text
+
+  dadosSnapshot Json?
+  hashDocumento String?
+
+  aceitePacienteEm         DateTime?
+  aceitePacienteNome       String?
+  aceitePacienteDocumento  String?
+  aceitePacienteMetodo     String?
+  aceitePacienteDeclaracao String?   @db.Text
+
+  assinaturaPacienteUrl     String?
+  assinaturaProfissionalUrl String?
+
+  pdfUrl      String?
+  nomeArquivo String?
+
+  assinadoProfissionalEm DateTime?
+
+  certificadoTitular    String?
+  certificadoEmissor    String?
+  certificadoThumbprint String?
+  assinaturaPadrao      String?
+
+  itens PlanoTratamentoOdontologicoItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([areaSistema])
+  @@index([areaSistema, status])
+  @@index([prontuarioId, dataPlano])
+  @@index([profissionalResponsavelId])
+  @@index([criadoPorId])
+  @@map("planos_tratamento_odontologicos")
+}
+
+model PlanoTratamentoOdontologicoItem {
+  id          String      @id @default(cuid())
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  planoId String
+  plano   PlanoTratamentoOdontologico @relation(fields: [planoId], references: [id], onDelete: Cascade)
+
+  procedimentoId              String?
+  procedimento                Procedimento? @relation(fields: [procedimentoId], references: [id], onDelete: SetNull)
+  profissionalResponsavelId   String?
+  profissionalResponsavelNome String?
+
+  odontogramaId String?
+  odontograma   Odontograma? @relation(fields: [odontogramaId], references: [id], onDelete: SetNull)
+
+  denteId String?
+  dente   OdontogramaDente? @relation(fields: [denteId], references: [id], onDelete: SetNull)
+
+  faceId String?
+  face   OdontogramaFace? @relation(fields: [faceId], references: [id], onDelete: SetNull)
+
+  ordem Int @default(0)
+  etapa Int @default(1)
+
+  procedimentoNome String
+  descricao        String? @db.Text
+
+  denteNumero  String?
+  faceDentaria FaceDentaria?
+
+  quantidade    Decimal @default(1) @db.Decimal(10, 2)
+  valorUnitario Decimal @db.Decimal(12, 2)
+  desconto      Decimal @default(0) @db.Decimal(12, 2)
+  acrescimo     Decimal @default(0) @db.Decimal(12, 2)
+
+  justificativaDesconto  String? @db.Text
+  justificativaAcrescimo String? @db.Text
+  valorTotal             Decimal @default(0) @db.Decimal(12, 2)
+
+  prioridade PrioridadePlanoTratamentoOdontologico @default(NORMAL)
+  status     StatusItemPlanoTratamentoOdontologico @default(PLANEJADO)
+
+  dataPrevista DateTime?
+  iniciadoEm   DateTime?
+  concluidoEm  DateTime?
+  canceladoEm  DateTime?
+
+  observacoes String? @db.Text
+
+  statusFechamentoFinanceiro StatusFechamentoFinanceiroProcedimento @default(ABERTO)
+
+  fechadoFinanceiroEm      DateTime?
+  fechadoFinanceiroPorId   String?
+  fechadoFinanceiroPorNome String?
+
+  formaPagamentoFechamento FormaPagamentoFinanceiro?
+  numeroParcelasFechamento Int?
+  primeiroVencimentoEm     DateTime?
+
+  observacoesFechamentoFinanceiro String? @db.Text
+
+  contaReceber ContaReceber? @relation("ContaReceberItemPlanoOdontologico")
+
+  custosProfissionais CustoProfissionalProcedimento[]
+  createdAt           DateTime                        @default(now())
+  updatedAt           DateTime                        @updatedAt
+
+  @@index([areaSistema])
+  @@index([areaSistema, status])
+  @@index([planoId, etapa, ordem])
+  @@index([procedimentoId])
+  @@index([odontogramaId])
+  @@index([denteId])
+  @@index([faceId])
+  @@index([prioridade])
+  @@index([statusFechamentoFinanceiro])
+  @@index([fechadoFinanceiroEm])
+  @@index([profissionalResponsavelId])
+  @@map("plano_tratamento_odontologico_itens")
+}
+
+model ProducaoProfissional {
+  id          String      @id @default(cuid())
+  areaSistema AreaSistema
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
+
+  pacienteNome   String
+  profissionalId String
+  profissional   Usuario @relation(fields: [profissionalId], references: [id], onDelete: Restrict)
+
+  profissionalNome String
+  procedimentoId   String?
+  procedimento     Procedimento? @relation(fields: [procedimentoId], references: [id], onDelete: SetNull)
+
+  procedimentoNome String
+
+  origem           OrigemProducaoProfissional
+  origemRegistroId String
+
+  contaReceberId String?
+  contaReceber   ContaReceber? @relation(fields: [contaReceberId], references: [id], onDelete: SetNull)
+
+  fechamentoRepasseId String?
+  fechamentoRepasse   FechamentoRepasseProfissional? @relation("FechamentoRepasseProducoes", fields: [fechamentoRepasseId], references: [id], onDelete: SetNull)
+
+  valorTabela  Decimal @db.Decimal(12, 2)
+  valorCobrado Decimal @db.Decimal(12, 2)
+
+  tipoRepasseAplicado       TipoRepasseProfissional
+  percentualRepasseAplicado Decimal?                @db.Decimal(5, 2)
+  valorFixoRepasseAplicado  Decimal?                @db.Decimal(12, 2)
+
+  baseCalculoRepasseAplicada BaseCalculoRepasseProfissional
+
+  valorBaseRepasse Decimal @db.Decimal(12, 2)
+  valorRepasse     Decimal @db.Decimal(12, 2)
+
+  valorCustosProfissionais Decimal @default(0) @db.Decimal(12, 2)
+  valorRepasseLiquido      Decimal @default(0) @db.Decimal(12, 2)
+
+  statusRepasse StatusRepasseProfissional @default(PREVISTO)
+
+  produzidoEm DateTime  @default(now())
+  liberadoEm  DateTime?
+  pagoEm      DateTime?
+  canceladoEm DateTime?
+
+  observacoes   String? @db.Text
+  dadosSnapshot Json?
+
+  custosProfissionais CustoProfissionalProcedimento[]
+  createdAt           DateTime                        @default(now())
+  updatedAt           DateTime                        @updatedAt
+
+  @@unique([origem, origemRegistroId])
+  @@index([areaSistema])
+  @@index([profissionalId])
+  @@index([pacienteId])
+  @@index([procedimentoId])
+  @@index([statusRepasse])
+  @@index([fechamentoRepasseId])
+  @@index([produzidoEm])
+  @@index([profissionalId, produzidoEm])
+  @@index([areaSistema, produzidoEm])
+  @@map("producoes_profissionais")
+}
+
+/**
+ * FECHAMENTO_REPASSE_PROFISSIONAL
+ * Consolida producoes LIBERADAS de um profissional.
+ * saldoFechamento =
+ * saldoAnterior + valorLiquidoPeriodo
+ * valorPagar =
+ * max(saldoFechamento, 0)
+ * saldoTransportado =
+ * min(saldoFechamento, 0)
+ * Fechamento positivo:
+ * gera ContaPagar.
+ * Fechamento zero/negativo:
+ * nao gera pagamento negativo;
+ * o saldo e transportado ao proximo fechamento.
+ */
+model FechamentoRepasseProfissional {
+  id String @id @default(cuid())
+
+  numero Int
+
+  profissionalId   String
+  profissional     Usuario @relation("ProfissionalFechamentosRepasse", fields: [profissionalId], references: [id], onDelete: Restrict)
+  profissionalNome String
+
+  periodoInicio DateTime
+  periodoFim    DateTime
+
+  quantidadeProducoes Int
+
+  valorRepasseBruto        Decimal @db.Decimal(12, 2)
+  valorCustosProfissionais Decimal @db.Decimal(12, 2)
+  valorLiquidoPeriodo      Decimal @db.Decimal(12, 2)
+
+  saldoAnterior Decimal @default(0) @db.Decimal(12, 2)
+
+  saldoFechamento Decimal @db.Decimal(12, 2)
+
+  valorPagar Decimal @default(0) @db.Decimal(12, 2)
+
+  saldoTransportado Decimal @default(0) @db.Decimal(12, 2)
+
+  status StatusFechamentoRepasseProfissional @default(AGUARDANDO_PAGAMENTO)
+
+  contaPagarId String?     @unique
+  contaPagar   ContaPagar? @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+
+  fechadoEm   DateTime  @default(now())
+  liquidadoEm DateTime?
+  canceladoEm DateTime?
+
+  fechadoPorId   String?
+  fechadoPorNome String?
+
+  canceladoPorId   String?
+  canceladoPorNome String?
+
+  motivoCancelamento String? @db.Text
+  observacoes        String? @db.Text
+
+  itensSnapshot Json?
+
+  producoes ProducaoProfissional[] @relation("FechamentoRepasseProducoes")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([profissionalId, numero])
+  @@index([profissionalId])
+  @@index([status])
+  @@index([periodoInicio])
+  @@index([periodoFim])
+  @@index([fechadoEm])
+  @@index([liquidadoEm])
+  @@map("fechamentos_repasse_profissionais")
+}
+
+model CustoProfissionalProcedimento {
+  id          String      @id @default(cuid())
+  areaSistema AreaSistema @default(ODONTOLOGIA)
+
+  itemPlanoId String
+  itemPlano   PlanoTratamentoOdontologicoItem @relation(fields: [itemPlanoId], references: [id], onDelete: Cascade)
+
+  producaoId String?
+  producao   ProducaoProfissional? @relation(fields: [producaoId], references: [id], onDelete: SetNull)
+
+  profissionalId   String
+  profissionalNome String
+
+  tipo TipoCustoProfissional
+
+  descricao      String
+  fornecedorNome String?
+
+  valor Decimal @db.Decimal(12, 2)
+
+  status StatusCustoProfissional @default(PREVISTO)
+
+  vencimento DateTime?
+  pagoEm     DateTime?
+
+  comprovanteUrl String?
+  observacoes    String? @db.Text
+
+  criadoPorId   String?
+  criadoPorNome String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([areaSistema])
+  @@index([itemPlanoId])
+  @@index([producaoId])
+  @@index([profissionalId])
+  @@index([tipo])
+  @@index([status])
+  @@index([vencimento])
+  @@map("custos_profissionais_procedimentos")
+}
+
+model PedidoCompra {
+  id                    String              @id @default(cuid())
+  numero                String              @unique
+  fornecedorId          String?
+  fornecedor            Fornecedor?         @relation(fields: [fornecedorId], references: [id], onDelete: Restrict)
+  areaSistema           AreaSistema
+  status                StatusPedidoCompra  @default(RASCUNHO)
+  dataPedido            DateTime            @default(now())
+  previsaoEntrega       DateTime?
+  observacao            String?             @db.Text
+  subtotal              Decimal             @default(0) @db.Decimal(14, 2)
+  desconto              Decimal             @default(0) @db.Decimal(14, 2)
+  frete                 Decimal             @default(0) @db.Decimal(14, 2)
+  valorTotal            Decimal             @default(0) @db.Decimal(14, 2)
+  numeroParcelas        Int                 @default(1)
+  primeiroVencimento    DateTime?
+  intervaloParcelasDias Int                 @default(30)
+  criadoPorId           String
+  criadoPor             Usuario             @relation("PedidoCompraCriadoPor", fields: [criadoPorId], references: [id])
+  aprovadoPorId         String?
+  aprovadoPor           Usuario?            @relation("PedidoCompraAprovadoPor", fields: [aprovadoPorId], references: [id])
+  aprovadoEm            DateTime?
+  recebidoEm            DateTime?
+  canceladoEm           DateTime?
+  itens                 PedidoCompraItem[]
+  recebimentos          RecebimentoCompra[]
+  contasPagar           ContaPagar[]
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  @@index([areaSistema, status])
+  @@index([fornecedorId])
+  @@index([dataPedido])
+  @@map("pedidos_compra")
+}
+
+model PedidoCompraItem {
+  id                 String                  @id @default(cuid())
+  pedidoCompraId     String
+  pedidoCompra       PedidoCompra            @relation(fields: [pedidoCompraId], references: [id], onDelete: Cascade)
+  produtoId          String
+  produto            Produto                 @relation(fields: [produtoId], references: [id], onDelete: Restrict)
+  quantidade         Decimal                 @db.Decimal(14, 3)
+  quantidadeRecebida Decimal                 @default(0) @db.Decimal(14, 3)
+  valorUnitario      Decimal                 @db.Decimal(14, 4)
+  desconto           Decimal                 @default(0) @db.Decimal(14, 2)
+  valorTotal         Decimal                 @db.Decimal(14, 2)
+  observacao         String?                 @db.Text
+  linhasRecebimento  RecebimentoCompraItem[]
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  @@unique([pedidoCompraId, produtoId])
+  @@index([produtoId])
+  @@map("pedidos_compra_itens")
+}
+
+model RecebimentoCompra {
+  id                String                  @id @default(cuid())
+  pedidoCompraId    String
+  pedidoCompra      PedidoCompra            @relation(fields: [pedidoCompraId], references: [id], onDelete: Restrict)
+  chaveIdempotencia String
+  areaSistema       AreaSistema
+  criadoPorId       String
+  criadoPor         Usuario                 @relation("RecebimentoCompraCriadoPor", fields: [criadoPorId], references: [id])
+  recebidoEm        DateTime                @default(now())
+  estornadoEm       DateTime?
+  estornadoPorId    String?
+  estornadoPor      Usuario?                @relation("RecebimentoCompraEstornadoPor", fields: [estornadoPorId], references: [id])
+  motivoEstorno     String?                 @db.Text
+  itens             RecebimentoCompraItem[]
+  contaPagar        ContaPagar?
+  createdAt         DateTime                @default(now())
+
+  @@unique([pedidoCompraId, chaveIdempotencia])
+  @@index([areaSistema, recebidoEm])
+  @@index([estornadoPorId])
+  @@map("recebimentos_compra")
+}
+
+model RecebimentoCompraItem {
+  id                    String               @id @default(cuid())
+  recebimentoCompraId   String
+  recebimentoCompra     RecebimentoCompra    @relation(fields: [recebimentoCompraId], references: [id], onDelete: Cascade)
+  pedidoCompraItemId    String
+  pedidoCompraItem      PedidoCompraItem     @relation(fields: [pedidoCompraItemId], references: [id], onDelete: Restrict)
+  quantidade            Decimal              @db.Decimal(14, 3)
+  valorUnitario         Decimal              @db.Decimal(14, 4)
+  numeroLote            String?
+  dataValidade          DateTime?
+  movimentacaoEstoqueId String               @unique
+  movimentacaoEstoque   MovimentacaoEstoque  @relation(fields: [movimentacaoEstoqueId], references: [id], onDelete: Restrict)
+  movimentacaoEstornoId String?              @unique
+  movimentacaoEstorno   MovimentacaoEstoque? @relation("RecebimentoCompraItemEstorno", fields: [movimentacaoEstornoId], references: [id], onDelete: Restrict)
+  createdAt             DateTime             @default(now())
+
+  @@index([recebimentoCompraId])
+  @@index([pedidoCompraItemId])
+  @@map("recebimentos_compra_itens")
+}
+
+// CONSTRUTOR_IA_MODELO_ProdutoEstoque_INICIO
+model ProdutoEstoque {
+  id                   String      @id @default(cuid())
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+  deletedAt            DateTime?
+  produtoId            String
+  saldoAtual           Decimal     @db.Decimal(14, 3)
+  estoqueMinimo        Decimal     @db.Decimal(14, 3)
+  custoMedio           Decimal     @db.Decimal(14, 4)
+  ultimaMovimentacaoEm DateTime?
+  produto              Produto     @relation("ConstrutorIa_ProdutoEstoque_produtoId", fields: [produtoId], references: [id])
+  areaSistema          AreaSistema
+
+  @@unique([produtoId, areaSistema])
+  @@index([areaSistema])
+  @@index([produtoId])
+  @@map("produto_estoque")
+}
+
+// CONSTRUTOR_IA_MODELO_ProdutoEstoque_FIM
+
+// CONSTRUTOR_IA_MODELO_MovimentacaoEstoque_INICIO
+model MovimentacaoEstoque {
+  id                                                                      String                                   @id @default(cuid())
+  createdAt                                                               DateTime                                 @default(now())
+  updatedAt                                                               DateTime                                 @updatedAt
+  produtoId                                                               String
+  tipoMovimentacao                                                        String
+  quantidade                                                              Decimal                                  @db.Decimal(14, 3)
+  saldoAnterior                                                           Decimal                                  @db.Decimal(14, 3)
+  saldoPosterior                                                          Decimal                                  @db.Decimal(14, 3)
+  custoUnitario                                                           Decimal?                                 @db.Decimal(14, 4)
+  custoTotal                                                              Decimal?                                 @db.Decimal(14, 2)
+  numeroLote                                                              String?
+  dataValidade                                                            DateTime?
+  origem                                                                  String
+  responsavel                                                             String
+  observacao                                                              String?
+  movimentacaoOrigemId                                                    String?
+  estornadaEm                                                             DateTime?
+  produto                                                                 Produto                                  @relation("ConstrutorIa_MovimentacaoEstoque_produtoId", fields: [produtoId], references: [id])
+  areaSistema                                                             AreaSistema
+  construtorIaMovimentacaoEstoqueLoteMovimentacaoEstoqueId                MovimentacaoEstoqueLote[]                @relation("ConstrutorIa_MovimentacaoEstoqueLote_movimentacaoEstoqueId")
+  construtorIaConsumoEstoqueProcedimentoMovimentacaoMovimentacaoEstoqueId ConsumoEstoqueProcedimentoMovimentacao[] @relation("ConstrutorIa_ConsumoEstoqueProcedimentoMovimentacao_movimentacaoEstoqueId")
+  recebimentoCompraItem                                                   RecebimentoCompraItem?
+  recebimentoCompraItemEstorno                                            RecebimentoCompraItem?                   @relation("RecebimentoCompraItemEstorno")
+
+  @@index([produtoId])
+  @@index([areaSistema])
+  @@index([tipoMovimentacao])
+  @@index([createdAt])
+  @@index([produtoId, areaSistema, createdAt])
+  @@map("movimentacoes_estoque")
+}
+
+// CONSTRUTOR_IA_MODELO_MovimentacaoEstoque_FIM
+
+// CONSTRUTOR_IA_MODELO_ProdutoLote_INICIO
+model ProdutoLote {
+  id                                               String                    @id @default(cuid())
+  createdAt                                        DateTime                  @default(now())
+  updatedAt                                        DateTime                  @updatedAt
+  produtoId                                        String
+  numeroLote                                       String
+  dataValidade                                     DateTime?
+  saldoAtual                                       Decimal                   @db.Decimal(14, 3)
+  custoUnitario                                    Decimal                   @db.Decimal(14, 4)
+  recebidoEm                                       DateTime
+  ultimaMovimentacaoEm                             DateTime?
+  ativo                                            Boolean                   @default(true)
+  produto                                          Produto                   @relation("ConstrutorIa_ProdutoLote_produtoId", fields: [produtoId], references: [id])
+  areaSistema                                      AreaSistema
+  construtorIaMovimentacaoEstoqueLoteProdutoLoteId MovimentacaoEstoqueLote[] @relation("ConstrutorIa_MovimentacaoEstoqueLote_produtoLoteId")
+
+  @@unique([produtoId, areaSistema, numeroLote])
+  @@index([produtoId])
+  @@index([produtoId, areaSistema, ativo, dataValidade])
+  @@index([produtoId, areaSistema, saldoAtual])
+  @@map("produto_lote")
+}
+
+// CONSTRUTOR_IA_MODELO_ProdutoLote_FIM
+
+// CONSTRUTOR_IA_MODELO_MovimentacaoEstoqueLote_INICIO
+model MovimentacaoEstoqueLote {
+  id                    String              @id @default(cuid())
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  movimentacaoEstoqueId String
+  produtoLoteId         String
+  quantidade            Decimal             @db.Decimal(14, 3)
+  custoUnitario         Decimal             @db.Decimal(14, 4)
+  custoTotal            Decimal             @db.Decimal(14, 2)
+  saldoLoteAnterior     Decimal             @db.Decimal(14, 3)
+  saldoLotePosterior    Decimal             @db.Decimal(14, 3)
+  movimentacaoEstoque   MovimentacaoEstoque @relation("ConstrutorIa_MovimentacaoEstoqueLote_movimentacaoEstoqueId", fields: [movimentacaoEstoqueId], references: [id])
+  produtoLote           ProdutoLote         @relation("ConstrutorIa_MovimentacaoEstoqueLote_produtoLoteId", fields: [produtoLoteId], references: [id])
+  areaSistema           AreaSistema
+
+  @@unique([movimentacaoEstoqueId, produtoLoteId])
+  @@index([movimentacaoEstoqueId])
+  @@index([produtoLoteId])
+  @@index([areaSistema])
+  @@map("movimentacao_estoque_lote")
+}
+
+// CONSTRUTOR_IA_MODELO_MovimentacaoEstoqueLote_FIM
+
+// CONSTRUTOR_IA_MODELO_ProcedimentoInsumo_INICIO
+model ProcedimentoInsumo {
+  id                 String       @id @default(cuid())
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  procedimentoId     String
+  produtoId          String
+  quantidadePrevista Decimal      @db.Decimal(14, 3)
+  ativo              Boolean      @default(true)
+  procedimento       Procedimento @relation("ConstrutorIa_ProcedimentoInsumo_procedimentoId", fields: [procedimentoId], references: [id])
+  produto            Produto      @relation("ConstrutorIa_ProcedimentoInsumo_produtoId", fields: [produtoId], references: [id])
+  areaSistema        AreaSistema
+
+  @@unique([procedimentoId, produtoId, areaSistema])
+  @@index([procedimentoId])
+  @@index([produtoId])
+  @@index([procedimentoId, areaSistema])
+  @@index([produtoId, areaSistema])
+  @@map("procedimento_insumo")
+}
+
+// CONSTRUTOR_IA_MODELO_ProcedimentoInsumo_FIM
+
+// CONSTRUTOR_IA_MODELO_ConsumoEstoqueProcedimento_INICIO
+model ConsumoEstoqueProcedimento {
+  id                                                                             String                                   @id @default(cuid())
+  createdAt                                                                      DateTime                                 @default(now())
+  updatedAt                                                                      DateTime                                 @updatedAt
+  origemTipo                                                                     String
+  origemRegistroId                                                               String
+  procedimentoId                                                                 String
+  quantidadeRealizada                                                            Decimal                                  @db.Decimal(14, 3)
+  estornadoEm                                                                    DateTime?
+  procedimento                                                                   Procedimento                             @relation("ConstrutorIa_ConsumoEstoqueProcedimento_procedimentoId", fields: [procedimentoId], references: [id])
+  areaSistema                                                                    AreaSistema
+  construtorIaConsumoEstoqueProcedimentoMovimentacaoConsumoEstoqueProcedimentoId ConsumoEstoqueProcedimentoMovimentacao[] @relation("ConstrutorIa_ConsumoEstoqueProcedimentoMovimentacao_consumoEstoqueProcedimentoId")
+
+  @@unique([areaSistema, origemTipo, origemRegistroId])
+  @@index([procedimentoId])
+  @@index([procedimentoId, areaSistema])
+  @@map("consumo_estoque_procedimento")
+}
+
+// CONSTRUTOR_IA_MODELO_ConsumoEstoqueProcedimento_FIM
+
+// CONSTRUTOR_IA_MODELO_ConsumoEstoqueProcedimentoMovimentacao_INICIO
+model ConsumoEstoqueProcedimentoMovimentacao {
+  id                           String                     @id @default(cuid())
+  createdAt                    DateTime                   @default(now())
+  updatedAt                    DateTime                   @updatedAt
+  consumoEstoqueProcedimentoId String
+  movimentacaoEstoqueId        String
+  consumoEstoqueProcedimento   ConsumoEstoqueProcedimento @relation("ConstrutorIa_ConsumoEstoqueProcedimentoMovimentacao_consumoEstoqueProcedimentoId", fields: [consumoEstoqueProcedimentoId], references: [id])
+  movimentacaoEstoque          MovimentacaoEstoque        @relation("ConstrutorIa_ConsumoEstoqueProcedimentoMovimentacao_movimentacaoEstoqueId", fields: [movimentacaoEstoqueId], references: [id])
+  areaSistema                  AreaSistema
+
+  @@unique([movimentacaoEstoqueId])
+  @@index([consumoEstoqueProcedimentoId])
+  @@index([areaSistema])
+  @@map("consumo_estoque_procedimento_movimentacao")
+}
+
+// CONSTRUTOR_IA_MODELO_ConsumoEstoqueProcedimentoMovimentacao_FIM
+
+
+// ============================================================
+// MARKETING INTELLIGENCE
+// ============================================================
+
+model MarketingMetaIntegracao {
+  id String @id @default("principal")
+
+  metaUserId        String?
+  businessId        String?
+  adAccountId       String?
+  pageId            String?
+  instagramAccountId String?
+
+  nomeConta    String?
+  moeda        String?
+  timezone     String?
+
+  status       String @default("DESCONECTADO")
+  apiVersion   String @default("v26.0")
+
+  scopes              String[] @default([])
+  tokenCriptografado  String?  @db.Text
+  tokenExpiraEm       DateTime?
+
+  ultimaSincronizacao DateTime?
+  ultimoErro          String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  campanhas      MarketingCampanha[]
+  conjuntos      MarketingConjuntoAnuncio[]
+  criativos      MarketingCriativo[]
+  anuncios       MarketingAnuncio[]
+  insights       MarketingInsight[]
+  leads          MarketingLead[]
+  sincronizacoes MarketingSincronizacao[]
+}
+
+model MarketingCampanha {
+  id String @id @default(cuid())
+
+  integracaoId String
+  integracao   MarketingMetaIntegracao @relation(fields: [integracaoId], references: [id], onDelete: Cascade)
+
+  metaId String @unique
+
+  nome           String
+  objetivo       String?
+  status         String?
+  statusEfetivo  String?
+  tipoCompra     String?
+
+  orcamentoDiario   Decimal? @db.Decimal(16, 2)
+  orcamentoVitalicio Decimal? @db.Decimal(16, 2)
+
+  inicioMeta      DateTime?
+  fimMeta         DateTime?
+  criadoMetaEm    DateTime?
+  atualizadoMetaEm DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  conjuntos MarketingConjuntoAnuncio[]
+  anuncios  MarketingAnuncio[]
+
+  @@index([integracaoId])
+  @@index([status])
+  @@index([objetivo])
+}
+
+model MarketingConjuntoAnuncio {
+  id String @id @default(cuid())
+
+  integracaoId String
+  integracao   MarketingMetaIntegracao @relation(fields: [integracaoId], references: [id], onDelete: Cascade)
+
+  campanhaId String
+  campanha   MarketingCampanha @relation(fields: [campanhaId], references: [id], onDelete: Cascade)
+
+  metaId String @unique
+
+  nome              String
+  status            String?
+  statusEfetivo     String?
+  objetivoOtimizacao String?
+  eventoCobranca    String?
+  estrategiaLance   String?
+
+  orcamentoDiario    Decimal? @db.Decimal(16, 2)
+  orcamentoVitalicio Decimal? @db.Decimal(16, 2)
+
+  inicioMeta       DateTime?
+  fimMeta          DateTime?
+  criadoMetaEm     DateTime?
+  atualizadoMetaEm DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  anuncios MarketingAnuncio[]
+
+  @@index([integracaoId])
+  @@index([campanhaId])
+  @@index([status])
+}
+
+model MarketingCriativo {
+  id String @id @default(cuid())
+
+  integracaoId String
+  integracao   MarketingMetaIntegracao @relation(fields: [integracaoId], references: [id], onDelete: Cascade)
+
+  metaId String @unique
+
+  nome          String?
+  titulo        String?
+  corpo         String? @db.Text
+  descricao     String? @db.Text
+  callToAction  String?
+
+  imageUrl      String? @db.Text
+  thumbnailUrl  String? @db.Text
+  videoMetaId   String?
+  permalinkUrl  String? @db.Text
+
+  objectStorySpec Json?
+  assetFeedSpec   Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  anuncios MarketingAnuncio[]
+
+  @@index([integracaoId])
+  @@index([videoMetaId])
+}
+
+model MarketingAnuncio {
+  id String @id @default(cuid())
+
+  integracaoId String
+  integracao   MarketingMetaIntegracao @relation(fields: [integracaoId], references: [id], onDelete: Cascade)
+
+  campanhaId String
+  campanha   MarketingCampanha @relation(fields: [campanhaId], references: [id], onDelete: Cascade)
+
+  conjuntoId String
+  conjunto   MarketingConjuntoAnuncio @relation(fields: [conjuntoId], references: [id], onDelete: Cascade)
+
+  criativoId String?
+  criativo   MarketingCriativo? @relation(fields: [criativoId], references: [id], onDelete: SetNull)
+
+  metaId String @unique
+
+  nome         String
+  status       String?
+  statusEfetivo String?
+
+  criadoMetaEm     DateTime?
+  atualizadoMetaEm DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([integracaoId])
+  @@index([campanhaId])
+  @@index([conjuntoId])
+  @@index([criativoId])
+  @@index([status])
+}
+
+model MarketingInsight {
+  id String @id @default(cuid())
+
+  integracaoId String
+  integracao   MarketingMetaIntegracao @relation(fields: [integracaoId], references: [id], onDelete: Cascade)
+
+  chaveUnica String @unique
+
+  nivel        String
+  objetoMetaId String
+  data         DateTime @db.Date
+  hora         Int?
+
+  investimento Decimal @default(0) @db.Decimal(16, 2)
+
+  impressoes BigInt @default(0)
+  alcance    BigInt @default(0)
+  cliques    BigInt @default(0)
+
+  frequencia Decimal? @db.Decimal(12, 4)
+  ctr        Decimal? @db.Decimal(12, 4)
+  cpc        Decimal? @db.Decimal(16, 4)
+  cpm        Decimal? @db.Decimal(16, 4)
+
+  leads          Int @default(0)
+  mensagens      Int @default(0)
+  visualizacoesPagina Int @default(0)
+
+  video3s   Int @default(0)
+  video25   Int @default(0)
+  video50   Int @default(0)
+  video75   Int @default(0)
+  video95   Int @default(0)
+  video100  Int @default(0)
+  thruplays Int @default(0)
+
+  acoes        Json?
+  valoresAcoes Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([integracaoId])
+  @@index([nivel])
+  @@index([objetoMetaId])
+  @@index([data])
+  @@index([data, hora])
+}
+
+model MarketingLead {
+  id String @id @default(cuid())
+
+  integracaoId String
+  integracao   MarketingMetaIntegracao @relation(fields: [integracaoId], references: [id], onDelete: Cascade)
+
+  metaLeadId String? @unique
+
+  pacienteId    String?
+  agendamentoId String?
+
+  campanhaMetaId String?
+  conjuntoMetaId String?
+  anuncioMetaId  String?
+  criativoMetaId String?
+
+  origem String @default("META_ADS")
+  status String @default("NOVO")
+
+  nome     String?
+  telefone String?
+  email    String?
+
+  capturadoEm DateTime?
+  convertidoEm DateTime?
+
+  valorReceita Decimal @default(0) @db.Decimal(16, 2)
+
+  dadosOriginais Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([integracaoId])
+  @@index([pacienteId])
+  @@index([agendamentoId])
+  @@index([campanhaMetaId])
+  @@index([anuncioMetaId])
+  @@index([status])
+  @@index([capturadoEm])
+}
+
+model MarketingSincronizacao {
+  id String @id @default(cuid())
+
+  integracaoId String
+  integracao   MarketingMetaIntegracao @relation(fields: [integracaoId], references: [id], onDelete: Cascade)
+
+  tipo   String
+  status String
+
+  iniciadoEm  DateTime @default(now())
+  finalizadoEm DateTime?
+
+  registrosLidos     Int @default(0)
+  registrosGravados  Int @default(0)
+
+  erro String? @db.Text
+  detalhes Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([integracaoId])
+  @@index([tipo])
+  @@index([status])
+  @@index([iniciadoEm])
+}

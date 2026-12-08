@@ -1,0 +1,40 @@
+FROM node:24-bookworm-slim
+
+ENV NODE_ENV=production
+ENV OPEN_PDF_SIGN_JAR=/app/open-pdf-sign/open-pdf-sign.jar
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        openjdk-17-jre-headless \
+        ca-certificates \
+        curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+
+RUN npm ci
+
+COPY prisma ./prisma
+
+RUN npx prisma generate
+
+COPY . .
+
+RUN mkdir -p /app/open-pdf-sign \
+    && curl \
+        --fail \
+        --location \
+        --retry 3 \
+        --retry-delay 2 \
+        --output /app/open-pdf-sign/open-pdf-sign.jar \
+        https://github.com/open-pdf-sign/open-pdf-sign/releases/latest/download/open-pdf-sign.jar \
+    && java -version \
+    && java -jar /app/open-pdf-sign/open-pdf-sign.jar --version
+
+RUN npm prune --omit=dev
+
+EXPOSE 3333
+
+CMD ["npm", "run", "start:production"]

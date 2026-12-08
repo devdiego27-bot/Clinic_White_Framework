@@ -1,0 +1,453 @@
+import prisma from "../lib/prisma.js";
+
+const PERFIS_GESTAO_REPASSE =
+  new Set([
+    "ADMIN",
+    "FINANCEIRO",
+  ]);
+
+function criarErro(
+  mensagem,
+  statusCode = 400,
+  codigo = null,
+) {
+  const error =
+    new Error(
+      mensagem,
+    );
+
+  error.statusCode =
+    statusCode;
+
+  error.codigo =
+    codigo;
+
+  return error;
+}
+
+function numero(
+  valor,
+) {
+  return Number(
+    valor ?? 0,
+  );
+}
+
+function arredondarMoeda(
+  valor,
+) {
+  return (
+    Math.round(
+      Number(
+        valor ??
+        0,
+      ) *
+      100,
+    ) / 100
+  );
+}
+
+function usuarioPodeGerenciar(
+  usuario,
+) {
+  return PERFIS_GESTAO_REPASSE.has(
+    String(
+      usuario?.perfil ??
+      "",
+    ).toUpperCase(),
+  );
+}
+
+function calcularRecebido(
+  conta,
+) {
+  return arredondarMoeda(
+    (
+      conta?.pagamentos ??
+      []
+    )
+      .filter(
+        (
+          pagamento,
+        ) =>
+          !pagamento.estornado,
+      )
+      .reduce(
+        (
+          total,
+          pagamento,
+        ) =>
+          total +
+          numero(
+            pagamento.valor,
+          ),
+        0,
+      ),
+  );
+}
+
+function contaEstaQuitada(
+  conta,
+) {
+  if (!conta) {
+    return false;
+  }
+
+  const valorTotal =
+    arredondarMoeda(
+      conta.valorTotal,
+    );
+
+  const recebido =
+    calcularRecebido(
+      conta,
+    );
+
+  return (
+    conta.status ===
+      "PAGA" ||
+    (
+      valorTotal > 0 &&
+      recebido >=
+        valorTotal
+    )
+  );
+}
+
+function serializarResultado(
+  producao,
+  {
+    jaLiberada = false,
+  } = {},
+) {
+  const conta =
+    producao.contaReceber;
+
+  const recebido =
+    calcularRecebido(
+      conta,
+    );
+
+  const valorTotal =
+    arredondarMoeda(
+      conta?.valorTotal ??
+      0,
+    );
+
+  return {
+    producao: {
+      id:
+        producao.id,
+
+      profissionalId:
+        producao.profissionalId,
+
+      profissionalNome:
+        producao.profissionalNome,
+
+      pacienteId:
+        producao.pacienteId,
+
+      pacienteNome:
+        producao.pacienteNome,
+
+      procedimentoNome:
+        producao.procedimentoNome,
+
+      statusRepasse:
+        producao.statusRepasse,
+
+      produzidoEm:
+        producao.produzidoEm,
+
+      liberadoEm:
+        producao.liberadoEm,
+
+      pagoEm:
+        producao.pagoEm,
+
+      canceladoEm:
+        producao.canceladoEm,
+
+      valorRepasse:
+        numero(
+          producao.valorRepasse,
+        ),
+
+      valorCustosProfissionais:
+        numero(
+          producao
+            .valorCustosProfissionais,
+        ),
+
+      valorRepasseLiquido:
+        numero(
+          producao
+            .valorRepasseLiquido,
+        ),
+
+      contaReceberId:
+        producao.contaReceberId,
+    },
+
+    contaReceber:
+      conta
+        ? {
+            id:
+              conta.id,
+
+            status:
+              conta.status,
+
+            valorTotal,
+
+            valorRecebido:
+              recebido,
+
+            saldo:
+              arredondarMoeda(
+                valorTotal -
+                recebido,
+              ),
+
+            quitada:
+              contaEstaQuitada(
+                conta,
+              ),
+          }
+        : null,
+
+    liberacao: {
+      liberada:
+        producao.statusRepasse ===
+        "LIBERADO",
+
+      jaLiberada,
+    },
+  };
+}
+
+/*
+ * REGRA_LIBERACAO_REPASSE_APOS_QUITACAO
+ *
+ * PREVISTO -> LIBERADO somente depois da quitacao integral
+ * da conta vinculada ao procedimento.
+ *
+ * Repasse liquido negativo pode ser liberado normalmente.
+ * O valor negativo compoe o saldo financeiro do profissional
+ * para compensacao em fechamento posterior.
+ */
+export async function liberarProducaoProfissional({
+  producaoId,
+  usuario,
+}) {
+  const id =
+    String(
+      producaoId ??
+      "",
+    ).trim();
+
+  if (!id) {
+    throw criarErro(
+      "A producao profissional e obrigatoria.",
+      400,
+      "PRODUCAO_OBRIGATORIA",
+    );
+  }
+
+  if (
+    !usuarioPodeGerenciar(
+      usuario,
+    )
+  ) {
+    throw criarErro(
+      "Seu perfil nao possui permissao para liberar repasses.",
+      403,
+      "PERFIL_SEM_PERMISSAO",
+    );
+  }
+
+  return prisma.$transaction(
+    async (
+      transaction,
+    ) => {
+
+      const includeProducao = {
+        contaReceber: {
+          include: {
+            pagamentos:
+              true,
+          },
+        },
+      };
+
+      const producao =
+        await transaction
+          .producaoProfissional
+          .findUnique({
+            where: {
+              id,
+            },
+
+            include:
+              includeProducao,
+          });
+
+      if (!producao) {
+        throw criarErro(
+          "Producao profissional nao encontrada.",
+          404,
+          "PRODUCAO_NAO_ENCONTRADA",
+        );
+      }
+
+      /*
+       * Requisicao repetida apos uma liberacao valida.
+       * Mantemos a data original e retornamos sucesso.
+       */
+      if (
+        producao.statusRepasse ===
+        "LIBERADO"
+      ) {
+        return serializarResultado(
+          producao,
+          {
+            jaLiberada:
+              true,
+          },
+        );
+      }
+
+      if (
+        producao.statusRepasse !==
+        "PREVISTO"
+      ) {
+        throw criarErro(
+          `A producao esta com status ${producao.statusRepasse} e nao pode ser liberada.`,
+          409,
+          "STATUS_REPASSE_INVALIDO",
+        );
+      }
+
+      if (
+        !producao.contaReceber
+      ) {
+        throw criarErro(
+          "A producao nao possui conta a receber vinculada.",
+          409,
+          "CONTA_RECEBER_NAO_VINCULADA",
+        );
+      }
+
+      if (
+        !contaEstaQuitada(
+          producao.contaReceber,
+        )
+      ) {
+        throw criarErro(
+          "O repasse somente pode ser liberado apos a quitacao integral da conta do paciente.",
+          409,
+          "PACIENTE_NAO_QUITOU",
+        );
+      }
+
+      const agora =
+        new Date();
+
+      /*
+       * LIBERACAO_REPASSE_ATOMICA
+       *
+       * O update exige que o status ainda seja PREVISTO.
+       * Assim duas requisicoes simultaneas nao redefinem
+       * liberadoEm.
+       */
+      const alteracao =
+        await transaction
+          .producaoProfissional
+          .updateMany({
+            where: {
+              id:
+                producao.id,
+
+              statusRepasse:
+                "PREVISTO",
+            },
+
+            data: {
+              statusRepasse:
+                "LIBERADO",
+
+              liberadoEm:
+                agora,
+
+              pagoEm:
+                null,
+
+              canceladoEm:
+                null,
+            },
+          });
+
+      if (
+        alteracao.count === 0
+      ) {
+        const atual =
+          await transaction
+            .producaoProfissional
+            .findUnique({
+              where: {
+                id:
+                  producao.id,
+              },
+
+              include:
+                includeProducao,
+            });
+
+        if (
+          atual?.statusRepasse ===
+          "LIBERADO"
+        ) {
+          return serializarResultado(
+            atual,
+            {
+              jaLiberada:
+                true,
+            },
+          );
+        }
+
+        throw criarErro(
+          "O status do repasse mudou durante a operacao. Atualize a tela e tente novamente.",
+          409,
+          "CONCORRENCIA_STATUS_REPASSE",
+        );
+      }
+
+      const atualizada =
+        await transaction
+          .producaoProfissional
+          .findUnique({
+            where: {
+              id:
+                producao.id,
+            },
+
+            include:
+              includeProducao,
+          });
+
+      if (!atualizada) {
+        throw criarErro(
+          "Nao foi possivel consultar a producao apos a liberacao.",
+          500,
+          "PRODUCAO_POS_LIBERACAO_NAO_ENCONTRADA",
+        );
+      }
+
+      return serializarResultado(
+        atualizada,
+      );
+    },
+  );
+}

@@ -1,0 +1,907 @@
+import {
+  createHash,
+} from "node:crypto";
+
+import prisma from "../lib/prisma-multiarea.js";
+
+const configuracaoClinica = {
+  nome:
+    "Marcella Caetano Odontologia e Estética",
+
+  cnpj:
+    "Não informado",
+
+  endereco:
+    "Formosa - GO",
+
+  telefone:
+    "Não informado",
+};
+
+function criarErro(
+  mensagem,
+  status = 400,
+) {
+  const erro = new Error(
+    mensagem,
+  );
+
+  erro.status = status;
+
+  return erro;
+}
+
+function texto(
+  valor,
+  padrao = "Não informado",
+) {
+  const resultado = String(
+    valor ?? "",
+  ).trim();
+
+  return resultado || padrao;
+}
+
+function escaparHtml(
+  valor,
+) {
+  return String(
+    valor ?? "",
+  )
+    .replace(
+      /&/g,
+      "&amp;",
+    )
+    .replace(
+      /</g,
+      "&lt;",
+    )
+    .replace(
+      />/g,
+      "&gt;",
+    )
+    .replace(
+      /"/g,
+      "&quot;",
+    )
+    .replace(
+      /'/g,
+      "&#039;",
+    )
+    .replace(
+      /\r?\n/g,
+      "<br>",
+    );
+}
+
+function sanitizarHtmlBasico(
+  html,
+) {
+  return String(
+    html ?? "",
+  )
+    .replace(
+      /<script[\s\S]*?>[\s\S]*?<\/script>/gi,
+      "",
+    )
+    .replace(
+      /<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi,
+      "",
+    )
+    .replace(
+      /<object[\s\S]*?>[\s\S]*?<\/object>/gi,
+      "",
+    )
+    .replace(
+      /<embed[\s\S]*?>/gi,
+      "",
+    )
+    .replace(
+      /\son[a-z]+\s*=\s*"[^"]*"/gi,
+      "",
+    )
+    .replace(
+      /\son[a-z]+\s*=\s*'[^']*'/gi,
+      "",
+    )
+    .replace(
+      /\son[a-z]+\s*=\s*[^\s>]+/gi,
+      "",
+    )
+    .replace(
+      /(href|src)\s*=\s*["']javascript:[^"']*["']/gi,
+      '$1="#"',
+    );
+}
+
+function formatarData(
+  data,
+) {
+  return new Intl.DateTimeFormat(
+    "pt-BR",
+    {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      timeZone: "America/Sao_Paulo",
+    },
+  ).format(
+    data,
+  );
+}
+
+function formatarDataExtenso(
+  data,
+) {
+  const dataFormatada =
+    new Intl.DateTimeFormat(
+      "pt-BR",
+      {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "America/Sao_Paulo",
+      },
+    ).format(
+      data,
+    );
+
+  return `Formosa, ${dataFormatada}`;
+}
+
+function calcularIdade(
+  dataNascimento,
+) {
+  if (!dataNascimento) {
+    return "Não informado";
+  }
+
+  const nascimento = new Date(
+    dataNascimento,
+  );
+
+  if (
+    Number.isNaN(
+      nascimento.getTime(),
+    )
+  ) {
+    return "Não informado";
+  }
+
+  const hoje = new Date();
+
+  let idade =
+    hoje.getFullYear() -
+    nascimento.getFullYear();
+
+  const aniversarioPendente =
+    hoje.getMonth() <
+      nascimento.getMonth() ||
+    (
+      hoje.getMonth() ===
+        nascimento.getMonth() &&
+      hoje.getDate() <
+        nascimento.getDate()
+    );
+
+  if (aniversarioPendente) {
+    idade -= 1;
+  }
+
+  return `${Math.max(idade, 0)} anos`;
+}
+
+function obterPrimeiroNome(
+  nome,
+) {
+  return texto(
+    nome,
+  ).split(
+    /\s+/,
+  )[0];
+}
+
+function montarEndereco(
+  paciente,
+) {
+  const ruaNumero = [
+    paciente.rua,
+    paciente.numero,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return [
+    ruaNumero,
+    paciente.bairro,
+    paciente.cidade,
+    paciente.estado,
+    paciente.cep,
+    paciente.complemento,
+  ]
+    .filter(Boolean)
+    .join(" - ") ||
+    "Não informado";
+}
+
+function gerarCodigoDocumento() {
+  const agora = new Date();
+
+  return [
+    "DOC",
+    agora.getFullYear(),
+    String(
+      agora.getTime(),
+    ).slice(-9),
+  ].join("-");
+}
+
+function normalizarCamposAdicionais(
+  entrada,
+) {
+  if (
+    !entrada ||
+    typeof entrada !== "object" ||
+    Array.isArray(entrada)
+  ) {
+    return {};
+  }
+
+  return Object.fromEntries(
+    Object.entries(
+      entrada,
+    ).map(
+      ([
+        chave,
+        valor,
+      ]) => [
+        String(chave).trim(),
+        String(valor ?? "").trim(),
+      ],
+    ),
+  );
+}
+
+function montarRegistroProfissional(
+  profissional,
+) {
+  const conselho =
+    [
+      texto(
+        profissional
+          ?.conselhoProfissional,
+        "",
+      ),
+
+      texto(
+        profissional
+          ?.ufRegistroProfissional,
+        "",
+      ),
+    ]
+      .filter(Boolean)
+      .join("-");
+
+  const numero =
+    texto(
+      profissional
+        ?.numeroRegistroProfissional,
+      "",
+    );
+
+  return [
+    conselho,
+    numero,
+  ]
+    .filter(Boolean)
+    .join(" ") ||
+    "Não informado";
+}
+
+function construirValoresAutomaticos({
+  paciente,
+  profissional,
+  codigo,
+  data,
+}) {
+  return {
+    "paciente.nome":
+      texto(paciente.nome),
+
+    "paciente.primeiro_nome":
+      obterPrimeiroNome(
+        paciente.nome,
+      ),
+
+    "paciente.cpf":
+      texto(paciente.cpf),
+
+    "paciente.rg":
+      texto(paciente.rg),
+
+    "paciente.data_nascimento":
+      paciente.dataNascimento
+        ? formatarData(
+            paciente.dataNascimento,
+          )
+        : "Não informado",
+
+    "paciente.idade":
+      calcularIdade(
+        paciente.dataNascimento,
+      ),
+
+    "paciente.telefone":
+      texto(paciente.telefone),
+
+    "paciente.whatsapp":
+      texto(paciente.whatsapp),
+
+    "paciente.email":
+      texto(paciente.email),
+
+    "paciente.endereco":
+      montarEndereco(paciente),
+
+    "paciente.cidade":
+      texto(paciente.cidade),
+
+    "paciente.estado":
+      texto(paciente.estado),
+
+    "profissional.nome":
+      texto(profissional?.nome),
+
+    "profissional.email":
+      texto(profissional?.email),
+
+    "profissional.conselho":
+      texto(
+        profissional
+          ?.conselhoProfissional,
+      ),
+
+    "profissional.numero_registro":
+      texto(
+        profissional
+          ?.numeroRegistroProfissional,
+      ),
+
+    "profissional.uf_registro":
+      texto(
+        profissional
+          ?.ufRegistroProfissional,
+      ),
+
+    "profissional.especialidade":
+      texto(
+        profissional
+          ?.especialidadeProfissional,
+      ),
+
+    "profissional.registro":
+      montarRegistroProfissional(
+        profissional,
+      ),
+
+    "profissional.cro":
+      montarRegistroProfissional(
+        profissional,
+      ),
+
+    "clinica.nome":
+      configuracaoClinica.nome,
+
+    "clinica.cnpj":
+      configuracaoClinica.cnpj,
+
+    "clinica.endereco":
+      configuracaoClinica.endereco,
+
+    "clinica.telefone":
+      configuracaoClinica.telefone,
+
+    "documento.data":
+      formatarData(data),
+
+    "documento.data_extenso":
+      formatarDataExtenso(data),
+
+    "documento.codigo":
+      codigo,
+
+    "assinatura.paciente":
+      "________________________________________",
+
+    "assinatura.profissional":
+      "________________________________________",
+  };
+}
+
+function preencherConteudo(
+  conteudoHtml,
+  valores,
+) {
+  const conteudoSanitizado =
+    sanitizarHtmlBasico(
+      conteudoHtml,
+    );
+
+  return conteudoSanitizado.replace(
+    /\{\{([a-zA-Z0-9_.-]+)\}\}/g,
+    (
+      marcador,
+      chave,
+    ) => {
+      if (
+        !Object.prototype
+          .hasOwnProperty
+          .call(
+            valores,
+            chave,
+          )
+      ) {
+        return marcador;
+      }
+
+      return escaparHtml(
+        valores[chave],
+      );
+    },
+  );
+}
+
+async function buscarPaciente(
+  pacienteId,
+) {
+  const paciente =
+    await prisma.paciente.findUnique({
+      where: {
+        id: pacienteId,
+      },
+
+      select: {
+        id: true,
+        nome: true,
+        cpf: true,
+        rg: true,
+        dataNascimento: true,
+        telefone: true,
+        whatsapp: true,
+        email: true,
+        cep: true,
+        rua: true,
+        numero: true,
+        bairro: true,
+        cidade: true,
+        estado: true,
+        complemento: true,
+      },
+    });
+
+  if (!paciente) {
+    throw criarErro(
+      "Paciente não encontrado.",
+      404,
+    );
+  }
+
+  return paciente;
+}
+
+async function buscarModelo(
+  modeloId,
+) {
+  const modelo =
+    await prisma.modeloDocumento.findFirst({
+      where: {
+        id: modeloId,
+        ativo: true,
+        deletedAt: null,
+      },
+
+      include: {
+        tipoDocumento: {
+          select: {
+            id: true,
+            nome: true,
+            categoriaDocumento: true,
+          },
+        },
+      },
+    });
+
+  if (!modelo) {
+    throw criarErro(
+      "O modelo selecionado não existe ou está inativo.",
+      422,
+    );
+  }
+
+  return modelo;
+}
+
+async function buscarProfissional(
+  usuarioId,
+) {
+  if (!usuarioId) {
+    return null;
+  }
+
+  return prisma.usuario.findUnique({
+    where: {
+      id: usuarioId,
+    },
+
+    select: {
+      id: true,
+      nome: true,
+      email: true,
+      perfil: true,
+      profissao: true,
+      conselhoProfissional: true,
+      numeroRegistroProfissional: true,
+      ufRegistroProfissional: true,
+      especialidadeProfissional: true,
+    },
+  });
+}
+
+const includeDocumento = {
+  modelo: {
+    select: {
+      id: true,
+      nome: true,
+      versaoAtual: true,
+    },
+  },
+
+  tipoDocumento: {
+    select: {
+      id: true,
+      nome: true,
+      categoriaDocumento: true,
+    },
+  },
+
+  profissional: {
+    select: {
+      id: true,
+      nome: true,
+      email: true,
+      profissao: true,
+      conselhoProfissional: true,
+      numeroRegistroProfissional: true,
+      ufRegistroProfissional: true,
+      especialidadeProfissional: true,
+    },
+  },
+};
+
+function responderErro(
+  error,
+  response,
+) {
+  console.error(
+    "Erro em documentos do paciente:",
+    error,
+  );
+
+  return response
+    .status(
+      error?.status || 500,
+    )
+    .json({
+      erro:
+        error?.message ||
+        "Não foi possível concluir a operação.",
+    });
+}
+
+export async function listarDocumentosPaciente(
+  request,
+  response,
+) {
+  try {
+    await buscarPaciente(
+      request.params.pacienteId,
+    );
+
+    const itens =
+      await prisma.documentoEmitido.findMany({
+        where: {
+          pacienteId:
+            request.params.pacienteId,
+        },
+
+        include:
+          includeDocumento,
+
+        orderBy: {
+          createdAt: "desc",
+        },
+      });
+
+    return response.json({
+      itens,
+    });
+  }
+  catch (error) {
+    return responderErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function emitirDocumentoPaciente(
+  request,
+  response,
+) {
+  try {
+    const modeloId = texto(
+      request.body?.modeloId,
+      "",
+    );
+
+    if (!modeloId) {
+      throw criarErro(
+        "Selecione o modelo do documento.",
+        422,
+      );
+    }
+
+    const usuarioId =
+      request.usuario?.id ||
+      null;
+
+    const [
+      paciente,
+      modelo,
+      profissional,
+    ] = await Promise.all([
+      buscarPaciente(
+        request.params.pacienteId,
+      ),
+
+      buscarModelo(
+        modeloId,
+      ),
+
+      buscarProfissional(
+        usuarioId,
+      ),
+    ]);
+
+    const camposAdicionais =
+      normalizarCamposAdicionais(
+        request.body?.camposAdicionais,
+      );
+
+    const dataEmissao = new Date();
+    const codigo = gerarCodigoDocumento();
+
+    const valoresAutomaticos =
+      construirValoresAutomaticos({
+        paciente,
+        profissional,
+        codigo,
+        data: dataEmissao,
+      });
+
+    const parametros =
+      Array.isArray(
+        modelo.parametros,
+      )
+        ? modelo.parametros
+        : [];
+
+    const camposFaltantes =
+      parametros.filter(
+        (chave) => {
+          const automatico =
+            Object.prototype
+              .hasOwnProperty
+              .call(
+                valoresAutomaticos,
+                chave,
+              );
+
+          const adicional =
+            String(
+              camposAdicionais[chave] ??
+              "",
+            ).trim();
+
+          return (
+            !automatico &&
+            !adicional
+          );
+        },
+      );
+
+    if (
+      camposFaltantes.length > 0
+    ) {
+      throw criarErro(
+        `Preencha os campos: ${camposFaltantes.join(", ")}.`,
+        422,
+      );
+    }
+
+    const valoresUtilizados = {
+      ...valoresAutomaticos,
+      ...camposAdicionais,
+    };
+
+    const conteudoHtml =
+      preencherConteudo(
+        modelo.conteudoHtml,
+        valoresUtilizados,
+      );
+
+    const titulo = texto(
+      request.body?.titulo,
+      modelo.nome,
+    );
+
+    const hashDocumento =
+      createHash("sha256")
+        .update(
+          conteudoHtml,
+          "utf8",
+        )
+        .digest("hex");
+
+    const documento =
+      await prisma.documentoEmitido.create({
+        data: {
+          modeloId: modelo.id,
+
+          modeloVersao:
+            modelo.versaoAtual,
+
+          tipoDocumentoId:
+            modelo.tipoDocumentoId,
+
+          pacienteId:
+            paciente.id,
+
+          profissionalId:
+            profissional?.id ||
+            null,
+
+          titulo,
+          conteudoHtml,
+
+          dadosSnapshot: {
+            paciente,
+            profissional,
+            clinica:
+              configuracaoClinica,
+
+            camposAdicionais,
+            valoresUtilizados,
+
+            modelo: {
+              id: modelo.id,
+              nome: modelo.nome,
+              versao:
+                modelo.versaoAtual,
+            },
+
+            codigoDocumento:
+              codigo,
+
+            emitidoEm:
+              dataEmissao.toISOString(),
+          },
+
+          parametros,
+
+          status: "EMITIDO",
+
+          hashDocumento,
+
+          exigeAssinaturaPaciente:
+            modelo
+              .exigeAssinaturaPaciente,
+
+          exigeAssinaturaProfissional:
+            modelo
+              .exigeAssinaturaProfissional,
+
+          emitidoEm:
+            dataEmissao,
+        },
+
+        include:
+          includeDocumento,
+      });
+
+    return response
+      .status(201)
+      .json({
+        mensagem:
+          "Documento emitido e vinculado ao paciente.",
+
+        documento,
+      });
+  }
+  catch (error) {
+    return responderErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function cancelarDocumentoPaciente(
+  request,
+  response,
+) {
+  try {
+    const documentoAtual =
+      await prisma.documentoEmitido.findUnique({
+        where: {
+          id: request.params.id,
+        },
+      });
+
+    if (!documentoAtual) {
+      throw criarErro(
+        "Documento não encontrado.",
+        404,
+      );
+    }
+
+    if (
+      documentoAtual.status ===
+      "CANCELADO"
+    ) {
+      const documento =
+        await prisma.documentoEmitido.findUnique({
+          where: {
+            id: documentoAtual.id,
+          },
+
+          include:
+            includeDocumento,
+        });
+
+      return response.json({
+        mensagem:
+          "O documento já estava cancelado.",
+
+        documento,
+      });
+    }
+
+    const documento =
+      await prisma.documentoEmitido.update({
+        where: {
+          id: documentoAtual.id,
+        },
+
+        data: {
+          status: "CANCELADO",
+        },
+
+        include:
+          includeDocumento,
+      });
+
+    return response.json({
+      mensagem:
+        "Documento cancelado. O registro foi preservado no histórico.",
+
+      documento,
+    });
+  }
+  catch (error) {
+    return responderErro(
+      error,
+      response,
+    );
+  }
+}

@@ -1,0 +1,437 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PerfilUsuario {
+  ADMIN
+  RECEPCAO
+  PROFISSIONAL
+  FINANCEIRO
+}
+
+enum TipoFotoAnamnese {
+  ANTES
+  DEPOIS
+  PERFIL
+  FRONTAL
+  ANGULO_45
+}
+
+enum TipoEvolucaoClinica {
+  AVALIACAO
+  PROCEDIMENTO
+  RETORNO
+  INTERCORRENCIA
+  OBSERVACAO
+}
+
+enum TipoFotoPaciente {
+  ANTES
+  DEPOIS
+  FRONTAL
+  PERFIL
+  ANGULO_45
+  SORRISO
+  INTRAORAL
+  OUTRA
+}
+
+enum StatusOrcamento {
+  RASCUNHO
+  ENVIADO
+  APROVADO
+  RECUSADO
+  CANCELADO
+  CONCLUIDO
+}
+
+enum VistaMapaAplicacao {
+  FRONTAL
+  PERFIL_ESQUERDO
+  PERFIL_DIREITO
+}
+
+enum StatusContaReceber {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum StatusParcelaReceber {
+  PENDENTE
+  PARCIAL
+  PAGA
+  ATRASADA
+  CANCELADA
+}
+
+enum FormaPagamentoFinanceiro {
+  DINHEIRO
+  PIX
+  CARTAO_CREDITO
+  CARTAO_DEBITO
+  BOLETO
+  TRANSFERENCIA
+  CHEQUE
+  MISTO
+  OUTRO
+}
+
+model Usuario {
+  id     String        @id @default(cuid())
+  nome   String
+  email  String        @unique
+  senha  String
+  perfil PerfilUsuario
+
+  ativo Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Paciente {
+  id String @id @default(cuid())
+
+  nome String?
+
+  cpf String? @unique
+  rg  String?
+
+  dataNascimento DateTime?
+
+  sexo        String?
+  telefone    String?
+  whatsapp    String?
+  email       String?
+  instagram   String?
+  profissao   String?
+  estadoCivil String?
+
+  cep         String?
+  rua         String?
+  numero      String?
+  bairro      String?
+  cidade      String?
+  estado      String?
+  complemento String?
+
+  observacoes String?
+
+  anamneses     Anamnese[]
+  evolucoes     EvolucaoClinica[]
+  fotos         FotoPaciente[]
+  orcamentos    Orcamento[]
+  contasReceber ContaReceber[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Anamnese {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  dataPreenchimento DateTime @default(now())
+
+  diabetes      Boolean @default(false)
+  hipertensao   Boolean @default(false)
+  cardiopatias  Boolean @default(false)
+  gestante      Boolean @default(false)
+  lactante      Boolean @default(false)
+  alergias      Boolean @default(false)
+  epilepsia     Boolean @default(false)
+  autoimunes    Boolean @default(false)
+  herpes        Boolean @default(false)
+  hiv           Boolean @default(false)
+  hepatite      Boolean @default(false)
+  cancer        Boolean @default(false)
+  tabagismo     Boolean @default(false)
+  consumoAlcool Boolean @default(false)
+
+  medicamentosUso        String? @db.Text
+  cirurgiasAnteriores    String? @db.Text
+  procedimentosEsteticos String? @db.Text
+  alergiasDescricao      String? @db.Text
+  observacoes            String? @db.Text
+
+  frontal      Boolean @default(false)
+  glabela      Boolean @default(false)
+  olheiras     Boolean @default(false)
+  nariz        Boolean @default(false)
+  malar        Boolean @default(false)
+  bigodeChines Boolean @default(false)
+  mandibula    Boolean @default(false)
+  queixo       Boolean @default(false)
+  labios       Boolean @default(false)
+  mento        Boolean @default(false)
+  pescoco      Boolean @default(false)
+  papada       Boolean @default(false)
+  pele         Boolean @default(false)
+  flacidez     Boolean @default(false)
+  assimetria   Boolean @default(false)
+
+  fototipo            String?
+  classificacaoGlogau String?
+
+  assinaturaPacienteUrl     String?
+  assinaturaProfissionalUrl String?
+
+  fotos AnamneseFoto[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+}
+
+model AnamneseFoto {
+  id         String   @id @default(cuid())
+  anamneseId String
+  anamnese   Anamnese @relation(fields: [anamneseId], references: [id], onDelete: Cascade)
+
+  tipo TipoFotoAnamnese
+  url  String
+
+  createdAt DateTime @default(now())
+
+  @@index([anamneseId])
+}
+
+model EvolucaoClinica {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  data DateTime @default(now())
+
+  tipo TipoEvolucaoClinica @default(AVALIACAO)
+
+  titulo    String?
+  descricao String @db.Text
+
+  produtosUtilizados String? @db.Text
+  fotos              String? @db.Text
+  observacoes        String? @db.Text
+
+  proximoRetorno DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, data])
+}
+
+model FotoPaciente {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  tipo TipoFotoPaciente @default(OUTRA)
+
+  titulo    String?
+  descricao String? @db.Text
+
+  dataFoto DateTime @default(now())
+
+  arquivoNome     String
+  arquivoOriginal String
+  arquivoUrl      String
+  mimeType        String
+  tamanhoBytes    Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, tipo])
+  @@index([pacienteId, dataFoto])
+}
+
+model Orcamento {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  data     DateTime  @default(now())
+  validade DateTime?
+
+  status StatusOrcamento @default(RASCUNHO)
+
+  titulo String?
+
+  desconto  Decimal @default(0) @db.Decimal(10, 2)
+  acrescimo Decimal @default(0) @db.Decimal(10, 2)
+
+  formaPagamento String?
+  parcelas       Int     @default(1)
+  observacoes    String? @db.Text
+
+  itens           OrcamentoItem[]
+  pontosAplicacao OrcamentoPontoAplicacao[]
+  contaReceber    ContaReceber?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, data])
+  @@index([status])
+}
+
+model OrcamentoItem {
+  id          String    @id @default(cuid())
+  orcamentoId String
+  orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  ordem Int @default(0)
+
+  procedimento String
+  descricao    String? @db.Text
+
+  quantidade    Decimal @default(1) @db.Decimal(10, 2)
+  valorUnitario Decimal @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orcamentoId])
+}
+
+model OrcamentoPontoAplicacao {
+  id          String    @id @default(cuid())
+  orcamentoId String
+  orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vista VistaMapaAplicacao @default(FRONTAL)
+
+  posicaoX Decimal @db.Decimal(5, 2)
+  posicaoY Decimal @db.Decimal(5, 2)
+
+  regiao String?
+
+  produto String
+  marca   String?
+
+  quantidade Decimal @db.Decimal(10, 2)
+  unidade    String
+
+  lote       String?
+  observacao String? @db.Text
+
+  cor String @default("#B38B49")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orcamentoId, numero])
+  @@index([orcamentoId])
+  @@index([orcamentoId, vista])
+}
+
+model ContaReceber {
+  id         String   @id @default(cuid())
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  orcamentoId String?    @unique
+  orcamento   Orcamento? @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
+
+  descricao String
+
+  dataCompetencia DateTime @default(now())
+
+  valorTotal Decimal @db.Decimal(12, 2)
+
+  numeroParcelas Int @default(1)
+
+  status StatusContaReceber @default(PENDENTE)
+
+  observacoes String? @db.Text
+
+  parcelas  ParcelaReceber[]
+  pagamentos PagamentoReceber[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([pacienteId, dataCompetencia])
+  @@index([status])
+  @@index([orcamentoId])
+}
+
+model ParcelaReceber {
+  id             String       @id @default(cuid())
+  contaReceberId String
+  contaReceber   ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vencimento DateTime
+
+  valor     Decimal @db.Decimal(12, 2)
+  valorPago Decimal @default(0) @db.Decimal(12, 2)
+
+  status StatusParcelaReceber @default(PENDENTE)
+
+  dataQuitacao DateTime?
+
+  observacoes String? @db.Text
+
+  pagamentos PagamentoReceber[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([contaReceberId, numero])
+  @@index([contaReceberId])
+  @@index([vencimento])
+  @@index([status])
+  @@index([contaReceberId, vencimento])
+}
+
+model PagamentoReceber {
+  id             String       @id @default(cuid())
+  contaReceberId String
+  contaReceber   ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+
+  parcelaId String?
+  parcela   ParcelaReceber? @relation(fields: [parcelaId], references: [id], onDelete: SetNull)
+
+  dataPagamento DateTime @default(now())
+
+  valor Decimal @db.Decimal(12, 2)
+
+  formaPagamento FormaPagamentoFinanceiro
+
+  numeroDocumento String?
+
+  observacoes String? @db.Text
+
+  estornado Boolean @default(false)
+
+  dataEstorno DateTime?
+
+  motivoEstorno String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([contaReceberId])
+  @@index([parcelaId])
+  @@index([dataPagamento])
+  @@index([formaPagamento])
+  @@index([estornado])
+}

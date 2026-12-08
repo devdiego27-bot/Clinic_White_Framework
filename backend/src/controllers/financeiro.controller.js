@@ -1,0 +1,2611 @@
+import {
+  Prisma,
+} from "@prisma/client";
+
+import prisma from "../lib/prisma-multiarea.js";
+
+const formasPagamentoPermitidas =
+  new Set([
+    "DINHEIRO",
+    "PIX",
+    "CARTAO_CREDITO",
+    "CARTAO_DEBITO",
+    "BOLETO",
+    "TRANSFERENCIA",
+    "CHEQUE",
+    "MISTO",
+    "OUTRO",
+  ]);
+
+const includeContaReceber = {
+  paciente: {
+    select: {
+      id: true,
+      nome: true,
+      cpf: true,
+      telefone: true,
+      whatsapp: true,
+      email: true,
+    },
+  },
+
+  orcamento: {
+    select: {
+      id: true,
+      titulo: true,
+      data: true,
+      status: true,
+    },
+  },
+
+  parcelas: {
+    orderBy: {
+      numero: "asc",
+    },
+
+    include: {
+      pagamentos: {
+        orderBy: [
+          {
+            dataPagamento: "desc",
+          },
+          {
+            createdAt: "desc",
+          },
+        ],
+      },
+    },
+  },
+
+  pagamentos: {
+    orderBy: [
+      {
+        dataPagamento: "desc",
+      },
+      {
+        createdAt: "desc",
+      },
+    ],
+  },
+};
+
+function criarErroValidacao(
+  mensagem,
+  statusCode = 400,
+) {
+  const error = new Error(
+    mensagem,
+  );
+
+  error.statusCode =
+    statusCode;
+
+  return error;
+}
+
+function propriedadeExiste(
+  objeto,
+  propriedade,
+) {
+  return Object.prototype
+    .hasOwnProperty.call(
+      objeto,
+      propriedade,
+    );
+}
+
+function textoOuNull(
+  valor,
+) {
+  if (
+    valor === undefined ||
+    valor === null
+  ) {
+    return null;
+  }
+
+  const texto =
+    String(valor).trim();
+
+  return texto || null;
+}
+
+function converterData(
+  valor,
+  nomeCampo,
+  valorPadrao = null,
+) {
+  if (
+    valor === undefined ||
+    valor === null ||
+    valor === ""
+  ) {
+    return valorPadrao;
+  }
+
+  let data;
+
+  if (
+    typeof valor ===
+      "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(
+      valor,
+    )
+  ) {
+    data = new Date(
+      `${valor}T12:00:00.000Z`,
+    );
+  } else {
+    data = new Date(
+      valor,
+    );
+  }
+
+  if (
+    Number.isNaN(
+      data.getTime(),
+    )
+  ) {
+    throw criarErroValidacao(
+      `${nomeCampo} inválida.`,
+    );
+  }
+
+  return data;
+}
+
+function converterNumero(
+  valor,
+  nomeCampo,
+  {
+    valorPadrao = null,
+    minimo = null,
+    maximo = null,
+  } = {},
+) {
+  if (
+    valor === undefined ||
+    valor === null ||
+    valor === ""
+  ) {
+    return valorPadrao;
+  }
+
+  const numero =
+    Number(valor);
+
+  if (
+    !Number.isFinite(
+      numero,
+    )
+  ) {
+    throw criarErroValidacao(
+      `${nomeCampo} deve ser um número válido.`,
+    );
+  }
+
+  if (
+    minimo !== null &&
+    numero < minimo
+  ) {
+    throw criarErroValidacao(
+      `${nomeCampo} deve ser igual ou maior que ${minimo}.`,
+    );
+  }
+
+  if (
+    maximo !== null &&
+    numero > maximo
+  ) {
+    throw criarErroValidacao(
+      `${nomeCampo} deve ser igual ou menor que ${maximo}.`,
+    );
+  }
+
+  return numero;
+}
+
+function converterInteiroPositivo(
+  valor,
+  nomeCampo,
+  valorPadrao = 1,
+) {
+  if (
+    valor === undefined ||
+    valor === null ||
+    valor === ""
+  ) {
+    return valorPadrao;
+  }
+
+  const numero =
+    Number(valor);
+
+  if (
+    !Number.isInteger(
+      numero,
+    ) ||
+    numero <= 0
+  ) {
+    throw criarErroValidacao(
+      `${nomeCampo} deve ser um número inteiro maior que zero.`,
+    );
+  }
+
+  return numero;
+}
+
+function valorParaCentavos(
+  valor,
+  nomeCampo,
+  {
+    valorPadrao = null,
+    minimo = 0,
+  } = {},
+) {
+  const numero =
+    converterNumero(
+      valor,
+      nomeCampo,
+      {
+        valorPadrao,
+        minimo,
+      },
+    );
+
+  if (
+    numero === null
+  ) {
+    return null;
+  }
+
+  return Math.round(
+    numero * 100,
+  );
+}
+
+function decimalParaCentavos(
+  valor,
+) {
+  return Math.round(
+    Number(valor) * 100,
+  );
+}
+
+function centavosParaDecimal(
+  centavos,
+) {
+  return new Prisma.Decimal(
+    (
+      centavos /
+      100
+    ).toFixed(2),
+  );
+}
+
+function centavosParaNumero(
+  centavos,
+) {
+  return Number(
+    (
+      centavos /
+      100
+    ).toFixed(2),
+  );
+}
+
+function normalizarFormaPagamento(
+  valor,
+) {
+  const formaPagamento =
+    String(valor || "")
+      .trim()
+      .toUpperCase();
+
+  if (
+    !formasPagamentoPermitidas.has(
+      formaPagamento,
+    )
+  ) {
+    throw criarErroValidacao(
+      "Forma de pagamento inválida.",
+    );
+  }
+
+  return formaPagamento;
+}
+
+function normalizarDia(
+  valor,
+) {
+  const data =
+    new Date(valor);
+
+  data.setHours(
+    0,
+    0,
+    0,
+    0,
+  );
+
+  return data;
+}
+
+function estaVencida(
+  vencimento,
+) {
+  const dataVencimento =
+    normalizarDia(
+      vencimento,
+    );
+
+  const hoje =
+    normalizarDia(
+      new Date(),
+    );
+
+  return (
+    dataVencimento <
+    hoje
+  );
+}
+
+function adicionarMeses(
+  dataOriginal,
+  quantidade,
+) {
+  const data =
+    new Date(
+      dataOriginal,
+    );
+
+  const diaOriginal =
+    data.getUTCDate();
+
+  data.setUTCDate(1);
+
+  data.setUTCMonth(
+    data.getUTCMonth() +
+      quantidade,
+  );
+
+  const ultimoDiaMes =
+    new Date(
+      Date.UTC(
+        data.getUTCFullYear(),
+        data.getUTCMonth() + 1,
+        0,
+      ),
+    ).getUTCDate();
+
+  data.setUTCDate(
+    Math.min(
+      diaOriginal,
+      ultimoDiaMes,
+    ),
+  );
+
+  return data;
+}
+
+function calcularTotalOrcamento(
+  orcamento,
+) {
+  const subtotal =
+    orcamento.itens.reduce(
+      (
+        total,
+        item,
+      ) =>
+        total +
+        decimalParaCentavos(
+          item.quantidade,
+        ) *
+          Number(
+            item.valorUnitario,
+          ),
+      0,
+    );
+
+  const subtotalCentavos =
+    Math.round(
+      subtotal,
+    );
+
+  const desconto =
+    decimalParaCentavos(
+      orcamento.desconto,
+    );
+
+  const acrescimo =
+    decimalParaCentavos(
+      orcamento.acrescimo,
+    );
+
+  return Math.max(
+    0,
+    subtotalCentavos -
+      desconto +
+      acrescimo,
+  );
+}
+
+function prepararParcelas(
+  body,
+  valorTotalCentavos,
+  {
+    numeroParcelasPadrao = 1,
+    primeiroVencimentoPadrao = null,
+  } = {},
+) {
+  if (
+    Array.isArray(
+      body.parcelas,
+    )
+  ) {
+    if (
+      body.parcelas
+        .length === 0
+    ) {
+      throw criarErroValidacao(
+        "Adicione pelo menos uma parcela.",
+      );
+    }
+
+    const numerosUtilizados =
+      new Set();
+
+    const parcelas =
+      body.parcelas.map(
+        (
+          parcela,
+          index,
+        ) => {
+          const numero =
+            converterInteiroPositivo(
+              parcela.numero,
+              `Número da parcela ${index + 1}`,
+              index + 1,
+            );
+
+          if (
+            numerosUtilizados.has(
+              numero,
+            )
+          ) {
+            throw criarErroValidacao(
+              `O número ${numero} foi utilizado em mais de uma parcela.`,
+            );
+          }
+
+          numerosUtilizados.add(
+            numero,
+          );
+
+          const valorCentavos =
+            valorParaCentavos(
+              parcela.valor,
+              `Valor da parcela ${numero}`,
+              {
+                minimo: 0.01,
+              },
+            );
+
+          return {
+            numero,
+
+            vencimento:
+              converterData(
+                parcela.vencimento,
+                `Vencimento da parcela ${numero}`,
+              ),
+
+            valor:
+              centavosParaDecimal(
+                valorCentavos,
+              ),
+
+            valorPago:
+              centavosParaDecimal(
+                0,
+              ),
+
+            status:
+              "PENDENTE",
+
+            dataQuitacao:
+              null,
+
+            observacoes:
+              textoOuNull(
+                parcela.observacoes,
+              ),
+          };
+        },
+      );
+
+    const totalParcelas =
+      parcelas.reduce(
+        (
+          total,
+          parcela,
+        ) =>
+          total +
+          decimalParaCentavos(
+            parcela.valor,
+          ),
+        0,
+      );
+
+    if (
+      totalParcelas !==
+      valorTotalCentavos
+    ) {
+      throw criarErroValidacao(
+        "A soma das parcelas deve ser igual ao valor total da conta.",
+      );
+    }
+
+    return parcelas.sort(
+      (
+        parcelaA,
+        parcelaB,
+      ) =>
+        parcelaA.numero -
+        parcelaB.numero,
+    );
+  }
+
+  const numeroParcelas =
+    converterInteiroPositivo(
+      body.numeroParcelas,
+      "Quantidade de parcelas",
+      numeroParcelasPadrao,
+    );
+
+  if (
+    valorTotalCentavos <
+    numeroParcelas
+  ) {
+    throw criarErroValidacao(
+      "O valor total é muito baixo para a quantidade de parcelas informada.",
+    );
+  }
+
+  const primeiroVencimento =
+    converterData(
+      body.primeiroVencimento,
+      "Primeiro vencimento",
+      primeiroVencimentoPadrao ||
+        converterData(
+          body.dataCompetencia,
+          "Data de competência",
+          new Date(),
+        ),
+    );
+
+  const valorBase =
+    Math.floor(
+      valorTotalCentavos /
+        numeroParcelas,
+    );
+
+  const centavosRestantes =
+    valorTotalCentavos -
+    valorBase *
+      numeroParcelas;
+
+  return Array.from(
+    {
+      length:
+        numeroParcelas,
+    },
+    (
+      _,
+      index,
+    ) => {
+      const valorParcela =
+        valorBase +
+        (
+          index <
+          centavosRestantes
+            ? 1
+            : 0
+        );
+
+      return {
+        numero:
+          index + 1,
+
+        vencimento:
+          adicionarMeses(
+            primeiroVencimento,
+            index,
+          ),
+
+        valor:
+          centavosParaDecimal(
+            valorParcela,
+          ),
+
+        valorPago:
+          centavosParaDecimal(
+            0,
+          ),
+
+        status:
+          "PENDENTE",
+
+        dataQuitacao:
+          null,
+
+        observacoes:
+          null,
+      };
+    },
+  );
+}
+
+function serializarPagamento(
+  pagamento,
+) {
+  return {
+    ...pagamento,
+
+    valor:
+      Number(
+        pagamento.valor,
+      ),
+  };
+}
+
+function serializarParcela(
+  parcela,
+) {
+  const valor =
+    Number(
+      parcela.valor,
+    );
+
+  const valorPago =
+    Number(
+      parcela.valorPago,
+    );
+
+  return {
+    ...parcela,
+
+    valor,
+    valorPago,
+
+    saldo:
+      Number(
+        Math.max(
+          0,
+          valor -
+            valorPago,
+        ).toFixed(2),
+      ),
+
+    pagamentos:
+      (
+        parcela.pagamentos ||
+        []
+      ).map(
+        serializarPagamento,
+      ),
+  };
+}
+
+function serializarConta(
+  conta,
+) {
+  const valorTotal =
+    Number(
+      conta.valorTotal,
+    );
+
+  const pagamentos =
+    (
+      conta.pagamentos ||
+      []
+    ).map(
+      serializarPagamento,
+    );
+
+  const valorPago =
+    pagamentos
+      .filter(
+        (
+          pagamento,
+        ) =>
+          !pagamento.estornado,
+      )
+      .reduce(
+        (
+          total,
+          pagamento,
+        ) =>
+          total +
+          pagamento.valor,
+        0,
+      );
+
+  return {
+    ...conta,
+
+    valorTotal,
+
+    valorPago:
+      Number(
+        valorPago.toFixed(
+          2,
+        ),
+      ),
+
+    saldo:
+      Number(
+        Math.max(
+          0,
+          valorTotal -
+            valorPago,
+        ).toFixed(2),
+      ),
+
+    parcelas:
+      (
+        conta.parcelas ||
+        []
+      ).map(
+        serializarParcela,
+      ),
+
+    pagamentos,
+  };
+}
+
+async function sincronizarParcela(
+  client,
+  parcelaId,
+) {
+  const parcela =
+    await client.parcelaReceber.findUnique({
+      where: {
+        id: parcelaId,
+      },
+
+      include: {
+        pagamentos: {
+          where: {
+            estornado:
+              false,
+          },
+
+          orderBy: {
+            dataPagamento:
+              "asc",
+          },
+        },
+      },
+    });
+
+  if (!parcela) {
+    throw criarErroValidacao(
+      "Parcela não encontrada.",
+      404,
+    );
+  }
+
+  if (
+    parcela.status ===
+    "CANCELADA"
+  ) {
+    return parcela;
+  }
+
+  const valorCentavos =
+    decimalParaCentavos(
+      parcela.valor,
+    );
+
+  const valorPagoCentavos =
+    parcela.pagamentos.reduce(
+      (
+        total,
+        pagamento,
+      ) =>
+        total +
+        decimalParaCentavos(
+          pagamento.valor,
+        ),
+      0,
+    );
+
+  let status =
+    "PENDENTE";
+
+  let dataQuitacao =
+    null;
+
+  if (
+    valorPagoCentavos >=
+    valorCentavos
+  ) {
+    status = "PAGA";
+
+    const ultimoPagamento =
+      parcela.pagamentos[
+        parcela.pagamentos
+          .length - 1
+      ];
+
+    dataQuitacao =
+      ultimoPagamento
+        ?.dataPagamento ||
+      new Date();
+  } else if (
+    valorPagoCentavos >
+    0
+  ) {
+    status = "PARCIAL";
+  } else if (
+    estaVencida(
+      parcela.vencimento,
+    )
+  ) {
+    status = "ATRASADA";
+  }
+
+  return client.parcelaReceber.update({
+    where: {
+      id: parcela.id,
+    },
+
+    data: {
+      valorPago:
+        centavosParaDecimal(
+          valorPagoCentavos,
+        ),
+
+      status,
+
+      dataQuitacao,
+    },
+  });
+}
+
+async function sincronizarConta(
+  client,
+  contaReceberId,
+) {
+  const conta =
+    await client.contaReceber.findUnique({
+      where: {
+        id:
+          contaReceberId,
+      },
+
+      include: {
+        parcelas: true,
+      },
+    });
+
+  if (!conta) {
+    throw criarErroValidacao(
+      "Conta a receber não encontrada.",
+      404,
+    );
+  }
+
+  if (
+    conta.status ===
+    "CANCELADA"
+  ) {
+    return conta;
+  }
+
+  for (
+    const parcela of
+    conta.parcelas
+  ) {
+    await sincronizarParcela(
+      client,
+      parcela.id,
+    );
+  }
+
+  const parcelasAtualizadas =
+    await client.parcelaReceber.findMany({
+      where: {
+        contaReceberId,
+      },
+    });
+
+  let status =
+    "PENDENTE";
+
+  if (
+    parcelasAtualizadas.length >
+      0 &&
+    parcelasAtualizadas.every(
+      (
+        parcela,
+      ) =>
+        parcela.status ===
+        "PAGA",
+    )
+  ) {
+    status = "PAGA";
+  } else if (
+    parcelasAtualizadas.some(
+      (
+        parcela,
+      ) =>
+        parcela.status ===
+        "ATRASADA",
+    )
+  ) {
+    status = "ATRASADA";
+  } else if (
+    parcelasAtualizadas.some(
+      (
+        parcela,
+      ) =>
+        parcela.status ===
+          "PARCIAL" ||
+        parcela.status ===
+          "PAGA",
+    )
+  ) {
+    status = "PARCIAL";
+  }
+
+  return client.contaReceber.update({
+    where: {
+      id:
+        contaReceberId,
+    },
+
+    data: {
+      status,
+    },
+  });
+}
+
+async function sincronizarContas(
+  ids,
+) {
+  if (
+    ids.length === 0
+  ) {
+    return;
+  }
+
+  /* SINCRONIZACAO_LEITURA_SEM_TRANSACAO_INTERATIVA */
+  for (
+    const id of ids
+  ) {
+    await sincronizarConta(
+      prisma,
+      id,
+    );
+  }
+}
+
+async function buscarContaCompleta(
+  client,
+  id,
+) {
+  return client.contaReceber.findUnique({
+    where: {
+      id,
+    },
+
+    include:
+      includeContaReceber,
+  });
+}
+
+function tratarErro(
+  error,
+  response,
+) {
+  console.error(
+    error,
+  );
+
+  if (
+    error.statusCode
+  ) {
+    return response
+      .status(
+        error.statusCode,
+      )
+      .json({
+        erro:
+          error.message,
+      });
+  }
+
+  if (
+    error.code ===
+    "P2025"
+  ) {
+    return response
+      .status(404)
+      .json({
+        erro:
+          "Registro financeiro não encontrado.",
+      });
+  }
+
+  if (
+    error.code ===
+    "P2002"
+  ) {
+    return response
+      .status(400)
+      .json({
+        erro:
+          "Este orçamento já possui uma conta a receber vinculada.",
+      });
+  }
+
+  if (
+    error.code ===
+    "P2003"
+  ) {
+    return response
+      .status(400)
+      .json({
+        erro:
+          "Paciente, orçamento, conta ou parcela inválida.",
+      });
+  }
+
+  if (
+    error instanceof
+    Prisma.PrismaClientValidationError
+  ) {
+    return response
+      .status(400)
+      .json({
+        erro:
+          "Os dados financeiros enviados são inválidos.",
+      });
+  }
+
+  return response
+    .status(500)
+    .json({
+      erro:
+        error.message ||
+        "Erro interno do servidor.",
+    });
+}
+
+/*
+ * STATUS_FINANCEIRO_DINAMICO_LEITURA
+ *
+ * A data pode tornar uma parcela atrasada sem que seja
+ * necessario atualizar o banco durante uma requisicao GET.
+ *
+ * O status persistido continua sendo sincronizado nas
+ * operacoes de escrita ja existentes.
+ */
+function aplicarStatusFinanceiroLeitura(
+  conta,
+) {
+  if (!conta) {
+    return conta;
+  }
+
+  const parcelas =
+    Array.isArray(
+      conta.parcelas,
+    )
+      ? conta.parcelas.map(
+          (
+            parcela,
+          ) => {
+            if (
+              parcela.status ===
+                "PAGA" ||
+              parcela.status ===
+                "CANCELADA"
+            ) {
+              return parcela;
+            }
+
+            const valorCentavos =
+              decimalParaCentavos(
+                parcela.valor,
+              );
+
+            const valorPagoCentavos =
+              decimalParaCentavos(
+                parcela.valorPago,
+              );
+
+            const saldoCentavos =
+              Math.max(
+                0,
+                valorCentavos -
+                  valorPagoCentavos,
+              );
+
+            if (
+              saldoCentavos ===
+              0
+            ) {
+              return {
+                ...parcela,
+
+                status:
+                  "PAGA",
+              };
+            }
+
+            if (
+              estaVencida(
+                parcela.vencimento,
+              )
+            ) {
+              return {
+                ...parcela,
+
+                status:
+                  "ATRASADA",
+              };
+            }
+
+            if (
+              valorPagoCentavos >
+              0
+            ) {
+              return {
+                ...parcela,
+
+                status:
+                  "PARCIAL",
+              };
+            }
+
+            return {
+              ...parcela,
+
+              status:
+                "PENDENTE",
+            };
+          },
+        )
+      : [];
+
+  if (
+    conta.status ===
+    "CANCELADA"
+  ) {
+    return {
+      ...conta,
+
+      parcelas,
+    };
+  }
+
+  let status =
+    conta.status;
+
+  if (
+    parcelas.length >
+      0 &&
+    parcelas.every(
+      (
+        parcela,
+      ) =>
+        parcela.status ===
+        "PAGA",
+    )
+  ) {
+    status =
+      "PAGA";
+  }
+  else if (
+    parcelas.some(
+      (
+        parcela,
+      ) =>
+        parcela.status ===
+        "ATRASADA",
+    )
+  ) {
+    status =
+      "ATRASADA";
+  }
+  else if (
+    parcelas.some(
+      (
+        parcela,
+      ) =>
+        parcela.status ===
+          "PARCIAL" ||
+        parcela.status ===
+          "PAGA",
+    )
+  ) {
+    status =
+      "PARCIAL";
+  }
+  else if (
+    parcelas.length >
+    0
+  ) {
+    status =
+      "PENDENTE";
+  }
+
+  return {
+    ...conta,
+
+    status,
+
+    parcelas,
+  };
+}
+export async function listarContasPaciente(
+  request,
+  response,
+) {
+  try {
+    const pacienteId =
+      request.params
+        .pacienteId;
+
+    /*
+     * GET_FINANCEIRO_SEM_ESCRITA_LISTA
+     *
+     * Consultas GET nao alteram parcelas nem contas.
+     */
+    const contas =
+      await prisma.contaReceber.findMany({
+        where: {
+          pacienteId,
+        },
+
+        include:
+          includeContaReceber,
+
+        orderBy: [
+          {
+            dataCompetencia:
+              "desc",
+          },
+          {
+            createdAt:
+              "desc",
+          },
+        ],
+      });
+
+    return response.json(
+      contas.map(
+        (
+          conta,
+        ) =>
+          serializarConta(
+            aplicarStatusFinanceiroLeitura(
+              conta,
+            ),
+          ),
+      ),
+    );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function buscarContaReceber(
+  request,
+  response,
+) {
+  try {
+    /* GET_FINANCEIRO_SEM_ESCRITA_CONTA */
+    const conta =
+      await buscarContaCompleta(
+        prisma,
+        request.params.id,
+      );
+
+    if (!conta) {
+      return response
+        .status(404)
+        .json({
+          erro:
+            "Conta a receber não encontrada.",
+        });
+    }
+
+    return response.json(
+      serializarConta(
+        aplicarStatusFinanceiroLeitura(
+          conta,
+        ),
+      ),
+    );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function criarContaReceber(
+  request,
+  response,
+) {
+  try {
+    const pacienteId =
+      request.params
+        .pacienteId;
+
+    const paciente =
+      await prisma.paciente.findUnique({
+        where: {
+          id:
+            pacienteId,
+        },
+
+        select: {
+          id: true,
+        },
+      });
+
+    if (!paciente) {
+      throw criarErroValidacao(
+        "Paciente não encontrado.",
+        404,
+      );
+    }
+
+    const orcamentoId =
+      textoOuNull(
+        request.body
+          .orcamentoId,
+      );
+
+    let orcamento =
+      null;
+
+    if (
+      orcamentoId
+    ) {
+      orcamento =
+        await prisma.orcamento.findFirst({
+          where: {
+            id:
+              orcamentoId,
+
+            pacienteId,
+          },
+
+          include: {
+            itens: true,
+          },
+        });
+
+      if (!orcamento) {
+        throw criarErroValidacao(
+          "Orçamento não encontrado para este paciente.",
+          404,
+        );
+      }
+    }
+
+    let valorTotalCentavos =
+      valorParaCentavos(
+        request.body
+          .valorTotal,
+        "Valor total",
+        {
+          valorPadrao:
+            null,
+          minimo:
+            0.01,
+        },
+      );
+
+    if (
+      valorTotalCentavos ===
+        null &&
+      orcamento
+    ) {
+      valorTotalCentavos =
+        calcularTotalOrcamento(
+          orcamento,
+        );
+    }
+
+    if (
+      valorTotalCentavos ===
+        null ||
+      valorTotalCentavos <=
+        0
+    ) {
+      throw criarErroValidacao(
+        "Informe um valor total maior que zero.",
+      );
+    }
+
+    const descricao =
+      textoOuNull(
+        request.body
+          .descricao,
+      ) ||
+      textoOuNull(
+        orcamento?.titulo,
+      ) ||
+      "Tratamento odontológico ou estético";
+
+    const dataCompetencia =
+      converterData(
+        request.body
+          .dataCompetencia,
+        "Data de competência",
+        new Date(),
+      );
+
+    const parcelas =
+      prepararParcelas(
+        request.body,
+        valorTotalCentavos,
+        {
+          numeroParcelasPadrao:
+            converterInteiroPositivo(
+              request.body
+                .numeroParcelas,
+              "Quantidade de parcelas",
+              orcamento
+                ?.parcelas ||
+                1,
+            ),
+
+          primeiroVencimentoPadrao:
+            dataCompetencia,
+        },
+      );
+
+    const conta =
+      await prisma.contaReceber.create({
+        data: {
+          pacienteId,
+
+          orcamentoId,
+
+          descricao,
+
+          dataCompetencia,
+
+          valorTotal:
+            centavosParaDecimal(
+              valorTotalCentavos,
+            ),
+
+          numeroParcelas:
+            parcelas.length,
+
+          status:
+            "PENDENTE",
+
+          observacoes:
+            textoOuNull(
+              request.body
+                .observacoes,
+            ),
+
+          parcelas: {
+            create:
+              parcelas,
+          },
+        },
+
+        include:
+          includeContaReceber,
+      });
+
+    return response
+      .status(201)
+      .json(
+        serializarConta(
+          conta,
+        ),
+      );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function atualizarContaReceber(
+  request,
+  response,
+) {
+  try {
+    const id =
+      request.params.id;
+
+    const contaAtual =
+      await prisma.contaReceber.findUnique({
+        where: {
+          id,
+        },
+
+        include: {
+          parcelas: {
+            orderBy: {
+              numero:
+                "asc",
+            },
+          },
+        },
+      });
+
+    if (!contaAtual) {
+      throw criarErroValidacao(
+        "Conta a receber não encontrada.",
+        404,
+      );
+    }
+
+    if (
+      contaAtual.status ===
+      "CANCELADA"
+    ) {
+      throw criarErroValidacao(
+        "Uma conta cancelada não pode ser alterada.",
+      );
+    }
+
+    const alterarParcelas = [
+      "valorTotal",
+      "numeroParcelas",
+      "primeiroVencimento",
+      "parcelas",
+    ].some(
+      (
+        propriedade,
+      ) =>
+        propriedadeExiste(
+          request.body,
+          propriedade,
+        ),
+    );
+
+    const dadosAtualizacao =
+      {};
+
+    if (
+      propriedadeExiste(
+        request.body,
+        "descricao",
+      )
+    ) {
+      const descricao =
+        textoOuNull(
+          request.body
+            .descricao,
+        );
+
+      if (!descricao) {
+        throw criarErroValidacao(
+          "Informe a descrição da conta.",
+        );
+      }
+
+      dadosAtualizacao
+        .descricao =
+        descricao;
+    }
+
+    if (
+      propriedadeExiste(
+        request.body,
+        "dataCompetencia",
+      )
+    ) {
+      dadosAtualizacao
+        .dataCompetencia =
+        converterData(
+          request.body
+            .dataCompetencia,
+          "Data de competência",
+        );
+    }
+
+    if (
+      propriedadeExiste(
+        request.body,
+        "observacoes",
+      )
+    ) {
+      dadosAtualizacao
+        .observacoes =
+        textoOuNull(
+          request.body
+            .observacoes,
+        );
+    }
+
+    if (
+      propriedadeExiste(
+        request.body,
+        "orcamentoId",
+      )
+    ) {
+      const orcamentoId =
+        textoOuNull(
+          request.body
+            .orcamentoId,
+        );
+
+      if (
+        orcamentoId
+      ) {
+        const orcamento =
+          await prisma.orcamento.findFirst({
+            where: {
+              id:
+                orcamentoId,
+
+              pacienteId:
+                contaAtual.pacienteId,
+            },
+
+            select: {
+              id: true,
+            },
+          });
+
+        if (!orcamento) {
+          throw criarErroValidacao(
+            "Orçamento não encontrado para este paciente.",
+            404,
+          );
+        }
+      }
+
+      dadosAtualizacao
+        .orcamentoId =
+        orcamentoId;
+    }
+
+    if (
+      alterarParcelas
+    ) {
+      const pagamentosAtivos =
+        await prisma.pagamentoReceber.count({
+          where: {
+            contaReceberId:
+              id,
+
+            estornado:
+              false,
+          },
+        });
+
+      if (
+        pagamentosAtivos >
+        0
+      ) {
+        throw criarErroValidacao(
+          "Não é possível alterar valor ou parcelas porque esta conta possui pagamentos ativos. Estorne os pagamentos antes da alteração.",
+        );
+      }
+
+      const valorTotalCentavos =
+        propriedadeExiste(
+          request.body,
+          "valorTotal",
+        )
+          ? valorParaCentavos(
+              request.body
+                .valorTotal,
+              "Valor total",
+              {
+                minimo:
+                  0.01,
+              },
+            )
+          : decimalParaCentavos(
+              contaAtual
+                .valorTotal,
+            );
+
+      const primeiroVencimentoAtual =
+        contaAtual
+          .parcelas[0]
+          ?.vencimento ||
+        contaAtual
+          .dataCompetencia;
+
+      const parcelas =
+        prepararParcelas(
+          request.body,
+          valorTotalCentavos,
+          {
+            numeroParcelasPadrao:
+              contaAtual
+                .numeroParcelas,
+
+            primeiroVencimentoPadrao:
+              primeiroVencimentoAtual,
+          },
+        );
+
+      dadosAtualizacao
+        .valorTotal =
+        centavosParaDecimal(
+          valorTotalCentavos,
+        );
+
+      dadosAtualizacao
+        .numeroParcelas =
+        parcelas.length;
+
+      dadosAtualizacao
+        .status =
+        "PENDENTE";
+
+      dadosAtualizacao
+        .parcelas = {
+        deleteMany: {},
+
+        create:
+          parcelas,
+      };
+    }
+
+    await prisma.contaReceber.update({
+      where: {
+        id,
+      },
+
+      data:
+        dadosAtualizacao,
+    });
+
+    await prisma.$transaction(
+      async (
+        transaction,
+      ) => {
+        await sincronizarConta(
+          transaction,
+          id,
+        );
+      },
+    );
+
+    const conta =
+      await buscarContaCompleta(
+        prisma,
+        id,
+      );
+
+    return response.json(
+      serializarConta(
+        conta,
+      ),
+    );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function cancelarContaReceber(
+  request,
+  response,
+) {
+  try {
+    const id =
+      request.params.id;
+
+    const conta =
+      await prisma.contaReceber.findUnique({
+        where: {
+          id,
+        },
+
+        select: {
+          id: true,
+          status: true,
+        },
+      });
+
+    if (!conta) {
+      throw criarErroValidacao(
+        "Conta a receber não encontrada.",
+        404,
+      );
+    }
+
+    if (
+      conta.status ===
+      "CANCELADA"
+    ) {
+      throw criarErroValidacao(
+        "Esta conta já está cancelada.",
+      );
+    }
+
+    const pagamentosAtivos =
+      await prisma.pagamentoReceber.count({
+        where: {
+          contaReceberId:
+            id,
+
+          estornado:
+            false,
+        },
+      });
+
+    if (
+      pagamentosAtivos >
+      0
+    ) {
+      throw criarErroValidacao(
+        "A conta possui pagamentos ativos. Estorne os pagamentos antes de cancelar.",
+      );
+    }
+
+    await prisma.$transaction(
+      async (
+        transaction,
+      ) => {
+        await transaction.parcelaReceber.updateMany({
+          where: {
+            contaReceberId:
+              id,
+          },
+
+          data: {
+            status:
+              "CANCELADA",
+
+            dataQuitacao:
+              null,
+          },
+        });
+
+        await transaction.contaReceber.update({
+          where: {
+            id,
+          },
+
+          data: {
+            status:
+              "CANCELADA",
+
+            observacoes:
+              propriedadeExiste(
+                request.body,
+                "motivo",
+              )
+                ? textoOuNull(
+                    request.body
+                      .motivo,
+                  )
+                : undefined,
+          },
+        });
+      },
+    );
+
+    const contaAtualizada =
+      await buscarContaCompleta(
+        prisma,
+        id,
+      );
+
+    return response.json(
+      serializarConta(
+        contaAtualizada,
+      ),
+    );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function excluirContaReceber(
+  request,
+  response,
+) {
+  try {
+    const id =
+      request.params.id;
+
+    const quantidadePagamentos =
+      await prisma.pagamentoReceber.count({
+        where: {
+          contaReceberId:
+            id,
+        },
+      });
+
+    if (
+      quantidadePagamentos >
+      0
+    ) {
+      throw criarErroValidacao(
+        "Esta conta possui histórico de pagamentos e não pode ser excluída. Utilize o cancelamento.",
+      );
+    }
+
+    await prisma.contaReceber.delete({
+      where: {
+        id,
+      },
+    });
+
+    return response
+      .status(204)
+      .send();
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function registrarPagamento(
+  request,
+  response,
+) {
+  try {
+    const parcelaId =
+      request.params
+        .parcelaId;
+
+    const parcela =
+      await prisma.parcelaReceber.findUnique({
+        where: {
+          id:
+            parcelaId,
+        },
+
+        include: {
+          contaReceber: true,
+
+          pagamentos: {
+            where: {
+              estornado:
+                false,
+            },
+          },
+        },
+      });
+
+    if (!parcela) {
+      throw criarErroValidacao(
+        "Parcela não encontrada.",
+        404,
+      );
+    }
+
+    if (
+      parcela.status ===
+        "CANCELADA" ||
+      parcela.contaReceber
+        .status ===
+        "CANCELADA"
+    ) {
+      throw criarErroValidacao(
+        "Não é possível registrar pagamento em uma conta cancelada.",
+      );
+    }
+
+    const valorParcelaCentavos =
+      decimalParaCentavos(
+        parcela.valor,
+      );
+
+    const valorPagoCentavos =
+      parcela.pagamentos.reduce(
+        (
+          total,
+          pagamento,
+        ) =>
+          total +
+          decimalParaCentavos(
+            pagamento.valor,
+          ),
+        0,
+      );
+
+    const saldoCentavos =
+      Math.max(
+        0,
+        valorParcelaCentavos -
+          valorPagoCentavos,
+      );
+
+    if (
+      saldoCentavos ===
+      0
+    ) {
+      throw criarErroValidacao(
+        "Esta parcela já está totalmente paga.",
+      );
+    }
+
+    const valorPagamentoCentavos =
+      valorParaCentavos(
+        request.body.valor,
+        "Valor do pagamento",
+        {
+          minimo:
+            0.01,
+        },
+      );
+
+    if (
+      valorPagamentoCentavos >
+      saldoCentavos
+    ) {
+      throw criarErroValidacao(
+        `O pagamento não pode ser maior que o saldo da parcela de R$ ${centavosParaNumero(
+          saldoCentavos,
+        ).toFixed(2)}.`,
+      );
+    }
+
+    const formaPagamento =
+      normalizarFormaPagamento(
+        request.body
+          .formaPagamento,
+      );
+
+    const resultado =
+      await prisma.$transaction(
+        async (
+          transaction,
+        ) => {
+          const pagamento =
+            await transaction.pagamentoReceber.create({
+              data: {
+                contaReceberId:
+                  parcela
+                    .contaReceberId,
+
+                parcelaId:
+                  parcela.id,
+
+                dataPagamento:
+                  converterData(
+                    request.body
+                      .dataPagamento,
+                    "Data do pagamento",
+                    new Date(),
+                  ),
+
+                valor:
+                  centavosParaDecimal(
+                    valorPagamentoCentavos,
+                  ),
+
+                formaPagamento,
+
+                numeroDocumento:
+                  textoOuNull(
+                    request.body
+                      .numeroDocumento,
+                  ),
+
+                observacoes:
+                  textoOuNull(
+                    request.body
+                      .observacoes,
+                  ),
+
+                estornado:
+                  false,
+              },
+            });
+
+          await sincronizarParcela(
+            transaction,
+            parcela.id,
+          );
+
+          await sincronizarConta(
+            transaction,
+            parcela
+              .contaReceberId,
+          );
+
+          return pagamento;
+        },
+      );
+
+    const contaAtualizada =
+      await buscarContaCompleta(
+        prisma,
+        parcela
+          .contaReceberId,
+      );
+
+    return response
+      .status(201)
+      .json({
+        pagamento:
+          serializarPagamento(
+            resultado,
+          ),
+
+        conta:
+          serializarConta(
+            contaAtualizada,
+          ),
+      });
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function estornarPagamento(
+  request,
+  response,
+) {
+  try {
+    const id =
+      request.params.id;
+
+    const pagamento =
+      await prisma.pagamentoReceber.findUnique({
+        where: {
+          id,
+        },
+      });
+
+    if (!pagamento) {
+      throw criarErroValidacao(
+        "Pagamento não encontrado.",
+        404,
+      );
+    }
+
+    if (
+      pagamento.estornado
+    ) {
+      throw criarErroValidacao(
+        "Este pagamento já foi estornado.",
+      );
+    }
+
+    const reciboAtivo =
+      await prisma.reciboPagamento.findFirst({
+        where: {
+          pagamentoReceberId:
+            pagamento.id,
+
+          status: {
+            not:
+              "CANCELADO",
+          },
+        },
+
+        select: {
+          id: true,
+          numero: true,
+          status: true,
+        },
+      });
+
+    if (reciboAtivo) {
+      const error =
+        criarErroValidacao(
+          reciboAtivo.numero
+            ? `O pagamento possui o recibo ${reciboAtivo.numero}. Cancele o recibo antes de estornar o pagamento.`
+            : "O pagamento possui um recibo em rascunho. Cancele o recibo antes de estornar o pagamento.",
+          409,
+        );
+
+      error.codigo =
+        "PAGAMENTO_COM_RECIBO_ATIVO";
+
+      throw error;
+    }
+
+    const motivoEstorno =
+      textoOuNull(
+        request.body
+          .motivoEstorno,
+      );
+
+    if (!motivoEstorno) {
+      throw criarErroValidacao(
+        "Informe o motivo do estorno.",
+      );
+    }
+
+    await prisma.$transaction(
+      async (
+        transaction,
+      ) => {
+        await transaction.pagamentoReceber.update({
+          where: {
+            id,
+          },
+
+          data: {
+            estornado:
+              true,
+
+            dataEstorno:
+              new Date(),
+
+            motivoEstorno,
+          },
+        });
+
+        if (
+          pagamento.parcelaId
+        ) {
+          await sincronizarParcela(
+            transaction,
+            pagamento
+              .parcelaId,
+          );
+        }
+
+        await sincronizarConta(
+          transaction,
+          pagamento
+            .contaReceberId,
+        );
+      },
+    );
+
+    const pagamentoAtualizado =
+      await prisma.pagamentoReceber.findUnique({
+        where: {
+          id,
+        },
+      });
+
+    const contaAtualizada =
+      await buscarContaCompleta(
+        prisma,
+        pagamento
+          .contaReceberId,
+      );
+
+    return response.json({
+      pagamento:
+        serializarPagamento(
+          pagamentoAtualizado,
+        ),
+
+      conta:
+        serializarConta(
+          contaAtualizada,
+        ),
+    });
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function resumoFinanceiroPaciente(
+  request,
+  response,
+) {
+  try {
+    const pacienteId =
+      request.params
+        .pacienteId;
+
+    const paciente =
+      await prisma.paciente.findUnique({
+        where: {
+          id:
+            pacienteId,
+        },
+
+        select: {
+          id: true,
+          nome: true,
+        },
+      });
+
+    if (!paciente) {
+      throw criarErroValidacao(
+        "Paciente não encontrado.",
+        404,
+      );
+    }
+
+    /*
+     * GET_FINANCEIRO_SEM_ESCRITA_RESUMO
+     *
+     * O resumo apenas consulta os dados existentes.
+     */
+    const contasPersistidas =
+      await prisma.contaReceber.findMany({
+        where: {
+          pacienteId,
+        },
+
+        include: {
+          parcelas: true,
+          pagamentos: true,
+        },
+      });
+
+    const contas =
+      contasPersistidas.map(
+        (
+          conta,
+        ) =>
+          aplicarStatusFinanceiroLeitura(
+            conta,
+          ),
+      );
+
+    const contasValidas =
+      contas.filter(
+        (
+          conta,
+        ) =>
+          conta.status !==
+          "CANCELADA",
+      );
+
+    const totalContratadoCentavos =
+      contasValidas.reduce(
+        (
+          total,
+          conta,
+        ) =>
+          total +
+          decimalParaCentavos(
+            conta.valorTotal,
+          ),
+        0,
+      );
+
+    const totalPagoCentavos =
+      contasValidas.reduce(
+        (
+          total,
+          conta,
+        ) =>
+          total +
+          conta.pagamentos
+            .filter(
+              (
+                pagamento,
+              ) =>
+                !pagamento.estornado,
+            )
+            .reduce(
+              (
+                subtotal,
+                pagamento,
+              ) =>
+                subtotal +
+                decimalParaCentavos(
+                  pagamento.valor,
+                ),
+              0,
+            ),
+        0,
+      );
+
+    const parcelas =
+      contasValidas.flatMap(
+        (
+          conta,
+        ) =>
+          conta.parcelas,
+      );
+
+    const totalAtrasadoCentavos =
+      parcelas
+        .filter(
+          (
+            parcela,
+          ) =>
+            parcela.status ===
+            "ATRASADA",
+        )
+        .reduce(
+          (
+            total,
+            parcela,
+          ) =>
+            total +
+            Math.max(
+              0,
+              decimalParaCentavos(
+                parcela.valor,
+              ) -
+                decimalParaCentavos(
+                  parcela.valorPago,
+                ),
+            ),
+          0,
+        );
+
+    const parcelasEmAberto =
+      parcelas
+        .filter(
+          (
+            parcela,
+          ) =>
+            parcela.status ===
+              "PENDENTE" ||
+            parcela.status ===
+              "PARCIAL" ||
+            parcela.status ===
+              "ATRASADA",
+        )
+        .sort(
+          (
+            parcelaA,
+            parcelaB,
+          ) =>
+            new Date(
+              parcelaA.vencimento,
+            ).getTime() -
+            new Date(
+              parcelaB.vencimento,
+            ).getTime(),
+        );
+
+    const hoje =
+      normalizarDia(
+        new Date(),
+      );
+
+    const proximoVencimento =
+      parcelasEmAberto.find(
+        (
+          parcela,
+        ) =>
+          normalizarDia(
+            parcela.vencimento,
+          ) >= hoje,
+      ) || null;
+
+    return response.json({
+      paciente,
+
+      totalContratado:
+        centavosParaNumero(
+          totalContratadoCentavos,
+        ),
+
+      totalPago:
+        centavosParaNumero(
+          totalPagoCentavos,
+        ),
+
+      totalPendente:
+        centavosParaNumero(
+          Math.max(
+            0,
+            totalContratadoCentavos -
+              totalPagoCentavos,
+          ),
+        ),
+
+      totalAtrasado:
+        centavosParaNumero(
+          totalAtrasadoCentavos,
+        ),
+
+      quantidadeContas:
+        contas.length,
+
+      contasAbertas:
+        contas.filter(
+          (
+            conta,
+          ) =>
+            conta.status ===
+              "PENDENTE" ||
+            conta.status ===
+              "PARCIAL" ||
+            conta.status ===
+              "ATRASADA",
+        ).length,
+
+      contasPagas:
+        contas.filter(
+          (
+            conta,
+          ) =>
+            conta.status ===
+            "PAGA",
+        ).length,
+
+      contasCanceladas:
+        contas.filter(
+          (
+            conta,
+          ) =>
+            conta.status ===
+            "CANCELADA",
+        ).length,
+
+      parcelasVencidas:
+        parcelas.filter(
+          (
+            parcela,
+          ) =>
+            parcela.status ===
+            "ATRASADA",
+        ).length,
+
+      proximoVencimento:
+        proximoVencimento
+          ? {
+              id:
+                proximoVencimento.id,
+
+              numero:
+                proximoVencimento.numero,
+
+              vencimento:
+                proximoVencimento.vencimento,
+
+              valor:
+                Number(
+                  proximoVencimento.valor,
+                ),
+
+              valorPago:
+                Number(
+                  proximoVencimento.valorPago,
+                ),
+
+              saldo:
+                centavosParaNumero(
+                  Math.max(
+                    0,
+                    decimalParaCentavos(
+                      proximoVencimento.valor,
+                    ) -
+                      decimalParaCentavos(
+                        proximoVencimento.valorPago,
+                      ),
+                  ),
+                ),
+            }
+          : null,
+    });
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}

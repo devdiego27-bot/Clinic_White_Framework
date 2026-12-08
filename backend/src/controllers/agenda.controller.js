@@ -1,0 +1,1933 @@
+import {
+  Prisma,
+} from "@prisma/client";
+
+import prisma from "../lib/prisma.js";
+import prismaMultiarea from "../lib/prisma-multiarea.js";
+
+const tiposPermitidos =
+  new Set([
+    "AVALIACAO",
+    "PROCEDIMENTO",
+    "RETORNO",
+    "CONSULTA",
+    "MANUTENCAO",
+    "OUTRO",
+  ]);
+
+const statusPermitidos =
+  new Set([
+    "AGENDADO",
+    "CONFIRMADO",
+    "EM_ATENDIMENTO",
+    "ATENDIDO",
+    "FALTOU",
+    "CANCELADO",
+  ]);
+
+const origensPermitidas =
+  new Set([
+    "MANUAL",
+    "WHATSAPP",
+    "TELEFONE",
+    "INSTAGRAM",
+    "SITE",
+    "GOOGLE_CALENDAR",
+    "OUTRO",
+  ]);
+
+const statusQueOcupamAgenda = [
+  "AGENDADO",
+  "CONFIRMADO",
+  "EM_ATENDIMENTO",
+  "ATENDIDO",
+];
+
+const includeAgendamento = {
+  paciente: {
+    select: {
+      id: true,
+      nome: true,
+      cpf: true,
+      telefone: true,
+      whatsapp: true,
+      email: true,
+    },
+  },
+
+  profissional: {
+    select: {
+      id: true,
+      nome: true,
+      email: true,
+      perfil: true,
+    },
+  },
+};
+
+const includeBloqueio = {
+  profissional: {
+    select: {
+      id: true,
+      nome: true,
+      email: true,
+      perfil: true,
+    },
+  },
+};
+
+function criarErroValidacao(
+  mensagem,
+  statusCode = 400,
+) {
+  const error =
+    new Error(
+      mensagem,
+    );
+
+  error.statusCode =
+    statusCode;
+
+  return error;
+}
+
+function propriedadeExiste(
+  objeto,
+  propriedade,
+) {
+  return Object.prototype
+    .hasOwnProperty.call(
+      objeto,
+      propriedade,
+    );
+}
+
+function textoOuNull(
+  valor,
+) {
+  if (
+    valor === undefined ||
+    valor === null
+  ) {
+    return null;
+  }
+
+  const texto =
+    String(valor).trim();
+
+  return texto || null;
+}
+
+function converterData(
+  valor,
+  nomeCampo,
+  valorPadrao = null,
+) {
+  if (
+    valor === undefined ||
+    valor === null ||
+    valor === ""
+  ) {
+    return valorPadrao;
+  }
+
+  const data =
+    new Date(valor);
+
+  if (
+    Number.isNaN(
+      data.getTime(),
+    )
+  ) {
+    throw criarErroValidacao(
+      `${nomeCampo} inválido.`,
+    );
+  }
+
+  return data;
+}
+
+function converterBooleano(
+  valor,
+  valorPadrao = false,
+) {
+  if (
+    valor === undefined ||
+    valor === null ||
+    valor === ""
+  ) {
+    return valorPadrao;
+  }
+
+  if (
+    typeof valor ===
+    "boolean"
+  ) {
+    return valor;
+  }
+
+  const texto =
+    String(valor)
+      .trim()
+      .toLowerCase();
+
+  if (
+    texto === "true" ||
+    texto === "1" ||
+    texto === "sim"
+  ) {
+    return true;
+  }
+
+  if (
+    texto === "false" ||
+    texto === "0" ||
+    texto === "nao" ||
+    texto === "não"
+  ) {
+    return false;
+  }
+
+  throw criarErroValidacao(
+    "Valor booleano inválido.",
+  );
+}
+
+function normalizarEnum(
+  valor,
+  permitidos,
+  nomeCampo,
+  valorPadrao,
+) {
+  const valorNormalizado =
+    String(
+      valor ||
+      valorPadrao,
+    )
+      .trim()
+      .toUpperCase();
+
+  if (
+    !permitidos.has(
+      valorNormalizado,
+    )
+  ) {
+    throw criarErroValidacao(
+      `${nomeCampo} inválido.`,
+    );
+  }
+
+  return valorNormalizado;
+}
+
+function normalizarCor(
+  valor,
+  valorPadrao,
+) {
+  const cor =
+    textoOuNull(
+      valor,
+    ) ||
+    valorPadrao;
+
+  if (
+    !/^#[0-9A-Fa-f]{6}$/.test(
+      cor,
+    )
+  ) {
+    throw criarErroValidacao(
+      "A cor deve estar no formato hexadecimal, como #B38B49.",
+    );
+  }
+
+  return cor.toUpperCase();
+}
+
+function validarIntervalo(
+  inicio,
+  fim,
+  nomeRegistro,
+) {
+  if (
+    !(inicio instanceof Date) ||
+    !(fim instanceof Date)
+  ) {
+    throw criarErroValidacao(
+      `Informe o início e o fim do ${nomeRegistro}.`,
+    );
+  }
+
+  if (
+    fim <= inicio
+  ) {
+    throw criarErroValidacao(
+      `O horário final do ${nomeRegistro} deve ser posterior ao horário inicial.`,
+    );
+  }
+
+  const duracaoMinutos =
+    (
+      fim.getTime() -
+      inicio.getTime()
+    ) /
+    60000;
+
+  if (
+    nomeRegistro ===
+      "agendamento" &&
+    duracaoMinutos <
+      5
+  ) {
+    throw criarErroValidacao(
+      "O agendamento deve possuir duração mínima de 5 minutos.",
+    );
+  }
+
+  if (
+    nomeRegistro ===
+      "agendamento" &&
+    duracaoMinutos >
+      720
+  ) {
+    throw criarErroValidacao(
+      "O agendamento não pode possuir duração superior a 12 horas.",
+    );
+  }
+}
+
+function prepararDadosStatus(
+  status,
+  motivoCancelamento,
+  registroAtual = null,
+) {
+  const dados = {
+    status,
+  };
+
+  const agora =
+    new Date();
+
+  if (
+    status ===
+    "CONFIRMADO"
+  ) {
+    dados.confirmadoEm =
+      registroAtual
+        ?.confirmadoEm ||
+      agora;
+
+    dados.canceladoEm =
+      null;
+
+    dados.motivoCancelamento =
+      null;
+  }
+
+  if (
+    status ===
+    "EM_ATENDIMENTO"
+  ) {
+    dados.canceladoEm =
+      null;
+
+    dados.motivoCancelamento =
+      null;
+  }
+
+  if (
+    status ===
+    "ATENDIDO"
+  ) {
+    dados.atendidoEm =
+      registroAtual
+        ?.atendidoEm ||
+      agora;
+
+    dados.canceladoEm =
+      null;
+
+    dados.motivoCancelamento =
+      null;
+  }
+
+  if (
+    status ===
+    "CANCELADO"
+  ) {
+    const motivo =
+      textoOuNull(
+        motivoCancelamento,
+      );
+
+    if (!motivo) {
+      throw criarErroValidacao(
+        "Informe o motivo do cancelamento.",
+      );
+    }
+
+    dados.canceladoEm =
+      agora;
+
+    dados.motivoCancelamento =
+      motivo;
+  }
+
+  if (
+    status ===
+      "AGENDADO" ||
+    status ===
+      "FALTOU"
+  ) {
+    dados.canceladoEm =
+      null;
+
+    dados.motivoCancelamento =
+      null;
+  }
+
+  return dados;
+}
+
+async function validarPaciente(
+  pacienteId,
+) {
+  const paciente =
+    await prisma.paciente.findUnique({
+      where: {
+        id:
+          pacienteId,
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+  if (!paciente) {
+    throw criarErroValidacao(
+      "Paciente não encontrado.",
+      404,
+    );
+  }
+}
+
+async function validarProfissional(
+  profissionalId,
+) {
+  if (!profissionalId) {
+    return;
+  }
+
+  const profissional =
+    await prisma.usuario.findFirst({
+      where: {
+        id:
+          profissionalId,
+
+        ativo:
+          true,
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+  if (!profissional) {
+    throw criarErroValidacao(
+      "Profissional não encontrado ou inativo.",
+      404,
+    );
+  }
+}
+
+async function verificarDisponibilidadeAgendamento({
+  inicio,
+  fim,
+  profissionalId,
+  sala,
+  ignorarAgendamentoId = null,
+}) {
+  const filtrosConflito = [];
+
+  if (
+    profissionalId
+  ) {
+    filtrosConflito.push({
+      profissionalId,
+    });
+  }
+
+  if (
+    sala
+  ) {
+    filtrosConflito.push({
+      sala,
+    });
+  }
+
+  const whereAgendamento = {
+    status: {
+      in:
+        statusQueOcupamAgenda,
+    },
+
+    inicio: {
+      lt:
+        fim,
+    },
+
+    fim: {
+      gt:
+        inicio,
+    },
+  };
+
+  if (
+    ignorarAgendamentoId
+  ) {
+    whereAgendamento.id = {
+      not:
+        ignorarAgendamentoId,
+    };
+  }
+
+  if (
+    filtrosConflito.length >
+    0
+  ) {
+    whereAgendamento.OR =
+      filtrosConflito;
+  }
+
+  const whereBloqueio = {
+    inicio: {
+      lt:
+        fim,
+    },
+
+    fim: {
+      gt:
+        inicio,
+    },
+  };
+
+  if (
+    profissionalId
+  ) {
+    whereBloqueio.OR = [
+      {
+        profissionalId:
+          null,
+      },
+      {
+        profissionalId,
+      },
+    ];
+  }
+
+  const [
+    agendamentoConflitante,
+    bloqueioConflitante,
+  ] =
+    await Promise.all([
+      prisma.agendamento.findFirst({
+        where:
+          whereAgendamento,
+
+        include: {
+          paciente: {
+            select: {
+              nome: true,
+            },
+          },
+
+          profissional: {
+            select: {
+              nome: true,
+            },
+          },
+        },
+
+        orderBy: {
+          inicio:
+            "asc",
+        },
+      }),
+
+      prisma.bloqueioAgenda.findFirst({
+        where:
+          whereBloqueio,
+
+        include: {
+          profissional: {
+            select: {
+              nome: true,
+            },
+          },
+        },
+
+        orderBy: {
+          inicio:
+            "asc",
+        },
+      }),
+    ]);
+
+  if (
+    agendamentoConflitante
+  ) {
+    const paciente =
+      agendamentoConflitante
+        .paciente
+        ?.nome ||
+      "paciente não informado";
+
+    throw criarErroValidacao(
+      `Existe conflito com o agendamento de ${paciente}, iniciado em ${agendamentoConflitante.inicio.toLocaleString(
+        "pt-BR",
+      )}.`,
+    );
+  }
+
+  if (
+    bloqueioConflitante
+  ) {
+    throw criarErroValidacao(
+      `O horário está bloqueado: ${bloqueioConflitante.titulo}.`,
+    );
+  }
+}
+
+async function verificarDisponibilidadeBloqueio({
+  inicio,
+  fim,
+  profissionalId,
+  ignorarBloqueioId = null,
+}) {
+  const whereAgendamento = {
+    status: {
+      in:
+        statusQueOcupamAgenda,
+    },
+
+    inicio: {
+      lt:
+        fim,
+    },
+
+    fim: {
+      gt:
+        inicio,
+    },
+  };
+
+  if (
+    profissionalId
+  ) {
+    whereAgendamento.profissionalId =
+      profissionalId;
+  }
+
+  const whereBloqueio = {
+    inicio: {
+      lt:
+        fim,
+    },
+
+    fim: {
+      gt:
+        inicio,
+    },
+  };
+
+  if (
+    ignorarBloqueioId
+  ) {
+    whereBloqueio.id = {
+      not:
+        ignorarBloqueioId,
+    };
+  }
+
+  if (
+    profissionalId
+  ) {
+    whereBloqueio.OR = [
+      {
+        profissionalId:
+          null,
+      },
+      {
+        profissionalId,
+      },
+    ];
+  }
+
+  const [
+    agendamentoConflitante,
+    bloqueioConflitante,
+  ] =
+    await Promise.all([
+      prisma.agendamento.findFirst({
+        where:
+          whereAgendamento,
+
+        include: {
+          paciente: {
+            select: {
+              nome: true,
+            },
+          },
+        },
+      }),
+
+      prisma.bloqueioAgenda.findFirst({
+        where:
+          whereBloqueio,
+      }),
+    ]);
+
+  if (
+    agendamentoConflitante
+  ) {
+    throw criarErroValidacao(
+      `Não é possível bloquear o período porque existe um agendamento para ${
+        agendamentoConflitante
+          .paciente
+          ?.nome ||
+        "um paciente"
+      }.`,
+    );
+  }
+
+  if (
+    bloqueioConflitante
+  ) {
+    throw criarErroValidacao(
+      `Já existe um bloqueio nesse período: ${bloqueioConflitante.titulo}.`,
+    );
+  }
+}
+
+function prepararDadosAgendamento(
+  body,
+  registroAtual = null,
+) {
+  const pacienteId =
+    propriedadeExiste(
+      body,
+      "pacienteId",
+    )
+      ? textoOuNull(
+          body.pacienteId,
+        )
+      : registroAtual
+          ?.pacienteId;
+
+  if (!pacienteId) {
+    throw criarErroValidacao(
+      "Informe o paciente do agendamento.",
+    );
+  }
+
+  const profissionalId =
+    propriedadeExiste(
+      body,
+      "profissionalId",
+    )
+      ? textoOuNull(
+          body.profissionalId,
+        )
+      : registroAtual
+          ?.profissionalId ||
+        null;
+
+  const titulo =
+    propriedadeExiste(
+      body,
+      "titulo",
+    )
+      ? textoOuNull(
+          body.titulo,
+        )
+      : registroAtual
+          ?.titulo;
+
+  if (!titulo) {
+    throw criarErroValidacao(
+      "Informe o título do agendamento.",
+    );
+  }
+
+  const inicio =
+    propriedadeExiste(
+      body,
+      "inicio",
+    )
+      ? converterData(
+          body.inicio,
+          "Horário inicial",
+        )
+      : registroAtual
+          ?.inicio;
+
+  const fim =
+    propriedadeExiste(
+      body,
+      "fim",
+    )
+      ? converterData(
+          body.fim,
+          "Horário final",
+        )
+      : registroAtual
+          ?.fim;
+
+  validarIntervalo(
+    inicio,
+    fim,
+    "agendamento",
+  );
+
+  const tipo =
+    normalizarEnum(
+      propriedadeExiste(
+        body,
+        "tipo",
+      )
+        ? body.tipo
+        : registroAtual
+            ?.tipo,
+      tiposPermitidos,
+      "Tipo do agendamento",
+      "AVALIACAO",
+    );
+
+  const status =
+    normalizarEnum(
+      propriedadeExiste(
+        body,
+        "status",
+      )
+        ? body.status
+        : registroAtual
+            ?.status,
+      statusPermitidos,
+      "Status do agendamento",
+      "AGENDADO",
+    );
+
+  const origem =
+    normalizarEnum(
+      propriedadeExiste(
+        body,
+        "origem",
+      )
+        ? body.origem
+        : registroAtual
+            ?.origem,
+      origensPermitidas,
+      "Origem do agendamento",
+      "MANUAL",
+    );
+
+  const procedimento =
+    propriedadeExiste(
+      body,
+      "procedimento",
+    )
+      ? textoOuNull(
+          body.procedimento,
+        )
+      : registroAtual
+          ?.procedimento ||
+        null;
+
+  const sala =
+    propriedadeExiste(
+      body,
+      "sala",
+    )
+      ? textoOuNull(
+          body.sala,
+        )
+      : registroAtual
+          ?.sala ||
+        null;
+
+  const observacoes =
+    propriedadeExiste(
+      body,
+      "observacoes",
+    )
+      ? textoOuNull(
+          body.observacoes,
+        )
+      : registroAtual
+          ?.observacoes ||
+        null;
+
+  const cor =
+    normalizarCor(
+      propriedadeExiste(
+        body,
+        "cor",
+      )
+        ? body.cor
+        : registroAtual
+            ?.cor,
+      "#B38B49",
+    );
+
+  const googleCalendarEventId =
+    propriedadeExiste(
+      body,
+      "googleCalendarEventId",
+    )
+      ? textoOuNull(
+          body.googleCalendarEventId,
+        )
+      : registroAtual
+          ?.googleCalendarEventId ||
+        null;
+
+  return {
+    pacienteId,
+    profissionalId,
+    titulo,
+    procedimento,
+    tipo,
+    status,
+    origem,
+    inicio,
+    fim,
+    sala,
+    observacoes,
+    cor,
+    googleCalendarEventId,
+  };
+}
+
+function prepararDadosBloqueio(
+  body,
+  registroAtual = null,
+) {
+  const profissionalId =
+    propriedadeExiste(
+      body,
+      "profissionalId",
+    )
+      ? textoOuNull(
+          body.profissionalId,
+        )
+      : registroAtual
+          ?.profissionalId ||
+        null;
+
+  const titulo =
+    propriedadeExiste(
+      body,
+      "titulo",
+    )
+      ? textoOuNull(
+          body.titulo,
+        )
+      : registroAtual
+          ?.titulo;
+
+  if (!titulo) {
+    throw criarErroValidacao(
+      "Informe o título do bloqueio.",
+    );
+  }
+
+  const inicio =
+    propriedadeExiste(
+      body,
+      "inicio",
+    )
+      ? converterData(
+          body.inicio,
+          "Horário inicial",
+        )
+      : registroAtual
+          ?.inicio;
+
+  const fim =
+    propriedadeExiste(
+      body,
+      "fim",
+    )
+      ? converterData(
+          body.fim,
+          "Horário final",
+        )
+      : registroAtual
+          ?.fim;
+
+  validarIntervalo(
+    inicio,
+    fim,
+    "bloqueio",
+  );
+
+  const diaInteiro =
+    propriedadeExiste(
+      body,
+      "diaInteiro",
+    )
+      ? converterBooleano(
+          body.diaInteiro,
+        )
+      : registroAtual
+          ?.diaInteiro ||
+        false;
+
+  const motivo =
+    propriedadeExiste(
+      body,
+      "motivo",
+    )
+      ? textoOuNull(
+          body.motivo,
+        )
+      : registroAtual
+          ?.motivo ||
+        null;
+
+  const cor =
+    normalizarCor(
+      propriedadeExiste(
+        body,
+        "cor",
+      )
+        ? body.cor
+        : registroAtual
+            ?.cor,
+      "#7B746A",
+    );
+
+  return {
+    profissionalId,
+    titulo,
+    inicio,
+    fim,
+    diaInteiro,
+    motivo,
+    cor,
+  };
+}
+
+function tratarErro(
+  error,
+  response,
+) {
+  console.error(
+    error,
+  );
+
+  if (
+    error.statusCode
+  ) {
+    return response
+      .status(
+        error.statusCode,
+      )
+      .json({
+        erro:
+          error.message,
+      });
+  }
+
+  if (
+    error.code ===
+    "P2025"
+  ) {
+    return response
+      .status(404)
+      .json({
+        erro:
+          "Agendamento ou bloqueio não encontrado.",
+      });
+  }
+
+  if (
+    error.code ===
+    "P2002"
+  ) {
+    return response
+      .status(400)
+      .json({
+        erro:
+          "O evento informado já está vinculado ao Google Calendar.",
+      });
+  }
+
+  if (
+    error.code ===
+    "P2003"
+  ) {
+    return response
+      .status(400)
+      .json({
+        erro:
+          "Paciente ou profissional inválido.",
+      });
+  }
+
+  if (
+    error instanceof
+    Prisma.PrismaClientValidationError
+  ) {
+    return response
+      .status(400)
+      .json({
+        erro:
+          "Os dados enviados para a agenda são inválidos.",
+      });
+  }
+
+  return response
+    .status(500)
+    .json({
+      erro:
+        error.message ||
+        "Erro interno do servidor.",
+    });
+}
+
+async function listarAgendaInterna(
+  request,
+  response,
+  profissionalIdObrigatorio = null,
+) {
+  try {
+    const hoje =
+      new Date();
+
+    const inicioPadrao =
+      new Date(
+        hoje.getFullYear(),
+        hoje.getMonth(),
+        1,
+        0,
+        0,
+        0,
+        0,
+      );
+
+    const fimPadrao =
+      new Date(
+        hoje.getFullYear(),
+        hoje.getMonth() + 2,
+        1,
+        0,
+        0,
+        0,
+        0,
+      );
+
+    const inicio =
+      converterData(
+        request.query.inicio,
+        "Data inicial",
+        inicioPadrao,
+      );
+
+    const fim =
+      converterData(
+        request.query.fim,
+        "Data final",
+        fimPadrao,
+      );
+
+    validarIntervalo(
+      inicio,
+      fim,
+      "período",
+    );
+
+    const profissionalId =
+      profissionalIdObrigatorio ||
+      textoOuNull(
+        request.query
+          .profissionalId,
+      );
+
+    const pacienteId =
+      textoOuNull(
+        request.query
+          .pacienteId,
+      );
+
+    const status =
+      textoOuNull(
+        request.query.status,
+      );
+
+    const whereAgendamento = {
+      inicio: {
+        lt:
+          fim,
+      },
+
+      fim: {
+        gt:
+          inicio,
+      },
+    };
+
+    if (
+      profissionalId
+    ) {
+      whereAgendamento.profissionalId =
+        profissionalId;
+    }
+
+    if (
+      pacienteId
+    ) {
+      whereAgendamento.pacienteId =
+        pacienteId;
+    }
+
+    if (
+      status &&
+      status !==
+        "TODOS"
+    ) {
+      whereAgendamento.status =
+        normalizarEnum(
+          status,
+          statusPermitidos,
+          "Status",
+          "AGENDADO",
+        );
+    }
+
+    const whereBloqueio = {
+      inicio: {
+        lt:
+          fim,
+      },
+
+      fim: {
+        gt:
+          inicio,
+      },
+    };
+
+    if (
+      profissionalId
+    ) {
+      whereBloqueio.OR = [
+        {
+          profissionalId:
+            null,
+        },
+        {
+          profissionalId,
+        },
+      ];
+    }
+
+    const [
+      agendamentos,
+      bloqueios,
+    ] =
+      await Promise.all([
+        prismaMultiarea.agendamento.findMany({
+          where:
+            whereAgendamento,
+
+          include:
+            includeAgendamento,
+
+          orderBy: [
+            {
+              inicio:
+                "asc",
+            },
+            {
+              createdAt:
+                "asc",
+            },
+          ],
+        }),
+
+        prisma.bloqueioAgenda.findMany({
+          where:
+            whereBloqueio,
+
+          include:
+            includeBloqueio,
+
+          orderBy: [
+            {
+              inicio:
+                "asc",
+            },
+            {
+              createdAt:
+                "asc",
+            },
+          ],
+        }),
+      ]);
+
+    return response.json({
+      periodo: {
+        inicio,
+        fim,
+      },
+
+      agendamentos,
+      bloqueios,
+    });
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function listarAgenda(
+  request,
+  response,
+) {
+  return listarAgendaInterna(
+    request,
+    response,
+  );
+}
+
+export async function listarMinhaAgenda(
+  request,
+  response,
+) {
+  const usuarioId =
+    textoOuNull(
+      request.usuario?.id,
+    );
+
+  if (!usuarioId) {
+    return response
+      .status(401)
+      .json({
+        erro:
+          "Usuario autenticado nao identificado.",
+      });
+  }
+
+  /*
+   * SEGURANCA MARCELLA AGENDA
+   *
+   * O profissionalId enviado pelo cliente e
+   * deliberadamente ignorado neste endpoint.
+   *
+   * A consulta utiliza exclusivamente o ID
+   * obtido pelo middleware de autenticacao.
+   */
+  return listarAgendaInterna(
+    request,
+    response,
+    usuarioId,
+  );
+}
+
+export async function listarProfissionaisAgenda(
+  request,
+  response,
+) {
+  try {
+    const profissionais =
+      await prisma.usuario.findMany({
+        where: {
+          ativo:
+            true,
+
+          perfil: {
+            in: [
+              "ADMIN",
+              "PROFISSIONAL",
+            ],
+          },
+        },
+
+        select: {
+          id: true,
+          nome: true,
+          email: true,
+          perfil: true,
+        },
+
+        orderBy: {
+          nome:
+            "asc",
+        },
+      });
+
+    return response.json(
+      profissionais,
+    );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function listarAgendamentosPaciente(
+  request,
+  response,
+) {
+  try {
+    const agendamentos =
+      await prismaMultiarea.agendamento.findMany({
+        where: {
+          pacienteId:
+            request.params
+              .pacienteId,
+        },
+
+        include:
+          includeAgendamento,
+
+        orderBy: [
+          {
+            inicio:
+              "desc",
+          },
+          {
+            createdAt:
+              "desc",
+          },
+        ],
+      });
+
+    return response.json(
+      agendamentos,
+    );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function buscarAgendamento(
+  request,
+  response,
+) {
+  try {
+    const agendamento =
+      await prismaMultiarea.agendamento.findUnique({
+        where: {
+          id:
+            request.params.id,
+        },
+
+        include:
+          includeAgendamento,
+      });
+
+    if (!agendamento) {
+      throw criarErroValidacao(
+        "Agendamento não encontrado.",
+        404,
+      );
+    }
+
+    return response.json(
+      agendamento,
+    );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function criarAgendamento(
+  request,
+  response,
+) {
+  try {
+    const dados =
+      prepararDadosAgendamento(
+        request.body,
+      );
+
+    await Promise.all([
+      validarPaciente(
+        dados.pacienteId,
+      ),
+
+      validarProfissional(
+        dados.profissionalId,
+      ),
+    ]);
+
+    if (
+      statusQueOcupamAgenda.includes(
+        dados.status,
+      )
+    ) {
+      await verificarDisponibilidadeAgendamento({
+        inicio:
+          dados.inicio,
+
+        fim:
+          dados.fim,
+
+        profissionalId:
+          dados.profissionalId,
+
+        sala:
+          dados.sala,
+      });
+    }
+
+    const dadosStatus =
+      prepararDadosStatus(
+        dados.status,
+        request.body
+          .motivoCancelamento,
+      );
+
+    const agendamento =
+      await prismaMultiarea.agendamento.create({
+        data: {
+          ...dados,
+          ...dadosStatus,
+        },
+
+        include:
+          includeAgendamento,
+      });
+
+    return response
+      .status(201)
+      .json(
+        agendamento,
+      );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function atualizarAgendamento(
+  request,
+  response,
+) {
+  try {
+    const registroAtual =
+      await prismaMultiarea.agendamento.findUnique({
+        where: {
+          id:
+            request.params.id,
+        },
+      });
+
+    if (!registroAtual) {
+      throw criarErroValidacao(
+        "Agendamento não encontrado.",
+        404,
+      );
+    }
+
+    const dados =
+      prepararDadosAgendamento(
+        request.body,
+        registroAtual,
+      );
+
+    await Promise.all([
+      validarPaciente(
+        dados.pacienteId,
+      ),
+
+      validarProfissional(
+        dados.profissionalId,
+      ),
+    ]);
+
+    if (
+      statusQueOcupamAgenda.includes(
+        dados.status,
+      )
+    ) {
+      await verificarDisponibilidadeAgendamento({
+        inicio:
+          dados.inicio,
+
+        fim:
+          dados.fim,
+
+        profissionalId:
+          dados.profissionalId,
+
+        sala:
+          dados.sala,
+
+        ignorarAgendamentoId:
+          registroAtual.id,
+      });
+    }
+
+    const dadosStatus =
+      prepararDadosStatus(
+        dados.status,
+        propriedadeExiste(
+          request.body,
+          "motivoCancelamento",
+        )
+          ? request.body
+              .motivoCancelamento
+          : registroAtual
+              .motivoCancelamento,
+        registroAtual,
+      );
+
+    const agendamento =
+      await prismaMultiarea.agendamento.update({
+        where: {
+          id:
+            registroAtual.id,
+        },
+
+        data: {
+          ...dados,
+          ...dadosStatus,
+        },
+
+        include:
+          includeAgendamento,
+      });
+
+    return response.json(
+      agendamento,
+    );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function atualizarStatusAgendamento(
+  request,
+  response,
+) {
+  try {
+    /*
+     * SEGURANCA_MARCELLA_AGENDA_STATUS_PROPRIO
+     *
+     * Profissionais podem alterar somente o status
+     * de agendamentos vinculados ao proprio usuario.
+     *
+     * ADMIN/RECEPCAO mantem o comportamento atual.
+     */
+    if (
+      request.usuario?.perfil ===
+      "PROFISSIONAL"
+    ) {
+      const agendamentoDoProfissional =
+        await prismaMultiarea.agendamento.findUnique({
+          where: {
+            id:
+              request.params.id,
+          },
+
+          select: {
+            id: true,
+            profissionalId: true,
+          },
+        });
+
+      if (!agendamentoDoProfissional) {
+        return response
+          .status(404)
+          .json({
+            erro:
+              "Agendamento não encontrado.",
+          });
+      }
+
+      if (
+        agendamentoDoProfissional.profissionalId !==
+        request.usuario.id
+      ) {
+        return response
+          .status(403)
+          .json({
+            erro:
+              "Você só pode alterar seus próprios agendamentos.",
+          });
+      }
+    }
+    if (
+      !propriedadeExiste(
+        request.body,
+        "status",
+      )
+    ) {
+      throw criarErroValidacao(
+        "Informe o novo status do agendamento.",
+      );
+    }
+
+    const agendamentoAtual =
+      await prismaMultiarea.agendamento.findUnique({
+        where: {
+          id:
+            request.params.id,
+        },
+      });
+
+    if (!agendamentoAtual) {
+      throw criarErroValidacao(
+        "Agendamento não encontrado.",
+        404,
+      );
+    }
+
+    const status =
+      normalizarEnum(
+        request.body.status,
+        statusPermitidos,
+        "Status do agendamento",
+        agendamentoAtual.status,
+      );
+
+    if (
+      statusQueOcupamAgenda.includes(
+        status,
+      )
+    ) {
+      await verificarDisponibilidadeAgendamento({
+        inicio:
+          agendamentoAtual
+            .inicio,
+
+        fim:
+          agendamentoAtual
+            .fim,
+
+        profissionalId:
+          agendamentoAtual
+            .profissionalId,
+
+        sala:
+          agendamentoAtual
+            .sala,
+
+        ignorarAgendamentoId:
+          agendamentoAtual
+            .id,
+      });
+    }
+
+    const dadosStatus =
+      prepararDadosStatus(
+        status,
+        request.body
+          .motivoCancelamento,
+        agendamentoAtual,
+      );
+
+    const agendamento =
+      await prismaMultiarea.agendamento.update({
+        where: {
+          id:
+            agendamentoAtual.id,
+        },
+
+        data:
+          dadosStatus,
+
+        include:
+          includeAgendamento,
+      });
+
+    return response.json(
+      agendamento,
+    );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function excluirAgendamento(
+  request,
+  response,
+) {
+  try {
+    await prismaMultiarea.agendamento.delete({
+      where: {
+        id:
+          request.params.id,
+      },
+    });
+
+    return response
+      .status(204)
+      .send();
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function criarBloqueioAgenda(
+  request,
+  response,
+) {
+  try {
+    const dados =
+      prepararDadosBloqueio(
+        request.body,
+      );
+
+    await validarProfissional(
+      dados.profissionalId,
+    );
+
+    await verificarDisponibilidadeBloqueio({
+      inicio:
+        dados.inicio,
+
+      fim:
+        dados.fim,
+
+      profissionalId:
+        dados.profissionalId,
+    });
+
+    const bloqueio =
+      await prisma.bloqueioAgenda.create({
+        data:
+          dados,
+
+        include:
+          includeBloqueio,
+      });
+
+    return response
+      .status(201)
+      .json(
+        bloqueio,
+      );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function atualizarBloqueioAgenda(
+  request,
+  response,
+) {
+  try {
+    const registroAtual =
+      await prisma.bloqueioAgenda.findUnique({
+        where: {
+          id:
+            request.params.id,
+        },
+      });
+
+    if (!registroAtual) {
+      throw criarErroValidacao(
+        "Bloqueio não encontrado.",
+        404,
+      );
+    }
+
+    const dados =
+      prepararDadosBloqueio(
+        request.body,
+        registroAtual,
+      );
+
+    await validarProfissional(
+      dados.profissionalId,
+    );
+
+    await verificarDisponibilidadeBloqueio({
+      inicio:
+        dados.inicio,
+
+      fim:
+        dados.fim,
+
+      profissionalId:
+        dados.profissionalId,
+
+      ignorarBloqueioId:
+        registroAtual.id,
+    });
+
+    const bloqueio =
+      await prisma.bloqueioAgenda.update({
+        where: {
+          id:
+            registroAtual.id,
+        },
+
+        data:
+          dados,
+
+        include:
+          includeBloqueio,
+      });
+
+    return response.json(
+      bloqueio,
+    );
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function excluirBloqueioAgenda(
+  request,
+  response,
+) {
+  try {
+    await prisma.bloqueioAgenda.delete({
+      where: {
+        id:
+          request.params.id,
+      },
+    });
+
+    return response
+      .status(204)
+      .send();
+  } catch (error) {
+    return tratarErro(
+      error,
+      response,
+    );
+  }
+}

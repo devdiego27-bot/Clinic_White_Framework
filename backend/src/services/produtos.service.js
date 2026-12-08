@@ -1,0 +1,1250 @@
+import prisma from "../lib/prisma.js";
+
+export class ErroCrudGenerico extends Error {
+  constructor(
+    mensagem,
+    {
+      status = 400,
+      codigo = "erro_produtos",
+      detalhes = [],
+    } = {},
+  ) {
+    super(
+      mensagem,
+    );
+
+    this.name =
+      "ErroCrudGenerico";
+
+    this.status =
+      status;
+
+    this.codigo =
+      codigo;
+
+    this.detalhes =
+      detalhes;
+  }
+}
+
+const includeProduto = {
+  categoriaCadastro: {
+    select: {
+      id: true,
+      nome: true,
+      codigo: true,
+      grupo: true,
+      controlaLote: true,
+      controlaValidade: true,
+      permiteEstoqueNegativo: true,
+      ativo: true,
+    },
+  },
+
+  marcaCadastro: {
+    select: {
+      id: true,
+      nome: true,
+      fabricante: true,
+      ativo: true,
+    },
+  },
+
+  fornecedorCadastro: {
+    select: {
+      id: true,
+      nomeFantasia: true,
+      razaoSocial: true,
+      ativo: true,
+    },
+  },
+
+  unidadeCadastro: {
+    select: {
+      id: true,
+      nome: true,
+      sigla: true,
+      tipo: true,
+      permiteFracionamento: true,
+      casasDecimais: true,
+      ativo: true,
+    },
+  },
+};
+
+function propriedadeExiste(
+  objeto,
+  propriedade,
+) {
+  return Object.prototype.hasOwnProperty.call(
+    objeto,
+    propriedade,
+  );
+}
+
+function textoOpcional(
+  valor,
+) {
+  if (
+    valor === undefined ||
+    valor === null
+  ) {
+    return null;
+  }
+
+  const texto =
+    String(
+      valor,
+    ).trim();
+
+  return texto ||
+    null;
+}
+
+function textoObrigatorio(
+  valor,
+  mensagem,
+) {
+  const texto =
+    textoOpcional(
+      valor,
+    );
+
+  if (!texto) {
+    throw new ErroCrudGenerico(
+      mensagem,
+      {
+        status:
+          422,
+
+        codigo:
+          "campo_obrigatorio",
+      },
+    );
+  }
+
+  return texto;
+}
+
+function converterNumero(
+  valor,
+) {
+  if (
+    typeof valor ===
+    "number"
+  ) {
+    return valor;
+  }
+
+  let texto =
+    String(
+      valor ?? "",
+    )
+      .trim()
+      .replace(
+        /R\$/gi,
+        "",
+      )
+      .replace(
+        /\s/g,
+        "",
+      );
+
+  if (
+    texto.includes(
+      ",",
+    )
+  ) {
+    texto =
+      texto
+        .replace(
+          /\./g,
+          "",
+        )
+        .replace(
+          ",",
+          ".",
+        );
+  }
+
+  return Number(
+    texto,
+  );
+}
+
+function decimalNaoNegativo(
+  valor,
+  nomeCampo,
+) {
+  const numero =
+    converterNumero(
+      valor,
+    );
+
+  if (
+    !Number.isFinite(
+      numero,
+    ) ||
+    numero <
+      0
+  ) {
+    throw new ErroCrudGenerico(
+      `${nomeCampo} deve ser um número maior ou igual a zero.`,
+      {
+        status:
+          422,
+
+        codigo:
+          "numero_invalido",
+      },
+    );
+  }
+
+  return numero;
+}
+
+function converterBooleano(
+  valor,
+  padrao,
+) {
+  if (
+    valor === undefined ||
+    valor === null ||
+    valor === ""
+  ) {
+    return padrao;
+  }
+
+  if (
+    typeof valor ===
+    "boolean"
+  ) {
+    return valor;
+  }
+
+  const texto =
+    String(
+      valor,
+    )
+      .trim()
+      .toLowerCase();
+
+  if (
+    [
+      "true",
+      "1",
+      "sim",
+    ].includes(
+      texto,
+    )
+  ) {
+    return true;
+  }
+
+  if (
+    [
+      "false",
+      "0",
+      "nao",
+      "não",
+    ].includes(
+      texto,
+    )
+  ) {
+    return false;
+  }
+
+  throw new ErroCrudGenerico(
+    "O valor booleano informado é inválido.",
+    {
+      status:
+        422,
+
+      codigo:
+        "booleano_invalido",
+    },
+  );
+}
+
+function converterData(
+  valor,
+) {
+  if (
+    valor === undefined
+  ) {
+    return undefined;
+  }
+
+  if (
+    valor === null ||
+    valor === ""
+  ) {
+    return null;
+  }
+
+  const texto =
+    String(
+      valor,
+    ).trim();
+
+  const data =
+    /^\d{4}-\d{2}-\d{2}$/.test(
+      texto,
+    )
+      ? new Date(
+          `${texto}T12:00:00.000Z`,
+        )
+      : new Date(
+          texto,
+        );
+
+  if (
+    Number.isNaN(
+      data.getTime(),
+    )
+  ) {
+    throw new ErroCrudGenerico(
+      "A data de validade informada é inválida.",
+      {
+        status:
+          422,
+
+        codigo:
+          "data_invalida",
+      },
+    );
+  }
+
+  return data;
+}
+
+function serializarProduto(
+  produto,
+) {
+  if (!produto) {
+    return produto;
+  }
+
+  return {
+    ...produto,
+
+    custoUnitario:
+      Number(
+        produto.custoUnitario,
+      ),
+
+    estoqueAtual:
+      Number(
+        produto.estoqueAtual,
+      ),
+
+    estoqueMinimo:
+      Number(
+        produto.estoqueMinimo,
+      ),
+  };
+}
+
+function normalizarErroPrisma(
+  error,
+) {
+  if (
+    error instanceof
+    ErroCrudGenerico
+  ) {
+    return error;
+  }
+
+  if (
+    error?.code ===
+    "P2002"
+  ) {
+    return new ErroCrudGenerico(
+      "Já existe outro produto com o mesmo nome ou código interno.",
+      {
+        status:
+          409,
+
+        codigo:
+          "produto_duplicado",
+
+        detalhes:
+          error.meta?.target ||
+          [],
+      },
+    );
+  }
+
+  if (
+    error?.code ===
+    "P2025"
+  ) {
+    return new ErroCrudGenerico(
+      "Produto não encontrado.",
+      {
+        status:
+          404,
+
+        codigo:
+          "produto_nao_encontrado",
+      },
+    );
+  }
+
+  return error;
+}
+
+async function buscarRelacionamentos({
+  categoriaId,
+  marcaId,
+  fornecedorId,
+  unidadeMedidaId,
+}) {
+  const [
+    categoria,
+    marca,
+    fornecedor,
+    unidade,
+  ] =
+    await Promise.all([
+      categoriaId
+        ? prisma.categoriaProduto.findFirst({
+            where: {
+              id:
+                categoriaId,
+
+              deletedAt:
+                null,
+            },
+          })
+        : Promise.resolve(
+            null,
+          ),
+
+      marcaId
+        ? prisma.marcaProduto.findFirst({
+            where: {
+              id:
+                marcaId,
+
+              deletedAt:
+                null,
+            },
+          })
+        : Promise.resolve(
+            null,
+          ),
+
+      fornecedorId
+        ? prisma.fornecedor.findUnique({
+            where: {
+              id:
+                fornecedorId,
+            },
+          })
+        : Promise.resolve(
+            null,
+          ),
+
+      unidadeMedidaId
+        ? prisma.unidadeMedida.findFirst({
+            where: {
+              id:
+                unidadeMedidaId,
+
+              deletedAt:
+                null,
+            },
+          })
+        : Promise.resolve(
+            null,
+          ),
+    ]);
+
+  if (!categoria) {
+    throw new ErroCrudGenerico(
+      "Selecione uma categoria válida.",
+      {
+        status:
+          422,
+
+        codigo:
+          "categoria_invalida",
+      },
+    );
+  }
+
+  if (!categoria.ativo) {
+    throw new ErroCrudGenerico(
+      "A categoria selecionada está inativa.",
+      {
+        status:
+          422,
+
+        codigo:
+          "categoria_inativa",
+      },
+    );
+  }
+
+  if (!unidade) {
+    throw new ErroCrudGenerico(
+      "Selecione uma unidade de medida válida.",
+      {
+        status:
+          422,
+
+        codigo:
+          "unidade_invalida",
+      },
+    );
+  }
+
+  if (!unidade.ativo) {
+    throw new ErroCrudGenerico(
+      "A unidade de medida selecionada está inativa.",
+      {
+        status:
+          422,
+
+        codigo:
+          "unidade_inativa",
+      },
+    );
+  }
+
+  if (
+    marcaId &&
+    !marca
+  ) {
+    throw new ErroCrudGenerico(
+      "A marca selecionada não foi encontrada.",
+      {
+        status:
+          422,
+
+        codigo:
+          "marca_invalida",
+      },
+    );
+  }
+
+  if (
+    marca &&
+    !marca.ativo
+  ) {
+    throw new ErroCrudGenerico(
+      "A marca selecionada está inativa.",
+      {
+        status:
+          422,
+
+        codigo:
+          "marca_inativa",
+      },
+    );
+  }
+
+  if (
+    fornecedorId &&
+    !fornecedor
+  ) {
+    throw new ErroCrudGenerico(
+      "O fornecedor selecionado não foi encontrado.",
+      {
+        status:
+          422,
+
+        codigo:
+          "fornecedor_invalido",
+      },
+    );
+  }
+
+  if (
+    fornecedor &&
+    !fornecedor.ativo
+  ) {
+    throw new ErroCrudGenerico(
+      "O fornecedor selecionado está inativo.",
+      {
+        status:
+          422,
+
+        codigo:
+          "fornecedor_inativo",
+      },
+    );
+  }
+
+  return {
+    categoria,
+    marca,
+    fornecedor,
+    unidade,
+  };
+}
+
+async function prepararDados(
+  entrada,
+  produtoAtual = null,
+) {
+  const categoriaId =
+    propriedadeExiste(
+      entrada,
+      "categoriaId",
+    )
+      ? textoObrigatorio(
+          entrada.categoriaId,
+          "Selecione a categoria do produto.",
+        )
+      : produtoAtual
+          ?.categoriaId;
+
+  const unidadeMedidaId =
+    propriedadeExiste(
+      entrada,
+      "unidadeMedidaId",
+    )
+      ? textoObrigatorio(
+          entrada.unidadeMedidaId,
+          "Selecione a unidade de medida.",
+        )
+      : produtoAtual
+          ?.unidadeMedidaId;
+
+  const marcaId =
+    propriedadeExiste(
+      entrada,
+      "marcaId",
+    )
+      ? textoOpcional(
+          entrada.marcaId,
+        )
+      : produtoAtual
+          ?.marcaId ||
+        null;
+
+  const fornecedorId =
+    propriedadeExiste(
+      entrada,
+      "fornecedorId",
+    )
+      ? textoOpcional(
+          entrada.fornecedorId,
+        )
+      : produtoAtual
+          ?.fornecedorId ||
+        null;
+
+  if (
+    !categoriaId ||
+    !unidadeMedidaId
+  ) {
+    throw new ErroCrudGenerico(
+      "Categoria e unidade de medida são obrigatórias.",
+      {
+        status:
+          422,
+
+        codigo:
+          "relacionamentos_obrigatorios",
+      },
+    );
+  }
+
+  const relacionamentos =
+    await buscarRelacionamentos({
+      categoriaId,
+      marcaId,
+      fornecedorId,
+      unidadeMedidaId,
+    });
+
+  const nome =
+    propriedadeExiste(
+      entrada,
+      "nome",
+    )
+      ? textoObrigatorio(
+          entrada.nome,
+          "Informe o nome do produto.",
+        )
+      : produtoAtual
+          ?.nome;
+
+  const codigoInterno =
+    propriedadeExiste(
+      entrada,
+      "codigoInterno",
+    )
+      ? textoOpcional(
+          entrada.codigoInterno,
+        )
+      : produtoAtual
+          ?.codigoInterno ||
+        null;
+
+  const custoUnitario =
+    propriedadeExiste(
+      entrada,
+      "custoUnitario",
+    )
+      ? decimalNaoNegativo(
+          entrada.custoUnitario,
+          "O custo unitário",
+        )
+      : Number(
+          produtoAtual
+            ?.custoUnitario ||
+          0,
+        );
+
+  const estoqueAtual =
+    propriedadeExiste(
+      entrada,
+      "estoqueAtual",
+    )
+      ? decimalNaoNegativo(
+          entrada.estoqueAtual,
+          "O estoque atual",
+        )
+      : Number(
+          produtoAtual
+            ?.estoqueAtual ||
+          0,
+        );
+
+  const estoqueMinimo =
+    propriedadeExiste(
+      entrada,
+      "estoqueMinimo",
+    )
+      ? decimalNaoNegativo(
+          entrada.estoqueMinimo,
+          "O estoque mínimo",
+        )
+      : Number(
+          produtoAtual
+            ?.estoqueMinimo ||
+          0,
+        );
+
+  const dataValidadeInformada =
+    propriedadeExiste(
+      entrada,
+      "dataValidade",
+    )
+      ? converterData(
+          entrada.dataValidade,
+        )
+      : produtoAtual
+          ?.dataValidade;
+
+  const controlaValidade =
+    propriedadeExiste(
+      entrada,
+      "controlaValidade",
+    )
+      ? converterBooleano(
+          entrada.controlaValidade,
+          relacionamentos
+            .categoria
+            .controlaValidade,
+        )
+      : produtoAtual
+          ? produtoAtual
+              .controlaValidade
+          : relacionamentos
+              .categoria
+              .controlaValidade;
+
+  const ativo =
+    propriedadeExiste(
+      entrada,
+      "ativo",
+    )
+      ? converterBooleano(
+          entrada.ativo,
+          true,
+        )
+      : produtoAtual
+          ?.ativo ??
+        true;
+
+  return {
+    nome,
+    codigoInterno,
+
+    categoriaId,
+    categoria:
+      relacionamentos
+        .categoria
+        .nome,
+
+    marcaId,
+    fabricante:
+      relacionamentos
+        .marca
+        ?.nome ||
+      null,
+
+    fornecedorId,
+    fornecedor:
+      relacionamentos
+        .fornecedor
+        ?.nomeFantasia ||
+      null,
+
+    unidadeMedidaId,
+    unidadeMedida:
+      relacionamentos
+        .unidade
+        .nome,
+
+    lote:
+      propriedadeExiste(
+        entrada,
+        "lote",
+      )
+        ? textoOpcional(
+            entrada.lote,
+          )
+        : produtoAtual
+            ?.lote ||
+          null,
+
+    dataValidade:
+      controlaValidade
+        ? dataValidadeInformada ||
+          null
+        : null,
+
+    custoUnitario:
+      custoUnitario.toFixed(
+        2,
+      ),
+
+    estoqueAtual:
+      estoqueAtual.toFixed(
+        3,
+      ),
+
+    estoqueMinimo:
+      estoqueMinimo.toFixed(
+        3,
+      ),
+
+    localizacao:
+      propriedadeExiste(
+        entrada,
+        "localizacao",
+      )
+        ? textoOpcional(
+            entrada.localizacao,
+          )
+        : produtoAtual
+            ?.localizacao ||
+          null,
+
+    controlaValidade,
+
+    ativo,
+
+    observacoes:
+      propriedadeExiste(
+        entrada,
+        "observacoes",
+      )
+        ? textoOpcional(
+            entrada.observacoes,
+          )
+        : produtoAtual
+            ?.observacoes ||
+          null,
+  };
+}
+
+export async function listarProdutos({
+  pagina = 1,
+  limite = 20,
+  busca = "",
+  filtros = {},
+} = {}) {
+  const paginaNormalizada =
+    Math.max(
+      Number.parseInt(
+        String(
+          pagina,
+        ),
+        10,
+      ) ||
+      1,
+      1,
+    );
+
+  const limiteNormalizado =
+    Math.min(
+      Math.max(
+        Number.parseInt(
+          String(
+            limite,
+          ),
+          10,
+        ) ||
+        20,
+        1,
+      ),
+      100,
+    );
+
+  const where = {
+    deletedAt:
+      null,
+  };
+
+  const buscaNormalizada =
+    textoOpcional(
+      busca,
+    );
+
+  if (buscaNormalizada) {
+    where.OR = [
+      {
+        nome: {
+          contains:
+            buscaNormalizada,
+
+          mode:
+            "insensitive",
+        },
+      },
+      {
+        codigoInterno: {
+          contains:
+            buscaNormalizada,
+
+          mode:
+            "insensitive",
+        },
+      },
+      {
+        categoria: {
+          contains:
+            buscaNormalizada,
+
+          mode:
+            "insensitive",
+        },
+      },
+      {
+        fabricante: {
+          contains:
+            buscaNormalizada,
+
+          mode:
+            "insensitive",
+        },
+      },
+      {
+        fornecedor: {
+          contains:
+            buscaNormalizada,
+
+          mode:
+            "insensitive",
+        },
+      },
+      {
+        lote: {
+          contains:
+            buscaNormalizada,
+
+          mode:
+            "insensitive",
+        },
+      },
+      {
+        localizacao: {
+          contains:
+            buscaNormalizada,
+
+          mode:
+            "insensitive",
+        },
+      },
+    ];
+  }
+
+  for (
+    const campoId of [
+      "categoriaId",
+      "marcaId",
+      "fornecedorId",
+      "unidadeMedidaId",
+    ]
+  ) {
+    const valor =
+      textoOpcional(
+        filtros[
+          campoId
+        ],
+      );
+
+    if (valor) {
+      where[
+        campoId
+      ] =
+        valor;
+    }
+  }
+
+  if (
+    filtros.ativo !==
+      undefined &&
+    filtros.ativo !==
+      ""
+  ) {
+    where.ativo =
+      converterBooleano(
+        filtros.ativo,
+        true,
+      );
+  }
+
+  if (
+    filtros.controlaValidade !==
+      undefined &&
+    filtros.controlaValidade !==
+      ""
+  ) {
+    where.controlaValidade =
+      converterBooleano(
+        filtros
+          .controlaValidade,
+        false,
+      );
+  }
+
+  const [
+    itens,
+    total,
+  ] =
+    await Promise.all([
+      prisma.produto.findMany({
+        where,
+
+        include:
+          includeProduto,
+
+        orderBy: {
+          nome:
+            "asc",
+        },
+
+        skip:
+          (
+            paginaNormalizada -
+            1
+          ) *
+          limiteNormalizado,
+
+        take:
+          limiteNormalizado,
+      }),
+
+      prisma.produto.count({
+        where,
+      }),
+    ]);
+
+  return {
+    itens:
+      itens.map(
+        serializarProduto,
+      ),
+
+    paginacao: {
+      pagina:
+        paginaNormalizada,
+
+      limite:
+        limiteNormalizado,
+
+      total,
+
+      totalPaginas:
+        Math.max(
+          Math.ceil(
+            total /
+            limiteNormalizado,
+          ),
+          1,
+        ),
+    },
+  };
+}
+
+export async function buscarProdutoPorId(
+  id,
+) {
+  const produto =
+    await prisma.produto.findFirst({
+      where: {
+        id,
+
+        deletedAt:
+          null,
+      },
+
+      include:
+        includeProduto,
+    });
+
+  return serializarProduto(
+    produto,
+  );
+}
+
+export async function criarProduto(
+  entrada,
+) {
+  try {
+    const dados =
+      await prepararDados(
+        entrada,
+      );
+
+    const produto =
+      await prisma.produto.create({
+        data:
+          dados,
+
+        include:
+          includeProduto,
+      });
+
+    return serializarProduto(
+      produto,
+    );
+  } catch (
+    error
+  ) {
+    throw normalizarErroPrisma(
+      error,
+    );
+  }
+}
+
+export async function atualizarProduto(
+  id,
+  entrada,
+) {
+  try {
+    const produtoAtual =
+      await prisma.produto.findFirst({
+        where: {
+          id,
+
+          deletedAt:
+            null,
+        },
+      });
+
+    if (!produtoAtual) {
+      throw new ErroCrudGenerico(
+        "Produto não encontrado.",
+        {
+          status:
+            404,
+
+          codigo:
+            "produto_nao_encontrado",
+        },
+      );
+    }
+
+    const dados =
+      await prepararDados(
+        entrada,
+        produtoAtual,
+      );
+
+    const produto =
+      await prisma.produto.update({
+        where: {
+          id,
+        },
+
+        data:
+          dados,
+
+        include:
+          includeProduto,
+      });
+
+    return serializarProduto(
+      produto,
+    );
+  } catch (
+    error
+  ) {
+    throw normalizarErroPrisma(
+      error,
+    );
+  }
+}
+
+export async function excluirProduto(
+  id,
+) {
+  try {
+    const produto =
+      await prisma.produto.findFirst({
+        where: {
+          id,
+
+          deletedAt:
+            null,
+        },
+
+        select: {
+          id:
+            true,
+        },
+      });
+
+    if (!produto) {
+      throw new ErroCrudGenerico(
+        "Produto não encontrado.",
+        {
+          status:
+            404,
+
+          codigo:
+            "produto_nao_encontrado",
+        },
+      );
+    }
+
+    await prisma.produto.update({
+      where: {
+        id,
+      },
+
+      data: {
+        deletedAt:
+          new Date(),
+
+        ativo:
+          false,
+      },
+    });
+  } catch (
+    error
+  ) {
+    throw normalizarErroPrisma(
+      error,
+    );
+  }
+}

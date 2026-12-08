@@ -1,0 +1,693 @@
+import prisma from "../lib/prisma.js";
+
+const tiposFormaPagamento =
+  new Set([
+    "DINHEIRO",
+    "PIX",
+    "CARTAO_CREDITO",
+    "CARTAO_DEBITO",
+    "BOLETO",
+    "TRANSFERENCIA",
+    "OUTRO",
+  ]);
+
+const camposPermitidos = {
+  nome:
+    "texto",
+
+  tipo:
+    "selecao",
+
+  taxaPercentual:
+    "decimal",
+
+  prazoRecebimentoDias:
+    "inteiro",
+
+  observacoes:
+    "texto_longo",
+
+  ativo:
+    "booleano",
+};
+
+export class ErroFormaPagamento extends Error {
+  constructor(
+    mensagem,
+    {
+      status = 400,
+      codigo = "erro_forma_pagamento",
+    } = {},
+  ) {
+    super(
+      mensagem,
+    );
+
+    this.name =
+      "ErroFormaPagamento";
+
+    this.status =
+      status;
+
+    this.codigo =
+      codigo;
+  }
+}
+
+function converterValor(
+  tipo,
+  valor,
+) {
+  if (
+    valor ===
+    undefined
+  ) {
+    return undefined;
+  }
+
+  if (
+    valor ===
+    null
+  ) {
+    return null;
+  }
+
+  if (
+    tipo ===
+      "inteiro"
+  ) {
+    const texto =
+      String(
+        valor,
+      ).trim();
+
+    if (
+      !texto
+    ) {
+      return null;
+    }
+
+    const numero =
+      Number(
+        texto,
+      );
+
+    if (
+      !Number.isInteger(
+        numero,
+      ) ||
+      numero < 0
+    ) {
+      throw new ErroFormaPagamento(
+        "O prazo para recebimento deve ser um número inteiro igual ou maior que zero.",
+        {
+          codigo:
+            "prazo_recebimento_invalido",
+        },
+      );
+    }
+
+    return numero;
+  }
+
+  if (
+    tipo ===
+      "decimal" ||
+    tipo ===
+      "moeda"
+  ) {
+    const texto =
+      String(
+        valor,
+      )
+        .trim()
+        .replace(
+          ",",
+          ".",
+        );
+
+    if (
+      !texto
+    ) {
+      return null;
+    }
+
+    const numero =
+      Number(
+        texto,
+      );
+
+    if (
+      !Number.isFinite(
+        numero,
+      )
+    ) {
+      throw new ErroFormaPagamento(
+        "A taxa percentual informada é inválida.",
+        {
+          codigo:
+            "taxa_percentual_invalida",
+        },
+      );
+    }
+
+    return numero;
+  }
+
+  if (
+    tipo ===
+    "booleano"
+  ) {
+    if (
+      valor === true ||
+      valor === "true" ||
+      valor === 1 ||
+      valor === "1"
+    ) {
+      return true;
+    }
+
+    if (
+      valor === false ||
+      valor === "false" ||
+      valor === 0 ||
+      valor === "0"
+    ) {
+      return false;
+    }
+
+    throw new ErroFormaPagamento(
+      "A situação informada é inválida.",
+      {
+        codigo:
+          "situacao_invalida",
+      },
+    );
+  }
+
+  const texto =
+    String(
+      valor,
+    ).trim();
+
+  if (
+    !texto &&
+    tipo ===
+      "texto_longo"
+  ) {
+    return null;
+  }
+
+  return texto;
+}
+
+function selecionarDados(
+  entrada = {},
+) {
+  const dados = {};
+
+  for (
+    const [
+      campo,
+      tipo,
+    ] of Object.entries(
+      camposPermitidos,
+    )
+  ) {
+    if (
+      Object.prototype
+        .hasOwnProperty
+        .call(
+          entrada,
+          campo,
+        )
+    ) {
+      dados[campo] =
+        converterValor(
+          tipo,
+          entrada[
+            campo
+          ],
+        );
+    }
+  }
+
+  return dados;
+}
+
+function validarDados(
+  dados,
+  {
+    parcial = false,
+  } = {},
+) {
+  if (
+    !parcial ||
+    dados.nome !==
+      undefined
+  ) {
+    if (
+      typeof dados.nome !==
+        "string" ||
+      dados.nome.length <
+        2
+    ) {
+      throw new ErroFormaPagamento(
+        "Informe o nome da forma de pagamento.",
+        {
+          codigo:
+            "nome_obrigatorio",
+        },
+      );
+    }
+
+    if (
+      dados.nome.length >
+      160
+    ) {
+      throw new ErroFormaPagamento(
+        "O nome deve possuir no máximo 160 caracteres.",
+        {
+          codigo:
+            "nome_muito_longo",
+        },
+      );
+    }
+  }
+
+  if (
+    !parcial ||
+    dados.tipo !==
+      undefined
+  ) {
+    if (
+      !tiposFormaPagamento.has(
+        dados.tipo,
+      )
+    ) {
+      throw new ErroFormaPagamento(
+        "O tipo da forma de pagamento é inválido.",
+        {
+          codigo:
+            "tipo_invalido",
+        },
+      );
+    }
+  }
+
+  if (
+    dados.taxaPercentual !==
+      undefined &&
+    dados.taxaPercentual !==
+      null &&
+    (
+      dados.taxaPercentual <
+        0 ||
+      dados.taxaPercentual >
+        100
+    )
+  ) {
+    throw new ErroFormaPagamento(
+      "A taxa percentual deve estar entre 0 e 100.",
+      {
+        codigo:
+          "taxa_fora_do_intervalo",
+      },
+    );
+  }
+
+  if (
+    !parcial &&
+    dados.ativo ===
+      undefined
+  ) {
+    dados.ativo =
+      true;
+  }
+
+  return dados;
+}
+
+function normalizarFiltroAtivo(
+  valor,
+) {
+  if (
+    valor === undefined ||
+    valor === null ||
+    valor === ""
+  ) {
+    return undefined;
+  }
+
+  if (
+    valor === true ||
+    valor === "true" ||
+    valor === "1"
+  ) {
+    return true;
+  }
+
+  if (
+    valor === false ||
+    valor === "false" ||
+    valor === "0"
+  ) {
+    return false;
+  }
+
+  throw new ErroFormaPagamento(
+    "O filtro de situação é inválido.",
+    {
+      codigo:
+        "filtro_ativo_invalido",
+    },
+  );
+}
+
+function tratarErroPrisma(
+  error,
+) {
+  if (
+    error?.code ===
+    "P2002"
+  ) {
+    throw new ErroFormaPagamento(
+      "Já existe uma forma de pagamento com estes dados.",
+      {
+        status:
+          409,
+
+        codigo:
+          "forma_pagamento_duplicada",
+      },
+    );
+  }
+
+  if (
+    error?.code ===
+    "P2025"
+  ) {
+    throw new ErroFormaPagamento(
+      "A forma de pagamento não foi encontrada.",
+      {
+        status:
+          404,
+
+        codigo:
+          "forma_pagamento_nao_encontrada",
+      },
+    );
+  }
+
+  throw error;
+}
+
+export async function listarFormasPagamento({
+  pagina = 1,
+  limite = 20,
+  busca = "",
+  tipo = "",
+  ativo,
+} = {}) {
+  const paginaSegura =
+    Math.max(
+      1,
+      Number(
+        pagina,
+      ) ||
+      1,
+    );
+
+  const limiteSeguro =
+    Math.min(
+      100,
+      Math.max(
+        1,
+        Number(
+          limite,
+        ) ||
+        20,
+      ),
+    );
+
+  const termo =
+    String(
+      busca ||
+      "",
+    ).trim();
+
+  const tipoNormalizado =
+    String(
+      tipo ||
+      "",
+    ).trim();
+
+  if (
+    tipoNormalizado &&
+    !tiposFormaPagamento.has(
+      tipoNormalizado,
+    )
+  ) {
+    throw new ErroFormaPagamento(
+      "O filtro de tipo é inválido.",
+      {
+        codigo:
+          "filtro_tipo_invalido",
+      },
+    );
+  }
+
+  const ativoNormalizado =
+    normalizarFiltroAtivo(
+      ativo,
+    );
+
+  const where = {
+    deletedAt:
+      null,
+
+    ...(tipoNormalizado
+      ? {
+          tipo:
+            tipoNormalizado,
+        }
+      : {}),
+
+    ...(ativoNormalizado !==
+      undefined
+      ? {
+          ativo:
+            ativoNormalizado,
+        }
+      : {}),
+
+    ...(termo
+      ? {
+          OR: [
+            {
+              nome: {
+                contains:
+                  termo,
+
+                mode:
+                  "insensitive",
+              },
+            },
+
+            {
+              tipo: {
+                contains:
+                  termo,
+
+                mode:
+                  "insensitive",
+              },
+            },
+
+            {
+              observacoes: {
+                contains:
+                  termo,
+
+                mode:
+                  "insensitive",
+              },
+            },
+          ],
+        }
+      : {}),
+  };
+
+  const [
+    itens,
+    total,
+  ] =
+    await Promise.all([
+      prisma
+        .formaPagamento
+        .findMany({
+          where,
+
+          orderBy: [
+            {
+              ativo:
+                "desc",
+            },
+
+            {
+              nome:
+                "asc",
+            },
+          ],
+
+          skip:
+            (
+              paginaSegura -
+              1
+            ) *
+            limiteSeguro,
+
+          take:
+            limiteSeguro,
+        }),
+
+      prisma
+        .formaPagamento
+        .count({
+          where,
+        }),
+    ]);
+
+  return {
+    itens,
+
+    paginacao: {
+      pagina:
+        paginaSegura,
+
+      limite:
+        limiteSeguro,
+
+      total,
+
+      totalPaginas:
+        Math.max(
+          1,
+          Math.ceil(
+            total /
+            limiteSeguro,
+          ),
+        ),
+    },
+  };
+}
+
+export function buscarFormaPagamentoPorId(
+  id,
+) {
+  return prisma
+    .formaPagamento
+    .findFirst({
+      where: {
+        id,
+
+        deletedAt:
+          null,
+      },
+    });
+}
+
+export async function criarFormaPagamento(
+  entrada,
+) {
+  const dados =
+    validarDados(
+      selecionarDados(
+        entrada,
+      ),
+    );
+
+  try {
+    return await prisma
+      .formaPagamento
+      .create({
+        data:
+          dados,
+      });
+  } catch (error) {
+    tratarErroPrisma(
+      error,
+    );
+  }
+}
+
+export async function atualizarFormaPagamento(
+  id,
+  entrada,
+) {
+  const dados =
+    validarDados(
+      selecionarDados(
+        entrada,
+      ),
+      {
+        parcial:
+          true,
+      },
+    );
+
+  if (
+    Object.keys(
+      dados,
+    ).length ===
+    0
+  ) {
+    throw new ErroFormaPagamento(
+      "Nenhum dado válido foi informado para atualização.",
+      {
+        codigo:
+          "nenhum_dado_atualizacao",
+      },
+    );
+  }
+
+  try {
+    return await prisma
+      .formaPagamento
+      .update({
+        where: {
+          id,
+        },
+
+        data:
+          dados,
+      });
+  } catch (error) {
+    tratarErroPrisma(
+      error,
+    );
+  }
+}
+
+export async function excluirFormaPagamento(
+  id,
+) {
+  try {
+    return await prisma
+      .formaPagamento
+      .update({
+        where: {
+          id,
+        },
+
+        data: {
+          deletedAt:
+            new Date(),
+        },
+      });
+  } catch (error) {
+    tratarErroPrisma(
+      error,
+    );
+  }
+}

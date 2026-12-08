@@ -1,0 +1,1404 @@
+import {
+  Prisma,
+} from "@prisma/client";
+
+import prisma from "../lib/prisma-multiarea.js";
+
+import {
+  registrarAuditoria,
+} from "../utils/auditoria.js";
+
+const FORMAS_PAGAMENTO =
+  new Set([
+    "DINHEIRO",
+    "PIX",
+    "CARTAO_CREDITO",
+    "CARTAO_DEBITO",
+    "BOLETO",
+    "TRANSFERENCIA",
+    "CHEQUE",
+    "MISTO",
+    "OUTRO",
+  ]);
+
+function erroHttp(
+  mensagem,
+  statusCode = 400,
+  codigo = null,
+) {
+  const error =
+    new Error(
+      mensagem,
+    );
+
+  error.statusCode =
+    statusCode;
+
+  error.codigo =
+    codigo;
+
+  return error;
+}
+
+function responderErro(
+  error,
+  response,
+) {
+  if (
+    error instanceof
+      Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  ) {
+    return response
+      .status(409)
+      .json({
+        erro:
+          "Já existe um registro que conflita com esta operação.",
+        codigo:
+          "CONFLITO_RECIBO",
+      });
+  }
+
+  const status =
+    Number(
+      error?.statusCode,
+    ) || 500;
+
+  if (status >= 500) {
+    console.error(
+      "Erro no módulo de recibos:",
+      error,
+    );
+  }
+
+  return response
+    .status(status)
+    .json({
+      erro:
+        status >= 500
+          ? "Não foi possível concluir a operação do recibo."
+          : error.message,
+
+      ...(error?.codigo
+        ? {
+            codigo:
+              error.codigo,
+          }
+        : {}),
+    });
+}
+
+function areaAtiva(
+  request,
+) {
+  const area =
+    String(
+      request.areaAtiva ||
+        request.usuario
+          ?.areaAtiva ||
+        "",
+    )
+      .trim()
+      .toUpperCase();
+
+  if (
+    area !== "HARMONIZACAO" &&
+    area !== "ODONTOLOGIA"
+  ) {
+    throw erroHttp(
+      "Área clínica inválida ou não informada.",
+      400,
+      "AREA_INVALIDA",
+    );
+  }
+
+  return area;
+}
+
+function textoObrigatorio(
+  valor,
+  nome,
+  limite = 500,
+) {
+  const texto =
+    String(
+      valor ?? "",
+    ).trim();
+
+  if (!texto) {
+    throw erroHttp(
+      `${nome} é obrigatório.`,
+      422,
+    );
+  }
+
+  if (
+    texto.length >
+    limite
+  ) {
+    throw erroHttp(
+      `${nome} excede o limite de ${limite} caracteres.`,
+      422,
+    );
+  }
+
+  return texto;
+}
+
+function textoOpcional(
+  valor,
+  limite = 2000,
+) {
+  if (
+    valor === undefined ||
+    valor === null
+  ) {
+    return null;
+  }
+
+  const texto =
+    String(valor)
+      .trim();
+
+  if (!texto) {
+    return null;
+  }
+
+  if (
+    texto.length >
+    limite
+  ) {
+    throw erroHttp(
+      `O texto excede o limite de ${limite} caracteres.`,
+      422,
+    );
+  }
+
+  return texto;
+}
+
+function normalizarFormaPagamento(
+  valor,
+) {
+  const forma =
+    String(
+      valor ?? "",
+    )
+      .trim()
+      .toUpperCase();
+
+  if (
+    !FORMAS_PAGAMENTO
+      .has(
+        forma,
+      )
+  ) {
+    throw erroHttp(
+      "Forma de pagamento inválida.",
+      422,
+    );
+  }
+
+  return forma;
+}
+
+function converterData(
+  valor,
+) {
+  if (
+    valor === undefined ||
+    valor === null ||
+    valor === ""
+  ) {
+    return new Date();
+  }
+
+  let data;
+
+  if (
+    /^\d{4}-\d{2}-\d{2}$/
+      .test(
+        String(valor),
+      )
+  ) {
+    data =
+      new Date(
+        `${valor}T12:00:00-03:00`,
+      );
+  } else {
+    data =
+      new Date(valor);
+  }
+
+  if (
+    Number.isNaN(
+      data.getTime(),
+    )
+  ) {
+    throw erroHttp(
+      "Data de pagamento inválida.",
+      422,
+    );
+  }
+
+  return data;
+}
+
+function valorDecimal(
+  valor,
+) {
+  let texto =
+    String(
+      valor ?? "",
+    )
+      .trim()
+      .replace(/\s/g, "");
+
+  if (
+    texto.includes(",") &&
+    texto.includes(".")
+  ) {
+    texto =
+      texto
+        .replace(/\./g, "")
+        .replace(",", ".");
+  } else if (
+    texto.includes(",")
+  ) {
+    texto =
+      texto.replace(
+        ",",
+        ".",
+      );
+  }
+
+  if (
+    !/^\d+(\.\d{1,2})?$/
+      .test(texto)
+  ) {
+    throw erroHttp(
+      "Valor do recibo inválido.",
+      422,
+    );
+  }
+
+  const decimal =
+    new Prisma.Decimal(
+      texto,
+    );
+
+  if (
+    decimal.lte(0)
+  ) {
+    throw erroHttp(
+      "O valor do recibo deve ser maior que zero.",
+      422,
+    );
+  }
+
+  return decimal;
+}
+
+function serializarRecibo(
+  recibo,
+) {
+  if (!recibo) {
+    return null;
+  }
+
+  return {
+    ...recibo,
+
+    valor:
+      Number(
+        recibo.valor,
+      ),
+  };
+}
+
+const incluirRecibo = {
+  paciente: {
+    select: {
+      id: true,
+      nome: true,
+      cpf: true,
+      telefone: true,
+      whatsapp: true,
+      email: true,
+    },
+  },
+
+  pagamentoReceber: {
+    select: {
+      id: true,
+      contaReceberId: true,
+      parcelaId: true,
+      dataPagamento: true,
+      valor: true,
+      formaPagamento: true,
+      numeroDocumento: true,
+      observacoes: true,
+      estornado: true,
+      dataEstorno: true,
+    },
+  },
+
+  documentoEmitido: {
+    select: {
+      id: true,
+      profissionalId: true,
+      titulo: true,
+      conteudoHtml: true,
+      status: true,
+      pdfUrl: true,
+      nomeArquivo: true,
+      hashDocumento: true,
+      assinadoProfissionalEm: true,
+      emitidoEm: true,
+
+      profissional: {
+        select: {
+          id: true,
+          nome: true,
+          profissao: true,
+          conselhoProfissional: true,
+          numeroRegistroProfissional: true,
+          ufRegistroProfissional: true,
+          especialidadeProfissional: true,
+        },
+      },
+    },
+  },
+
+  criadoPor: {
+    select: {
+      id: true,
+      nome: true,
+      email: true,
+    },
+  },
+
+  canceladoPor: {
+    select: {
+      id: true,
+      nome: true,
+      email: true,
+    },
+  },
+};
+
+async function buscarRecibo(
+  id,
+  area,
+) {
+  const recibo =
+    await prisma
+      .reciboPagamento
+      .findFirst({
+        where: {
+          id,
+          areaSistema:
+            area,
+        },
+
+        include:
+          incluirRecibo,
+      });
+
+  if (!recibo) {
+    throw erroHttp(
+      "Recibo não encontrado.",
+      404,
+      "RECIBO_NAO_ENCONTRADO",
+    );
+  }
+
+  return recibo;
+}
+
+function obterAnoAtualBrasil() {
+  return Number(
+    new Intl.DateTimeFormat(
+      "pt-BR",
+      {
+        year:
+          "numeric",
+
+        timeZone:
+          "America/Sao_Paulo",
+      },
+    ).format(
+      new Date(),
+    ),
+  );
+}
+
+async function proximaNumeracao(
+  transaction,
+) {
+  const ano =
+    obterAnoAtualBrasil();
+
+  const sequencia =
+    await transaction
+      .reciboPagamentoSequencia
+      .upsert({
+        where: {
+          ano,
+        },
+
+        create: {
+          ano,
+          ultimoNumero:
+            1,
+        },
+
+        update: {
+          ultimoNumero: {
+            increment:
+              1,
+          },
+        },
+      });
+
+  const sequencial =
+    sequencia
+      .ultimoNumero;
+
+  const numero =
+    `REC-${ano}-${String(
+      sequencial,
+    ).padStart(
+      6,
+      "0",
+    )}`;
+
+  return {
+    ano,
+    sequencial,
+    numero,
+  };
+}
+
+export async function listarRecibosPaciente(
+  request,
+  response,
+) {
+  try {
+    const area =
+      areaAtiva(
+        request,
+      );
+
+    const pacienteId =
+      String(
+        request.params
+          .pacienteId ||
+          "",
+      ).trim();
+
+    if (!pacienteId) {
+      throw erroHttp(
+        "Paciente não informado.",
+        422,
+      );
+    }
+
+    const paciente =
+      await prisma
+        .paciente
+        .findUnique({
+          where: {
+            id:
+              pacienteId,
+          },
+
+          select: {
+            id: true,
+            nome: true,
+
+            areasAtendimento: {
+              select: {
+                areaSistema:
+                  true,
+              },
+            },
+          },
+        });
+
+    if (!paciente) {
+      throw erroHttp(
+        "Paciente não encontrado.",
+        404,
+      );
+    }
+
+    const possuiArea =
+      paciente
+        .areasAtendimento
+        .some(
+          (
+            item,
+          ) =>
+            item.areaSistema ===
+            area,
+        );
+
+    if (!possuiArea) {
+      throw erroHttp(
+        "Paciente não pertence ao ambiente clínico ativo.",
+        404,
+      );
+    }
+
+    const recibos =
+      await prisma
+        .reciboPagamento
+        .findMany({
+          where: {
+            pacienteId,
+            areaSistema:
+              area,
+          },
+
+          include:
+            incluirRecibo,
+
+          orderBy: [
+            {
+              dataPagamento:
+                "desc",
+            },
+            {
+              createdAt:
+                "desc",
+            },
+          ],
+        });
+
+    return response.json({
+      paciente: {
+        id:
+          paciente.id,
+
+        nome:
+          paciente.nome,
+      },
+
+      recibos:
+        recibos.map(
+          serializarRecibo,
+        ),
+    });
+  } catch (error) {
+    return responderErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function buscarReciboPorId(
+  request,
+  response,
+) {
+  try {
+    const recibo =
+      await buscarRecibo(
+        request.params.id,
+        areaAtiva(
+          request,
+        ),
+      );
+
+    return response.json({
+      recibo:
+        serializarRecibo(
+          recibo,
+        ),
+    });
+  } catch (error) {
+    return responderErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function criarReciboPorPagamento(
+  request,
+  response,
+) {
+  try {
+    const area =
+      areaAtiva(
+        request,
+      );
+
+    const pagamentoId =
+      String(
+        request.params
+          .pagamentoId ||
+          "",
+      ).trim();
+
+    const pagamento =
+      await prisma
+        .pagamentoReceber
+        .findUnique({
+          where: {
+            id:
+              pagamentoId,
+          },
+
+          include: {
+            contaReceber: {
+              include: {
+                paciente: {
+                  select: {
+                    id: true,
+                    nome: true,
+                    cpf: true,
+                  },
+                },
+              },
+            },
+          },
+        });
+
+    if (!pagamento) {
+      throw erroHttp(
+        "Pagamento não encontrado.",
+        404,
+        "PAGAMENTO_NAO_ENCONTRADO",
+      );
+    }
+
+    if (
+      pagamento.estornado
+    ) {
+      throw erroHttp(
+        "Não é possível gerar recibo para um pagamento estornado.",
+        409,
+        "PAGAMENTO_ESTORNADO",
+      );
+    }
+
+    if (
+      pagamento
+        .contaReceber
+        .areaSistema !==
+      area
+    ) {
+      throw erroHttp(
+        "Pagamento não pertence ao ambiente clínico ativo.",
+        404,
+      );
+    }
+
+    const existente =
+      await prisma
+        .reciboPagamento
+        .findFirst({
+          where: {
+            pagamentoReceberId:
+              pagamento.id,
+
+            status: {
+              not:
+                "CANCELADO",
+            },
+          },
+
+          include:
+            incluirRecibo,
+        });
+
+    if (existente) {
+      return response
+        .status(409)
+        .json({
+          erro:
+            "Este pagamento já possui um recibo ativo.",
+
+          codigo:
+            "RECIBO_PAGAMENTO_JA_EXISTE",
+
+          recibo:
+            serializarRecibo(
+              existente,
+            ),
+        });
+    }
+
+    const referenteA =
+      textoOpcional(
+        request.body
+          ?.referenteA,
+        500,
+      ) ||
+      pagamento
+        .contaReceber
+        .descricao ||
+      "Pagamento recebido";
+
+    const recibo =
+      await prisma
+        .reciboPagamento
+        .create({
+          data: {
+            areaSistema:
+              area,
+
+            tipo:
+              "PAGAMENTO",
+
+            status:
+              "RASCUNHO",
+
+            pacienteId:
+              pagamento
+                .contaReceber
+                .pacienteId,
+
+            pagamentoReceberId:
+              pagamento.id,
+
+            valor:
+              pagamento.valor,
+
+            dataPagamento:
+              pagamento
+                .dataPagamento,
+
+            formaPagamento:
+              pagamento
+                .formaPagamento,
+
+            referenteA,
+
+            observacoes:
+              textoOpcional(
+                request.body
+                  ?.observacoes,
+              ),
+
+            criadoPorId:
+              request.usuario.id,
+
+            dadosSnapshot: {
+              origem:
+                "PAGAMENTO_RECEBER",
+
+              pagamento: {
+                id:
+                  pagamento.id,
+
+                contaReceberId:
+                  pagamento
+                    .contaReceberId,
+
+                parcelaId:
+                  pagamento
+                    .parcelaId,
+
+                valor:
+                  String(
+                    pagamento
+                      .valor,
+                  ),
+
+                dataPagamento:
+                  pagamento
+                    .dataPagamento,
+
+                formaPagamento:
+                  pagamento
+                    .formaPagamento,
+
+                numeroDocumento:
+                  pagamento
+                    .numeroDocumento,
+              },
+
+              conta: {
+                id:
+                  pagamento
+                    .contaReceber.id,
+
+                descricao:
+                  pagamento
+                    .contaReceber
+                    .descricao,
+              },
+
+              paciente: {
+                id:
+                  pagamento
+                    .contaReceber
+                    .paciente.id,
+
+                nome:
+                  pagamento
+                    .contaReceber
+                    .paciente.nome,
+
+                cpf:
+                  pagamento
+                    .contaReceber
+                    .paciente.cpf,
+              },
+            },
+          },
+
+          include:
+            incluirRecibo,
+        });
+
+    await registrarAuditoria({
+      request,
+
+      acao:
+        "CRIAR",
+
+      modulo:
+        "RECIBOS",
+
+      entidade:
+        "ReciboPagamento",
+
+      entidadeId:
+        recibo.id,
+
+      descricao:
+        "Recibo criado a partir de pagamento recebido.",
+
+      dadosNovos: {
+        id:
+          recibo.id,
+
+        tipo:
+          recibo.tipo,
+
+        status:
+          recibo.status,
+
+        pacienteId:
+          recibo.pacienteId,
+
+        pagamentoReceberId:
+          recibo
+            .pagamentoReceberId,
+
+        valor:
+          Number(
+            recibo.valor,
+          ),
+
+        referenteA:
+          recibo.referenteA,
+      },
+    });
+
+    return response
+      .status(201)
+      .json({
+        recibo:
+          serializarRecibo(
+            recibo,
+          ),
+      });
+  } catch (error) {
+    return responderErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function criarReciboManual(
+  request,
+  response,
+) {
+  try {
+    const area =
+      areaAtiva(
+        request,
+      );
+
+    const pacienteId =
+      textoObrigatorio(
+        request.body
+          ?.pacienteId,
+        "Paciente",
+        100,
+      );
+
+    const paciente =
+      await prisma
+        .paciente
+        .findUnique({
+          where: {
+            id:
+              pacienteId,
+          },
+
+          select: {
+            id: true,
+            nome: true,
+            cpf: true,
+
+            areasAtendimento: {
+              select: {
+                areaSistema:
+                  true,
+              },
+            },
+          },
+        });
+
+    if (!paciente) {
+      throw erroHttp(
+        "Paciente não encontrado.",
+        404,
+      );
+    }
+
+    if (
+      !paciente
+        .areasAtendimento
+        .some(
+          (
+            item,
+          ) =>
+            item.areaSistema ===
+            area,
+        )
+    ) {
+      throw erroHttp(
+        "Paciente não pertence ao ambiente clínico ativo.",
+        404,
+      );
+    }
+
+    const recibo =
+      await prisma
+        .reciboPagamento
+        .create({
+          data: {
+            areaSistema:
+              area,
+
+            tipo:
+              "MANUAL",
+
+            status:
+              "RASCUNHO",
+
+            pacienteId,
+
+            valor:
+              valorDecimal(
+                request.body
+                  ?.valor,
+              ),
+
+            dataPagamento:
+              converterData(
+                request.body
+                  ?.dataPagamento,
+              ),
+
+            formaPagamento:
+              normalizarFormaPagamento(
+                request.body
+                  ?.formaPagamento,
+              ),
+
+            referenteA:
+              textoObrigatorio(
+                request.body
+                  ?.referenteA,
+                "Referência",
+                500,
+              ),
+
+            observacoes:
+              textoOpcional(
+                request.body
+                  ?.observacoes,
+              ),
+
+            criadoPorId:
+              request.usuario.id,
+
+            dadosSnapshot: {
+              origem:
+                "MANUAL",
+
+              paciente: {
+                id:
+                  paciente.id,
+
+                nome:
+                  paciente.nome,
+
+                cpf:
+                  paciente.cpf,
+              },
+            },
+          },
+
+          include:
+            incluirRecibo,
+        });
+
+    await registrarAuditoria({
+      request,
+
+      acao:
+        "CRIAR",
+
+      modulo:
+        "RECIBOS",
+
+      entidade:
+        "ReciboPagamento",
+
+      entidadeId:
+        recibo.id,
+
+      descricao:
+        "Recibo manual criado.",
+
+      dadosNovos: {
+        id:
+          recibo.id,
+
+        tipo:
+          recibo.tipo,
+
+        status:
+          recibo.status,
+
+        pacienteId:
+          recibo.pacienteId,
+
+        valor:
+          Number(
+            recibo.valor,
+          ),
+
+        referenteA:
+          recibo.referenteA,
+      },
+    });
+
+    return response
+      .status(201)
+      .json({
+        recibo:
+          serializarRecibo(
+            recibo,
+          ),
+      });
+  } catch (error) {
+    return responderErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function emitirRecibo(
+  request,
+  response,
+) {
+  try {
+    const area =
+      areaAtiva(
+        request,
+      );
+
+    const atual =
+      await buscarRecibo(
+        request.params.id,
+        area,
+      );
+
+    if (
+      atual.status ===
+      "CANCELADO"
+    ) {
+      throw erroHttp(
+        "Recibo cancelado não pode ser emitido.",
+        409,
+        "RECIBO_CANCELADO",
+      );
+    }
+
+    if (
+      atual.status ===
+        "EMITIDO" ||
+      atual.status ===
+        "ASSINADO"
+    ) {
+      return response.json({
+        recibo:
+          serializarRecibo(
+            atual,
+          ),
+
+        jaEmitido:
+          true,
+      });
+    }
+
+    if (
+      atual.pagamentoReceberId
+    ) {
+      const pagamento =
+        await prisma
+          .pagamentoReceber
+          .findUnique({
+            where: {
+              id:
+                atual
+                  .pagamentoReceberId,
+            },
+
+            select: {
+              estornado:
+                true,
+            },
+          });
+
+      if (
+        !pagamento ||
+        pagamento.estornado
+      ) {
+        throw erroHttp(
+          "O pagamento vinculado foi estornado e este recibo não pode ser emitido.",
+          409,
+          "PAGAMENTO_ESTORNADO",
+        );
+      }
+    }
+
+    const atualizado =
+      await prisma
+        .$transaction(
+          async (
+            transaction,
+          ) => {
+            const numeracao =
+              await proximaNumeracao(
+                transaction,
+              );
+
+            return transaction
+              .reciboPagamento
+              .update({
+                where: {
+                  id:
+                    atual.id,
+                },
+
+                data: {
+                  numero:
+                    numeracao
+                      .numero,
+
+                  ano:
+                    numeracao
+                      .ano,
+
+                  sequencial:
+                    numeracao
+                      .sequencial,
+
+                  status:
+                    "EMITIDO",
+
+                  emitidoEm:
+                    new Date(),
+                },
+
+                include:
+                  incluirRecibo,
+              });
+          },
+        );
+
+    await registrarAuditoria({
+      request,
+
+      acao:
+        "EMITIR",
+
+      modulo:
+        "RECIBOS",
+
+      entidade:
+        "ReciboPagamento",
+
+      entidadeId:
+        atualizado.id,
+
+      descricao:
+        `Recibo ${atualizado.numero} emitido.`,
+
+      dadosAnteriores: {
+        status:
+          atual.status,
+
+        numero:
+          atual.numero,
+      },
+
+      dadosNovos: {
+        status:
+          atualizado.status,
+
+        numero:
+          atualizado.numero,
+
+        emitidoEm:
+          atualizado.emitidoEm,
+      },
+    });
+
+    return response.json({
+      recibo:
+        serializarRecibo(
+          atualizado,
+        ),
+    });
+  } catch (error) {
+    return responderErro(
+      error,
+      response,
+    );
+  }
+}
+
+export async function cancelarRecibo(
+  request,
+  response,
+) {
+  try {
+    const area =
+      areaAtiva(
+        request,
+      );
+
+    const atual =
+      await buscarRecibo(
+        request.params.id,
+        area,
+      );
+
+    if (
+      atual.status ===
+      "CANCELADO"
+    ) {
+      throw erroHttp(
+        "Este recibo já está cancelado.",
+        409,
+        "RECIBO_JA_CANCELADO",
+      );
+    }
+
+    const motivo =
+      textoObrigatorio(
+        request.body
+          ?.motivo,
+        "Motivo do cancelamento",
+        1000,
+      );
+
+    const atualizado =
+      await prisma
+        .reciboPagamento
+        .update({
+          where: {
+            id:
+              atual.id,
+          },
+
+          data: {
+            status:
+              "CANCELADO",
+
+            canceladoEm:
+              new Date(),
+
+            canceladoPorId:
+              request.usuario.id,
+
+            motivoCancelamento:
+              motivo,
+          },
+
+          include:
+            incluirRecibo,
+        });
+
+    await registrarAuditoria({
+      request,
+
+      acao:
+        "CANCELAR",
+
+      modulo:
+        "RECIBOS",
+
+      entidade:
+        "ReciboPagamento",
+
+      entidadeId:
+        atualizado.id,
+
+      descricao:
+        atualizado.numero
+          ? `Recibo ${atualizado.numero} cancelado.`
+          : "Rascunho de recibo cancelado.",
+
+      dadosAnteriores: {
+        status:
+          atual.status,
+
+        numero:
+          atual.numero,
+      },
+
+      dadosNovos: {
+        status:
+          atualizado.status,
+
+        numero:
+          atualizado.numero,
+
+        canceladoEm:
+          atualizado
+            .canceladoEm,
+
+        motivoCancelamento:
+          atualizado
+            .motivoCancelamento,
+      },
+    });
+
+    return response.json({
+      recibo:
+        serializarRecibo(
+          atualizado,
+        ),
+    });
+  } catch (error) {
+    return responderErro(
+      error,
+      response,
+    );
+  }
+}

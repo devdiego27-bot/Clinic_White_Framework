@@ -1,0 +1,57 @@
+{
+  "name": "marcella-erp-backend",
+  "version": "1.0.0",
+  "description": "API do sistema Marcella Caetano ERP",
+  "private": true,
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test --test-concurrency=1 tests/ambiente-producao.test.mjs tests/permissoes-individuais.test.mjs tests/seguranca-http.test.mjs tests/autenticacao-ambientes.test.mjs tests/financeiro-critico.test.mjs tests/construtor-ia-modulespec.test.mjs tests/estoque-handlers.test.mjs tests/estoque-alertas.test.mjs tests/consumo-procedimento.test.mjs tests/compras.test.mjs tests/storage-clinico.test.mjs tests/regressoes-producao.test.mjs",
+    "test:homologacao": "node scripts/executar-homologacao.mjs test",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "node scripts/prisma-desenvolvimento.mjs migrate dev",
+    "prisma:migrate:reset": "node scripts/prisma-desenvolvimento.mjs migrate reset",
+    "prisma:db:push": "node scripts/prisma-desenvolvimento.mjs db push",
+    "prisma:studio": "prisma studio",
+    "prisma:migrate:homologacao": "node scripts/executar-homologacao.mjs migrate",
+    "prisma:status:homologacao": "node scripts/executar-homologacao.mjs status",
+    "prisma:validate:homologacao": "node scripts/executar-homologacao.mjs validate",
+    "seed:homologacao": "node scripts/executar-homologacao.mjs seed",
+    "start:homologacao": "node scripts/executar-homologacao.mjs server",
+    "prisma:migrate:production": "node scripts/executar-producao.mjs migrate",
+    "prisma:status:production": "node scripts/executar-producao.mjs status",
+    "bootstrap:production": "node scripts/executar-producao.mjs bootstrap",
+    "start:production": "node scripts/executar-producao.mjs server",
+    "storage:production": "node scripts/configurar-storage-producao.mjs"
+  },
+  "keywords": [
+    "erp",
+    "clinica",
+    "harmonizacao-facial",
+    "express",
+    "prisma"
+  ],
+  "author": "Diego Martins",
+  "license": "ISC",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.6.2",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.2.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14",
+    "prisma": "6.19.3"
+  }
+}

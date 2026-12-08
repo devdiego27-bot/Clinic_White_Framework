@@ -1,0 +1,1249 @@
+import prisma, { registrarModeloAreaDireta } from "../../../lib/prisma-multiarea.js";
+import { obterAreaAtivaContexto } from "../../../lib/contexto-area-requisicao.js";
+const tiposTexto =
+  new Set([
+    "texto",
+    "texto_longo",
+    "email",
+    "telefone",
+    "cpf",
+    "cnpj",
+    "selecao",
+  ]);
+
+export class ErroCrudGenerico extends Error {
+  constructor(
+    mensagem,
+    {
+      status = 400,
+      codigo = "erro_crud_generico",
+      detalhes = [],
+    } = {},
+  ) {
+    super(
+      mensagem,
+    );
+
+    this.name =
+      "ErroCrudGenerico";
+
+    this.status =
+      status;
+
+    this.codigo =
+      codigo;
+
+    this.detalhes =
+      detalhes;
+  }
+}
+
+function textoVazio(
+  valor,
+) {
+  return (
+    valor === "" ||
+    (
+      typeof valor ===
+        "string" &&
+      !valor.trim()
+    )
+  );
+}
+
+function criarErroCampo(
+  campo,
+  mensagem,
+  codigo,
+) {
+  return new ErroCrudGenerico(
+    mensagem,
+    {
+      codigo,
+
+      detalhes: [
+        {
+          campo:
+            campo.nome,
+
+          rotulo:
+            campo.rotulo,
+        },
+      ],
+    },
+  );
+}
+
+function converterBooleano(
+  campo,
+  valor,
+) {
+  if (
+    valor === true ||
+    valor === "true" ||
+    valor === 1 ||
+    valor === "1"
+  ) {
+    return true;
+  }
+
+  if (
+    valor === false ||
+    valor === "false" ||
+    valor === 0 ||
+    valor === "0"
+  ) {
+    return false;
+  }
+
+  throw criarErroCampo(
+    campo,
+    `O campo “${campo.rotulo}” deve possuir um valor válido.`,
+    "booleano_invalido",
+  );
+}
+
+function converterNumero(
+  campo,
+  valor,
+) {
+  const texto =
+    String(
+      valor,
+    )
+      .trim()
+      .replace(
+        ",",
+        ".",
+      );
+
+  if (
+    !texto
+  ) {
+    if (
+      campo.obrigatorio
+    ) {
+      throw criarErroCampo(
+        campo,
+        `Informe o campo “${campo.rotulo}”.`,
+        "campo_obrigatorio",
+      );
+    }
+
+    return null;
+  }
+
+  const numero =
+    Number(
+      texto,
+    );
+
+  if (
+    !Number.isFinite(
+      numero,
+    )
+  ) {
+    throw criarErroCampo(
+      campo,
+      `O campo “${campo.rotulo}” deve possuir um número válido.`,
+      "numero_invalido",
+    );
+  }
+
+  if (
+    campo.tipo ===
+      "inteiro" &&
+    !Number.isInteger(
+      numero,
+    )
+  ) {
+    throw criarErroCampo(
+      campo,
+      `O campo “${campo.rotulo}” deve possuir um número inteiro.`,
+      "inteiro_invalido",
+    );
+  }
+
+  return numero;
+}
+
+function converterData(
+  campo,
+  valor,
+) {
+  const texto =
+    String(
+      valor,
+    ).trim();
+
+  if (
+    !texto
+  ) {
+    if (
+      campo.obrigatorio
+    ) {
+      throw criarErroCampo(
+        campo,
+        `Informe o campo “${campo.rotulo}”.`,
+        "campo_obrigatorio",
+      );
+    }
+
+    return null;
+  }
+
+  const data =
+    new Date(
+      texto,
+    );
+
+  if (
+    Number.isNaN(
+      data.getTime(),
+    )
+  ) {
+    throw criarErroCampo(
+      campo,
+      `O campo “${campo.rotulo}” possui uma data inválida.`,
+      "data_invalida",
+    );
+  }
+
+  return data;
+}
+
+function converterTexto(
+  campo,
+  valor,
+) {
+  const texto =
+    String(
+      valor,
+    ).trim();
+
+  if (
+    !texto
+  ) {
+    if (
+      campo.obrigatorio
+    ) {
+      throw criarErroCampo(
+        campo,
+        `Informe o campo “${campo.rotulo}”.`,
+        "campo_obrigatorio",
+      );
+    }
+
+    return null;
+  }
+
+  if (
+    campo.tipo ===
+      "selecao" &&
+    Array.isArray(
+      campo.opcoes,
+    ) &&
+    !campo.opcoes.includes(
+      texto,
+    )
+  ) {
+    throw criarErroCampo(
+      campo,
+      `A opção informada para “${campo.rotulo}” não é válida.`,
+      "opcao_selecao_invalida",
+    );
+  }
+
+  return texto;
+}
+
+function converterValor(
+  campo,
+  valor,
+) {
+  if (
+    valor ===
+    undefined
+  ) {
+    return undefined;
+  }
+
+  if (
+    valor ===
+    null
+  ) {
+    if (
+      campo.obrigatorio &&
+      campo.tipo !==
+        "booleano"
+    ) {
+      throw criarErroCampo(
+        campo,
+        `Informe o campo “${campo.rotulo}”.`,
+        "campo_obrigatorio",
+      );
+    }
+
+    return null;
+  }
+
+  if (
+    campo.tipo ===
+    "booleano"
+  ) {
+    return converterBooleano(
+      campo,
+      valor,
+    );
+  }
+
+  if (
+    campo.tipo ===
+      "inteiro" ||
+    campo.tipo ===
+      "decimal" ||
+    campo.tipo ===
+      "moeda"
+  ) {
+    return converterNumero(
+      campo,
+      valor,
+    );
+  }
+
+  if (
+    campo.tipo ===
+      "data" ||
+    campo.tipo ===
+      "data_hora"
+  ) {
+    return converterData(
+      campo,
+      valor,
+    );
+  }
+
+  return converterTexto(
+    campo,
+    valor,
+  );
+}
+
+function tratarErroPrisma(
+  error,
+  titulo,
+) {
+  if (
+    error?.code ===
+    "P2002"
+  ) {
+    throw new ErroCrudGenerico(
+      `Já existe um registro de ${titulo.toLowerCase()} com estes dados.`,
+      {
+        status:
+          409,
+
+        codigo:
+          "registro_duplicado",
+      },
+    );
+  }
+
+  if (
+    error?.code ===
+    "P2025"
+  ) {
+    throw new ErroCrudGenerico(
+      "O registro solicitado não foi encontrado.",
+      {
+        status:
+          404,
+
+        codigo:
+          "registro_nao_encontrado",
+      },
+    );
+  }
+
+  throw error;
+}
+
+function criarFiltroData(
+  campo,
+  valor,
+) {
+  const data =
+    converterData(
+      {
+        ...campo,
+
+        obrigatorio:
+          true,
+      },
+      valor,
+    );
+
+  if (
+    campo.tipo ===
+    "data_hora"
+  ) {
+    return data;
+  }
+
+  const inicio =
+    new Date(
+      data,
+    );
+
+  inicio.setUTCHours(
+    0,
+    0,
+    0,
+    0,
+  );
+
+  const fim =
+    new Date(
+      inicio,
+    );
+
+  fim.setUTCDate(
+    fim.getUTCDate() +
+      1,
+  );
+
+  return {
+    gte:
+      inicio,
+
+    lt:
+      fim,
+  };
+}
+
+function criarFiltroCampo(
+  campo,
+  valor,
+) {
+  if (
+    valor ===
+      undefined ||
+    valor ===
+      null ||
+    textoVazio(
+      valor,
+    )
+  ) {
+    return undefined;
+  }
+
+  if (
+    campo.tipo ===
+    "booleano"
+  ) {
+    return converterBooleano(
+      campo,
+      valor,
+    );
+  }
+
+  if (
+    campo.tipo ===
+      "inteiro" ||
+    campo.tipo ===
+      "decimal" ||
+    campo.tipo ===
+      "moeda"
+  ) {
+    return converterNumero(
+      {
+        ...campo,
+
+        obrigatorio:
+          true,
+      },
+      valor,
+    );
+  }
+
+  if (
+    campo.tipo ===
+      "data" ||
+    campo.tipo ===
+      "data_hora"
+  ) {
+    return criarFiltroData(
+      campo,
+      valor,
+    );
+  }
+
+  const texto =
+    String(
+      valor,
+    ).trim();
+
+  if (
+    campo.tipo ===
+    "selecao"
+  ) {
+    if (
+      Array.isArray(
+        campo.opcoes,
+      ) &&
+      !campo.opcoes.includes(
+        texto,
+      )
+    ) {
+      throw criarErroCampo(
+        campo,
+        `O filtro “${campo.rotulo}” possui uma opção inválida.`,
+        "filtro_selecao_invalido",
+      );
+    }
+
+    return texto;
+  }
+
+  return {
+    contains:
+      texto,
+
+    mode:
+      "insensitive",
+  };
+}
+
+export function prepararDados(
+  campos,
+  entrada,
+  {
+    criacao =
+      false,
+  } = {},
+) {
+  const mapaCampos =
+    new Map(
+      campos.map(
+        (
+          campo,
+        ) => [
+          campo.nome,
+          campo,
+        ],
+      ),
+    );
+
+  const dados = {};
+
+  for (
+    const [
+      nome,
+      valor,
+    ] of Object.entries(
+      entrada ||
+      {},
+    )
+  ) {
+    const campo =
+      mapaCampos.get(
+        nome,
+      );
+
+    if (
+      !campo
+    ) {
+      continue;
+    }
+
+    if (campo.somenteLeitura === true) {
+      continue;
+    }
+
+    dados[
+      nome
+    ] =
+      converterValor(
+        campo,
+        valor,
+      );
+  }
+
+  if (
+    criacao
+  ) {
+    for (
+      const campo of
+      campos
+    ) {
+      if (
+        campo.obrigatorio &&
+        campo.somenteLeitura !== true &&
+        campo.tipo !==
+          "booleano" &&
+        (
+          !Object.prototype
+            .hasOwnProperty
+            .call(
+              dados,
+              campo.nome,
+            ) ||
+          dados[
+            campo.nome
+          ] ===
+            null
+        )
+      ) {
+        throw criarErroCampo(
+          campo,
+          `Informe o campo “${campo.rotulo}”.`,
+          "campo_obrigatorio",
+        );
+      }
+    }
+
+    const campoAtivo =
+      mapaCampos.get(
+        "ativo",
+      );
+
+    if (
+      campoAtivo &&
+      !Object.prototype
+        .hasOwnProperty
+        .call(
+          dados,
+          "ativo",
+        )
+    ) {
+      dados.ativo =
+        true;
+    }
+  }
+
+  return dados;
+}
+
+export function criarCrudGenerico(
+  configuracao,
+) {
+  const {
+    titulo,
+    clientePrisma,
+    campos,
+    camposPesquisa = [],
+    camposFiltro = [],
+    exclusaoLogica = true,
+    campoOrdenacao = null,
+    multiArea = { modo: "GLOBAL" },
+    camposRelacaoAcoes = [],
+  } =
+    configuracao;
+
+  if (multiArea.modo === "DIRETO") {
+    registrarModeloAreaDireta(clientePrisma);
+  }
+
+  /*
+   * Resolve o delegate Prisma apenas quando uma operacao CRUD
+   * realmente for executada.
+   *
+   * Durante a preparacao de um modulo do Construtor IA, o schema
+   * pode conter um novo model antes da regeneracao do Prisma Client.
+   * O carregamento tardio impede que isso derrube o backend.
+   */
+  const repositorio =
+    new Proxy(
+      {},
+      {
+        get(
+          _alvo,
+          propriedade,
+        ) {
+          const repositorioAtual =
+            prisma[
+              clientePrisma
+            ];
+
+          if (
+            !repositorioAtual
+          ) {
+            throw new Error(
+              `O modelo Prisma "${clientePrisma}" n\u00e3o foi encontrado no Prisma Client.`,
+            );
+          }
+
+          const valor =
+            repositorioAtual[
+              propriedade
+            ];
+
+          if (
+            typeof valor ===
+            "function"
+          ) {
+            return valor.bind(
+              repositorioAtual,
+            );
+          }
+
+          return valor;
+        },
+      },
+    );
+
+  const mapaCampos =
+    new Map(
+      campos.map(
+        (
+          campo,
+        ) => [
+          campo.nome,
+          campo,
+        ],
+      ),
+    );
+
+  const camposRelacaoModelo = campos.filter((campo) => campo.tipo === "relacao" && campo.relacao);
+  const camposRelacao = [
+    ...camposRelacaoModelo,
+    ...camposRelacaoAcoes.filter((campoAcao) =>
+      !campos.some((campo) => campo.nome === campoAcao.nome && campo.tipo === "relacao")
+    ),
+  ];
+  const include = camposRelacaoModelo.length > 0
+    ? Object.fromEntries(camposRelacaoModelo.map((campo) => [
+        campo.nome.endsWith("Id") ? campo.nome.slice(0, -2) : `${campo.nome}Relacao`,
+        { select: { [campo.relacao.campoValor]: true, [campo.relacao.campoRotulo]: true } },
+      ]))
+    : undefined;
+
+  const camposPesquisaValidos =
+    camposPesquisa.filter(
+      (
+        nome,
+      ) => {
+        const campo =
+          mapaCampos.get(
+            nome,
+          );
+
+        return (
+          campo &&
+          tiposTexto.has(
+            campo.tipo,
+          )
+        );
+      },
+    );
+
+  const camposFiltroValidos =
+    camposFiltro.filter(
+      (
+        nome,
+      ) =>
+        mapaCampos.has(
+          nome,
+        ),
+    );
+
+  function whereRegistroAtivo(
+    id,
+  ) {
+    return {
+      id,
+
+      ...(multiArea.modo === "DIRETO" && obterAreaAtivaContexto()
+        ? { areaSistema: obterAreaAtivaContexto() }
+        : {}),
+
+      ...(exclusaoLogica
+        ? {
+            deletedAt:
+              null,
+          }
+        : {}),
+    };
+  }
+
+  async function listar({
+    pagina = 1,
+    limite = 20,
+    busca = "",
+    filtros = {},
+  } = {}) {
+    const paginaSegura =
+      Math.max(
+        1,
+        Number(
+          pagina,
+        ) ||
+        1,
+      );
+
+    const limiteSeguro =
+      Math.min(
+        100,
+        Math.max(
+          1,
+          Number(
+            limite,
+          ) ||
+          20,
+        ),
+      );
+
+    const termo =
+      String(
+        busca ||
+        "",
+      ).trim();
+
+    const where = {
+      ...(exclusaoLogica
+        ? {
+            deletedAt:
+              null,
+          }
+        : {}),
+      ...(multiArea.modo === "DIRETO" && obterAreaAtivaContexto()
+        ? { areaSistema: obterAreaAtivaContexto() }
+        : {}),
+    };
+
+    if (
+      termo &&
+      camposPesquisaValidos.length >
+        0
+    ) {
+      where.OR =
+        camposPesquisaValidos.map(
+          (
+            nome,
+          ) => ({
+            [nome]: {
+              contains:
+                termo,
+
+              mode:
+                "insensitive",
+            },
+          }),
+        );
+    }
+
+    for (
+      const nome of
+      camposFiltroValidos
+    ) {
+      const campo =
+        mapaCampos.get(
+          nome,
+        );
+
+      const filtro =
+        criarFiltroCampo(
+          campo,
+          filtros[
+            nome
+          ],
+        );
+
+      if (
+        filtro !==
+        undefined
+      ) {
+        where[
+          nome
+        ] =
+          filtro;
+      }
+    }
+
+    const orderBy =
+      [];
+
+    if (
+      mapaCampos.has(
+        "ativo",
+      )
+    ) {
+      orderBy.push({
+        ativo:
+          "desc",
+      });
+    }
+
+    if (
+      campoOrdenacao &&
+      mapaCampos.has(
+        campoOrdenacao,
+      )
+    ) {
+      orderBy.push({
+        [campoOrdenacao]:
+          "asc",
+      });
+    } else {
+      orderBy.push({
+        createdAt:
+          "desc",
+      });
+    }
+
+    const [
+      itens,
+      total,
+    ] =
+      await Promise.all([
+        repositorio.findMany({
+          where,
+          orderBy,
+          include,
+
+          skip:
+            (
+              paginaSegura -
+              1
+            ) *
+            limiteSeguro,
+
+          take:
+            limiteSeguro,
+        }),
+
+        repositorio.count({
+          where,
+        }),
+      ]);
+
+    return {
+      itens,
+
+      paginacao: {
+        pagina:
+          paginaSegura,
+
+        limite:
+          limiteSeguro,
+
+        total,
+
+        totalPaginas:
+          Math.max(
+            1,
+            Math.ceil(
+              total /
+              limiteSeguro,
+            ),
+          ),
+      },
+    };
+  }
+
+  function buscarPorId(
+    id,
+  ) {
+    return repositorio.findFirst({
+      where:
+        whereRegistroAtivo(
+          id,
+        ),
+      include,
+    });
+  }
+
+  // RESTAURACAO_AUTOMATICA_EXCLUSAO_LOGICA_V1
+  async function criar(
+    entrada,
+  ) {
+    const dados =
+      prepararDados(
+        campos,
+        entrada,
+        {
+          criacao:
+            true,
+        },
+      );
+    if (multiArea.modo === "DIRETO" && obterAreaAtivaContexto()) {
+      dados.areaSistema = obterAreaAtivaContexto();
+    }
+
+    try {
+      return await repositorio.create({
+        data:
+          dados,
+        include,
+      });
+    } catch (error) {
+      if (
+        error?.code ===
+          "P2002" &&
+        exclusaoLogica
+      ) {
+        const filtrosUnicos =
+          campos
+            .filter(
+              (
+                campo,
+              ) =>
+                campo.unico ===
+                  true &&
+                dados[
+                  campo.nome
+                ] !==
+                  undefined &&
+                dados[
+                  campo.nome
+                ] !==
+                  null &&
+                String(
+                  dados[
+                    campo.nome
+                  ],
+                ).trim() !==
+                  "",
+            )
+            .map(
+              (
+                campo,
+              ) => ({
+                [campo.nome]:
+                  dados[
+                    campo.nome
+                  ],
+              }),
+            );
+
+        if (
+          filtrosUnicos.length >
+          0
+        ) {
+          const registroExcluido =
+            await repositorio.findFirst({
+              where: {
+                deletedAt: {
+                  not:
+                    null,
+                },
+
+                OR:
+                  filtrosUnicos,
+              },
+
+              orderBy: {
+                updatedAt:
+                  "desc",
+              },
+            });
+
+          if (
+            registroExcluido
+          ) {
+            const dadosRestauracao = {
+              ...dados,
+
+              deletedAt:
+                null,
+            };
+
+            if (
+              campos.some(
+                (
+                  campo,
+                ) =>
+                  campo.nome ===
+                  "ativo",
+              )
+            ) {
+              dadosRestauracao.ativo =
+                true;
+            }
+
+            if (
+              campos.some(
+                (
+                  campo,
+                ) =>
+                  campo.nome ===
+                  "ativa",
+              )
+            ) {
+              dadosRestauracao.ativa =
+                true;
+            }
+
+            try {
+              return await repositorio.update({
+                where: {
+                  id:
+                    registroExcluido.id,
+                },
+
+                data:
+                  dadosRestauracao,
+              });
+            } catch (
+              erroRestauracao
+            ) {
+              tratarErroPrisma(
+                erroRestauracao,
+                titulo,
+              );
+            }
+          }
+        }
+      }
+
+      tratarErroPrisma(
+        error,
+        titulo,
+      );
+    }
+  }
+
+  async function atualizar(
+    id,
+    entrada,
+  ) {
+    const existente =
+      await buscarPorId(
+        id,
+      );
+
+    if (
+      !existente
+    ) {
+      throw new ErroCrudGenerico(
+        "O registro solicitado não foi encontrado.",
+        {
+          status:
+            404,
+
+          codigo:
+            "registro_nao_encontrado",
+        },
+      );
+    }
+
+    const dados =
+      prepararDados(
+        campos,
+        entrada,
+      );
+
+    if (
+      Object.keys(
+        dados,
+      ).length ===
+      0
+    ) {
+      throw new ErroCrudGenerico(
+        "Nenhum campo válido foi informado para atualização.",
+        {
+          codigo:
+            "nenhum_campo_atualizacao",
+        },
+      );
+    }
+
+    try {
+      return await repositorio.update({
+        where: {
+          id,
+        },
+
+        data:
+          dados,
+        include,
+      });
+    } catch (error) {
+      tratarErroPrisma(
+        error,
+        titulo,
+      );
+    }
+  }
+
+  async function excluir(
+    id,
+  ) {
+    const existente =
+      await buscarPorId(
+        id,
+      );
+
+    if (
+      !existente
+    ) {
+      throw new ErroCrudGenerico(
+        "O registro solicitado não foi encontrado.",
+        {
+          status:
+            404,
+
+          codigo:
+            "registro_nao_encontrado",
+        },
+      );
+    }
+
+    try {
+      if (
+        exclusaoLogica
+      ) {
+        return await repositorio.update({
+          where: {
+            id,
+          },
+
+          data: {
+            deletedAt:
+              new Date(),
+          },
+        });
+      }
+
+      return await repositorio.delete({
+        where: {
+          id,
+        },
+      });
+    } catch (error) {
+      tratarErroPrisma(
+        error,
+        titulo,
+      );
+    }
+  }
+
+  async function listarOpcoesRelacao(nomeCampo, busca = "", limite = 20) {
+    const campo = camposRelacao.find((item) => item.nome === nomeCampo);
+    if (!campo) {
+      throw new ErroCrudGenerico("Relacao nao configurada.", { status: 404, codigo: "relacao_nao_encontrada" });
+    }
+    const cliente = `${campo.relacao.modelo.charAt(0).toLowerCase()}${campo.relacao.modelo.slice(1)}`;
+    const destino = prisma[cliente];
+    if (!destino) {
+      throw new ErroCrudGenerico("Modelo relacionado nao encontrado.", { status: 500, codigo: "modelo_relacionado_nao_encontrado" });
+    }
+    const termo = String(busca || "").trim();
+    const itens = await destino.findMany({
+      where: termo ? { [campo.relacao.campoRotulo]: { contains: termo, mode: "insensitive" } } : {},
+      select: { [campo.relacao.campoValor]: true, [campo.relacao.campoRotulo]: true },
+      take: Math.min(50, Math.max(1, Number(limite) || 20)),
+      orderBy: { [campo.relacao.campoRotulo]: "asc" },
+    });
+    return itens.map((item) => ({ valor: item[campo.relacao.campoValor], rotulo: item[campo.relacao.campoRotulo] }));
+  }
+
+  return {
+    listar,
+    buscarPorId,
+    criar,
+    atualizar,
+    excluir,
+    listarOpcoesRelacao,
+  };
+}
