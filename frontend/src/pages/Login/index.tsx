@@ -32,6 +32,9 @@ import {
 } from "../../contexts/AuthContext";
 
 import api from "../../services/api";
+import {
+  obterContextoTenant,
+} from "../../services/tenant-contexto";
 import type { RespostaUsuarioAutenticado } from "../../types/auth";
 
 import "./login.css";
@@ -42,6 +45,20 @@ interface EstadoNavegacao {
 
 const chaveEmailLembrado =
   "@MarcellaERP:email-login";
+
+// Nome da clínica exibido na tela de login: nome de exibição do tema
+// (multi-tenant) ou nome do sistema; "Marcella ERP" em single-tenant ou
+// se o contexto do tenant falhar.
+const NOME_PADRAO_LOGIN = "Marcella ERP";
+
+function iniciaisDoNome(nome: string): string {
+  const palavras = nome.split(/\s+/).filter(Boolean);
+
+  return palavras
+    .slice(0, 2)
+    .map((palavra) => palavra[0]?.toUpperCase() || "")
+    .join("");
+}
 
 function extrairErroLogin(
   error: unknown,
@@ -150,6 +167,37 @@ function Login() {
     useState(false);
   const [erroPrimeiroAcesso, setErroPrimeiroAcesso] =
     useState("");
+
+  const [
+    nomeClinica,
+    setNomeClinica,
+  ] =
+    useState(
+      NOME_PADRAO_LOGIN,
+    );
+
+  useEffect(() => {
+    let cancelado = false;
+
+    obterContextoTenant()
+      .then((contexto) => {
+        if (cancelado) return;
+
+        const nome =
+          contexto.tema.nomeExibicao?.trim() ||
+          contexto.nomeSistema?.trim() ||
+          NOME_PADRAO_LOGIN;
+
+        setNomeClinica(nome);
+      })
+      .catch(() => {
+        // obterContextoTenant já devolve o padrão em caso de falha.
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (
@@ -479,11 +527,11 @@ function Login() {
       <section className="login-brand-panel">
         <div className="login-brand-content">
           <div className="login-brand-logo">
-            MC
+            {iniciaisDoNome(nomeClinica)}
           </div>
 
           <span className="login-brand-eyebrow">
-            MARCELLA CAETANO
+            {nomeClinica.toUpperCase()}
           </span>
 
           <h1>
@@ -543,7 +591,7 @@ function Login() {
               </span>
 
               <h2>
-                Bem-vindo ao Marcella ERP
+                {nomeClinica}
               </h2>
 
               <p>

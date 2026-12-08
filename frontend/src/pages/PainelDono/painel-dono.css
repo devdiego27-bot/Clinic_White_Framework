@@ -1,0 +1,1005 @@
+.painel-dono-page,
+.painel-dono-page * {
+  box-sizing: border-box;
+}
+
+.painel-dono-page {
+  min-height: 100vh;
+  padding: 30px;
+  background: #f6f2eb;
+  color: #4d5750;
+}
+
+.painel-dono-container {
+  width: min(1080px, 100%);
+  margin: 0 auto;
+}
+
+.painel-dono-container.painel-dono-narrow {
+  width: min(760px, 100%);
+}
+
+.painel-dono-muted {
+  color: #747c76;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+/* Cabeçalho */
+
+.painel-dono-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.painel-dono-eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  color: #9b824d;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.painel-dono-header h1 {
+  margin: 0;
+  color: #475049;
+  font-size: clamp(1.75rem, 2.6vw, 2.45rem);
+  line-height: 1.1;
+}
+
+.painel-dono-header p {
+  max-width: 680px;
+  margin: 10px 0 0;
+  color: #747c76;
+  line-height: 1.6;
+}
+
+.painel-dono-header-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.painel-dono-user-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px;
+  border: 1px solid #ded8ca;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.painel-dono-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #9b824d;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.painel-dono-back:hover {
+  color: #7a683d;
+}
+
+/* Cartões e seções */
+
+.painel-dono-card {
+  margin-top: 18px;
+  padding: 21px;
+  border: 1px solid #ded8ca;
+  border-radius: 17px;
+  background: #ffffff;
+}
+
+.painel-dono-card h2 {
+  margin: 0;
+  color: #475049;
+  font-size: 1.1rem;
+}
+
+.painel-dono-card h2 + .painel-dono-muted {
+  margin: 6px 0 0;
+}
+
+.painel-dono-subtitulo {
+  margin: 22px 0 10px;
+  color: #475049;
+  font-size: 0.9rem;
+}
+
+.painel-dono-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.painel-dono-section-header h2 {
+  margin: 0;
+}
+
+.painel-dono-section-header .painel-dono-muted {
+  margin: 6px 0 0;
+}
+
+/* Alertas */
+
+.painel-dono-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 16px;
+  padding: 12px 13px;
+  border-radius: 11px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.painel-dono-alert svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.painel-dono-alert.erro {
+  border: 1px solid #e7bcbc;
+  background: #fff0f0;
+  color: #a13d3d;
+}
+
+.painel-dono-alert.sucesso {
+  border: 1px solid #bcd8b8;
+  background: #f0f8ee;
+  color: #3d6b35;
+}
+
+.painel-dono-alert button {
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.painel-dono-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 18px;
+  padding: 13px 15px;
+  border: 1px solid #dfcda8;
+  border-radius: 11px;
+  background: #fff9eb;
+  color: #856529;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.painel-dono-warning svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Botões */
+
+.painel-dono-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 11px;
+  font-size: 0.85rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease;
+}
+
+.painel-dono-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.painel-dono-btn.primary {
+  border: 1px solid #87622d;
+  background: linear-gradient(135deg, #bd9654, #805c29);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(134, 97, 43, 0.22);
+}
+
+.painel-dono-btn.primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.painel-dono-btn.secondary {
+  border: 1px solid #ded8ca;
+  background: #ffffff;
+  color: #475049;
+}
+
+.painel-dono-btn.secondary:hover:not(:disabled) {
+  background: #faf8f3;
+}
+
+.painel-dono-btn.ghost {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #747c76;
+}
+
+.painel-dono-btn.ghost:hover:not(:disabled) {
+  background: #efe9dc;
+  color: #475049;
+}
+
+.painel-dono-btn.danger {
+  border: 1px solid #e7bcbc;
+  background: #fff0f0;
+  color: #a13d3d;
+}
+
+.painel-dono-btn.danger:hover:not(:disabled) {
+  background: #ffe4e4;
+}
+
+.painel-dono-btn.ghost.perigo {
+  color: #a13d3d;
+}
+
+.painel-dono-btn.ghost.perigo:hover:not(:disabled) {
+  background: #fff0f0;
+}
+
+.painel-dono-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+/* Formulários */
+
+.painel-dono-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.painel-dono-form > .painel-dono-btn {
+  align-self: flex-start;
+  margin-top: 18px;
+}
+
+.painel-dono-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.painel-dono-field > span {
+  color: #625a50;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.painel-dono-field > div {
+  display: flex;
+  min-height: 47px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  border: 1px solid #dcd4c8;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #9a9084;
+}
+
+.painel-dono-field > div:focus-within {
+  border-color: #b58c4c;
+  box-shadow: 0 0 0 4px rgba(181, 140, 76, 0.11);
+}
+
+.painel-dono-field input,
+.painel-dono-field select {
+  width: 100%;
+  min-width: 0;
+  height: 45px;
+  outline: none;
+  border: 0;
+  background: transparent;
+  color: #3e3831;
+  font-size: 0.9rem;
+}
+
+.painel-dono-field select {
+  cursor: pointer;
+}
+
+.painel-dono-field input::placeholder {
+  color: #aaa196;
+}
+
+.painel-dono-field-hint {
+  color: #8a8378;
+  font-size: 0.78rem;
+}
+
+.painel-dono-password-toggle {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #81786d;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.painel-dono-password-toggle:hover:not(:disabled) {
+  background: #f4efe7;
+  color: #765927;
+}
+
+.painel-dono-submit {
+  display: flex;
+  width: 100%;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 18px;
+  border: 1px solid #87622d;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #bd9654, #805c29);
+  box-shadow: 0 12px 25px rgba(134, 97, 43, 0.22);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.painel-dono-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.66;
+}
+
+.painel-dono-check-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: #625a50;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.painel-dono-check-inline input {
+  width: 16px;
+  height: 16px;
+  accent-color: #a37a39;
+}
+
+/* Barra de ferramentas da lista */
+
+.painel-dono-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.painel-dono-search {
+  display: flex;
+  flex: 1;
+  min-width: 220px;
+  align-items: center;
+  gap: 10px;
+  min-height: 47px;
+  padding: 0 13px;
+  border: 1px solid #dcd4c8;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #9a9084;
+}
+
+.painel-dono-search:focus-within {
+  border-color: #b58c4c;
+  box-shadow: 0 0 0 4px rgba(181, 140, 76, 0.11);
+}
+
+.painel-dono-search input {
+  width: 100%;
+  min-width: 0;
+  height: 45px;
+  outline: none;
+  border: 0;
+  background: transparent;
+  color: #3e3831;
+  font-size: 0.9rem;
+}
+
+/* Badges */
+
+.painel-dono-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.painel-dono-badge.grande {
+  padding: 7px 14px;
+  font-size: 0.82rem;
+}
+
+.painel-dono-badge.status-ativo {
+  background: #e4f2df;
+  color: #3d6b35;
+}
+
+.painel-dono-badge.status-suspenso {
+  background: #fff3d6;
+  color: #856529;
+}
+
+.painel-dono-badge.status-desativado {
+  background: #fbe3e3;
+  color: #a13d3d;
+}
+
+.painel-dono-badge.status-provisionando {
+  background: #e3ecf7;
+  color: #33567e;
+}
+
+.painel-dono-badge.principal {
+  background: rgba(198, 169, 107, 0.18);
+  color: #856529;
+}
+
+.painel-dono-badge.resultado-ok {
+  background: #e4f2df;
+  color: #3d6b35;
+}
+
+.painel-dono-badge.resultado-pulou {
+  background: #eef0ea;
+  color: #5f6a60;
+}
+
+.painel-dono-badge.resultado-falhou {
+  background: #fbe3e3;
+  color: #a13d3d;
+}
+
+.painel-dono-badge.log-ok {
+  background: #e4f2df;
+  color: #3d6b35;
+}
+
+.painel-dono-badge.log-erro {
+  background: #fbe3e3;
+  color: #a13d3d;
+}
+
+/* Grade de clínicas */
+
+.painel-dono-tenant-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.painel-dono-tenant-card {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #ded8ca;
+  border-radius: 17px;
+  background: #ffffff;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.painel-dono-tenant-card:hover {
+  border-color: #b58c4c;
+  box-shadow: 0 10px 28px rgba(54, 46, 35, 0.1);
+  transform: translateY(-1px);
+}
+
+.painel-dono-tenant-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.painel-dono-tenant-top > span:nth-child(2) {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.painel-dono-tenant-top strong {
+  overflow: hidden;
+  color: #475049;
+  font-size: 0.98rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.painel-dono-tenant-top small {
+  color: #8a8378;
+  font-size: 0.78rem;
+}
+
+.painel-dono-tenant-monogram {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #d0b477, #8d672d);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 900;
+}
+
+.painel-dono-tenant-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #747c76;
+  font-size: 0.82rem;
+}
+
+.painel-dono-tenant-rows > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.painel-dono-tenant-rows svg {
+  flex-shrink: 0;
+  color: #9b824d;
+}
+
+.painel-dono-tenant-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid #ebe4da;
+  color: #8a8378;
+  font-size: 0.78rem;
+}
+
+.painel-dono-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 44px 21px;
+  text-align: center;
+}
+
+.painel-dono-empty svg {
+  color: #b58c4c;
+  font-size: 2rem;
+}
+
+.painel-dono-empty p {
+  margin: 0;
+  color: #747c76;
+}
+
+/* Relatório de migrations */
+
+.painel-dono-migration-report {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.painel-dono-migration-report li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #ebe4da;
+  font-size: 0.85rem;
+}
+
+.painel-dono-migration-report li:first-child {
+  border-top: 0;
+}
+
+/* Módulos */
+
+.painel-dono-modulos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.painel-dono-modulo-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border: 1px solid #e3ddd0;
+  border-radius: 12px;
+  background: #fbfaf7;
+  cursor: pointer;
+}
+
+.painel-dono-modulo-check input {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  accent-color: #a37a39;
+}
+
+.painel-dono-modulo-check > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.painel-dono-modulo-check strong {
+  color: #475049;
+  font-size: 0.85rem;
+}
+
+.painel-dono-modulo-check small {
+  color: #8a8378;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.painel-dono-modulo-check.travado {
+  background: #f4f1ea;
+  cursor: default;
+  opacity: 0.85;
+}
+
+/* Tema: formulário + prévia */
+
+.painel-dono-tema-grid {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 28px;
+  align-items: start;
+}
+
+.painel-dono-tema-grid .painel-dono-form > .painel-dono-btn {
+  margin-top: 18px;
+}
+
+.painel-dono-cores {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.painel-dono-cor-input {
+  gap: 8px;
+  padding: 0 10px;
+}
+
+.painel-dono-cor-input input[type="color"] {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid #dcd4c8;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.painel-dono-cor-input input[type="text"] {
+  height: 32px;
+  font-family: monospace;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+}
+
+.painel-dono-preview {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.painel-dono-preview-label {
+  color: #8a8378;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.painel-dono-preview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 20px;
+  border-radius: 16px;
+  text-align: center;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.18);
+}
+
+.painel-dono-preview-logo {
+  display: flex;
+  width: 52px;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 15px;
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.painel-dono-preview-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.painel-dono-preview-card > strong {
+  font-size: 0.7rem;
+  font-weight: 850;
+  letter-spacing: 0.16em;
+}
+
+.painel-dono-preview-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.painel-dono-preview-button {
+  width: 100%;
+  padding: 11px;
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+/* Domínios */
+
+.painel-dono-dominio-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.painel-dono-dominio-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #ebe4da;
+  font-size: 0.88rem;
+}
+
+.painel-dono-dominio-list li:first-child {
+  border-top: 0;
+}
+
+.painel-dono-dominio-list li > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.painel-dono-dominio-list svg {
+  color: #9b824d;
+}
+
+.painel-dono-dominio-form {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 0 14px;
+  align-items: end;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid #ebe4da;
+}
+
+.painel-dono-dominio-form .painel-dono-btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-top: 14px;
+}
+
+/* Logs */
+
+.painel-dono-log-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.painel-dono-log-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #ebe4da;
+  font-size: 0.85rem;
+}
+
+.painel-dono-log-list li:first-child {
+  border-top: 0;
+}
+
+.painel-dono-log-list strong {
+  color: #475049;
+}
+
+/* Login do painel */
+
+.painel-dono-login-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.painel-dono-login-card {
+  width: min(500px, 100%);
+  padding: clamp(26px, 4vw, 40px);
+  border: 1px solid rgba(181, 140, 76, 0.27);
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 30px 80px rgba(54, 46, 35, 0.12),
+    0 4px 12px rgba(54, 46, 35, 0.04);
+}
+
+.painel-dono-login-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.painel-dono-login-icon {
+  display: flex;
+  width: 49px;
+  height: 49px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 15px;
+  background: #f0e7d7;
+  color: #89652e;
+  font-size: 20px;
+}
+
+.painel-dono-login-header > div > span {
+  display: block;
+  margin-bottom: 6px;
+  color: #a07a3d;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.13em;
+}
+
+.painel-dono-login-header h1 {
+  margin: 0;
+  color: #353029;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.painel-dono-login-header p {
+  margin: 7px 0 0;
+  color: #898075;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.painel-dono-login-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.painel-dono-login-card .painel-dono-field {
+  margin-top: 0;
+}
+
+@media (max-width: 860px) {
+  .painel-dono-tema-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .painel-dono-preview {
+    position: static;
+  }
+
+  .painel-dono-header {
+    flex-direction: column;
+  }
+
+  .painel-dono-dominio-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .painel-dono-page {
+    padding: 16px;
+  }
+
+  .painel-dono-card {
+    padding: 16px;
+  }
+
+  .painel-dono-cores {
+    grid-template-columns: 1fr;
+  }
+}
