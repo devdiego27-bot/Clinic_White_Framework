@@ -24,6 +24,7 @@ import { criarHashSenha } from "../utils/senha.js";
 import {
   MODULOS_BASE,
   MODULOS_OPCIONAIS,
+  TODOS_MODULOS,
   validarConjuntoModulos,
 } from "../lib/catalogo-modulos.js";
 
@@ -266,9 +267,19 @@ export async function provisionarClinica({
       registro.tema.create({
         data: { tenantId: tenant.id },
       }),
-      ...modulosHabilitados.map((modulo) =>
+      // Persiste uma linha para TODOS os módulos do catálogo — não só para
+      // os habilitados. A resolução de módulos ("resolverModulosTenant")
+      // trata módulo sem linha como habilitado por padrão (para clínicas
+      // antigas ganharem módulos novos do catálogo sem backfill); se a
+      // criação só gravasse os habilitados, um módulo deliberadamente
+      // fora da lista (ex.: marketing) voltaria ligado.
+      ...TODOS_MODULOS.map((modulo) =>
         registro.tenantModulo.create({
-          data: { tenantId: tenant.id, modulo, habilitado: true },
+          data: {
+            tenantId: tenant.id,
+            modulo,
+            habilitado: modulosHabilitados.includes(modulo),
+          },
         }),
       ),
       registro.tenant.update({
