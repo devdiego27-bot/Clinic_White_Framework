@@ -304,7 +304,7 @@ function montarSeloDigital(
           data,
         )} para assinatura digital
         ICP-Brasil no padrão PAdES pelo
-        Assinador Marcella ERP.
+        Assinador.
       </div>
 
       <div
@@ -873,7 +873,7 @@ export default function ReciboDocumentoAcoes({
         statusAssinador.assinatura !== "DISPONIVEL"
       ) {
         throw new Error(
-          "O Assinador Marcella ERP não está pronto para assinar.",
+          "O Assinador não está pronto para assinar.",
         );
       }
 

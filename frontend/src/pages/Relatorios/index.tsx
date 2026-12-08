@@ -35,6 +35,14 @@ import type {
 
 import api from "../../services/api";
 
+import {
+  useAuth,
+} from "../../contexts/AuthContext";
+
+import {
+  nomeClinicaExibicao,
+} from "../../services/tenant-contexto";
+
 import type {
   OpcoesRelatoriosGerenciais,
   RelatoriosGerenciais as RelatoriosGerenciaisType,
@@ -288,6 +296,11 @@ function CardResumo({
 }
 
 function Relatorios() {
+  const {
+    contextoTenant,
+  } =
+    useAuth();
+
   const [
     filtros,
     setFiltros,
@@ -546,6 +559,7 @@ function Relatorios() {
       await modulo
         .exportarRelatorioPdf(
           relatorio,
+          nomeClinicaExibicao(contextoTenant),
         );
     } catch (error) {
       console.error(
@@ -585,6 +599,7 @@ function Relatorios() {
       await modulo
         .exportarRelatorioExcel(
           relatorio,
+          nomeClinicaExibicao(contextoTenant),
         );
     } catch (error) {
       console.error(

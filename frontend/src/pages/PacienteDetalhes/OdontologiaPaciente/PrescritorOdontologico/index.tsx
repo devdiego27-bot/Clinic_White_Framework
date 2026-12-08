@@ -39,6 +39,10 @@ import {
 } from "../../../../services/prescritor-odontologico";
 
 import {
+  useAuth,
+} from "../../../../contexts/AuthContext";
+
+import {
   assinarPdfNoWindows,
   baixarPdfAssinadoWindows,
   listarCertificadosWindows,
@@ -46,6 +50,10 @@ import {
   registrarAssinaturaWindows,
   verificarAssinadorWindows,
 } from "../../../../services/documentos-pacientes";
+
+import {
+  nomeClinicaExibicao,
+} from "../../../../services/tenant-contexto";
 
 import type {
   ContextoPrescritorOdontologico,
@@ -314,6 +322,11 @@ function PrescritorOdontologico({
   pacienteId,
   pacienteNome,
 }: PrescritorOdontologicoProps) {
+  const {
+    contextoTenant,
+  } =
+    useAuth();
+
   const [
     contexto,
     setContexto,
@@ -793,6 +806,9 @@ function PrescritorOdontologico({
             dataAssinatura:
               new Date(),
           },
+
+          nomeClinica:
+            nomeClinicaExibicao(contextoTenant),
         });
 
       const resultado =
@@ -800,7 +816,7 @@ function PrescritorOdontologico({
           configuracao,
           pdfOriginal,
           certificado.thumbprint,
-          `Marcella ERP - ${
+          `${nomeClinicaExibicao(contextoTenant)} - ${
             documento.titulo ||
             nomesTipos[prescricao.tipo]
           }`,
@@ -998,6 +1014,9 @@ function PrescritorOdontologico({
           nomesTipos[
             prescricao.tipo
           ],
+
+        nomeClinica:
+          nomeClinicaExibicao(contextoTenant),
       });
 
       setSucesso(

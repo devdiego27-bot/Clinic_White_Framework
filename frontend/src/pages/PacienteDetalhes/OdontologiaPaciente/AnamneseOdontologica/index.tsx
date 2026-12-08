@@ -11,6 +11,10 @@ import {
   verificarAssinadorWindows,
 } from "../../../../services/documentos-pacientes";
 
+import {
+  nomeClinicaExibicao,
+} from "../../../../services/tenant-contexto";
+
 import type {
   CertificadoWindows,
   MetodoAssinaturaWindows,
@@ -491,6 +495,7 @@ function AnamneseOdontologicaPaciente({
 }: AnamneseOdontologicaPacienteProps) {
   const {
     usuario,
+    contextoTenant,
   } =
     useAuth();
 
@@ -894,6 +899,9 @@ function AnamneseOdontologicaPaciente({
             usuario?.nome ||
             anamneseSelecionada.profissionalNome ||
             "Profissional responsável",
+
+          nomeClinica:
+            nomeClinicaExibicao(contextoTenant),
         });
 
       baixarBlobAnamneseOdontologica(
@@ -1022,6 +1030,9 @@ function AnamneseOdontologicaPaciente({
 
           nomeProfissional:
             certificado.titular,
+
+          nomeClinica:
+            nomeClinicaExibicao(contextoTenant),
 
           certificado,
           dataAssinatura,

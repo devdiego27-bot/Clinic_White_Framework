@@ -317,3 +317,66 @@ export interface RespostaEstornoPagamentoPagar {
   pagamento: PagamentoPagar;
   conta: ContaPagar;
 }
+export interface FluxoCaixaResumo {
+  entradas: number;
+  saidas: number;
+  saldo: number;
+}
+
+export interface FluxoCaixaMes {
+  mes: string;
+  entradas: number;
+  saidas: number;
+  saldo: number;
+}
+
+export interface FluxoCaixaPorFormaPagamento {
+  formaPagamento: FormaPagamentoFinanceiro;
+  total: number;
+}
+
+export interface FluxoCaixa {
+  periodo: {
+    dataInicio: string;
+    dataFim: string;
+  };
+  realizado: FluxoCaixaResumo;
+  previsto: FluxoCaixaResumo;
+  porMes: FluxoCaixaMes[];
+  entradasPorFormaPagamento: FluxoCaixaPorFormaPagamento[];
+  saidasPorFormaPagamento: FluxoCaixaPorFormaPagamento[];
+}
+
+export interface DreDespesaPorCategoria {
+  categoriaId: string | null;
+  categoria: string;
+  tipo: TipoCategoriaFinanceira | null;
+  natureza: NaturezaCategoriaFinanceira | null;
+  total: number;
+}
+
+export interface DreGerencial {
+  periodo: {
+    dataInicio: string;
+    dataFim: string;
+  };
+  regime: string;
+  receitas: {
+    total: number;
+  };
+  despesas: {
+    total: number;
+    porCategoria: DreDespesaPorCategoria[];
+  };
+  resultado: number;
+  previsto: {
+    receitas: number;
+    despesas: number;
+    resultado: number;
+  };
+}
+
+export interface PeriodoFinanceiroParametros {
+  dataInicio?: string;
+  dataFim?: string;
+}

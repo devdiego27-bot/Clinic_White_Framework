@@ -14,6 +14,9 @@ import type {
   RespostaCategoriaFinanceira,
   RespostaCategoriasFinanceiras,
   RespostaContasPagar,
+  DreGerencial,
+  FluxoCaixa,
+  PeriodoFinanceiroParametros,
   RespostaCriacaoContaPagar,
   RespostaEstornoPagamentoPagar,
   RespostaFornecedores,
@@ -137,6 +140,34 @@ function normalizarRespostaCategoria(
 
     categoria,
   };
+}
+
+export async function obterFluxoCaixa(
+  params: PeriodoFinanceiroParametros = {},
+): Promise<FluxoCaixa> {
+  const resposta =
+    await api.get<FluxoCaixa>(
+      "/financeiro/fluxo-caixa",
+      {
+        params,
+      },
+    );
+
+  return resposta.data;
+}
+
+export async function obterDre(
+  params: PeriodoFinanceiroParametros = {},
+): Promise<DreGerencial> {
+  const resposta =
+    await api.get<DreGerencial>(
+      "/financeiro/dre",
+      {
+        params,
+      },
+    );
+
+  return resposta.data;
 }
 
 export async function listarContasPagar(

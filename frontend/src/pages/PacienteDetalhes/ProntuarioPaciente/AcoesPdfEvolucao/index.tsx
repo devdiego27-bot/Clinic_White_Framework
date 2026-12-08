@@ -9,11 +9,19 @@ import {
 } from "react-icons/fi";
 
 import {
+  useAuth,
+} from "../../../../contexts/AuthContext";
+
+import {
   assinarPdfNoWindows,
   listarCertificadosWindows,
   obterConfiguracaoAssinadorWindows,
   verificarAssinadorWindows,
 } from "../../../../services/documentos-pacientes";
+
+import {
+  nomeClinicaExibicao,
+} from "../../../../services/tenant-contexto";
 
 import type {
   CertificadoWindows,
@@ -252,6 +260,11 @@ function AcoesPdfEvolucao({
   onMensagem,
   onErro,
 }: AcoesPdfEvolucaoProps) {
+  const {
+    contextoTenant,
+  } =
+    useAuth();
+
   const [
     processando,
     setProcessando,
@@ -311,6 +324,8 @@ function AcoesPdfEvolucao({
     return await gerarPdfEvolucao({
       evolucao,
       paciente,
+      nomeClinica:
+        nomeClinicaExibicao(contextoTenant),
     });
   }
 
@@ -546,6 +561,8 @@ function AcoesPdfEvolucao({
           padraoAssinatura:
             status.padrao ||
             "PAdES",
+          nomeClinica:
+            nomeClinicaExibicao(contextoTenant),
         });
 
       if (

@@ -18,6 +18,10 @@ import {
 } from "../../../contexts/AuthContext";
 
 import {
+  nomeClinicaExibicao,
+} from "../../../services/tenant-contexto";
+
+import {
   assinarPdfNoWindows,
   listarCertificadosWindows,
   obterConfiguracaoAssinadorWindows,
@@ -318,6 +322,7 @@ function AssinaturaPlanoTratamentoOdontologico({
 }: AssinaturaPlanoTratamentoOdontologicoProps) {
   const {
     usuario,
+    contextoTenant,
   } =
     useAuth();
 
@@ -510,6 +515,9 @@ function AssinaturaPlanoTratamentoOdontologico({
         await gerarPdfPlanoTratamentoOdontologico({
           plano:
             planoParaAssinatura,
+
+          nomeClinica:
+            nomeClinicaExibicao(contextoTenant),
         });
 
       if (
@@ -818,7 +826,7 @@ function AssinaturaPlanoTratamentoOdontologico({
           </strong>
 
           <span>
-            O serviço local precisa estar instalado, iniciado e conectado ao MarcellaERP.
+            O serviço local precisa estar instalado, iniciado e conectado ao sistema.
           </span>
         </div>
       </div>

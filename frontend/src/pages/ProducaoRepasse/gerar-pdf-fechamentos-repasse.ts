@@ -102,6 +102,9 @@ interface GerarPdfFechamentosRepasseParametros {
 
   fechamentos:
     FechamentoRepassePdf[];
+
+  nomeClinica?:
+    string;
 }
 
 interface ResumoPdf {
@@ -567,6 +570,9 @@ function desenharCabecalho(
 
   dataFim:
     string,
+
+  nomeClinica:
+    string = "Sistema da clínica",
 ) {
   const largura =
     pdf.internal.pageSize.getWidth();
@@ -611,7 +617,7 @@ function desenharCabecalho(
   );
 
   pdf.text(
-    "MARCELLA CAETANO - ODONTOLOGIA E ESTÉTICA",
+    nomeClinica.toUpperCase(),
     13,
     12,
   );
@@ -1046,6 +1052,7 @@ export function gerarPdfFechamentosRepasse({
   dataInicio,
   dataFim,
   fechamentos,
+  nomeClinica = "Sistema da clínica",
 }:
   GerarPdfFechamentosRepasseParametros) {
   if (
@@ -1101,6 +1108,7 @@ export function gerarPdfFechamentosRepasse({
     profissionalNome,
     dataInicio,
     dataFim,
+    nomeClinica,
   );
 
   desenharResumo(
@@ -1442,7 +1450,7 @@ export function gerarPdfFechamentosRepasse({
     );
 
     pdf.text(
-      "Marcella ERP - Demonstrativo de Fechamentos de Repasse",
+      `${nomeClinica} - Demonstrativo de Fechamentos de Repasse`,
       10,
       altura -
         5.5,

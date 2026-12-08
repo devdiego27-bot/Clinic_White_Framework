@@ -22,6 +22,19 @@ import {
   listarRecibosPaciente,
 } from "../../../services/recibos";
 
+import {
+  listarFormasPagamento,
+} from "../../../services/formas-pagamento";
+
+import {
+  montarOpcoesFormaPagamento,
+  opcoesFormaPagamentoPadrao,
+} from "../../../utils/formas-pagamento-opcoes";
+
+import type {
+  OpcaoFormaPagamento,
+} from "../../../utils/formas-pagamento-opcoes";
+
 import type {
   ContaReceber,
   FormaPagamentoFinanceiro,
@@ -107,47 +120,6 @@ const nomesFormaPagamento: Record<
   OUTRO: "Outro",
 };
 
-const formasPagamento: Array<{
-  valor: FormaPagamentoFinanceiro;
-  nome: string;
-}> = [
-  {
-    valor: "PIX",
-    nome: "Pix",
-  },
-  {
-    valor: "DINHEIRO",
-    nome: "Dinheiro",
-  },
-  {
-    valor: "CARTAO_CREDITO",
-    nome: "Cartão de crédito",
-  },
-  {
-    valor: "CARTAO_DEBITO",
-    nome: "Cartão de débito",
-  },
-  {
-    valor: "TRANSFERENCIA",
-    nome: "Transferência",
-  },
-  {
-    valor: "BOLETO",
-    nome: "Boleto",
-  },
-  {
-    valor: "CHEQUE",
-    nome: "Cheque",
-  },
-  {
-    valor: "MISTO",
-    nome: "Pagamento misto",
-  },
-  {
-    valor: "OUTRO",
-    nome: "Outro",
-  },
-];
 
 const filtrosStatus: Array<{
   valor: FiltroStatusConta;
@@ -408,6 +380,16 @@ function FinanceiroPaciente({
   ] =
     useState<FormularioPagamento>(
       criarFormularioPagamento(),
+    );
+
+  const [
+    opcoesFormaPagamento,
+    setOpcoesFormaPagamento,
+  ] =
+    useState<
+      OpcaoFormaPagamento[]
+    >(
+      opcoesFormaPagamentoPadrao,
     );
 
   const [
@@ -691,6 +673,78 @@ function FinanceiroPaciente({
   useEffect(() => {
     void carregarDados();
   }, [pacienteId]);
+
+  useEffect(
+    () => {
+      let cancelado = false;
+
+      async function carregarFormasPagamento() {
+        try {
+          const resposta =
+            await listarFormasPagamento({
+              ativo: true,
+              limite: 100,
+            });
+
+          if (!cancelado) {
+            setOpcoesFormaPagamento(
+              montarOpcoesFormaPagamento(
+                resposta.itens,
+              ),
+            );
+          }
+        } catch (error) {
+          // Sem o cadastro, o formulário continua com a lista
+          // padrão do enum para não travar o registro.
+          console.error(
+            "Não foi possível carregar as formas de pagamento cadastradas.",
+            error,
+          );
+        }
+      }
+
+      void carregarFormasPagamento();
+
+      return () => {
+        cancelado = true;
+      };
+    },
+    [],
+  );
+
+  useEffect(
+    () => {
+      if (
+        !opcoesFormaPagamento.some(
+          (
+            opcao,
+          ) =>
+            opcao.valor ===
+            formularioPagamento.formaPagamento,
+        )
+      ) {
+        const primeiraOpcao =
+          opcoesFormaPagamento[0];
+
+        if (primeiraOpcao) {
+          setFormularioPagamento(
+            (
+              estadoAtual,
+            ) => ({
+              ...estadoAtual,
+
+              formaPagamento:
+                primeiraOpcao.valor,
+            }),
+          );
+        }
+      }
+    },
+    [
+      opcoesFormaPagamento,
+      formularioPagamento.formaPagamento,
+    ],
+  );
 
   function limparAvisos() {
     setMensagem("");
@@ -2999,7 +3053,7 @@ function FinanceiroPaciente({
                       )
                     }
                   >
-                    {formasPagamento.map(
+                    {opcoesFormaPagamento.map(
                       (
                         forma,
                       ) => (

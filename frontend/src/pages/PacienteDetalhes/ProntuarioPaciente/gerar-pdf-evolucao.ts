@@ -33,6 +33,8 @@ interface GerarPdfEvolucaoParametros {
     | null;
 
   padraoAssinatura?: string;
+
+  nomeClinica?: string;
 }
 
 const nomesTipo: Record<
@@ -332,6 +334,7 @@ function montarHtmlEvolucao({
   certificado = null,
   dataAssinatura = null,
   padraoAssinatura = "",
+  nomeClinica = "Sistema da clínica",
 }: GerarPdfEvolucaoParametros) {
   const dadosPaciente =
     paciente as Paciente & {
@@ -417,7 +420,7 @@ function montarHtmlEvolucao({
       <header class="evolucao-pdf__cabecalho">
         <div>
           <span>
-            MARCELLA CAETANO
+            ${nomeClinica.toUpperCase()}
           </span>
 
           <strong>
@@ -607,7 +610,7 @@ function montarHtmlEvolucao({
 
       <footer class="evolucao-pdf__rodape">
         <p>
-          Documento gerado pelo MarcellaERP em
+          Documento gerado pelo sistema em
           ${escaparHtml(
             formatarDataHora(
               new Date(),

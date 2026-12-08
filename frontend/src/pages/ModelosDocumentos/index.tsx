@@ -169,7 +169,7 @@ const parametrosDocumento: ParametroDocumento[] = [
     grupo: "Profissional",
     chave: "profissional.nome",
     rotulo: "Nome do profissional",
-    exemplo: "Marcella Caetano",
+    exemplo: "Ana Souza",
   },
   {
     grupo: "Profissional",
@@ -218,7 +218,7 @@ const parametrosDocumento: ParametroDocumento[] = [
     chave: "clinica.nome",
     rotulo: "Nome da clínica",
     exemplo:
-      "Marcella Caetano Odontologia e Estética",
+      "Nome da Clínica",
   },
   {
     grupo: "Clínica",

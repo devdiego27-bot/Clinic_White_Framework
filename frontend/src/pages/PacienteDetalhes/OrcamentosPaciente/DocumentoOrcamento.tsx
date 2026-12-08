@@ -1,5 +1,13 @@
 import { forwardRef } from "react";
 
+import {
+  useAuth,
+} from "../../../contexts/AuthContext";
+
+import {
+  nomeClinicaExibicao,
+} from "../../../services/tenant-contexto";
+
 import type { Paciente } from "../../../types/paciente";
 
 import type {
@@ -91,6 +99,14 @@ const DocumentoOrcamento = forwardRef<
   },
   ref,
 ) {
+  const {
+    contextoTenant,
+  } =
+    useAuth();
+
+  const nomeClinica =
+    nomeClinicaExibicao(contextoTenant);
+
   const pontos = converterPontos(orcamento);
 
   const todasAsVistas: VistaMapaAplicacao[] = [
@@ -134,7 +150,7 @@ const DocumentoOrcamento = forwardRef<
             </span>
 
             <h1>
-              Marcella Caetano
+              {nomeClinica}
             </h1>
 
             <p>
@@ -599,11 +615,11 @@ const DocumentoOrcamento = forwardRef<
           <span />
 
           <strong>
-            Dra. Marcella Caetano
+            Profissional responsável
           </strong>
 
           <small>
-            Profissional responsável
+            Assinatura
           </small>
         </div>
       </section>
@@ -617,8 +633,7 @@ const DocumentoOrcamento = forwardRef<
         </p>
 
         <strong>
-          Marcella Caetano Odontologia e
-          Estética
+          {nomeClinica}
         </strong>
       </footer>
     </div>

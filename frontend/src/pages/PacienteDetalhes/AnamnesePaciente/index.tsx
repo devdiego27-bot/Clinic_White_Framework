@@ -11,6 +11,10 @@ import {
 } from "../../../contexts/AuthContext";
 
 import {
+  nomeClinicaExibicao,
+} from "../../../services/tenant-contexto";
+
+import {
   assinarPdfNoWindows,
   listarCertificadosWindows,
   obterConfiguracaoAssinadorWindows,
@@ -635,6 +639,7 @@ function AnamnesePaciente({
   /* INTEGRACAO_PDF_ASSINATURA_ANAMNESE_V1 */
   const {
     usuario,
+    contextoTenant,
   } =
     useAuth();
 
@@ -1382,6 +1387,9 @@ function AnamnesePaciente({
           nomeProfissional:
             usuario?.nome ||
             "Profissional responsável",
+
+          nomeClinica:
+            nomeClinicaExibicao(contextoTenant),
         });
 
       baixarBlobAnamnese(
@@ -1529,6 +1537,9 @@ function AnamnesePaciente({
 
           nomeProfissional:
             certificado.titular,
+
+          nomeClinica:
+            nomeClinicaExibicao(contextoTenant),
 
           certificado,
 

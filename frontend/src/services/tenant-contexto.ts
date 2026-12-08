@@ -5,6 +5,24 @@
 
 import api from "./api";
 
+export const NOME_SISTEMA_GENERICO = "Sistema da clínica";
+
+// Legado: nome da marca antiga do produto, que pode existir em dados
+// antigos do backend. Tratado como "sem nome" — nunca exibido.
+const NOME_MARCA_ANTIGA = /^marcella[\s-]?erp$/i;
+
+export function normalizarNomeSistema(
+  valor: string | null | undefined,
+): string {
+  const nome = String(valor ?? "").trim();
+
+  if (!nome || NOME_MARCA_ANTIGA.test(nome)) {
+    return NOME_SISTEMA_GENERICO;
+  }
+
+  return nome;
+}
+
 export interface TemaTenant {
   corPrimaria: string;
   corFundo: string;
@@ -24,8 +42,53 @@ export interface ContextoTenant {
   modulos: string[] | null;
 }
 
+// Nome da clínica para exibição: nome de exibição do tema tem
+// prioridade, depois o nome do sistema; nunca a marca antiga e nunca
+// vazio — o genérico neutro é o último recurso.
+export function nomeClinicaExibicao(
+  contexto: ContextoTenant | null | undefined,
+): string {
+  if (!contexto) return NOME_SISTEMA_GENERICO;
+
+  const exibicao = (contexto.tema.nomeExibicao || "").trim();
+
+  if (exibicao && !NOME_MARCA_ANTIGA.test(exibicao)) {
+    return exibicao;
+  }
+
+  return normalizarNomeSistema(contexto.nomeSistema);
+}
+
 let contextoEmCache: ContextoTenant | null = null;
 let promessaEmAndamento: Promise<ContextoTenant> | null = null;
+
+// Verdadeiro quando a última tentativa de buscar o contexto falhou
+// (backend antigo ou fora do ar). O login usa isso para não exibir
+// nenhum nome de marca antes de ter um contexto confiável.
+let falhouAoCarregarContexto = false;
+
+export function contextoTenantFalhou(): boolean {
+  return falhouAoCarregarContexto;
+}
+
+function normalizarContexto(
+  contexto: ContextoTenant,
+): ContextoTenant {
+  return {
+    ...contexto,
+    nomeSistema: normalizarNomeSistema(contexto.nomeSistema),
+    tema: {
+      ...contexto.tema,
+      nomeExibicao:
+        contexto.tema.nomeExibicao &&
+        !NOME_MARCA_ANTIGA.test(
+          contexto.tema.nomeExibicao.trim(),
+        )
+          ? contexto.tema.nomeExibicao
+          : null,
+    },
+  };
+}
 
 export async function obterContextoTenant(): Promise<ContextoTenant> {
   if (contextoEmCache) return contextoEmCache;
@@ -34,14 +97,15 @@ export async function obterContextoTenant(): Promise<ContextoTenant> {
     promessaEmAndamento = api
       .get<ContextoTenant>("/tenant/contexto")
       .then((response) => {
-        contextoEmCache = response.data;
-        return response.data;
+        contextoEmCache = normalizarContexto(response.data);
+        return contextoEmCache;
       })
       .catch(() => {
         // Backend antigo ou fora do ar: tema padrão, sem bloqueio de módulos.
+        falhouAoCarregarContexto = true;
         const padrao: ContextoTenant = {
           modo: "single-tenant",
-          nomeSistema: "Marcella ERP",
+          nomeSistema: NOME_SISTEMA_GENERICO,
           tema: {
             corPrimaria: "#C6A96B",
             corFundo: "#0F0F0F",
@@ -102,6 +166,7 @@ export const MODULOS_CATALOGO_TENANT = new Set([
   "tipos-documentos",
   "modelos-documentos",
   "aparencia",
+  "whatsapp",
 ]);
 
 // Recursos do frontend cujo nome não bate com o slug do catálogo.

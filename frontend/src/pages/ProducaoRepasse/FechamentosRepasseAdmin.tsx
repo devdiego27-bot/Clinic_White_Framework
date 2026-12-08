@@ -38,6 +38,14 @@ import type {
 } from "../../types/fechamento-repasse-profissional";
 
 import {
+  useAuth,
+} from "../../contexts/AuthContext";
+
+import {
+  nomeClinicaExibicao,
+} from "../../services/tenant-contexto";
+
+import {
   gerarPdfFechamentosRepasse,
 } from "./gerar-pdf-fechamentos-repasse";
 
@@ -370,6 +378,11 @@ export default function FechamentosRepasseAdmin({
   onFechamentoCriado,
 }:
   Props) {
+  const {
+    contextoTenant,
+  } =
+    useAuth();
+
   const [
     aba,
     setAba,
@@ -1122,6 +1135,9 @@ export default function FechamentosRepasseAdmin({
               .dataFim,
 
           fechamentos,
+
+          nomeClinica:
+            nomeClinicaExibicao(contextoTenant),
         });
 
       setSucesso(

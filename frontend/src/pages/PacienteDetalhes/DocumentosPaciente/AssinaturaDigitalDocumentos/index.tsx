@@ -1153,7 +1153,7 @@ function AssinaturaDigitalDocumentos({
               <FiShield />
 
               <p>
-                A chave privada permanecerá protegida no Windows. O MarcellaERP receberá apenas o PDF assinado.
+                A chave privada permanecerá protegida no Windows. O sistema receberá apenas o PDF assinado.
               </p>
             </div>
 

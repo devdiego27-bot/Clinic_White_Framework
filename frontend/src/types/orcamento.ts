@@ -151,3 +151,21 @@ export interface OrcamentoFormData {
   itens: OrcamentoItemFormData[];
   pontosAplicacao: OrcamentoPontoFormData[];
 }
+export interface ListarOrcamentosGeralParametros {
+  status?: StatusOrcamento | "";
+  busca?: string;
+  pagina?: number;
+  limite?: number;
+}
+
+export interface PaginacaoOrcamentosGeral {
+  pagina: number;
+  limite: number;
+  total: number;
+  totalPaginas: number;
+}
+
+export interface RespostaListaOrcamentosGeral {
+  itens: Orcamento[];
+  paginacao: PaginacaoOrcamentosGeral;
+}

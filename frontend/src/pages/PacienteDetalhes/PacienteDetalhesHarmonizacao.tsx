@@ -6,6 +6,7 @@ import {
 import {
   Link,
   useParams,
+  useSearchParams,
 } from "react-router-dom";
 
 /* INTEGRACAO_ODONTOLOGIA_USE_AUTH */
@@ -256,10 +257,24 @@ function PacienteDetalhes() {
     useState<EvolucaoClinica[]>([]);
 
   const [
+    parametrosBusca,
+  ] = useSearchParams();
+
+  /*
+   * Deep link da lista geral de orçamentos (/orcamentos):
+   * ?aba=orcamentos abre o paciente direto na aba de orçamentos.
+   */
+  const abaInicial: Aba =
+    parametrosBusca.get("aba") ===
+    "orcamentos"
+      ? "orcamentos"
+      : "dados";
+
+  const [
     abaAtiva,
     setAbaAtiva,
   ] =
-    useState<Aba>("dados");
+    useState<Aba>(abaInicial);
 
   /*
    * Mantém somente abas compatíveis com a área clínica ativa.

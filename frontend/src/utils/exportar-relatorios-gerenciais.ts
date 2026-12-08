@@ -408,11 +408,35 @@ function adicionarTabela(
   );
 }
 
+function iniciaisNomeClinica(nome: string): string {
+  const palavras = nome
+    .split(/\s+/)
+    .filter(Boolean);
+
+  return (
+    palavras
+      .slice(0, 2)
+      .map((palavra) => palavra[0]?.toUpperCase() || "")
+      .join("") || "CL"
+  );
+}
+
+// Nome usado nos cabeçalhos de impressão do Excel: sem "&" e aspas
+// (são códigos de formatação do cabeçalho) e com tamanho limitado.
+function sanitizarNomeCabecalhoExcel(nome: string): string {
+  return nome
+    .replace(/[&"]/g, "")
+    .trim()
+    .slice(0, 40) || "Sistema da clínica";
+}
+
 function adicionarCabecalhoPdf(
   documento:
     DocumentoPdf,
   relatorio:
     RelatoriosGerenciais,
+  nomeClinica:
+    string = "Sistema da clínica",
 ) {
   const larguraPagina =
     documento
@@ -448,7 +472,7 @@ function adicionarCabecalhoPdf(
   );
 
   documento.text(
-    "MC",
+    iniciaisNomeClinica(nomeClinica),
     21.5,
     21.5,
     {
@@ -466,7 +490,7 @@ function adicionarCabecalhoPdf(
   );
 
   documento.text(
-    "Marcella ERP",
+    nomeClinica,
     37,
     17,
   );
@@ -542,6 +566,8 @@ function adicionarCabecalhoPdf(
 function adicionarRodapesPdf(
   documento:
     DocumentoPdf,
+  nomeClinica:
+    string = "Sistema da clínica",
 ) {
   const quantidadePaginas =
     documento
@@ -583,7 +609,7 @@ function adicionarRodapesPdf(
     );
 
     documento.text(
-      "Marcella ERP \u2022 Relat\u00f3rio gerencial confidencial",
+      `${nomeClinica} \u2022 Relat\u00f3rio gerencial confidencial`,
       12,
       alturaPagina -
         7,
@@ -606,6 +632,8 @@ function adicionarRodapesPdf(
 export async function exportarRelatorioPdf(
   relatorio:
     RelatoriosGerenciais,
+  nomeClinica:
+    string = "Sistema da clínica",
 ) {
   const [
     moduloJsPdf,
@@ -642,6 +670,7 @@ export async function exportarRelatorioPdf(
   adicionarCabecalhoPdf(
     documento,
     relatorio,
+    nomeClinica,
   );
 
   autoTable(
@@ -1641,6 +1670,7 @@ export async function exportarRelatorioPdf(
   }
   adicionarRodapesPdf(
     documento,
+    nomeClinica,
   );
 
   documento.save(
@@ -1722,6 +1752,8 @@ function estilizarPlanilha(
     string,
   cabecalhos:
     string[],
+  nomeClinica:
+    string = "Sistema da clínica",
 ) {
   planilha.views = [
     {
@@ -2100,7 +2132,7 @@ function estilizarPlanilha(
 
   planilha.headerFooter = {
     oddHeader:
-      '&L&"Aptos,Bold"&14Marcella ERP&CRelatÃ³rio Gerencial',
+      `&L&"Aptos,Bold"&14${sanitizarNomeCabecalhoExcel(nomeClinica)}&CRelatÃ³rio Gerencial`,
 
     oddFooter:
       "&LDocumento confidencial&C&P de &N&R&D &T",
@@ -2116,6 +2148,8 @@ function adicionarPlanilha(
     LinhaPlanilha[],
   larguras:
     number[],
+  nomeClinica:
+    string = "Sistema da clínica",
 ) {
   const linhasNormalizadas =
     linhas.length >
@@ -2203,11 +2237,14 @@ function adicionarPlanilha(
     planilha,
     nome,
     cabecalhos,
+    nomeClinica,
   );
 }
 export async function exportarRelatorioExcel(
   relatorio:
     RelatoriosGerenciais,
+  nomeClinica:
+    string = "Sistema da clínica",
 ) {
   const ExcelJS =
     await import(
@@ -2596,10 +2633,10 @@ export async function exportarRelatorioExcel(
   ];
 
   pastaTrabalho.creator =
-    "Marcella ERP";
+    nomeClinica;
 
   pastaTrabalho.lastModifiedBy =
-    "Marcella ERP";
+    nomeClinica;
 
   pastaTrabalho.created =
     new Date();
@@ -2608,16 +2645,16 @@ export async function exportarRelatorioExcel(
     new Date();
 
   pastaTrabalho.company =
-    "Marcella Caetano";
+    nomeClinica;
 
   pastaTrabalho.subject =
     "RelatÃ³rios Gerenciais";
 
   pastaTrabalho.title =
-    "RelatÃ³rios Gerenciais - Marcella ERP";
+    `RelatÃ³rios Gerenciais - ${nomeClinica}`;
 
   pastaTrabalho.description =
-    "RelatÃ³rio gerencial gerado pelo Marcella ERP.";
+    "RelatÃ³rio gerencial gerado pelo sistema.";
 
   pastaTrabalho.calcProperties.fullCalcOnLoad =
     true;
@@ -2775,6 +2812,7 @@ export async function exportarRelatorioExcel(
       34,
       22,
     ],
+    nomeClinica
   );
 
   adicionarPlanilha(
@@ -2814,6 +2852,7 @@ export async function exportarRelatorioExcel(
       18,
       16,
     ],
+    nomeClinica
   );
 
   adicionarPlanilha(
@@ -2858,6 +2897,7 @@ export async function exportarRelatorioExcel(
       20,
       18,
     ],
+    nomeClinica
   );
 
   adicionarPlanilha(
@@ -2912,6 +2952,7 @@ export async function exportarRelatorioExcel(
       20,
       18,
     ],
+    nomeClinica
   );
 
   adicionarPlanilha(
@@ -2964,6 +3005,7 @@ export async function exportarRelatorioExcel(
       18,
       18,
     ],
+    nomeClinica
   );
 
   adicionarPlanilha(
@@ -3026,6 +3068,7 @@ export async function exportarRelatorioExcel(
       18,
       18,
     ],
+    nomeClinica
   );
 
   adicionarPlanilha(
@@ -3101,6 +3144,7 @@ export async function exportarRelatorioExcel(
       26,
       10,
     ],
+    nomeClinica
   );
 
   adicionarPlanilha(
@@ -3170,6 +3214,7 @@ export async function exportarRelatorioExcel(
       16,
       38,
     ],
+    nomeClinica
   );
 
   adicionarPlanilha(
@@ -3225,6 +3270,7 @@ export async function exportarRelatorioExcel(
       12,
       18,
     ],
+    nomeClinica
   );
 
   adicionarPlanilha(
@@ -3273,6 +3319,7 @@ export async function exportarRelatorioExcel(
       18,
       18,
     ],
+    nomeClinica
   );
 
   adicionarPlanilha(
@@ -3345,6 +3392,7 @@ export async function exportarRelatorioExcel(
       20,
       20,
     ],
+    nomeClinica
   );
 
   const arquivo =

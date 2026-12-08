@@ -139,7 +139,7 @@ function enviarMensagem<T>(
 
             reject(
               new Error(
-                "Marcella ERP Assinador não respondeu.",
+                "O Assinador não respondeu.",
               ),
             );
           },
@@ -191,7 +191,7 @@ function enviarMensagem<T>(
           reject(
             new Error(
               resposta.erro ||
-                "O Marcella ERP Assinador retornou um erro.",
+                "O Assinador retornou um erro.",
             ),
           );
 
@@ -426,7 +426,7 @@ export async function assinarPdfMarcella(
     !resposta.pdfBase64
   ) {
     throw new Error(
-      "O Marcella ERP Assinador não retornou o PDF assinado.",
+      "O Assinador não retornou o PDF assinado.",
     );
   }
 

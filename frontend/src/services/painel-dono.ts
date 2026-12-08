@@ -269,6 +269,7 @@ export const MODULOS_OPCIONAIS: readonly string[] = [
   "tipos-documentos",
   "modelos-documentos",
   "aparencia",
+  "whatsapp",
 ];
 
 export const ROTULOS_MODULOS: Record<string, string> = {
@@ -304,6 +305,7 @@ export const ROTULOS_MODULOS: Record<string, string> = {
   "tipos-documentos": "Tipos de documentos",
   "modelos-documentos": "Modelos de documentos",
   aparencia: "Aparência",
+  whatsapp: "WhatsApp",
 };
 
 export function rotuloModulo(slug: string): string {
@@ -319,12 +321,34 @@ export const DEPENDENCIAS_MODULOS: Record<string, readonly string[]> = {
   "movimentacoes-estoque": ["estoque"],
   marketing: ["pacientes"],
   "dashboard-pacientes": ["pacientes"],
+  whatsapp: ["agenda", "pacientes"],
 };
 
 export function modulosHabilitados(tenant: TenantPainel): string[] {
-  return tenant.modulos
-    .filter((modulo) => modulo.habilitado)
-    .map((modulo) => modulo.modulo);
+  // Espelha a regra do backend (resolverModulosTenant, em
+  // lib/registro.js): módulo do catálogo sem linha no REGISTRO entra
+  // habilitado por padrão — é o caso de clínicas provisionadas antes de o
+  // módulo existir. Sem isso, o painel mostraria o WhatsApp desligado para
+  // clínicas antigas enquanto o sistema o deixaria ligado.
+  const comLinha = new Set(
+    tenant.modulos.map((modulo) => modulo.modulo),
+  );
+
+  const habilitados = new Set(
+    tenant.modulos
+      .filter((modulo) => modulo.habilitado)
+      .map((modulo) => modulo.modulo),
+  );
+
+  for (const modulo of [...MODULOS_BASE, ...MODULOS_OPCIONAIS]) {
+    if (!comLinha.has(modulo)) {
+      habilitados.add(modulo);
+    }
+  }
+
+  return [...MODULOS_BASE, ...MODULOS_OPCIONAIS].filter((modulo) =>
+    habilitados.has(modulo),
+  );
 }
 
 // ---------------------------------------------------------------------------

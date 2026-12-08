@@ -34,6 +34,10 @@ import {
 } from "../../../services/modelos-documentos";
 
 import {
+  nomeClinicaExibicao,
+} from "../../../services/tenant-contexto";
+
+import {
   assinarPdfNoWindows,
   baixarPdfAssinadoWindows,
   cancelarDocumentoPaciente,
@@ -87,9 +91,11 @@ interface AssinaturaPendenteEmissao {
     string;
 }
 
+// Nome da clínica vem do contexto do tenant (nomeClinicaExibicao);
+// este objeto guarda só os demais dados padrão do documento.
 const configuracaoClinica = {
   nome:
-    "Marcella Caetano Odontologia e Estética",
+    "Sistema da clínica",
 
   cnpj:
     "Não informado",
@@ -1592,6 +1598,7 @@ function DocumentosPaciente({
 }: DocumentosPacienteProps) {
   const {
     usuario,
+    contextoTenant,
   } = useAuth();
 
   const [
@@ -1790,7 +1797,7 @@ function DocumentosPaciente({
             ),
 
           "clinica.nome":
-            configuracaoClinica.nome,
+            nomeClinicaExibicao(contextoTenant),
 
           "clinica.cnpj":
             configuracaoClinica.cnpj,

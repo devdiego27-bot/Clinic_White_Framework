@@ -11,6 +11,7 @@ interface DadosPdfReceitaOdontologica {
   conteudoHtml: string;
   titulo?: string | null;
   assinaturaVisual?: AssinaturaVisualReceita;
+  nomeClinica?: string;
 }
 
 function nomeArquivoSeguro(
@@ -155,6 +156,8 @@ function inserirAssinaturaVisual(
   pagina: HTMLElement,
   assinatura:
     AssinaturaVisualReceita,
+  nomeClinica:
+    string = "Sistema da clínica",
 ) {
   const titular =
     limparTitularCertificado(
@@ -305,7 +308,7 @@ function inserirAssinaturaVisual(
   detalhes.textContent =
     `${formatarDataAssinatura(
       assinatura.dataAssinatura,
-    )} | PAdES Baseline-B | Marcella ERP`;
+    )} | PAdES Baseline-B | ${nomeClinica}`;
 
   detalhes.style.marginTop =
     "1px";
@@ -340,6 +343,9 @@ function criarElementoPdf(
 
   assinaturaVisual?:
     AssinaturaVisualReceita,
+
+  nomeClinica:
+    string = "Sistema da clínica",
 ) {
   const hospedeiro =
     document.createElement(
@@ -400,6 +406,7 @@ function criarElementoPdf(
     inserirAssinaturaVisual(
       pagina,
       assinaturaVisual,
+      nomeClinica,
     );
   }
 
@@ -467,6 +474,7 @@ function baixarBlob(
 export async function gerarPdfReceitaOdontologica({
   conteudoHtml,
   assinaturaVisual,
+  nomeClinica = "Sistema da clínica",
 }: DadosPdfReceitaOdontologica) {
   const conteudo =
     conteudoHtml.trim();
@@ -484,6 +492,7 @@ export async function gerarPdfReceitaOdontologica({
     criarElementoPdf(
       conteudo,
       assinaturaVisual,
+      nomeClinica,
     );
 
   try {
@@ -499,11 +508,13 @@ export async function gerarPdfReceitaOdontologica({
 export async function baixarPdfReceitaOdontologica({
   conteudoHtml,
   titulo,
+  nomeClinica = "Sistema da clínica",
 }: DadosPdfReceitaOdontologica) {
   const blob =
     await gerarPdfReceitaOdontologica({
       conteudoHtml,
       titulo,
+      nomeClinica,
     });
 
   const nomeArquivo =

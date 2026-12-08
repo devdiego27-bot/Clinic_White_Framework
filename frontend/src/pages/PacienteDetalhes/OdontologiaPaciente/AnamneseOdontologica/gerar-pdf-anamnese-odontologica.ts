@@ -17,6 +17,9 @@ interface GerarPdfAnamneseOdontologicaParametros {
   nomeProfissional:
     string;
 
+  nomeClinica?:
+    string;
+
   certificado?:
     CertificadoWindows | null;
 
@@ -404,6 +407,7 @@ function montarComprovanteDigital(
 function montarHtmlAnamneseOdontologica({
   anamnese,
   nomeProfissional,
+  nomeClinica = "Sistema da clínica",
   certificado,
   dataAssinatura,
   padraoAssinatura,
@@ -458,7 +462,7 @@ function montarHtmlAnamneseOdontologica({
       <header class="anamnese-odonto-pdf__cabecalho">
         <div>
           <span>
-            MARCELLA CAETANO
+            ${nomeClinica.toUpperCase()}
           </span>
 
           <strong>

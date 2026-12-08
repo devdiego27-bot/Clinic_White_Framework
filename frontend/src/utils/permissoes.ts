@@ -20,6 +20,7 @@ type RecursoSistemaBase =
   | "RELATORIOS"
   | "AGENDA"
   | "CONFIRMACOES"
+  | "WHATSAPP"
   | "PACIENTES"
   | "USUARIOS"
   | "AUDITORIA"
@@ -80,6 +81,11 @@ const perfisPorRecursoBase: Record<
     "RECEPCAO",
   ],
 
+  WHATSAPP: [
+    "ADMIN",
+    "RECEPCAO",
+  ],
+
   PACIENTES: [
     "ADMIN",
     "RECEPCAO",
@@ -131,6 +137,9 @@ const areasPorRecursoBase: Record<
     todasAreas,
 
   CONFIRMACOES:
+    todasAreas,
+
+  WHATSAPP:
     todasAreas,
 
   PACIENTES:
@@ -231,6 +240,13 @@ const rotasRecursosBase: Array<{
 
     rota:
       "/confirmacoes",
+  },
+  {
+    recurso:
+      "WHATSAPP",
+
+    rota:
+      "/whatsapp",
   },
   {
     recurso:
@@ -479,6 +495,9 @@ export function obterRotaInicialPerfil(
 
       CONFIRMACOES:
         "/confirmacoes",
+
+      WHATSAPP:
+        "/whatsapp",
 
       PACIENTES:
         "/pacientes",

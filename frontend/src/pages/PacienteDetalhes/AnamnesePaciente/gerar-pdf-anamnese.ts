@@ -24,6 +24,9 @@ interface GerarPdfAnamneseParametros {
   nomeProfissional:
     string;
 
+  nomeClinica?:
+    string;
+
   certificado?:
     CertificadoWindows | null;
 
@@ -339,6 +342,7 @@ function montarHtmlAnamnese({
   anamnese,
   paciente,
   nomeProfissional,
+  nomeClinica = "Sistema da clínica",
   certificado,
   dataAssinatura,
   padraoAssinatura,
@@ -372,7 +376,7 @@ function montarHtmlAnamnese({
       <header class="anamnese-pdf__cabecalho">
         <div>
           <span>
-            MARCELLA CAETANO
+            ${nomeClinica.toUpperCase()}
           </span>
 
           <strong>

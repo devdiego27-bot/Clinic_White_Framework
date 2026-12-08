@@ -1,0 +1,106 @@
+// Tipos do módulo WhatsApp (backend: src/controllers/whatsapp.controller.js).
+
+export type TipoMensagemWhatsApp =
+  | "CONFIRMACAO"
+  | "LEMBRETE"
+  | "REAGENDAMENTO"
+  | "CANCELAMENTO"
+  | "GERAL";
+
+export type StatusMensagemWhatsApp =
+  | "PENDENTE"
+  | "ENVIADO"
+  | "FALHOU"
+  | "CANCELADO";
+
+export type StatusConfirmacaoWhatsApp =
+  | "pendente"
+  | "confirmado"
+  | "enviado"
+  | "falhou"
+  | "cancelado";
+
+export interface StatusConexaoWhatsApp {
+  conectado: boolean;
+  modo: "manual" | "api";
+  provedor: string | null;
+  mensagem: string;
+  proximosPassos: string[];
+}
+
+export interface ModeloMensagemWhatsApp {
+  id: string;
+  nome: string;
+  tipo: TipoMensagemWhatsApp;
+  conteudo: string;
+  ativo: boolean;
+  sistema: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MensagemWhatsAppHistorico {
+  id: string;
+  pacienteId: string;
+  paciente: {
+    id: string;
+    nome: string | null;
+    telefone: string | null;
+    whatsapp: string | null;
+  } | null;
+  agendamentoId: string | null;
+  agendamento: {
+    id: string;
+    inicio: string;
+    fim: string;
+    procedimento: string | null;
+    titulo: string;
+    status: string;
+  } | null;
+  modeloId: string | null;
+  modelo: { id: string; nome: string } | null;
+  tipo: TipoMensagemWhatsApp;
+  telefone: string;
+  conteudo: string;
+  status: StatusMensagemWhatsApp;
+  motivoFalha: string | null;
+  enviadoEm: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConfirmacaoWhatsApp {
+  id: string;
+  pacienteId: string;
+  paciente: {
+    id: string;
+    nome: string | null;
+    telefone: string | null;
+    whatsapp: string | null;
+  } | null;
+  profissionalId: string | null;
+  profissional: { id: string; nome: string } | null;
+  titulo: string;
+  procedimento: string | null;
+  status: string;
+  inicio: string;
+  fim: string;
+  sala: string | null;
+  cor: string;
+  confirmacaoEnviadaEm: string | null;
+  lembreteEnviadoEm: string | null;
+  statusConfirmacao: StatusConfirmacaoWhatsApp;
+  ultimaMensagem: {
+    id: string;
+    status: StatusMensagemWhatsApp;
+    tipo: TipoMensagemWhatsApp;
+    createdAt: string;
+  } | null;
+}
+
+export interface EnvioMensagemWhatsAppResposta {
+  mensagem: MensagemWhatsAppHistorico;
+  url: string;
+  telefone: string;
+  aviso: string;
+}

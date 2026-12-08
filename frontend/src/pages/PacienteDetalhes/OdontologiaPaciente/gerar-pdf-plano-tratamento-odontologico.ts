@@ -446,7 +446,7 @@ function montarLinhasProcedimentos(
 function montarHtmlPlanoTratamentoOdontologico({
   plano,
   nomeClinica =
-    "Marcella Caetano",
+    "Sistema da clínica",
   subtituloClinica =
     "Odontologia e Estética",
 }: GerarPdfPlanoTratamentoOdontologicoParametros) {
@@ -1014,7 +1014,7 @@ function montarHtmlPlanoTratamentoOdontologico({
     "</div>" +
 
     '<footer class="rodape">' +
-    "Documento gerado pelo MarcellaERP em " +
+    "Documento gerado pelo sistema em " +
     escaparHtml(
       new Date()
         .toLocaleString(

@@ -33,8 +33,11 @@ import {
 
 import api from "../../services/api";
 import {
+  contextoTenantFalhou,
+  nomeClinicaExibicao,
   obterContextoTenant,
 } from "../../services/tenant-contexto";
+import { aplicarTituloPagina } from "../../utils/titulo-pagina";
 import type { RespostaUsuarioAutenticado } from "../../types/auth";
 
 import "./login.css";
@@ -47,9 +50,10 @@ const chaveEmailLembrado =
   "@MarcellaERP:email-login";
 
 // Nome da clínica exibido na tela de login: nome de exibição do tema
-// (multi-tenant) ou nome do sistema; "Marcella ERP" em single-tenant ou
-// se o contexto do tenant falhar.
-const NOME_PADRAO_LOGIN = "Marcella ERP";
+// (multi-tenant) ou nome do sistema. null enquanto o contexto do tenant
+// não resolve — nenhum nome de marca é renderizado antes disso. Se o
+// contexto falhar, a tela mostra só "Acesso ao sistema", sem marca.
+const NOME_FALHA_CONTEXTO = "Acesso ao sistema";
 
 function iniciaisDoNome(nome: string): string {
   const palavras = nome.split(/\s+/).filter(Boolean);
@@ -172,9 +176,15 @@ function Login() {
     nomeClinica,
     setNomeClinica,
   ] =
-    useState(
-      NOME_PADRAO_LOGIN,
+    useState<string | null>(
+      null,
     );
+
+  const [
+    falhaContexto,
+    setFalhaContexto,
+  ] =
+    useState(false);
 
   useEffect(() => {
     let cancelado = false;
@@ -183,15 +193,23 @@ function Login() {
       .then((contexto) => {
         if (cancelado) return;
 
-        const nome =
-          contexto.tema.nomeExibicao?.trim() ||
-          contexto.nomeSistema?.trim() ||
-          NOME_PADRAO_LOGIN;
+        // obterContextoTenant devolve o genérico neutro quando o fetch
+        // falha; nesse caso o login não exibe nome nenhum, só
+        // "Acesso ao sistema".
+        if (contextoTenantFalhou()) {
+          setFalhaContexto(true);
+          return;
+        }
+
+        const nome = nomeClinicaExibicao(contexto);
 
         setNomeClinica(nome);
+        aplicarTituloPagina(nome);
       })
       .catch(() => {
-        // obterContextoTenant já devolve o padrão em caso de falha.
+        if (!cancelado) {
+          setFalhaContexto(true);
+        }
       });
 
     return () => {
@@ -527,12 +545,18 @@ function Login() {
       <section className="login-brand-panel">
         <div className="login-brand-content">
           <div className="login-brand-logo">
-            {iniciaisDoNome(nomeClinica)}
+            {nomeClinica ? (
+              iniciaisDoNome(nomeClinica)
+            ) : (
+              <FiShield />
+            )}
           </div>
 
-          <span className="login-brand-eyebrow">
-            {nomeClinica.toUpperCase()}
-          </span>
+          {nomeClinica && (
+            <span className="login-brand-eyebrow">
+              {nomeClinica.toUpperCase()}
+            </span>
+          )}
 
           <h1>
             Gestão completa para uma clínica extraordinária.
@@ -591,7 +615,10 @@ function Login() {
               </span>
 
               <h2>
-                {nomeClinica}
+                {nomeClinica ??
+                  (falhaContexto
+                    ? NOME_FALHA_CONTEXTO
+                    : "Carregando…")}
               </h2>
 
               <p>

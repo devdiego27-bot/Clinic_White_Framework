@@ -24,6 +24,10 @@ import {
 } from "../../../contexts/AuthContext";
 
 import {
+  nomeClinicaExibicao,
+} from "../../../services/tenant-contexto";
+
+import {
   adicionarItemPlanoTratamentoPaciente,
   atualizarItemPlanoTratamentoPaciente,
   atualizarPlanoTratamentoPaciente,
@@ -553,6 +557,7 @@ function PlanoTratamentoOdontologicoView({
 }: PlanoTratamentoOdontologicoProps) {
   const {
     usuario,
+    contextoTenant,
   } =
     useAuth();
 
@@ -1906,6 +1911,9 @@ function PlanoTratamentoOdontologicoView({
         await gerarPdfPlanoTratamentoOdontologico({
           plano:
             planoSelecionado,
+
+          nomeClinica:
+            nomeClinicaExibicao(contextoTenant),
         });
 
       const nomeArquivo =
