@@ -85,7 +85,7 @@ api.interceptors.request.use(
         areaAtiva
       ) {
         config.headers[
-          "X-MarcellaERP-Area"
+          "X-Clinica-Area"
         ] =
           areaAtiva;
       }
@@ -138,7 +138,7 @@ api.interceptors.response.use(
 
       window.dispatchEvent(
         new CustomEvent(
-          "marcellaerp:sessao-expirada",
+          "clinica:sessao-expirada",
         ),
       );
     }

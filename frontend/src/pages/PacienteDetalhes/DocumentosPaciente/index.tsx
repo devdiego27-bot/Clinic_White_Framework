@@ -603,7 +603,7 @@ function aplicarEstiloComprovanteDigital(
 ) {
   raiz
     .querySelectorAll<HTMLElement>(
-      ".marcellaerp-comprovante-digital",
+      ".clinica-comprovante-digital",
     )
     .forEach(
       (
@@ -693,7 +693,7 @@ function aplicarEstiloComprovanteDigital(
 
         const titular =
           comprovante.querySelector<HTMLElement>(
-            ".marcellaerp-comprovante-digital__titular",
+            ".clinica-comprovante-digital__titular",
           );
 
         if (
@@ -735,7 +735,7 @@ function inserirComprovanteDigital(
 
   hospedeiro
     .querySelectorAll(
-      ".marcellaerp-comprovante-digital",
+      ".clinica-comprovante-digital",
     )
     .forEach(
       (
@@ -785,7 +785,7 @@ function inserirComprovanteDigital(
     );
 
   comprovante.className =
-    "marcellaerp-comprovante-digital";
+    "clinica-comprovante-digital";
 
   comprovante.setAttribute(
     "data-posicao",
@@ -824,7 +824,7 @@ function inserirComprovanteDigital(
       certificado.titular,
       "Profissional",
     ),
-    "marcellaerp-comprovante-digital__titular",
+    "clinica-comprovante-digital__titular",
   );
 
   adicionarLinha(

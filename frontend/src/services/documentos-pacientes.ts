@@ -349,7 +349,7 @@ export async function verificarAssinadorWindows(
           "no-store",
 
         headers: {
-          "X-MarcellaERP-Token":
+          "X-Clinica-Token":
             configuracao.token,
         },
       },
@@ -407,7 +407,7 @@ export async function listarCertificadosWindows(
           "no-store",
 
         headers: {
-          "X-MarcellaERP-Token":
+          "X-Clinica-Token":
             configuracao.token,
         },
       },
@@ -470,13 +470,13 @@ export async function assinarPdfNoWindows(
           "Content-Type":
             "application/pdf",
 
-          "X-MarcellaERP-Token":
+          "X-Clinica-Token":
             configuracao.token,
 
-          "X-MarcellaERP-Certificate-Thumbprint":
+          "X-Clinica-Certificate-Thumbprint":
             thumbprint,
 
-          "X-MarcellaERP-Signature-Reason":
+          "X-Clinica-Signature-Reason":
             motivo,
         },
 
@@ -503,45 +503,45 @@ export async function assinarPdfNoWindows(
     certificado: {
       thumbprint:
         resposta.headers.get(
-          "X-MarcellaERP-Certificate-Thumbprint",
+          "X-Clinica-Certificate-Thumbprint",
         ) ||
         thumbprint,
 
       fingerprintSha256:
         resposta.headers.get(
-          "X-MarcellaERP-Certificate-Sha256",
+          "X-Clinica-Certificate-Sha256",
         ) ||
         "",
 
       titular:
         decodificarCabecalhoLocal(
           resposta.headers.get(
-            "X-MarcellaERP-Certificate-Subject",
+            "X-Clinica-Certificate-Subject",
           ),
         ),
 
       emissor:
         decodificarCabecalhoLocal(
           resposta.headers.get(
-            "X-MarcellaERP-Certificate-Issuer",
+            "X-Clinica-Certificate-Issuer",
           ),
         ),
 
       validoAte:
         resposta.headers.get(
-          "X-MarcellaERP-Certificate-Valid-To",
+          "X-Clinica-Certificate-Valid-To",
         ) ||
         "",
 
       padrao:
         resposta.headers.get(
-          "X-MarcellaERP-Signature-Standard",
+          "X-Clinica-Signature-Standard",
         ) ||
         "PAdES_BASELINE_B",
 
       provedor:
         resposta.headers.get(
-          "X-MarcellaERP-Signature-Provider",
+          "X-Clinica-Signature-Provider",
         ) ||
         "WINDOWS_MSCAPI",
     },

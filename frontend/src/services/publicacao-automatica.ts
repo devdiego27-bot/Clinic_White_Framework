@@ -48,7 +48,7 @@ interface RespostaConsultaPublicacao {
 }
 
 const chaveExecucaoPendente =
-  "marcellaerp:publicacao-automatica-pendente";
+  "clinica:publicacao-automatica-pendente";
 
 const estadosPublicados =
   new Set<EstadoExecucaoPublicacao>([

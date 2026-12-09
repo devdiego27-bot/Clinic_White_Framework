@@ -5,16 +5,16 @@ import type {
 } from "../types/auth";
 
 const chaveToken =
-  "@MarcellaERP:token";
+  "@ClinicaFramework:token";
 
 const chaveUsuario =
-  "@MarcellaERP:usuario";
+  "@ClinicaFramework:usuario";
 
 const chaveConfiguracaoClinica =
-  "@MarcellaERP:configuracao-clinica";
+  "@ClinicaFramework:configuracao-clinica";
 
 const chaveAreaAtiva =
-  "@MarcellaERP:area-ativa";
+  "@ClinicaFramework:area-ativa";
 
 export function obterTokenAutenticacao() {
   try {

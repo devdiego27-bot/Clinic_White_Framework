@@ -1241,7 +1241,7 @@ export async function exportarRelatorioPdf(
       ),
   );
 
-  // MARCELLAERP_PRODUCAO_REPASSES_PDF
+  // PRODUCAO_REPASSES_PDF
   {
     const producaoRepasses =
       relatorio.producaoRepasses;
@@ -2253,7 +2253,7 @@ export async function exportarRelatorioExcel(
 
   const pastaTrabalho =
     new ExcelJS.Workbook();
-  // MARCELLAERP_PRODUCAO_REPASSES_EXCEL
+  // PRODUCAO_REPASSES_EXCEL
   const abaProducaoRepasses = pastaTrabalho.addWorksheet(
     "Produ\u00e7\u00e3o e Repasses",
   );

@@ -228,7 +228,7 @@ function inserirAssinaturaVisual(
     );
 
   selo.dataset.assinaturaDigital =
-    "marcella-erp";
+    "framework";
 
   selo.style.width =
     "290px";

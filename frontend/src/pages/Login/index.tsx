@@ -47,7 +47,7 @@ interface EstadoNavegacao {
 }
 
 const chaveEmailLembrado =
-  "@MarcellaERP:email-login";
+  "@ClinicaFramework:email-login";
 
 // Nome da clínica exibido na tela de login: nome de exibição do tema
 // (multi-tenant) ou nome do sistema. null enquanto o contexto do tenant
@@ -160,7 +160,7 @@ function Login() {
   ] =
     useState("");
 
-  // PRIMEIRO_ACESSO_MARCELLAERP
+  // PRIMEIRO_ACESSO
   const [senhaTemporaria, setSenhaTemporaria] =
     useState("");
   const [novaSenha, setNovaSenha] =

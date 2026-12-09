@@ -459,7 +459,7 @@ function formatarRegistroProfissional(
     .join(" ");
 }
 
-// VALIDAR_SENHA_CADASTRO_MARCELLAERP
+// VALIDAR_SENHA_CADASTRO
 function validarSenhaCadastro(
   senha: string,
 ) {
