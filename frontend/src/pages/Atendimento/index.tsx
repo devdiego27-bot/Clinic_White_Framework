@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -817,6 +818,544 @@ function SecaoVazia({
   );
 }
 
+/*
+ * GUIA_PRIMEIRO_ACESSO_ATENDIMENTO_V1
+ * Guia passo a passo do primeiro acesso à aba Atendimento: só explica
+ * o que cada seção e cada campo faz. Não é um wizard e não bloqueia
+ * nada — a tela fluida continua inteira por trás do guia, e fechar o
+ * guia (concluir, pular, fechar ou Esc) nunca impede o uso de nenhuma
+ * seção. A exibição é registrada por usuário no localStorage; depois
+ * de dispensado, o guia só reabre pelo botão "Ver guia novamente".
+ * Os textos descrevem os campos reais da página (labels e botões
+ * existentes em cada seção), não campos inventados.
+ */
+
+const CHAVE_GUIA_ATENDIMENTO_VISTO =
+  "atendimento-guia-visto";
+
+function chaveGuiaAtendimentoVisto(
+  usuarioId: string | null,
+) {
+  return `${CHAVE_GUIA_ATENDIMENTO_VISTO}:${
+    usuarioId ?? "anonimo"
+  }`;
+}
+
+function guiaAtendimentoJaVisto(
+  usuarioId: string | null,
+) {
+  try {
+    return (
+      window.localStorage.getItem(
+        chaveGuiaAtendimentoVisto(usuarioId),
+      ) === "1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function marcarGuiaAtendimentoVisto(
+  usuarioId: string | null,
+) {
+  try {
+    window.localStorage.setItem(
+      chaveGuiaAtendimentoVisto(usuarioId),
+      "1",
+    );
+  } catch {
+    // Armazenamento indisponível: o guia só não lembra que foi visto.
+  }
+}
+
+interface CampoGuia {
+  nome: string;
+  descricao: string;
+}
+
+interface PassoGuiaAtendimento {
+  // null = introdução; 1..6 = seção da página.
+  secaoId: number | null;
+  titulo: string;
+  texto: string;
+  campos: CampoGuia[];
+}
+
+const GUIA_INTRODUCAO: PassoGuiaAtendimento = {
+  secaoId: null,
+  titulo: "Como funciona o Atendimento",
+  texto:
+    "Esta tela reúne as 6 etapas do atendimento em uma só página, " +
+    "na ordem natural: da recepção ao pagamento. Nada aqui é " +
+    "bloqueado — você pode atender um paciente sem agendamento, " +
+    "orçar antes de confirmar ou registrar o pagamento depois. O " +
+    "sistema só sugere o próximo passo. Este guia explica o que " +
+    "cada etapa e cada campo faz; no final, a tela fica livre para " +
+    "você trabalhar.",
+  campos: [
+    {
+      nome: "Etapas no topo",
+      descricao:
+        "Os 6 cartões mostram cada etapa e o estado dela: Concluído, " +
+        "Sugerido ou Falta fazer. Clique em um cartão para rolar até " +
+        "a seção.",
+    },
+    {
+      nome: "Próximo passo sugerido",
+      descricao:
+        "A faixa escura abaixo dos cartões mostra a primeira etapa " +
+        "incompleta e um botão para ir até ela. É só uma sugestão.",
+    },
+    {
+      nome: "Resumo do atendimento",
+      descricao:
+        "Quando há um paciente selecionado, o quadro escuro no topo " +
+        "mostra paciente, agendamento, orçamento e conta a receber.",
+    },
+  ],
+};
+
+const GUIA_SECOES: Record<
+  number,
+  { texto: string; campos: CampoGuia[] }
+> = {
+  1: {
+    texto:
+      "Tudo começa aqui: escolha quem será atendido. Busque um " +
+      "paciente já cadastrado ou cadastre um novo na hora, sem sair " +
+      "desta tela.",
+    campos: [
+      {
+        nome: "Buscar paciente",
+        descricao:
+          "Digite nome, CPF ou telefone e clique em Buscar. Clique " +
+          "no paciente na lista para selecionar.",
+      },
+      {
+        nome: "Cadastrar novo paciente",
+        descricao:
+          "Abre o formulário de cadastro rápido, na mesma seção.",
+      },
+      {
+        nome: "Nome completo",
+        descricao:
+          "Obrigatório. É o nome que aparece no agendamento, no " +
+          "prontuário e no orçamento.",
+      },
+      {
+        nome: "WhatsApp",
+        descricao:
+          "Número usado para enviar a confirmação e o lembrete na " +
+          "etapa 3.",
+      },
+      {
+        nome: "Telefone",
+        descricao: "Telefone alternativo do paciente, quando houver.",
+      },
+      {
+        nome: "CPF",
+        descricao: "Documento do paciente, para identificar o cadastro.",
+      },
+      {
+        nome: "Data de nascimento",
+        descricao: "Usada na ficha do paciente e no prontuário.",
+      },
+      {
+        nome: "E-mail",
+        descricao: "E-mail de contato do paciente.",
+      },
+      {
+        nome: "Observações",
+        descricao: "Anotações livres sobre o paciente.",
+      },
+      {
+        nome: "Áreas de atendimento",
+        descricao:
+          "Marque Odontologia e/ou Harmonização. O cadastro já nasce " +
+          "com a área atual marcada.",
+      },
+      {
+        nome: "Trocar paciente",
+        descricao:
+          "Limpa o paciente selecionado e volta para a busca.",
+      },
+    ],
+  },
+  2: {
+    texto:
+      "Marque a consulta do paciente — ou aproveite um agendamento " +
+      "que já existe. A consulta marcada aqui é a que será " +
+      "confirmada na próxima etapa.",
+    campos: [
+      {
+        nome: "Profissional",
+        descricao: "Quem vai atender o paciente.",
+      },
+      {
+        nome: "Tipo",
+        descricao: "Tipo do agendamento, por exemplo Avaliação.",
+      },
+      {
+        nome: "Título",
+        descricao: "Nome que aparece na agenda para esta consulta.",
+      },
+      {
+        nome: "Procedimento",
+        descricao: "Procedimento previsto para a consulta.",
+      },
+      {
+        nome: "Início / Fim",
+        descricao:
+          "Data e hora de início e fim da consulta. São obrigatórios.",
+      },
+      {
+        nome: "Sala",
+        descricao: "Sala onde o atendimento vai acontecer.",
+      },
+      {
+        nome: "Observações",
+        descricao: "Notas do agendamento, visíveis na agenda.",
+      },
+    ],
+  },
+  3: {
+    texto:
+      "Avise o paciente da consulta pelo WhatsApp e registre o " +
+      "envio. O quadro no topo da seção mostra o paciente, o " +
+      "horário, o status da consulta e se a confirmação e o " +
+      "lembrete já foram enviados.",
+    campos: [
+      {
+        nome: "Enviar confirmação no WhatsApp",
+        descricao:
+          "Abre o WhatsApp com a mensagem de confirmação pronta " +
+          "para enviar. O envio fica registrado no agendamento.",
+      },
+      {
+        nome: "Enviar lembrete no WhatsApp",
+        descricao: "O mesmo, com a mensagem de lembrete da consulta.",
+      },
+      {
+        nome: "Copiar mensagem de confirmação",
+        descricao:
+          "Copia o texto da confirmação para colar onde você quiser.",
+      },
+      {
+        nome: "Marcar como confirmada",
+        descricao:
+          "Quando o paciente confirmou por telefone, pessoalmente " +
+          "ou por outro canal, marca a consulta como confirmada sem " +
+          "enviar a mensagem.",
+      },
+    ],
+  },
+  4: {
+    texto:
+      "Registre o que foi feito na consulta. A evolução nasce como " +
+      "rascunho e pode ser finalizada depois; a anamnese resumida " +
+      "registra as informações de saúde do paciente.",
+    campos: [
+      {
+        nome: "Data",
+        descricao: "Data do atendimento registrado na evolução.",
+      },
+      {
+        nome: "Tipo",
+        descricao: "Tipo da evolução, por exemplo Avaliação.",
+      },
+      {
+        nome: "Procedimento realizado",
+        descricao: "Procedimento executado neste atendimento.",
+      },
+      {
+        nome: "Título",
+        descricao: "Título curto da evolução.",
+      },
+      {
+        nome: "Descrição clínica",
+        descricao:
+          "Obrigatória. O que foi feito e observado no atendimento.",
+      },
+      {
+        nome: "Produtos utilizados",
+        descricao: "Materiais ou produtos usados no atendimento.",
+      },
+      {
+        nome: "Próximo retorno",
+        descricao: "Data sugerida para o paciente voltar.",
+      },
+      {
+        nome: "Observações",
+        descricao: "Anotações livres da evolução.",
+      },
+      {
+        nome: "Anamnese resumida",
+        descricao:
+          "Queixa principal, condições de saúde (diabetes, " +
+          "hipertensão, alergias e outras), medicamentos em uso e, " +
+          "em Harmonização, procedimentos estéticos anteriores. A " +
+          "ficha completa fica no prontuário do paciente.",
+      },
+    ],
+  },
+  5: {
+    texto:
+      "Monte o valor do tratamento. O orçamento pode ser criado " +
+      "antes ou depois do atendimento e, depois de aprovado, é " +
+      "usado para criar a conta a receber no pagamento.",
+    campos: [
+      {
+        nome: "Título",
+        descricao:
+          "Nome do orçamento, por exemplo o plano de tratamento.",
+      },
+      {
+        nome: "Data",
+        descricao: "Data de criação do orçamento.",
+      },
+      {
+        nome: "Validade",
+        descricao: "Até quando o orçamento vale.",
+      },
+      {
+        nome: "Forma de pagamento",
+        descricao: "Forma prevista para o pagamento deste orçamento.",
+      },
+      {
+        nome: "Parcelas",
+        descricao: "Em quantas vezes o valor será dividido.",
+      },
+      {
+        nome: "Desconto (R$) / Acréscimo (R$)",
+        descricao: "Valores abatidos ou somados ao total.",
+      },
+      {
+        nome: "Procedimento / Qtd. / Valor unitário (R$)",
+        descricao:
+          "Cada item do orçamento: o procedimento, a quantidade e o " +
+          "valor de cada unidade. O botão Adicionar procedimento " +
+          "inclui o item na lista.",
+      },
+      {
+        nome: "Subtotal, Desconto, Acréscimo e Total",
+        descricao:
+          "Resumo dos valores do orçamento, atualizado com os itens.",
+      },
+      {
+        nome: "Observações",
+        descricao: "Anotações livres do orçamento.",
+      },
+      {
+        nome: "Aprovar",
+        descricao:
+          "Aprova um orçamento da lista para usar no pagamento.",
+      },
+      {
+        nome: "Criar orçamento e ir para o pagamento",
+        descricao:
+          "Salva o orçamento e leva você para a etapa de pagamento.",
+      },
+    ],
+  },
+  6: {
+    texto:
+      "Crie a conta a receber e registre o pagamento. A conta pode " +
+      "nascer do orçamento aprovado ou ser criada avulsa; o " +
+      "pagamento é registrado por parcela.",
+    campos: [
+      {
+        nome: "Contas a receber deste paciente",
+        descricao:
+          "Lista as contas do paciente, com o saldo em aberto de " +
+          "cada uma.",
+      },
+      {
+        nome: "Nova conta a receber",
+        descricao:
+          "Cria uma conta avulsa: Descrição (obrigatória), Valor " +
+          "total (R$), Número de parcelas, Data de competência, " +
+          "Primeiro vencimento e Observações.",
+      },
+      {
+        nome: "Registrar pagamento",
+        descricao:
+          "Registra o pagamento de uma parcela: Valor (R$) " +
+          "(obrigatório, até o saldo da parcela), Forma de " +
+          "pagamento, Data do pagamento, Nº do documento e " +
+          "Observações.",
+      },
+      {
+        nome: "Saldo em aberto",
+        descricao: "Quanto ainda falta receber da conta.",
+      },
+    ],
+  },
+};
+
+// Modal do guia de primeiro acesso: só explica, nunca bloqueia.
+// Fechar (concluir, pular, X, Esc ou clicar fora) dispensa o guia e
+// volta para a tela fluida, com todas as seções utilizáveis.
+function GuiaAtendimento({
+  passoAtual,
+  indice,
+  total,
+  icone: Icone,
+  aoVoltar,
+  aoAvancar,
+  aoPular,
+  aoConcluir,
+  aoIrParaSecao,
+}: {
+  passoAtual: PassoGuiaAtendimento;
+  indice: number;
+  total: number;
+  icone: typeof FiUser;
+  aoVoltar: () => void;
+  aoAvancar: () => void;
+  aoPular: () => void;
+  aoConcluir: () => void;
+  aoIrParaSecao: (secaoId: number) => void;
+}) {
+  const referenciaDialogo =
+    useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    referenciaDialogo.current?.focus();
+  }, []);
+
+  const ehUltimo = indice === total - 1;
+
+  return (
+    <div
+      className="atendimento-guia-overlay"
+      onClick={aoPular}
+    >
+      <div
+        className="atendimento-guia"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="atendimento-guia-titulo"
+        onClick={(event) => event.stopPropagation()}
+        ref={referenciaDialogo}
+        tabIndex={-1}
+      >
+        <header className="atendimento-guia-header">
+          <span className="atendimento-guia-icone">
+            <Icone />
+          </span>
+
+          <div className="atendimento-guia-titulo">
+            <span className="atendimento-guia-eyebrow">
+              Guia de primeiro acesso · Passo {indice + 1} de{" "}
+              {total}
+            </span>
+
+            <h2 id="atendimento-guia-titulo">
+              {passoAtual.titulo}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            className="atendimento-guia-fechar"
+            onClick={aoPular}
+            aria-label="Fechar guia"
+          >
+            <FiX />
+          </button>
+        </header>
+
+        <div className="atendimento-guia-corpo">
+          <p className="atendimento-guia-texto">
+            {passoAtual.texto}
+          </p>
+
+          {passoAtual.campos.length > 0 && (
+            <ul className="atendimento-guia-campos">
+              {passoAtual.campos.map((campo) => (
+                <li key={campo.nome}>
+                  <strong>{campo.nome}</strong>
+                  <span>{campo.descricao}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div
+            className="atendimento-guia-progresso"
+            aria-label={`Passo ${indice + 1} de ${total}`}
+          >
+            {Array.from({ length: total }, (_, i) => (
+              <span
+                key={i}
+                className={[
+                  "atendimento-guia-ponto",
+                  i === indice
+                    ? "atendimento-guia-ponto--ativo"
+                    : "",
+                ]
+                  .join(" ")
+                  .trim()}
+              />
+            ))}
+          </div>
+        </div>
+
+        <footer className="atendimento-guia-acoes">
+          <button
+            type="button"
+            className="atendimento-button atendimento-button-secondary"
+            onClick={aoPular}
+          >
+            Pular guia
+          </button>
+
+          {passoAtual.secaoId !== null && (
+            <button
+              type="button"
+              className="atendimento-button atendimento-button-secondary"
+              onClick={() =>
+                aoIrParaSecao(passoAtual.secaoId as number)
+              }
+            >
+              Ver esta seção
+            </button>
+          )}
+
+          <span className="atendimento-guia-espaco" />
+
+          <button
+            type="button"
+            className="atendimento-button atendimento-button-secondary"
+            onClick={aoVoltar}
+            disabled={indice === 0}
+          >
+            Voltar
+          </button>
+
+          {ehUltimo ? (
+            <button
+              type="button"
+              className="atendimento-button atendimento-button-primary"
+              onClick={aoConcluir}
+            >
+              Concluir guia
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="atendimento-button atendimento-button-primary"
+              onClick={aoAvancar}
+            >
+              Avançar
+            </button>
+          )}
+        </footer>
+      </div>
+    </div>
+  );
+}
+
 function Atendimento() {
   const {
     usuario,
@@ -1289,6 +1828,85 @@ function Atendimento() {
         block: "start",
       });
     }
+  }
+
+  // ---- Guia de primeiro acesso (só explica, nunca bloqueia) ----
+  // Passos do guia: introdução + uma explicação por seção visível
+  // para a clínica (módulo desligado não aparece no guia).
+  const passosGuia = useMemo<PassoGuiaAtendimento[]>(
+    () => [
+      GUIA_INTRODUCAO,
+      ...passosVisiveis.map((passo) => ({
+        secaoId: passo.id,
+        titulo: `Etapa ${passo.id}: ${passo.titulo}`,
+        texto: GUIA_SECOES[passo.id]?.texto ?? passo.descricao,
+        campos: GUIA_SECOES[passo.id]?.campos ?? [],
+      })),
+    ],
+    [passosVisiveis],
+  );
+
+  const usuarioIdGuia = usuario?.id ?? null;
+
+  const [guiaAberto, setGuiaAberto] = useState(false);
+  const [passoGuia, setPassoGuia] = useState(0);
+
+  // Abre sozinho só no primeiro acesso de cada usuário. O ref guarda
+  // para qual usuário a verificação já foi feita, porque o usuário
+  // pode carregar depois da primeira renderização.
+  const guiaVerificadoParaRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const chaveVerificacao = usuarioIdGuia ?? "anonimo";
+
+    if (guiaVerificadoParaRef.current === chaveVerificacao) {
+      return;
+    }
+
+    guiaVerificadoParaRef.current = chaveVerificacao;
+
+    if (!guiaAtendimentoJaVisto(usuarioIdGuia)) {
+      setPassoGuia(0);
+      setGuiaAberto(true);
+    }
+  }, [usuarioIdGuia]);
+
+  // Esc dispensa o guia, igual a "Pular guia".
+  useEffect(() => {
+    if (!guiaAberto) {
+      return;
+    }
+
+    function aoTeclar(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        marcarGuiaAtendimentoVisto(usuarioIdGuia);
+        setGuiaAberto(false);
+      }
+    }
+
+    window.addEventListener("keydown", aoTeclar);
+
+    return () => {
+      window.removeEventListener("keydown", aoTeclar);
+    };
+  }, [guiaAberto, usuarioIdGuia]);
+
+  // Qualquer dispensa (concluir, pular, fechar, Esc ou "Ver esta
+  // seção") registra que o usuário já viu o guia: ele não abre mais
+  // sozinho. Reabrir é sempre possível pelo botão "Ver guia novamente".
+  function dispensarGuia() {
+    marcarGuiaAtendimentoVisto(usuarioIdGuia);
+    setGuiaAberto(false);
+  }
+
+  function reabrirGuia() {
+    setPassoGuia(0);
+    setGuiaAberto(true);
+  }
+
+  function irParaSecaoDoGuia(secaoId: number) {
+    dispensarGuia();
+    rolarParaSecao(secaoId);
   }
 
   function reiniciarAtendimento() {
@@ -2514,14 +3132,25 @@ function Atendimento() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="atendimento-button atendimento-button-secondary"
-          onClick={reiniciarAtendimento}
-        >
-          <FiRefreshCw />
-          Novo atendimento
-        </button>
+        <div className="atendimento-page-acoes">
+          <button
+            type="button"
+            className="atendimento-button atendimento-button-secondary"
+            onClick={reabrirGuia}
+          >
+            <FiClipboard />
+            Ver guia novamente
+          </button>
+
+          <button
+            type="button"
+            className="atendimento-button atendimento-button-secondary"
+            onClick={reiniciarAtendimento}
+          >
+            <FiRefreshCw />
+            Novo atendimento
+          </button>
+        </div>
       </header>
 
       {passosOcultos.length > 0 && (
@@ -4659,6 +5288,32 @@ function Atendimento() {
         </div>
           )}
         </SecaoAtendimento>
+      )}
+
+      {guiaAberto && passosGuia[passoGuia] && (
+        <GuiaAtendimento
+          passoAtual={passosGuia[passoGuia]}
+          indice={passoGuia}
+          total={passosGuia.length}
+          icone={
+            passosGuia[passoGuia].secaoId === null
+              ? FiClipboard
+              : (ICONES_PASSO[
+                  (passosGuia[passoGuia].secaoId as number) - 1
+                ] ?? FiClipboard)
+          }
+          aoVoltar={() =>
+            setPassoGuia((atual) => Math.max(0, atual - 1))
+          }
+          aoAvancar={() =>
+            setPassoGuia((atual) =>
+              Math.min(passosGuia.length - 1, atual + 1),
+            )
+          }
+          aoPular={dispensarGuia}
+          aoConcluir={dispensarGuia}
+          aoIrParaSecao={irParaSecaoDoGuia}
+        />
       )}
     </main>
   );
