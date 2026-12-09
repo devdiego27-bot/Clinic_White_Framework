@@ -131,6 +131,31 @@ export function extrairErroPainel(error: unknown): string {
 }
 
 // ---------------------------------------------------------------------------
+// Normalização de host (domínio) — espelho de `normalizarHost` em
+// backend/src/lib/registro.js. O painel aceita digitar com porta, esquema
+// e barra (`marcella.localhost:8080`, `http://x.com.br/`) e envia só o
+// hostname canônico; o backend normaliza de novo antes de gravar, então
+// mesmo que este normalizador mude, o valor guardado continua certo.
+// Devolve "" quando não dá para extrair um hostname.
+// ---------------------------------------------------------------------------
+export function normalizarHost(valor: string): string {
+  const texto = String(valor ?? "").trim();
+
+  if (!texto) return "";
+
+  let candidato = texto;
+
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidato)) {
+    candidato = `http://${candidato}`;
+  }
+
+  try {
+    return new URL(candidato).hostname.toLowerCase().replace(/\.$/, "");
+  } catch {
+    return "";
+  }
+}
+
 // Tipos (espelham o REGISTRO — backend/prisma-registro/schema.prisma).
 // Nenhum segredo (databaseUrl) vem na API e nenhum é tipado aqui.
 // ---------------------------------------------------------------------------

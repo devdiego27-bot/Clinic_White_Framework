@@ -52,6 +52,66 @@ export function resolverModulosTenant(linhasModulos) {
   return TODOS_MODULOS.filter((modulo) => habilitadosSet.has(modulo));
 }
 
+// ---------------------------------------------------------------------------
+// Normalização canônica de host (domínio).
+//
+// Um só lugar, usado na escrita (criação da clínica, adicionar domínio) e
+// na leitura (resolver tenant por Host, cache, Caddy): o endereço digitado
+// pode vir com esquema, porta, barra/path, maiúsculas e espaços —
+// `marcella.localhost:8080`, `http://marcella.localhost:8080/`,
+// `HTTPS://Marcella.Localhost:8080/login` — e tudo isso é o MESMO host
+// `marcella.localhost`.
+//
+// Bug que motivou: o painel guardava `marcella.localhost:8080` exatamente
+// como digitado (só trim + minúsculas), mas a resolução por Host procurava
+// só `marcella.localhost` — o login respondia "Clínica não encontrada".
+// A forma canônica guardada e comparada é sempre só o hostname minúsculo,
+// sem esquema, sem porta, sem path/barra e sem ponto final.
+//
+// Devolve "" quando não dá para extrair um hostname (ex.: `http://`,
+// `:8080`, texto com espaço no meio).
+// ---------------------------------------------------------------------------
+export function normalizarHost(valor) {
+  const texto = String(valor ?? "").trim();
+
+  if (!texto) return "";
+
+  let candidato = texto;
+
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidato)) {
+    candidato = `http://${candidato}`;
+  }
+
+  let hostname = "";
+
+  try {
+    hostname = new URL(candidato).hostname;
+  } catch {
+    return "";
+  }
+
+  // URL.hostname já vem minúsculo; o replace tira o ponto final de FQDN
+  // (`clinica.exemplo.com.br.` -> `clinica.exemplo.com.br`).
+  return hostname.toLowerCase().replace(/\.$/, "");
+}
+
+// Host válido depois de normalizado: cada rótulo com letras, números e
+// hífen (sem começar/terminar com hífen), até 253 caracteres no total.
+// Aceita host de um só rótulo (`localhost`, usado no desenvolvimento
+// local) e literal IPv6 (`[::1]`). Rejeita o que a normalização esvaziou
+// ou o que tem rótulo inválido (`foo..bar`, `-foo.com`, `foo_bar.com`).
+export function validarHost(valor) {
+  const host = normalizarHost(valor);
+
+  if (!host || host.length > 253) return false;
+
+  if (host.startsWith("[") && host.endsWith("]")) return true;
+
+  return host
+    .split(".")
+    .every((rotulo) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(rotulo));
+}
+
 let clienteRegistro = null;
 let avisoAusenciaEmitido = false;
 
@@ -106,10 +166,17 @@ export async function buscarTenantPorHost(host) {
     return null;
   }
 
-  const hostNormalizado = String(host || "")
-    .trim()
-    .toLowerCase()
-    .split(":")[0];
+  return buscarTenantPorHostComRegistro(registro, host);
+}
+
+// Mesma resolução, com o cliente do REGISTRO injetado — é o que os testes
+// usam (com um registro falso), sem precisar de banco real. O `host` aqui
+// também aceita porta, esquema e maiúsculas: tudo passa por
+// normalizarHost antes da consulta.
+export async function buscarTenantPorHostComRegistro(registro, host) {
+  if (!registro) return null;
+
+  const hostNormalizado = normalizarHost(host);
 
   if (!hostNormalizado) return null;
 

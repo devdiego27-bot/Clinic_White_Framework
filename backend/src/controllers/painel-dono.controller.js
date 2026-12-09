@@ -6,6 +6,10 @@ import { z } from "zod";
 
 import { obterClienteRegistro } from "../lib/registro.js";
 import {
+  normalizarHost,
+  validarHost,
+} from "../lib/registro.js";
+import {
   estadoAcessoTenant,
 } from "../lib/acesso-tenant.js";
 import {
@@ -444,7 +448,17 @@ export async function adicionarDominio(request, response) {
   }
 
   const tenantId = String(request.params.id);
-  const host = validacao.data.host.trim().toLowerCase();
+
+  // Mesmo canônico da criação da clínica: aceita porta, esquema, barra
+  // e maiúsculas (`marcella.localhost:8080`, `https://x.com.br/`) e guarda
+  // só o hostname — senão o domínio fica inalcançável na resolução por Host.
+  const host = normalizarHost(validacao.data.host);
+
+  if (!validarHost(host)) {
+    return response.status(400).json({
+      erro: "Domínio inválido: informe só o endereço (ex.: clinica.exemplo.com.br ou marcella.localhost).",
+    });
+  }
 
   const dominio = await registro.dominio.create({
     data: { tenantId, ...validacao.data, host },

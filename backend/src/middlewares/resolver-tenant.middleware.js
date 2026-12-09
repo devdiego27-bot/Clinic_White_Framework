@@ -20,6 +20,7 @@ import {
 } from "../lib/acesso-tenant.js";
 import {
   buscarTenantPorHost,
+  normalizarHost,
   registroConfigurado,
 } from "../lib/registro.js";
 import {
@@ -33,7 +34,10 @@ const TTL_CACHE_MS = 60 * 1000;
 
 export function invalidarCacheTenant(host) {
   if (host) {
-    cacheTenantPorHost.delete(String(host).trim().toLowerCase());
+    // A chave do cache é o host normalizado: invalidar com o valor
+    // guardado (ou com porta/esquema) tem que atingir a mesma entrada que
+    // a resolução criou.
+    cacheTenantPorHost.delete(normalizarHost(host));
     return;
   }
 
@@ -41,16 +45,17 @@ export function invalidarCacheTenant(host) {
 }
 
 async function resolverTenantComCache(host) {
+  const hostNormalizado = normalizarHost(host);
   const agora = Date.now();
-  const entrada = cacheTenantPorHost.get(host);
+  const entrada = cacheTenantPorHost.get(hostNormalizado);
 
   if (entrada && entrada.expiraEm > agora) {
     return entrada.tenant;
   }
 
-  const tenant = await buscarTenantPorHost(host);
+  const tenant = await buscarTenantPorHost(hostNormalizado);
 
-  cacheTenantPorHost.set(host, {
+  cacheTenantPorHost.set(hostNormalizado, {
     tenant,
     expiraEm: agora + TTL_CACHE_MS,
   });
@@ -66,9 +71,10 @@ export async function resolverTenant(request, response, next) {
       return next();
     }
 
-    const host = String(request.hostname || "")
-      .trim()
-      .toLowerCase();
+    // Express já tira a porta em request.hostname; a normalização aqui
+    // cobre o resto (maiúsculas, espaços, ponto final) e deixa a chave do
+    // cache igual à usada na escrita.
+    const host = normalizarHost(request.hostname || "");
 
     const tenant = await resolverTenantComCache(host);
 

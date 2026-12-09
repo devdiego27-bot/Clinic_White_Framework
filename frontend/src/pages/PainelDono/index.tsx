@@ -82,6 +82,7 @@ import {
   limparSessaoPainel,
   loginPainel,
   modulosHabilitados,
+  normalizarHost,
   obterConfiguracaoTenant,
   obterTenant,
   obterUsuarioPainel,
@@ -168,7 +169,7 @@ const OPCOES_MODELO: {
     itens: [
       "Somente usuários com permissão odontológica",
       "Harmonização deixa de ser o ambiente ativo",
-      "Módulos odontológicos ainda serão construídos",
+      "Novos módulos em lista: ortodontia, prótese e radiografias",
     ],
   },
   {
@@ -723,7 +724,7 @@ function CriarTenant({
         slug: slug.trim().toLowerCase(),
         nome: nome.trim(),
         nomeSistema: nomeSistema.trim(),
-        host: host.trim().toLowerCase(),
+        host: normalizarHost(host),
         tipoDominio,
         adminNome: adminNome.trim(),
         adminEmail: adminEmail.trim().toLowerCase(),
@@ -837,6 +838,9 @@ function CriarTenant({
             <p className="painel-dono-muted">
               É por esse endereço que a clínica vai acessar o sistema. Outros
               domínios podem ser adicionados depois, no detalhe da clínica.
+              Pode colar com porta ou com http:// — só o endereço é guardado
+              (ex.: <code>marcella.localhost:8080</code> vira{" "}
+              <code>marcella.localhost</code>).
             </p>
 
             <label className="painel-dono-field">
@@ -1358,7 +1362,7 @@ function DetalheTenant({ id }: { id: string }) {
 
     try {
       const dominio = await adicionarDominio(tenant.id, {
-        host: novoHost.trim().toLowerCase(),
+        host: normalizarHost(novoHost),
         tipo: novoTipo,
         principal: novoPrincipal,
       });
@@ -1619,10 +1623,11 @@ function DetalheTenant({ id }: { id: string }) {
                 <div className="painel-dono-alert erro" role="alert">
                   <FiAlertTriangle />
                   <span>
-                    Os módulos odontológicos específicos ainda serão
-                    construídos. Usuários sem permissão para Odontologia
-                    poderão perder o acesso efetivo quando a clínica
-                    funcionar somente nesse ambiente.
+                    Novos módulos odontológicos definidos (ortodontia,
+                    laboratório de prótese e radiografias). Usuários sem
+                    permissão para Odontologia poderão perder o acesso
+                    efetivo quando a clínica funcionar somente nesse
+                    ambiente.
                   </span>
                 </div>
               )}
@@ -2112,6 +2117,9 @@ function DetalheTenant({ id }: { id: string }) {
               {adicionandoDominio ? "Adicionando..." : "Adicionar domínio"}
             </button>
           </form>
+          <p className="painel-dono-muted">
+            Pode colar com porta ou com http:// — só o endereço é guardado.
+          </p>
         </section>
 
         <section className="painel-dono-card">

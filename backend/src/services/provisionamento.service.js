@@ -19,6 +19,10 @@ import { fileURLToPath } from "node:url";
 import { PrismaClient } from "@prisma/client";
 
 import { obterClienteRegistro } from "../lib/registro.js";
+import {
+  normalizarHost,
+  validarHost,
+} from "../lib/registro.js";
 import { obterClientePrisma } from "../lib/prisma-tenant.js";
 import { garantirEstruturaReceituario } from "./seed-documentos-prescritor.js";
 import { criarHashSenha } from "../utils/senha.js";
@@ -206,6 +210,19 @@ export async function provisionarClinica({
     throw new Error(validacao.erro);
   }
 
+  // O domínio pode chegar com porta, esquema, barra ou maiúsculas
+  // (`marcella.localhost:8080`, `http://marcella.localhost:8080/`): guarda
+  // só o hostname canônico, senão a resolução por Host (que procura sem
+  // porta) nunca encontra a clínica e o login responde "Clínica não
+  // encontrada".
+  const hostNormalizado = normalizarHost(host);
+
+  if (!validarHost(hostNormalizado)) {
+    throw new Error(
+      "Domínio inválido: informe só o endereço (ex.: clinica.exemplo.com.br ou marcella.localhost).",
+    );
+  }
+
   const nomeBanco = nomeBancoClinica(slug);
   const databaseUrl = montarDatabaseUrl(
     process.env.REGISTRO_DATABASE_URL,
@@ -219,12 +236,12 @@ export async function provisionarClinica({
     const [slugExistente, hostExistente] = await Promise.all([
       registro.tenant.findUnique({ where: { slug } }),
       registro.dominio.findUnique({
-        where: { host: String(host).trim().toLowerCase() },
+        where: { host: hostNormalizado },
       }),
     ]);
 
     if (slugExistente) throw new Error(`Já existe uma clínica com o slug "${slug}".`);
-    if (hostExistente) throw new Error(`O domínio "${host}" já está em uso.`);
+    if (hostExistente) throw new Error(`O domínio "${hostNormalizado}" já está em uso.`);
 
     tenant = await registro.tenant.create({
       data: {
@@ -265,7 +282,7 @@ export async function provisionarClinica({
       registro.dominio.create({
         data: {
           tenantId: tenant.id,
-          host: String(host).trim().toLowerCase(),
+          host: hostNormalizado,
           tipo: tipoDominio,
           principal: true,
         },

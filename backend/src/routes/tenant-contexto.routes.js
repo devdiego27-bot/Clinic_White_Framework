@@ -7,7 +7,7 @@ import { Router } from "express";
 
 import prisma from "../lib/prisma.js";
 import { estadoAcessoTenant } from "../lib/acesso-tenant.js";
-import { buscarTenantPorHost, registroConfigurado } from "../lib/registro.js";
+import { buscarTenantPorHost, normalizarHost, registroConfigurado } from "../lib/registro.js";
 import {
   NOME_SISTEMA_GENERICO,
   normalizarNomeSistemaExibicao,
@@ -25,10 +25,7 @@ router.get("/caddy-permitir-dominio", async (request, response) => {
     .trim()
     .toLowerCase();
 
-  const host = String(request.query.domain || "")
-    .trim()
-    .toLowerCase()
-    .split(":")[0];
+  const host = normalizarHost(request.query.domain || "");
 
   if (!host) return response.status(400).send("domain ausente");
 
@@ -87,7 +84,7 @@ router.get("/contexto", async (request, response) => {
     });
   }
 
-  const host = String(request.hostname || "").trim().toLowerCase();
+  const host = normalizarHost(request.hostname || "");
   const tenant = await buscarTenantPorHost(host);
 
   if (!tenant) {
