@@ -15,6 +15,9 @@
 //   PATCH  /painel-dono/tenants/:id/status
 //   PUT    /painel-dono/tenants/:id/tema
 //   PUT    /painel-dono/tenants/:id/modulos
+//   GET    /painel-dono/tenants/:id/configuracao
+//   PUT    /painel-dono/tenants/:id/configuracao
+//   PUT    /painel-dono/tenants/:id/acesso
 //   POST   /painel-dono/tenants/:id/dominios
 //   DELETE /painel-dono/tenants/:id/dominios/:dominioId
 //   POST   /painel-dono/migrations/executar
@@ -66,6 +69,8 @@ import {
   MODULOS_OPCIONAIS,
   adicionarDominio,
   alterarStatusTenant,
+  atualizarAcessoTenant,
+  atualizarModeloClinica,
   atualizarModulosTenant,
   atualizarTemaTenant,
   criarTenant,
@@ -77,14 +82,18 @@ import {
   limparSessaoPainel,
   loginPainel,
   modulosHabilitados,
+  obterConfiguracaoTenant,
   obterTenant,
   obterUsuarioPainel,
   removerDominio,
+  rotuloEstadoAcesso,
   rotuloModulo,
 } from "../../services/painel-dono";
 
 import type {
   AtualizarTemaPayload,
+  ConfiguracaoTenantPainel,
+  ModeloAcesso,
   ProvisionamentoLog,
   RelatorioMigration,
   StatusTenant,
@@ -92,6 +101,10 @@ import type {
   TipoDominio,
   UsuarioPainel,
 } from "../../services/painel-dono";
+
+import type {
+  ModoClinica,
+} from "../../types/configuracao-clinica";
 
 import "./painel-dono.css";
 
@@ -127,6 +140,65 @@ const ROTULOS_STATUS: Record<StatusTenant, string> = {
   SUSPENSO: "Suspensa",
   DESATIVADO: "Desativada",
 };
+
+// Modelo da clínica (só o dono define — a clínica não vê nem altera).
+// Os textos vêm da antiga página "Configuração da clínica" da clínica.
+const OPCOES_MODELO: {
+  valor: ModoClinica;
+  titulo: string;
+  descricao: string;
+  itens: string[];
+}[] = [
+  {
+    valor: "HARMONIZACAO",
+    titulo: "Somente Harmonização",
+    descricao:
+      "Mantém o sistema direcionado exclusivamente aos atendimentos de harmonização facial e estética.",
+    itens: [
+      "Módulos atuais preservados",
+      "Usuários de harmonização mantêm acesso",
+      "Seletor de ambiente permanece oculto",
+    ],
+  },
+  {
+    valor: "ODONTOLOGIA",
+    titulo: "Somente Odontologia",
+    descricao:
+      "Configura a clínica para utilizar somente o ambiente odontológico.",
+    itens: [
+      "Somente usuários com permissão odontológica",
+      "Harmonização deixa de ser o ambiente ativo",
+      "Módulos odontológicos ainda serão construídos",
+    ],
+  },
+  {
+    valor: "AMBOS",
+    titulo: "Odontologia + Harmonização",
+    descricao:
+      "Habilita os dois ambientes no mesmo sistema, respeitando as permissões individuais de cada usuário.",
+    itens: [
+      "Seletor de ambiente habilitado",
+      "Pacientes e gestão compartilhados",
+      "Registros clínicos separados por área",
+    ],
+  },
+];
+
+function tituloModelo(modo: ModoClinica): string {
+  return (
+    OPCOES_MODELO.find((opcao) => opcao.valor === modo)?.titulo || modo
+  );
+}
+
+function paraInputData(iso: string | null | undefined): string {
+  if (!iso) return "";
+
+  const data = new Date(iso);
+
+  if (Number.isNaN(data.getTime())) return "";
+
+  return data.toISOString().slice(0, 10);
+}
 
 function iniciaisDoNome(nome: string): string {
   const palavras = nome.split(/\s+/).filter(Boolean);
@@ -633,6 +705,7 @@ function CriarTenant({
     );
   }
 
+
   async function criar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -964,6 +1037,22 @@ function DetalheTenant({ id }: { id: string }) {
   const [novoPrincipal, setNovoPrincipal] = useState(false);
   const [adicionandoDominio, setAdicionandoDominio] = useState(false);
 
+  // Modelo da clínica (ConfiguracaoClinica do banco da clínica).
+  const [configuracao, setConfiguracao] =
+    useState<ConfiguracaoTenantPainel | null>(null);
+  const [erroModelo, setErroModelo] = useState("");
+  const [nomeSistemaModelo, setNomeSistemaModelo] = useState("");
+  const [modoSelecionado, setModoSelecionado] =
+    useState<ModoClinica>("AMBOS");
+  const [salvandoModelo, setSalvandoModelo] = useState(false);
+
+  // Acesso (assinatura / vitalício, no REGISTRO).
+  const [modeloAcesso, setModeloAcesso] =
+    useState<ModeloAcesso>("VITALICIO");
+  const [assinaturaInicio, setAssinaturaInicio] = useState("");
+  const [assinaturaFim, setAssinaturaFim] = useState("");
+  const [salvandoAcesso, setSalvandoAcesso] = useState(false);
+
   const carregar = useCallback(async () => {
     setCarregando(true);
     setErro("");
@@ -976,6 +1065,10 @@ function DetalheTenant({ id }: { id: string }) {
 
       setTenant(tenantCarregado);
       setLogs(logsCarregados);
+
+      setModeloAcesso(tenantCarregado.modeloAcesso || "VITALICIO");
+      setAssinaturaInicio(paraInputData(tenantCarregado.assinaturaInicio));
+      setAssinaturaFim(paraInputData(tenantCarregado.assinaturaFim));
 
       const tema = tenantCarregado.tema;
 
@@ -1001,6 +1094,27 @@ function DetalheTenant({ id }: { id: string }) {
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  // O modelo vive no banco da clínica: carrega separado, com erro próprio
+  // — se o banco ainda não estiver disponível (clínica provisionando), o
+  // resto do detalhe continua funcionando.
+  const carregarConfiguracao = useCallback(async () => {
+    setErroModelo("");
+
+    try {
+      const dados = await obterConfiguracaoTenant(id);
+
+      setConfiguracao(dados);
+      setNomeSistemaModelo(dados.nomeSistema);
+      setModoSelecionado(dados.modoClinica);
+    } catch (error) {
+      setErroModelo(extrairErroPainel(error));
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void carregarConfiguracao();
+  }, [carregarConfiguracao]);
 
   // Avisos de dependência do conjunto selecionado (o backend valida de
   // novo e devolve 400 com a mensagem — isto é só um aviso antecipado).
@@ -1122,6 +1236,106 @@ function DetalheTenant({ id }: { id: string }) {
       setErro(extrairErroPainel(error));
     } finally {
       setSalvandoModulos(false);
+    }
+  }
+
+
+  async function salvarModelo(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!tenant || !configuracao) return;
+
+    const nome = nomeSistemaModelo.trim();
+
+    if (nome.length < 2) {
+      setErro("Informe um nome do sistema com pelo menos 2 caracteres.");
+      return;
+    }
+
+    const confirmacao = await Swal.fire({
+      icon: "warning",
+      title: "Confirmar modelo da clínica?",
+      html: `A clínica passa a funcionar como <strong>${tituloModelo(modoSelecionado)}</strong>.<br><br>O usuário da clínica não pode mudar isso — só você define o modelo aqui.`,
+      showCancelButton: true,
+      confirmButtonText: "Confirmar alteração",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#c6a96b",
+    });
+
+    if (!confirmacao.isConfirmed) return;
+
+    setSalvandoModelo(true);
+    setErro("");
+    setSucesso("");
+
+    try {
+      const atualizada = await atualizarModeloClinica(tenant.id, {
+        modoClinica: modoSelecionado,
+        nomeSistema: nome,
+      });
+
+      setConfiguracao(atualizada);
+      setSucesso(
+        `Modelo da clínica alterado para ${tituloModelo(modoSelecionado)}. A clínica passa a refletir o novo modelo no próximo login.`,
+      );
+    } catch (error) {
+      setErro(extrairErroPainel(error));
+    } finally {
+      setSalvandoModelo(false);
+    }
+  }
+
+  async function salvarAcesso(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!tenant) return;
+
+    if (
+      modeloAcesso === "ASSINATURA" &&
+      assinaturaInicio &&
+      assinaturaFim &&
+      assinaturaFim <= assinaturaInicio
+    ) {
+      setErro("A data de fim da assinatura precisa ser depois do início.");
+      return;
+    }
+
+    const confirmacao = await Swal.fire({
+      icon: modeloAcesso === "VITALICIO" ? "question" : "warning",
+      title: "Confirmar acesso da clínica?",
+      html:
+        modeloAcesso === "VITALICIO"
+          ? "A clínica passa a ter <strong>acesso vitalício</strong> — nunca expira."
+          : assinaturaInicio && assinaturaFim
+            ? `A clínica passa a ter <strong>assinatura de ${formatarData(assinaturaInicio)} até ${formatarData(assinaturaFim)}</strong>. Depois do fim, o sistema fica suspenso até você liberar.`
+            : "A assinatura fica <strong>sem período válido</strong> — a clínica fica suspensa até você definir um período ou trocar para vitalício.",
+      showCancelButton: true,
+      confirmButtonText: "Confirmar alteração",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#c6a96b",
+    });
+
+    if (!confirmacao.isConfirmed) return;
+
+    setSalvandoAcesso(true);
+    setErro("");
+    setSucesso("");
+
+    try {
+      const atualizado = await atualizarAcessoTenant(tenant.id, {
+        modeloAcesso,
+        assinaturaInicio: assinaturaInicio || null,
+        assinaturaFim: assinaturaFim || null,
+      });
+
+      setTenant(atualizado);
+      setSucesso(
+        `Acesso atualizado: ${rotuloEstadoAcesso(atualizado.estadoAcesso, atualizado.assinaturaFim)}.`,
+      );
+    } catch (error) {
+      setErro(extrairErroPainel(error));
+    } finally {
+      setSalvandoAcesso(false);
     }
   }
 
@@ -1321,6 +1535,223 @@ function DetalheTenant({ id }: { id: string }) {
               </p>
             )}
           </div>
+        </section>
+
+        <section className="painel-dono-card">
+          <h2>Modelo da clínica</h2>
+          <p className="painel-dono-muted">
+            Somente você define o modelo: somente Odontologia, somente
+            Harmonização ou os dois ambientes. A clínica não vê nem altera
+            esta configuração — a página &ldquo;Configuração da
+            clínica&rdquo; não existe mais no menu dela.
+          </p>
+
+          {erroModelo && (
+            <div className="painel-dono-alert erro" role="alert">
+              <FiAlertTriangle />
+              <span>
+                Não foi possível carregar o modelo atual: {erroModelo}{" "}
+                <button
+                  type="button"
+                  className="painel-dono-btn ghost"
+                  onClick={() => void carregarConfiguracao()}
+                >
+                  Tentar novamente
+                </button>
+              </span>
+            </div>
+          )}
+
+          {configuracao && (
+            <form onSubmit={salvarModelo}>
+              <p className="painel-dono-muted">
+                Modelo atual:{" "}
+                <strong>{tituloModelo(configuracao.modoClinica)}</strong>
+                {" · "}Áreas habilitadas:{" "}
+                {configuracao.areasHabilitadas
+                  .map((area) =>
+                    area === "HARMONIZACAO" ? "Harmonização" : "Odontologia",
+                  )
+                  .join(" e ")}
+              </p>
+
+              <label className="painel-dono-field">
+                <span>Nome do sistema</span>
+                <div>
+                  <input
+                    type="text"
+                    value={nomeSistemaModelo}
+                    onChange={(event) =>
+                      setNomeSistemaModelo(event.target.value)
+                    }
+                    maxLength={80}
+                    disabled={salvandoModelo}
+                  />
+                </div>
+              </label>
+
+              <div className="painel-dono-modulos-grid">
+                {OPCOES_MODELO.map((opcao) => {
+                  const selecionada = modoSelecionado === opcao.valor;
+
+                  return (
+                    <button
+                      key={opcao.valor}
+                      type="button"
+                      className={`painel-dono-modulo-check ${selecionada ? "selecionado" : ""}`}
+                      onClick={() => setModoSelecionado(opcao.valor)}
+                      disabled={salvandoModelo}
+                      aria-pressed={selecionada}
+                    >
+                      <span>
+                        <strong>{opcao.titulo}</strong>
+                        <small>{opcao.descricao}</small>
+                        {opcao.itens.map((item) => (
+                          <small key={item}>• {item}</small>
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {modoSelecionado !== "HARMONIZACAO" && (
+                <div className="painel-dono-alert erro" role="alert">
+                  <FiAlertTriangle />
+                  <span>
+                    Os módulos odontológicos específicos ainda serão
+                    construídos. Usuários sem permissão para Odontologia
+                    poderão perder o acesso efetivo quando a clínica
+                    funcionar somente nesse ambiente.
+                  </span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="painel-dono-btn primary"
+                disabled={
+                  salvandoModelo ||
+                  (configuracao.modoClinica === modoSelecionado &&
+                    configuracao.nomeSistema === nomeSistemaModelo.trim())
+                }
+              >
+                <FiSave />
+                {salvandoModelo ? "Salvando..." : "Salvar modelo"}
+              </button>
+            </form>
+          )}
+        </section>
+
+        <section className="painel-dono-card">
+          <h2>Acesso</h2>
+          <p className="painel-dono-muted">
+            Venda como assinatura (você define o período) ou vitalício
+            (nunca expira). Se a assinatura expirar, o sistema da clínica
+            fica suspenso até você liberar: estender o período, trocar para
+            vitalício ou reativar a clínica.
+          </p>
+
+          <p className="painel-dono-muted">
+            Estado atual:{" "}
+            <strong>
+              {rotuloEstadoAcesso(
+                tenant.estadoAcesso,
+                tenant.assinaturaFim,
+              )}
+            </strong>
+            {tenant.status === "SUSPENSO" &&
+              " (suspensão manual — o acesso só volta ao reativar a clínica)"}
+          </p>
+
+          <form onSubmit={salvarAcesso}>
+            <div className="painel-dono-modulos-grid">
+              <button
+                type="button"
+                className={`painel-dono-modulo-check ${modeloAcesso === "VITALICIO" ? "selecionado" : ""}`}
+                onClick={() => setModeloAcesso("VITALICIO")}
+                disabled={salvandoAcesso}
+                aria-pressed={modeloAcesso === "VITALICIO"}
+              >
+                <span>
+                  <strong>Vitalício</strong>
+                  <small>
+                    Acesso permanente, sem data de expiração. Para suspender,
+                    troque para assinatura sem período válido ou suspenda a
+                    clínica.
+                  </small>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className={`painel-dono-modulo-check ${modeloAcesso === "ASSINATURA" ? "selecionado" : ""}`}
+                onClick={() => setModeloAcesso("ASSINATURA")}
+                disabled={salvandoAcesso}
+                aria-pressed={modeloAcesso === "ASSINATURA"}
+              >
+                <span>
+                  <strong>Assinatura</strong>
+                  <small>
+                    Acesso válido só dentro do período abaixo. Depois do fim,
+                    o sistema fica suspenso até você liberar.
+                  </small>
+                </span>
+              </button>
+            </div>
+
+            {modeloAcesso === "ASSINATURA" && (
+              <div className="painel-dono-cores">
+                <label className="painel-dono-field">
+                  <span>Início da assinatura</span>
+                  <div>
+                    <input
+                      type="date"
+                      value={assinaturaInicio}
+                      onChange={(event) =>
+                        setAssinaturaInicio(event.target.value)
+                      }
+                      disabled={salvandoAcesso}
+                    />
+                  </div>
+                </label>
+
+                <label className="painel-dono-field">
+                  <span>Fim da assinatura</span>
+                  <div>
+                    <input
+                      type="date"
+                      value={assinaturaFim}
+                      onChange={(event) =>
+                        setAssinaturaFim(event.target.value)
+                      }
+                      disabled={salvandoAcesso}
+                    />
+                  </div>
+                </label>
+              </div>
+            )}
+
+            {modeloAcesso === "ASSINATURA" &&
+              (!assinaturaInicio || !assinaturaFim) && (
+                <div className="painel-dono-alert erro" role="alert">
+                  <FiAlertTriangle />
+                  <span>
+                    Sem período válido, a clínica fica suspensa. Preencha
+                    início e fim para liberar o acesso por assinatura.
+                  </span>
+                </div>
+              )}
+
+            <button
+              type="submit"
+              className="painel-dono-btn primary"
+              disabled={salvandoAcesso}
+            >
+              <FiSave />
+              {salvandoAcesso ? "Salvando..." : "Salvar acesso"}
+            </button>
+          </form>
         </section>
 
         <section className="painel-dono-card">

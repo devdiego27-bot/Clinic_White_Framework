@@ -46,25 +46,23 @@ test("Contas a pagar nao usa transaction-array no proxy multiarea", () => {
 });
 
 test("Configuracao criada pela API nasce multiarea", () => {
-  const fonte = ler("../src/controllers/configuracao-clinica.controller.js");
-
-  const inicio =
-    fonte.split(
-      "function normalizarNomeSistema",
-    )[0];
+  // O seed (modo AMBOS + as duas áreas) vive em lib/configuracao-clinica.js
+  // desde que a gravação passou para o painel do dono: o controller da
+  // clínica é só leitura e reutiliza obterOuCriarConfiguracao da lib.
+  const fonte = ler("../src/lib/configuracao-clinica.js");
 
   assert.match(
-    inicio,
+    fonte,
     /modoClinica:\s*"AMBOS"/,
   );
 
   assert.match(
-    inicio,
+    fonte,
     /"HARMONIZACAO"/,
   );
 
   assert.match(
-    inicio,
+    fonte,
     /"ODONTOLOGIA"/,
   );
 });

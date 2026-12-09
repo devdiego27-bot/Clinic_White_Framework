@@ -28,7 +28,6 @@ import Atendimento from "./pages/Atendimento";
 import Auditoria from "./pages/Auditoria";
 import CentralConfirmacoes from "./pages/CentralConfirmacoes";
 import ConstrutorIA from "./pages/ConstrutorIA";
-import ConfiguracaoClinica from "./pages/ConfiguracaoClinica";
 import DashboardFinanceiro from "./pages/DashboardFinanceiro";
 import GestaoFinanceira from "./pages/GestaoFinanceira";
 import ProducaoRepasse from "./pages/ProducaoRepasse";
@@ -391,12 +390,6 @@ function AppRoutes() {
                 }
               />
 
-              <Route
-                path="/configuracao-clinica"
-                element={
-                  <ConfiguracaoClinica />
-                }
-              />
               <Route
                 path="/usuarios"
                 element={

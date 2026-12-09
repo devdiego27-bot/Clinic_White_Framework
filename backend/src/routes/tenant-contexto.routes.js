@@ -6,6 +6,7 @@
 import { Router } from "express";
 
 import prisma from "../lib/prisma.js";
+import { estadoAcessoTenant } from "../lib/acesso-tenant.js";
 import { buscarTenantPorHost, registroConfigurado } from "../lib/registro.js";
 import {
   NOME_SISTEMA_GENERICO,
@@ -95,6 +96,15 @@ router.get("/contexto", async (request, response) => {
 
   if (tenant.status === "SUSPENSO" || tenant.status === "DESATIVADO") {
     return response.status(403).json({ erro: "tenant_inativo" });
+  }
+
+  // Mesmo bloqueio da API (regra única em lib/acesso-tenant.js): a tela
+  // de login consulta o contexto antes de entrar, então a assinatura
+  // expirada aparece aqui com o motivo, antes mesmo da tentativa de login.
+  const acesso = estadoAcessoTenant(tenant);
+
+  if (acesso.erro) {
+    return response.status(403).json({ erro: acesso.erro });
   }
 
   return response.json({

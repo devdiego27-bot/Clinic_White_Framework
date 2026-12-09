@@ -716,6 +716,12 @@
   opacity: 0.85;
 }
 
+.painel-dono-modulo-check.selecionado {
+  border-color: #c6a96b;
+  background: #f7efdc;
+  box-shadow: 0 0 0 1px #c6a96b;
+}
+
 /* Tema: formulário + prévia */
 
 .painel-dono-tema-grid {

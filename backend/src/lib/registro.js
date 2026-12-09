@@ -136,6 +136,12 @@ export async function buscarTenantPorHost(host) {
     nome: tenant.nome,
     nomeSistema: tenant.nomeSistema,
     status: tenant.status,
+    // Acesso (assinatura / vitalício): a regra única de acesso
+    // (lib/acesso-tenant.js) lê estes campos — sem eles, tudo pareceria
+    // vitalício e a assinatura expirada nunca bloquearia.
+    modeloAcesso: tenant.modeloAcesso,
+    assinaturaInicio: tenant.assinaturaInicio,
+    assinaturaFim: tenant.assinaturaFim,
     databaseUrl: tenant.databaseUrl,
     tema: tenant.tema
       ? {

@@ -8,6 +8,8 @@ import { Router } from "express";
 import {
   adicionarDominio,
   alterarStatusTenant,
+  atualizarAcessoTenant,
+  atualizarConfiguracaoTenant,
   atualizarModulosTenant,
   atualizarTemaTenant,
   criarTenant,
@@ -15,6 +17,7 @@ import {
   listarLogsTenant,
   listarTenants,
   loginPainel,
+  obterConfiguracaoTenant,
   obterTenant,
   removerDominio,
 } from "../controllers/painel-dono.controller.js";
@@ -35,6 +38,9 @@ router.get("/tenants/:id/logs", listarLogsTenant);
 router.patch("/tenants/:id/status", alterarStatusTenant);
 router.put("/tenants/:id/tema", atualizarTemaTenant);
 router.put("/tenants/:id/modulos", atualizarModulosTenant);
+router.get("/tenants/:id/configuracao", obterConfiguracaoTenant);
+router.put("/tenants/:id/configuracao", atualizarConfiguracaoTenant);
+router.put("/tenants/:id/acesso", atualizarAcessoTenant);
 router.post("/tenants/:id/dominios", adicionarDominio);
 router.delete("/tenants/:id/dominios/:dominioId", removerDominio);
 

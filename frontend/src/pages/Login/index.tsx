@@ -64,6 +64,19 @@ function iniciaisDoNome(nome: string): string {
     .join("");
 }
 
+// O backend devolve o código do erro (ex.: "tenant_inativo"); a tela
+// mostra o motivo em português, sem expor o código cru.
+const MENSAGENS_ERRO_LOGIN: Record<string, string> = {
+  tenant_nao_encontrado:
+    "Clínica não encontrada neste endereço. Verifique o endereço de acesso.",
+  tenant_inativo:
+    "Acesso da clínica suspenso. Fale com o administrador do sistema.",
+  assinatura_expirada:
+    "Assinatura expirada. Fale com o administrador do sistema para renovar o acesso.",
+  assinatura_inativa:
+    "Assinatura sem período válido. Fale com o administrador do sistema para liberar o acesso.",
+};
+
 function extrairErroLogin(
   error: unknown,
 ) {
@@ -72,9 +85,23 @@ function extrairErroLogin(
       error,
     )
   ) {
-    return (
+    const codigo =
       error.response?.data
-        ?.erro ||
+        ?.erro;
+
+    if (
+      codigo &&
+      MENSAGENS_ERRO_LOGIN[
+        codigo
+      ]
+    ) {
+      return MENSAGENS_ERRO_LOGIN[
+        codigo
+      ];
+    }
+
+    return (
+      codigo ||
       "Não foi possível entrar no sistema."
     );
   }

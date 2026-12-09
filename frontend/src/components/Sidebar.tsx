@@ -372,20 +372,11 @@ function Sidebar({
       usuario.modulosPermitidos,
     );
 
-  const exibirConfiguracaoClinica =
-    usuarioPodeAcessarIndividual(
-      usuario.perfil,
-      "CONFIGURACAO_CLINICA",
-      areaEfetiva,
-      usuario.modulosPermitidos,
-    );
-
   const exibirAdministracao =
     modulosAdministracao.length >
       0 ||
     exibirUsuarios ||
     exibirAuditoria ||
-    exibirConfiguracaoClinica ||
     exibirConstrutorIa;
 
   return (
@@ -884,29 +875,6 @@ function Sidebar({
               ),
             )}
 
-            {exibirConfiguracaoClinica && (
-              <NavLink
-                to="/configuracao-clinica"
-                onClick={
-                  aoFechar
-                }
-                className={({
-                  isActive,
-                }) =>
-                  isActive
-                    ? "active"
-                    : ""
-                }
-              >
-                <FiSliders />
-
-                <span>
-                  {
-                    "Configura\u00e7\u00e3o da cl\u00ednica"
-                  }
-                </span>
-              </NavLink>
-            )}
             {exibirUsuarios && (
               <NavLink
                 to="/usuarios"

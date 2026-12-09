@@ -28,12 +28,23 @@ enum TipoDominio {
   PERSONALIZADO
 }
 
+enum ModeloAcesso {
+  ASSINATURA
+  VITALICIO
+}
+
 model Tenant {
   id          String       @id @default(cuid())
   slug        String       @unique
   nome        String
   nomeSistema String
   status      StatusTenant @default(PROVISIONANDO)
+  // Modelo de acesso: VITALICIO nunca expira; ASSINATURA vale só dentro
+  // do período (assinaturaInicio <= agora <= assinaturaFim). Sem período
+  // válido, a clínica fica suspensa (ver lib/acesso-tenant.js).
+  modeloAcesso    ModeloAcesso @default(VITALICIO)
+  assinaturaInicio DateTime?
+  assinaturaFim   DateTime?
   // Conexão do banco da clínica. Em produção, resolver via secret store;
   // nunca imprimir em log.
   databaseUrl String

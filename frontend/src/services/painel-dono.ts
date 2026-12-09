@@ -9,6 +9,11 @@
 
 import axios from "axios";
 
+import type {
+  ConfiguracaoClinicaAdministrativa,
+  ModoClinica,
+} from "../types/configuracao-clinica";
+
 function resolverBaseUrlPainel(): string {
   const urlApiConfigurada = String(
     import.meta.env.VITE_API_URL || "",
@@ -165,12 +170,56 @@ export interface TenantModuloPainel {
   habilitado: boolean;
 }
 
+export type ModeloAcesso = "ASSINATURA" | "VITALICIO";
+
+// Estado de acesso efetivo, calculado pelo backend (regra única em
+// backend/src/lib/acesso-tenant.js). O painel só exibe — não recalcula.
+export type EstadoAcesso =
+  | "VITALICIO"
+  | "ASSINATURA_ATIVA"
+  | "ASSINATURA_EXPIRADA"
+  | "ASSINATURA_INATIVA"
+  | "SUSPENSO"
+  | "DESATIVADO"
+  | "PROVISIONANDO";
+
+export function rotuloEstadoAcesso(
+  estado: EstadoAcesso | null | undefined,
+  assinaturaFim?: string | null,
+): string {
+  if (!estado) return "—";
+
+  if (estado === "ASSINATURA_ATIVA" && assinaturaFim) {
+    const data = new Date(assinaturaFim);
+
+    if (!Number.isNaN(data.getTime())) {
+      return `Assinatura ativa até ${data.toLocaleDateString("pt-BR")}`;
+    }
+  }
+
+  return (
+    {
+      VITALICIO: "Vitalício",
+      ASSINATURA_ATIVA: "Assinatura ativa",
+      ASSINATURA_EXPIRADA: "Assinatura expirada",
+      ASSINATURA_INATIVA: "Assinatura sem período válido",
+      SUSPENSO: "Suspenso",
+      DESATIVADO: "Desativado",
+      PROVISIONANDO: "Provisionando",
+    }[estado] || estado
+  );
+}
+
 export interface TenantPainel {
   id: string;
   slug: string;
   nome: string;
   nomeSistema: string;
   status: StatusTenant;
+  modeloAcesso: ModeloAcesso;
+  assinaturaInicio: string | null;
+  assinaturaFim: string | null;
+  estadoAcesso: EstadoAcesso;
   createdAt: string;
   updatedAt: string;
   dominios: DominioPainel[];
@@ -226,6 +275,21 @@ export interface AdicionarDominioPayload {
   host: string;
   tipo: TipoDominio;
   principal: boolean;
+}
+
+// Modelo da clínica (ConfiguracaoClinica do banco da clínica). O tipo
+// espelha ../types/configuracao-clinica — só o painel do dono grava.
+export type ConfiguracaoTenantPainel = ConfiguracaoClinicaAdministrativa;
+
+export interface AtualizarModeloClinicaPayload {
+  modoClinica: ModoClinica;
+  nomeSistema?: string;
+}
+
+export interface AtualizarAcessoPayload {
+  modeloAcesso: ModeloAcesso;
+  assinaturaInicio?: string | null;
+  assinaturaFim?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -423,6 +487,39 @@ export async function atualizarModulosTenant(
   const response = await apiPainel.put<TenantPainel>(
     `/tenants/${id}/modulos`,
     { modulos },
+  );
+
+  return response.data;
+}
+
+export async function obterConfiguracaoTenant(
+  id: string,
+): Promise<ConfiguracaoTenantPainel> {
+  const response = await apiPainel.get<{
+    configuracao: ConfiguracaoTenantPainel;
+  }>(`/tenants/${id}/configuracao`);
+
+  return response.data.configuracao;
+}
+
+export async function atualizarModeloClinica(
+  id: string,
+  payload: AtualizarModeloClinicaPayload,
+): Promise<ConfiguracaoTenantPainel> {
+  const response = await apiPainel.put<{
+    configuracao: ConfiguracaoTenantPainel;
+  }>(`/tenants/${id}/configuracao`, payload);
+
+  return response.data.configuracao;
+}
+
+export async function atualizarAcessoTenant(
+  id: string,
+  payload: AtualizarAcessoPayload,
+): Promise<TenantPainel> {
+  const response = await apiPainel.put<TenantPainel>(
+    `/tenants/${id}/acesso`,
+    payload,
   );
 
   return response.data;

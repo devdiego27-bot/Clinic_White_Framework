@@ -5,9 +5,18 @@
 import { z } from "zod";
 
 import { obterClienteRegistro } from "../lib/registro.js";
+import {
+  estadoAcessoTenant,
+} from "../lib/acesso-tenant.js";
+import {
+  atualizarConfiguracaoClinica,
+  normalizarModoClinica,
+  obterOuCriarConfiguracao,
+} from "../lib/configuracao-clinica.js";
 import { invalidarCacheTenant } from "../middlewares/resolver-tenant.middleware.js";
 import {
   desconectarClientePrisma,
+  obterClientePrisma,
 } from "../lib/prisma-tenant.js";
 import {
   MODULOS_OPCIONAIS,
@@ -42,6 +51,33 @@ function semSegredos(tenant) {
   const { databaseUrl: _databaseUrl, ...resto } = tenant;
 
   return resto;
+}
+
+// Estado de acesso calculado (regra única em lib/acesso-tenant.js) junto
+// ao tenant, para o painel mostrar "Vitalício", "Assinatura ativa até
+// ...", "Assinatura expirada" ou "Suspenso" sem duplicar a regra.
+function comEstadoAcesso(tenant) {
+  const limpo = semSegredos(tenant);
+
+  if (!limpo) return null;
+
+  return {
+    ...limpo,
+    estadoAcesso: estadoAcessoTenant(tenant).estado,
+  };
+}
+
+async function buscarTenantRegistro(registro, tenantId) {
+  return registro.tenant.findUnique({
+    where: { id: String(tenantId) },
+    include: { dominios: true, tema: true, modulos: true },
+  });
+}
+
+function invalidarCacheDominios(tenant) {
+  for (const dominio of tenant?.dominios || []) {
+    invalidarCacheTenant(dominio.host);
+  }
 }
 
 const esquemaLogin = z.object({
@@ -105,7 +141,7 @@ export async function listarTenants(request, response) {
     orderBy: { createdAt: "desc" },
   });
 
-  return response.json(tenants.map(semSegredos));
+  return response.json(tenants.map(comEstadoAcesso));
 }
 
 const esquemaCriarTenant = z.object({
@@ -148,7 +184,7 @@ export async function criarTenant(request, response) {
   try {
     const tenant = await provisionarClinica(dados);
 
-    return response.status(201).json(semSegredos(tenant));
+    return response.status(201).json(comEstadoAcesso(tenant));
   } catch (error) {
     console.error("Falha ao provisionar clínica:", error);
 
@@ -176,7 +212,7 @@ export async function obterTenant(request, response) {
     return response.status(404).json({ erro: "Clínica não encontrada." });
   }
 
-  return response.json(semSegredos(tenant));
+  return response.json(comEstadoAcesso(tenant));
 }
 
 export async function listarLogsTenant(request, response) {
@@ -238,7 +274,7 @@ export async function alterarStatusTenant(request, response) {
     invalidarCacheTenant(dominio.host);
   }
 
-  return response.json(semSegredos(tenant));
+  return response.json(comEstadoAcesso(tenant));
 }
 
 const esquemaTema = z.object({
@@ -383,7 +419,7 @@ export async function atualizarModulosTenant(request, response) {
     include: { dominios: true, tema: true, modulos: true },
   });
 
-  return response.json(semSegredos(atualizado));
+  return response.json(comEstadoAcesso(atualizado));
 }
 
 const esquemaDominio = z.object({
@@ -443,6 +479,181 @@ export async function removerDominio(request, response) {
   invalidarCacheTenant(dominio.host);
 
   return response.status(204).send();
+}
+
+// ---------------------------------------------------------------------------
+// Modelo da clínica (ConfiguracaoClinica do banco da clínica) e acesso
+// (assinatura / vitalício, no REGISTRO). Só o painel do dono grava aqui:
+// a rota PUT /api/configuracao-clinica da clínica responde 403.
+// ---------------------------------------------------------------------------
+
+const esquemaModeloClinica = z.object({
+  modoClinica: z.enum(["HARMONIZACAO", "ODONTOLOGIA", "AMBOS"]),
+  nomeSistema: z.string().min(2).max(80).optional(),
+});
+
+export async function obterConfiguracaoTenant(request, response) {
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenant = await buscarTenantRegistro(registro, request.params.id);
+
+  if (!tenant) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  try {
+    const clienteClinica = obterClientePrisma(tenant);
+    const configuracao = await obterOuCriarConfiguracao(clienteClinica);
+
+    return response.json({ configuracao });
+  } catch (error) {
+    console.error("Falha ao ler configuração da clínica:", error);
+
+    return response.status(500).json({
+      erro: "Não foi possível acessar o banco da clínica.",
+    });
+  }
+}
+
+export async function atualizarConfiguracaoTenant(request, response) {
+  const validacao = esquemaModeloClinica.safeParse(request.body);
+
+  if (!validacao.success) {
+    return responderErroValidacao(response, validacao.error);
+  }
+
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenant = await buscarTenantRegistro(registro, request.params.id);
+
+  if (!tenant) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  try {
+    const clienteClinica = obterClientePrisma(tenant);
+    const configuracao = await atualizarConfiguracaoClinica(
+      clienteClinica,
+      validacao.data,
+    );
+
+    invalidarCacheDominios(tenant);
+
+    return response.json({
+      mensagem: "Modelo da clínica atualizado com sucesso.",
+      configuracao,
+    });
+  } catch (error) {
+    console.error("Falha ao atualizar modelo da clínica:", error);
+
+    if (error.message === "MODO_CLINICA_INVALIDO") {
+      return response.status(400).json({ erro: "Modo da clínica inválido." });
+    }
+
+    if (error.message === "NOME_SISTEMA_INVALIDO") {
+      return response.status(400).json({
+        erro: "O nome do sistema deve possuir pelo menos 2 caracteres.",
+      });
+    }
+
+    if (error.message === "NOME_SISTEMA_LONGO") {
+      return response.status(400).json({
+        erro: "O nome do sistema deve possuir no máximo 80 caracteres.",
+      });
+    }
+
+    return response.status(500).json({
+      erro: "Não foi possível atualizar o modelo da clínica.",
+    });
+  }
+}
+
+const esquemaAcesso = z.object({
+  modeloAcesso: z.enum(["ASSINATURA", "VITALICIO"]),
+  // Datas no formato YYYY-MM-DD (input date) ou ISO; null = sem período.
+  // ASSINATURA sem período válido deixa a clínica suspensa (regra única
+  // em lib/acesso-tenant.js) — por isso as datas são opcionais aqui.
+  assinaturaInicio: z.string().nullable().optional(),
+  assinaturaFim: z.string().nullable().optional(),
+});
+
+function parseDataAcesso(valor) {
+  if (valor === undefined || valor === null || String(valor).trim() === "") {
+    return null;
+  }
+
+  const data = new Date(String(valor).trim());
+
+  return Number.isNaN(data.getTime()) ? undefined : data;
+}
+
+export async function atualizarAcessoTenant(request, response) {
+  const validacao = esquemaAcesso.safeParse(request.body);
+
+  if (!validacao.success) {
+    return responderErroValidacao(response, validacao.error);
+  }
+
+  const inicio = parseDataAcesso(validacao.data.assinaturaInicio);
+  const fim = parseDataAcesso(validacao.data.assinaturaFim);
+
+  if (inicio === undefined || fim === undefined) {
+    return response.status(400).json({
+      erro: "Datas da assinatura inválidas.",
+    });
+  }
+
+  if (inicio && fim && fim <= inicio) {
+    return response.status(400).json({
+      erro: "A data de fim da assinatura precisa ser depois do início.",
+    });
+  }
+
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenant = await buscarTenantRegistro(registro, request.params.id);
+
+  if (!tenant) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  const atualizado = await registro.tenant.update({
+    where: { id: tenant.id },
+    data: {
+      modeloAcesso: validacao.data.modeloAcesso,
+      assinaturaInicio: inicio,
+      assinaturaFim: fim,
+    },
+    include: { dominios: true, tema: true, modulos: true },
+  }).catch(() => null);
+
+  if (!atualizado) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  // O cache de resolução por host guarda a linha do tenant (inclusive
+  // modelo de acesso e período): invalida para o bloqueio valer na hora.
+  invalidarCacheDominios(atualizado);
+
+  return response.json(comEstadoAcesso(atualizado));
 }
 
 export async function executarMigrations(request, response) {

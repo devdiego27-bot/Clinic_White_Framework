@@ -16,6 +16,9 @@
 
 import { executarComContextoTenant } from "../lib/contexto-tenant.js";
 import {
+  estadoAcessoTenant,
+} from "../lib/acesso-tenant.js";
+import {
   buscarTenantPorHost,
   registroConfigurado,
 } from "../lib/registro.js";
@@ -75,11 +78,20 @@ export async function resolverTenant(request, response, next) {
       });
     }
 
-    if (tenant.status === "SUSPENSO" || tenant.status === "DESATIVADO") {
-      await desconectarClientePrisma(tenant.id);
+    // Regra única de acesso (lib/acesso-tenant.js): suspensão manual e
+    // assinatura expirada/sem período válido bloqueiam aqui com 403 — a
+    // suspensão manual com "tenant_inativo" e a assinatura com erro
+    // distinto ("assinatura_expirada" / "assinatura_inativa") para a tela
+    // de login mostrar o motivo.
+    const acesso = estadoAcessoTenant(tenant);
+
+    if (acesso.erro) {
+      if (acesso.erro === "tenant_inativo") {
+        await desconectarClientePrisma(tenant.id);
+      }
 
       return response.status(403).json({
-        erro: "tenant_inativo",
+        erro: acesso.erro,
       });
     }
 
