@@ -351,7 +351,7 @@ test(
               "POST",
 
             "Access-Control-Request-Headers":
-              "content-type,authorization,x-marcellaerp-area,idempotency-key",
+              "content-type,authorization,x-clinica-area,idempotency-key",
           },
         },
       );
@@ -366,7 +366,7 @@ test(
     for (const cabecalho of [
       "content-type",
       "authorization",
-      "x-marcellaerp-area",
+      "x-clinica-area",
       "idempotency-key",
     ]) {
       assert.ok(

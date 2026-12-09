@@ -4,13 +4,13 @@ import type {
 } from "../types/auth";
 
 const TOKEN =
-  "@MarcellaERP:token";
+  "@ClinicaFramework:token";
 
 const USUARIO =
-  "@MarcellaERP:usuario";
+  "@ClinicaFramework:usuario";
 
 const CONFIG =
-  "@MarcellaERP:configuracao-clinica";
+  "@ClinicaFramework:configuracao-clinica";
 
 export function obterToken() {
   return localStorage.getItem(TOKEN);
@@ -21,6 +21,20 @@ export function obterUsuario():
   try {
     const valor =
       localStorage.getItem(USUARIO);
+
+    return valor
+      ? JSON.parse(valor)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function obterConfiguracaoClinica():
+  ConfiguracaoClinica | null {
+  try {
+    const valor =
+      localStorage.getItem(CONFIG);
 
     return valor
       ? JSON.parse(valor)

@@ -93,11 +93,11 @@ type RegistroApi =
   Record<string, unknown>;
 
 const chaveOpcoesExtras =
-  "@MarcellaERP:cadastros-rapidos:v3";
+  "@ClinicaFramework:cadastros-rapidos:v3";
 
 const chavesAntigas = [
-  "@MarcellaERP:cadastrosRapidos",
-  "@MarcellaERP:cadastros-rapidos",
+  "@ClinicaFramework:cadastrosRapidos",
+  "@ClinicaFramework:cadastros-rapidos",
 ];
 
 const configuracoes: Record<
@@ -2684,7 +2684,7 @@ function CadastroRapidoGlobal() {
 
       window.dispatchEvent(
         new CustomEvent(
-          "marcellaerp:cadastro-rapido-criado",
+          "clinica:cadastro-rapido-criado",
           {
             detail: {
               tipo:

@@ -1944,10 +1944,10 @@ function Agenda() {
 
 
   /*
-   * SYNC_AUTOMATICO_AGENDA_MARCELLA
+   * SYNC_AUTOMATICO_AGENDA
    *
    * Mantem a Agenda desktop sincronizada com alteracoes
-   * realizadas pelo Marcella mobile ou por outra sessao.
+   * realizadas pelo app mobile ou por outra sessao.
    *
    * Atualiza:
    * - a cada 15 segundos;

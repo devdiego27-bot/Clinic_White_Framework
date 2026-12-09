@@ -34,7 +34,7 @@ const server =
         "======================================",
       );
       console.log(
-        " Marcella ERP iniciado com sucesso",
+        " Framework multi-clinica iniciado com sucesso",
       );
       console.log(
         ` Ambiente: ${ambiente}`,

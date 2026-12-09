@@ -56,7 +56,7 @@ export async function buscarMinhaAgenda(
                 },
 
                 headers: {
-                  "X-MarcellaERP-Area":
+                  "X-Clinica-Area":
                     area,
                 },
               },
@@ -128,7 +128,7 @@ export async function atualizarMeuStatus(
     },
     {
       headers: {
-        "X-MarcellaERP-Area":
+        "X-Clinica-Area":
           area,
       },
     },

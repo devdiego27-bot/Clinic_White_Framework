@@ -1,27 +1,32 @@
-# Deploy na VPS — guia (preparado, NÃO executado)
+# Deploy na VPS — guia para instalar sozinho
 
-> **Ordem do Diego (2026-12-07): primeiro ver o sistema funcionando,
-> testado e aprovado localmente; só depois ir para a VPS. Nada vai para
-> servidor real sem a aprovação dele após os testes.**
->
-> Este guia deixa tudo pronto para rodar. O deploy em si fica para depois
-> que ele informar a VPS e o domínio.
+> **Status (2026-12-08):** o framework foi validado localmente do zero
+> (banco limpo e recriado): suíte de backend 179/179, fluxos de API
+> 25/25 + 29/29 + 23/23 + 10/10 + 176/176 e navegador 39/39 + PWA 5/5.
+> Nada foi colocado em servidor real — o deploy na VPS é o próximo passo
+> e depende só dos itens "a preencher" abaixo.
 
-## O que é preciso (a preencher pelo Diego)
+## 1. Checklist — o que só o Diego sabe (a preencher)
 
-| Item | Valor | Status |
+| Item | Onde vai | Status |
 | --- | --- | --- |
-| Provedor da VPS | _a preencher pelo Diego_ | pendente |
-| Domínio base (`DOMINIO_BASE`) | _a preencher pelo Diego_ — ex.: `clinicas.exemplo.com.br` | pendente |
-| DNS do domínio base | apontar `*.DOMINIO_BASE` e `DOMINIO_BASE` para o IP da VPS | pendente |
+| Provedor da VPS | — | _a preencher_ |
+| IP público da VPS | DNS + conferência | _a preencher_ |
+| Domínio base (`DOMINIO_BASE`) | `.env` — ex.: `clinicas.exemplo.com.br` | _a preencher_ |
+| `POSTGRES_PASSWORD` | `.env` | _a preencher_ (senha forte, só sua) |
+| `JWT_SECRET` | `.env` | _a preencher_ (mín. 32 caracteres; gere com `openssl rand -base64 48`) |
+| `PAINEL_JWT_SECRET` | `.env` | _a preencher_ (mín. 32 caracteres; pode ser igual ao `JWT_SECRET`) |
+| E-mail e senha do painel | criados no passo 5 | _a preencher_ (e-mail seu + senha forte) |
+| Senha temporária do admin da 1ª clínica | criada no painel, passo 6 | _a preencher_ na hora (o admin troca no 1º acesso) |
 
-Nenhum domínio ou provedor foi inventado aqui: sem esses dois valores, a
-VPS não sobe com HTTPS.
+Nenhum domínio, provedor ou senha foi inventado aqui: sem esses valores
+a VPS não sobe com HTTPS. O `.env` nunca vai para o GitHub
+(`.gitignore` já o exclui).
 
-## Pré-requisitos da VPS
+## 2. Pré-requisitos da VPS
 
 - Ubuntu 22.04 ou 24.04 (qualquer VPS com Docker serve).
-- Docker Engine + Docker Compose v2 instalados:
+- Docker Engine + Docker Compose v2:
   ```bash
   curl -fsSL https://get.docker.com | sh
   sudo usermod -aG docker $USER
@@ -29,24 +34,76 @@ VPS não sobe com HTTPS.
   docker compose version
   ```
 - Portas 80 e 443 liberadas no firewall do provedor.
-- DNS: um registro `A` para o domínio base e um `A` curinga `*.DOMINIO_BASE`
-  apontando para o IP público da VPS. Domínios personalizados de clínicas
-  (`www.clinica.com.br`) também apontam para o mesmo IP.
+- Git instalado (`sudo apt install git`, se ainda não tiver).
 
-## Subida (na VPS)
+## 3. DNS (no painel do seu provedor de domínio)
+
+| Registro | Tipo | Valor |
+| --- | --- | --- |
+| `DOMINIO_BASE` | A | IP público da VPS |
+| `*.DOMINIO_BASE` | A | IP público da VPS |
+
+O curinga `*.DOMINIO_BASE` é o que faz cada clínica ganhar seu
+subdomínio (`https://<slug>.DOMINIO_BASE`) sem você configurar nada a
+cada clínica nova. Domínios personalizados de clínicas
+(`www.clinica.com.br`, por exemplo) também apontam para o mesmo IP;
+o certificado HTTPS deles é emitido automaticamente.
+
+Confira a propagação antes de subir:
+
+```bash
+dig +short DOMINIO_BASE
+dig +short qualquer-coisa.DOMINIO_BASE
+```
+
+Os dois comandos têm que devolver o IP da VPS (troque `DOMINIO_BASE`
+pelo seu domínio).
+
+## 4. Subida (na VPS)
 
 ```bash
 git clone https://github.com/devdiego27-bot/Clinic_White_Framework.git
 cd Clinic_White_Framework
 cp .env.example .env
-nano .env   # preencher POSTGRES_PASSWORD, JWT_SECRET, PAINEL_JWT_SECRET e DOMINIO_BASE
+nano .env
+```
+
+No `.env`, preencha **pelo menos**:
+
+```ini
+POSTGRES_PASSWORD=<redacted>
+JWT_SECRET=<redacted>
+PAINEL_JWT_SECRET=<redacted>
+DOMINIO_BASE=clinicas.exemplo.com.br
+APP_ENV=production
+CORS_ORIGINS=https://clinicas.exemplo.com.br
+```
+
+Detalhes:
+
+- `POSTGRES_DB_REGISTRO` e `POSTGRES_DB_PRINCIPAL`: já têm padrão
+  (`marcella_registro` e `marcella_principal`); só mude se souber o
+  que está fazendo — o backup do passo 7 usa esses nomes.
+- `CORS_ORIGINS`: lista separada por vírgula, só origens `https`.
+  No setup padrão o frontend e a API ficam no mesmo domínio, então
+  basta o domínio base. Se uma clínica usar domínio personalizado e
+  chamar a API de outra origem, acrescente esse domínio na lista.
+- `CLINICA_CERT_PASSWORD`: **opcional** — só preencha se a clínica
+  for usar assinatura digital local com certificado próprio (a senha
+  do arquivo `.p12` do certificado). Sem certificado, deixe vazio.
+
+Subir:
+
+```bash
 docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
 ```
 
-O que sobe: Postgres (REGISTRO + banco principal), backend (com bootstrap
-das migrations), frontend e Caddy (reverse proxy com HTTPS automático via
-Let's Encrypt, incluindo certificados sob demanda para domínios
-personalizados de clínicas).
+O que sobe: Postgres (REGISTRO + banco principal), backend (com
+bootstrap das migrations do REGISTRO, do principal e de todos os
+tenants ativos), frontend, agenda PWA e Caddy (reverse proxy com
+HTTPS automático via Let's Encrypt, incluindo certificados sob
+demanda para domínios personalizados de clínicas). Só o Caddy expõe
+portas na internet (80/443); frontend e backend não publicam porta.
 
 Verificar:
 
@@ -55,31 +112,84 @@ docker compose -f docker-compose.yml -f docker-compose.vps.yml ps
 curl -fsS https://DOMINIO_BASE/api/health
 ```
 
-## Primeiro acesso
+O `ps` tem que mostrar todos os serviços `Up`/`healthy` e o `curl`
+tem que devolver `{"status":"online",...}`.
 
-1. Criar o usuário do painel do Diego:
-   ```bash
-   docker compose exec backend node scripts/criar-usuario-painel.mjs
-   ```
-   (informa `PAINEL_EMAIL`/`PAINEL_SENHA` por variável de ambiente ou
-   responde no terminal; a senha não fica em arquivo.)
-2. Abrir `https://DOMINIO_BASE` e entrar no painel em `/painel-dono`
-   (o frontend do painel é a Fase 3; nesta fase o painel é API — ver
-   `docs/arquitetura-multi-tenant.md` e os endpoints em
-   `backend/src/routes/painel-dono.routes.js`).
-3. Criar a primeira clínica no painel: ela ganha banco próprio, migrations
-   aplicadas, admin com troca de senha obrigatória e subdomínio
-   `https://<slug>.DOMINIO_BASE`.
+## 5. Primeiro acesso — criar o usuário do painel
 
-## Backup do Postgres
+O painel do Diego é a tela de super-admin do framework, em
+`/painel-dono` (login próprio, separado do login das clínicas).
 
-Backup diário (exemplo, com cron na VPS):
+```bash
+docker compose exec backend node scripts/criar-usuario-painel.mjs
+```
+
+O script pede o e-mail e a senha (ou lê `PAINEL_EMAIL` /
+`PAINEL_SENHA` do ambiente). A senha não fica em arquivo.
+
+Depois abra `https://DOMINIO_BASE/painel-dono` e entre com esse
+e-mail e senha. A tela mostra a lista de clínicas (vazia no início),
+o botão **Nova clínica** e a ação **Executar migrations em todas**.
+
+## 6. Criar a primeira clínica (no painel)
+
+1. No painel, clique em **Nova clínica** e preencha: nome, slug
+   (vira `https://<slug>.DOMINIO_BASE`), nome do sistema (o nome que
+   aparece no cabeçalho e na aba do navegador da clínica), e-mail e
+   senha temporária do administrador.
+2. Escolha os módulos da clínica (todos ligados por padrão; dá para
+   desligar, por exemplo, Estoque, Marketing ou WhatsApp — módulo
+   desligado some do menu e a API devolve 403).
+3. Ajuste tema (cor primária, cor de fundo, fontes) se quiser — dá
+   para mudar depois, na tela de detalhe da clínica.
+4. Criar: o painel provisiona um **banco de dados novo e separado**
+   (`clinica_<slug>`), aplica as migrations, cria o admin e o
+   subdomínio. A clínica não enxerga dados de nenhuma outra.
+5. Abra `https://<slug>.DOMINIO_BASE/login` e entre com o e-mail do
+   admin e a senha temporária — no primeiro acesso o sistema exige
+   criar uma senha pessoal (mín. 8 caracteres, com maiúscula,
+   minúscula e número).
+
+Para um domínio personalizado (ex.: `www.clinica.com.br`): aponte o
+DNS dele para o IP da VPS e cadastre o domínio na tela de detalhe da
+clínica, no painel. O HTTPS é emitido sozinho.
+
+## 7. Verificação pós-deploy
+
+| Checagem | Como | Esperado |
+| --- | --- | --- |
+| Backend no ar | `curl -fsS https://DOMINIO_BASE/api/health` | `{"status":"online",...}` |
+| Painel | abrir `https://DOMINIO_BASE/painel-dono` e entrar | lista de clínicas |
+| Clínica | abrir `https://<slug>.DOMINIO_BASE/login` e entrar como admin | dashboard com o nome e as cores da clínica |
+| Atendimento | abrir `/atendimento` logado | 6 seções na mesma tela, nenhuma bloqueada |
+| Agenda PWA | abrir `https://<slug>.DOMINIO_BASE/agenda-app/` no celular | tela "Agenda da clínica" com o nome da clínica no cabeçalho após o login |
+| Privacidade | abrir `https://<slug>.DOMINIO_BASE/privacidade` | página sem marca antiga (veja a nota abaixo) |
+
+**Nota — e-mail da página de privacidade:** a página estática
+`frontend/public/privacidade/index.html` traz o placeholder
+`contato@seudominio.com.br` como e-mail de contato. Troque-o pelo
+e-mail de contato da clínica antes do primeiro deploy com clientes
+(é um arquivo estático; depois de trocar, rode o `up -d --build`
+do passo 4 de novo para republicar o frontend).
+
+**Nota — WhatsApp:** o envio de confirmações funciona em modo
+manual desde o primeiro dia (o sistema gera o link `wa.me` e registra
+o envio). O envio automático depende de conectar o WhatsApp Business
+na Meta — fica para depois, não trava o deploy.
+
+## 8. Backup do Postgres
+
+Backup diário (exemplo, com cron na VPS). Os nomes dos bancos do
+REGISTRO e do principal são os do `.env` (`POSTGRES_DB_REGISTRO` /
+`POSTGRES_DB_PRINCIPAL`); os bancos das clínicas começam com
+`clinica_`.
 
 ```bash
 docker compose exec -T postgres pg_dump -U framework -d marcella_registro > backup-registro-$(date +%F).sql
-for db in $(docker compose exec -T postgres psql -U framework -d postgres -tAc "SELECT datname FROM pg_database WHERE datname LIKE 'marcella_%'"); do
+for db in $(docker compose exec -T postgres psql -U framework -d postgres -tAc "SELECT datname FROM pg_database WHERE datname LIKE 'clinica\_%'"); do
   docker compose exec -T postgres pg_dump -U framework -d "$db" > "backup-$db-$(date +%F).sql"
 done
+docker compose exec -T postgres pg_dump -U framework -d marcella_principal > backup-principal-$(date +%F).sql
 ```
 
 Guardar os dumps fora da VPS (outro disco ou armazenamento externo).
@@ -89,7 +199,7 @@ Restaurar:
 docker compose exec -T postgres psql -U framework -d marcella_registro < backup-registro-AAAA-MM-DD.sql
 ```
 
-## Atualização (deploy novo)
+## 9. Atualização (deploy novo)
 
 ```bash
 git pull
@@ -98,14 +208,14 @@ docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
 
 Na subida, o bootstrap do backend roda `prisma migrate deploy` no
 REGISTRO, no banco principal e em todos os tenants ativos (runner com
-relatório por clínica; uma clínica com falha fica registrada no painel e
-não impede as outras). Para rodar só o runner manualmente:
+relatório por clínica; uma clínica com falha fica registrada no painel
+e não impede as outras). Para rodar só o runner manualmente:
 
 ```bash
 docker compose exec backend npm run migrations:tenants
 ```
 
-## Rollback
+## 10. Rollback
 
 ```bash
 git checkout <commit-anterior>

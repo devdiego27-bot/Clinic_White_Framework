@@ -11,6 +11,10 @@ import {
   buscarMinhaAgenda,
 } from "../services/agenda";
 
+import {
+  obterConfiguracaoClinica,
+} from "../services/storage";
+
 import type {
   AgendamentoApp,
 } from "../types/agenda";
@@ -37,6 +41,10 @@ export default function Agenda() {
     usuario,
   } =
     useAuth();
+
+  const nomeClinica =
+    obterConfiguracaoClinica()?.nomeSistema?.toUpperCase() ||
+    "AGENDA";
 
   const [
     dataSelecionada,
@@ -132,7 +140,7 @@ export default function Agenda() {
       <header className="page-header compact">
         <div>
           <span className="eyebrow">
-            MARCELLA
+            {nomeClinica}
           </span>
 
           <h1>

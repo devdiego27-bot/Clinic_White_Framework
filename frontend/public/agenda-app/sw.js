@@ -1,4 +1,4 @@
-const CACHE = "marcella-app-shell-v3";
+const CACHE = "clinica-app-shell-v1";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -152,13 +152,13 @@ export function AuthProvider({
     };
 
     window.addEventListener(
-      "marcella:session-expired",
+      "clinica:session-expired",
       expirada,
     );
 
     return () => {
       window.removeEventListener(
-        "marcella:session-expired",
+        "clinica:session-expired",
         expirada,
       );
     };

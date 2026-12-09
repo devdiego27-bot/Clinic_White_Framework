@@ -1322,7 +1322,7 @@ export async function listarMinhaAgenda(
   }
 
   /*
-   * SEGURANCA MARCELLA AGENDA
+   * SEGURANCA AGENDA
    *
    * O profissionalId enviado pelo cliente e
    * deliberadamente ignorado neste endpoint.
@@ -1630,7 +1630,7 @@ export async function atualizarStatusAgendamento(
 ) {
   try {
     /*
-     * SEGURANCA_MARCELLA_AGENDA_STATUS_PROPRIO
+     * SEGURANCA_AGENDA_STATUS_PROPRIO
      *
      * Profissionais podem alterar somente o status
      * de agendamentos vinculados ao proprio usuario.

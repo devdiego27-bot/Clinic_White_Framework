@@ -1,4 +1,4 @@
-/* ATENDIMENTO_FLUXO_GUIADO_V1 — estilos próprios da página Atendimento. */
+/* ATENDIMENTO_FLUXO_LIVRE_V1 — estilos próprios da página Atendimento. */
 
 .atendimento-page {
   width: min(1200px, calc(100% - 40px));
@@ -173,7 +173,7 @@
   border-color: var(--primary, #c6a96b);
 }
 
-.atendimento-step--atual {
+.atendimento-step--sugerido {
   border-color: var(--primary, #c6a96b);
   box-shadow: 0 0 0 3px var(--primary-muted, rgba(198, 169, 107, 0.14));
 }
@@ -181,11 +181,6 @@
 .atendimento-step--concluido .atendimento-step-icone {
   background: #1f5c2e;
   color: #fff;
-}
-
-.atendimento-step--bloqueado {
-  opacity: 0.55;
-  cursor: not-allowed;
 }
 
 .atendimento-step-icone {
@@ -201,7 +196,7 @@
   font-size: 16px;
 }
 
-.atendimento-step--atual .atendimento-step-icone {
+.atendimento-step--sugerido .atendimento-step-icone {
   background: var(--primary, #c6a96b);
   color: var(--primary-foreground, #211f1b);
 }
@@ -232,15 +227,60 @@
   color: #737373;
 }
 
-/* Painel do passo atual. */
-.atendimento-passo {
+/* Faixa de sugestão do próximo passo (nunca bloqueia nada). */
+.atendimento-sugestao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  background: #191919;
+  color: #f8f6f2;
+  border: 1px solid #c6a96b;
+  border-radius: 14px;
+}
+
+.atendimento-sugestao > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.atendimento-sugestao strong {
+  font-size: 15px;
+  color: #c6a96b;
+}
+
+.atendimento-sugestao span {
+  font-size: 13px;
+  color: #c9c4bb;
+}
+
+.atendimento-sugestao--concluido {
+  border-color: #bfe3c6;
+}
+
+.atendimento-sugestao--concluido strong {
+  color: #7fc98f;
+}
+
+/* Seção de uma etapa (a página é uma só: as 6 seções ficam empilhadas). */
+.atendimento-secao {
   background: #fff;
   border: 1px solid #e0ddd6;
   border-radius: 18px;
   padding: 28px;
+  margin-bottom: 20px;
+  scroll-margin-top: 24px;
 }
 
-.atendimento-passo-header {
+.atendimento-secao--sugerida {
+  border-color: var(--primary, #c6a96b);
+  box-shadow: 0 0 0 3px var(--primary-muted, rgba(198, 169, 107, 0.14));
+}
+
+.atendimento-secao-header {
   display: flex;
   gap: 16px;
   align-items: flex-start;
@@ -249,7 +289,7 @@
   border-bottom: 1px solid #eee;
 }
 
-.atendimento-passo-icone {
+.atendimento-secao-icone {
   flex: none;
   display: flex;
   align-items: center;
@@ -262,7 +302,12 @@
   font-size: 22px;
 }
 
-.atendimento-passo-eyebrow {
+.atendimento-secao-titulo {
+  flex: 1;
+  min-width: 0;
+}
+
+.atendimento-secao-eyebrow {
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -270,17 +315,48 @@
   color: #a17f3d;
 }
 
-.atendimento-passo-header h2 {
+.atendimento-secao-header h2 {
   margin: 4px 0;
   font-size: 26px;
   line-height: 1.15;
   color: #191919;
 }
 
-.atendimento-passo-header p {
+.atendimento-secao-header p {
   margin: 0;
   color: #737373;
   max-width: 760px;
+}
+
+.atendimento-secao-estado {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #faf9f6;
+  border: 1px solid #e0ddd6;
+  font-size: 12px;
+  font-weight: 800;
+  color: #737373;
+  white-space: nowrap;
+}
+
+.atendimento-secao-estado--sugerido {
+  background: var(--primary, #c6a96b);
+  border-color: var(--primary, #c6a96b);
+  color: var(--primary-foreground, #211f1b);
+}
+
+.atendimento-secao-estado--concluido {
+  background: #1f5c2e;
+  border-color: #1f5c2e;
+  color: #fff;
+}
+
+.atendimento-secao-vazia {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 .atendimento-passo-conteudo {
@@ -565,17 +641,6 @@
   border-radius: 12px;
 }
 
-/* Rodapé do passo. */
-.atendimento-passo-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 24px;
-  margin-top: 24px;
-  border-top: 1px solid #eee;
-}
-
 @media (max-width: 900px) {
   .atendimento-stepper {
     grid-template-columns: repeat(2, 1fr);
@@ -593,12 +658,17 @@
     flex-direction: column;
   }
 
-  .atendimento-passo {
+  .atendimento-secao {
     padding: 20px;
   }
 
-  .atendimento-passo-footer {
+  .atendimento-secao-header {
     flex-wrap: wrap;
+  }
+
+  .atendimento-sugestao {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .atendimento-busca {

@@ -61,8 +61,6 @@ import {
 } from "./modules/construtor-ia/integracoes/rotas-publicadas.js";
 
 import marketingRoutes from "./routes/marketing.routes.js";
-import iaSuporteRoutes from "./routes/ia-suporte.routes.js";
-import maRoutes from "./routes/ma.routes.js";
 import painelDonoRoutes from "./routes/painel-dono.routes.js";
 import tenantContextoRoutes from "./routes/tenant-contexto.routes.js";
 
@@ -224,7 +222,7 @@ app.use(
     allowedHeaders: [
       "Content-Type",
       "Authorization",
-      "X-MarcellaERP-Area",
+      "X-Clinica-Area",
       "Idempotency-Key",
     ],
 
@@ -323,8 +321,6 @@ app.use("/api", resolverTenant, exigirModuloTenantPorRota);
 /*
  * Status e recursos do Construtor IA.
  */
-app.use("/api/ia-suporte", iaSuporteRoutes);
-app.use("/api/ma", maRoutes);
 app.use(
   "/api/construtor-ia",
   construtorIaRoutes,

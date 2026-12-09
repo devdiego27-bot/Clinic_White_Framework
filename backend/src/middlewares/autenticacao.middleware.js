@@ -139,10 +139,10 @@ export async function autenticarUsuario(
           authConfig.jwtSecret,
           {
             issuer:
-              "marcella-erp",
+              "clinica-framework",
 
             audience:
-              "marcella-erp-frontend",
+              "clinica-framework-frontend",
           },
         );
     } catch {
@@ -233,7 +233,7 @@ export async function autenticarUsuario(
     const areaInformada =
       String(
         request.headers[
-          "x-marcellaerp-area"
+          "x-clinica-area"
         ] ||
           "",
       )

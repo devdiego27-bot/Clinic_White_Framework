@@ -1285,7 +1285,16 @@ export function criarClienteMultiarea(
               return criarProxyDelegate({
                 delegate: valor,
 
-                cliente: clienteTenantAtivo,
+                // O cliente das validações de área precisa ser o próprio
+                // proxy multi-área (e não o cliente bruto do tenant):
+                // dentro de uma transação, a contagem de
+                // `validarIdsDaArea` tem que enxergar as linhas criadas
+                // na mesma transação (ex.: criar modelo de documento e,
+                // em seguida, sua primeira versão). Com o cliente bruto,
+                // a contagem rodava fora da transação, não via a linha
+                // recém-criada e a criação falhava com 404
+                // "não pertence ao ambiente ativo".
+                cliente: proxy,
 
                 modelo: nomePropriedade,
               });
@@ -1302,8 +1311,11 @@ export function criarClienteMultiarea(
                   delegate:
                     valor,
 
+                  // Mesmo motivo do ramo com tenant ativo: as validações
+                  // de área contam através deste cliente, que precisa
+                  // enxergar a transação corrente.
                   cliente:
-                    alvo,
+                    proxy,
 
                   modelo:
                     nomePropriedade,

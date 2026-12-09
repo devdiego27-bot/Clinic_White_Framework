@@ -358,13 +358,13 @@ function AuthProvider({
     }
 
     window.addEventListener(
-      "marcellaerp:sessao-expirada",
+      "clinica:sessao-expirada",
       encerrarSessaoExpirada,
     );
 
     return () => {
       window.removeEventListener(
-        "marcellaerp:sessao-expirada",
+        "clinica:sessao-expirada",
         encerrarSessaoExpirada,
       );
     };

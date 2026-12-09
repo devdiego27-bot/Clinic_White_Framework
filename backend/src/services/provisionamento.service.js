@@ -20,6 +20,7 @@ import { PrismaClient } from "@prisma/client";
 
 import { obterClienteRegistro } from "../lib/registro.js";
 import { obterClientePrisma } from "../lib/prisma-tenant.js";
+import { garantirEstruturaReceituario } from "./seed-documentos-prescritor.js";
 import { criarHashSenha } from "../utils/senha.js";
 import {
   MODULOS_BASE,
@@ -50,7 +51,7 @@ export function validarSlug(slug) {
 }
 
 export function nomeBancoClinica(slug) {
-  return `marcella_${slug.replaceAll("-", "_")}`;
+  return `clinica_${slug.replaceAll("-", "_")}`;
 }
 
 function montarDatabaseUrl(baseUrl, database) {
@@ -254,6 +255,11 @@ export async function provisionarClinica({
       senhaTemporaria,
       nomeSistema,
     });
+
+    // Semeia tipo + modelo do Receituário Odontológico: sem eles, a
+    // emissão de receitas da clínica nova falha com 422.
+    await registrarLog(registro, tenant.id, "seed_documentos", "ok", "Tipo e modelo do Receituário Odontológico");
+    await garantirEstruturaReceituario(clienteClinica);
 
     await registro.$transaction([
       registro.dominio.create({

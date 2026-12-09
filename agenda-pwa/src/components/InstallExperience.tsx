@@ -3,6 +3,10 @@ import {
   useState,
 } from "react";
 
+import {
+  obterConfiguracaoClinica,
+} from "../services/storage";
+
 interface BeforeInstallPromptEvent
   extends Event {
   prompt:
@@ -25,10 +29,10 @@ type Plataforma =
   | null;
 
 const CHAVE_SUCESSO =
-  "@Marcella:instalacao-sucesso";
+  "@ClinicaFramework:instalacao-sucesso";
 
 const CHAVE_DISPENSADO =
-  "@Marcella:instalacao-dispensada";
+  "@ClinicaFramework:instalacao-dispensada";
 
 function estaInstalado() {
   const standalone =
@@ -139,6 +143,10 @@ function marcarInstalado() {
 }
 
 export default function InstallExperience() {
+  const nomeClinica =
+    obterConfiguracaoClinica()?.nomeSistema?.toUpperCase() ||
+    "AGENDA";
+
   const [
     plataforma,
     setPlataforma,
@@ -449,7 +457,7 @@ export default function InstallExperience() {
         </div>
 
         <span className="install-sheet-eyebrow">
-          MARCELLA
+          {nomeClinica}
         </span>
 
         <h2>

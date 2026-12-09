@@ -36,6 +36,10 @@ import {
   moduloDaRota,
 } from "../src/middlewares/modulo-tenant.middleware.js";
 
+import {
+  nomeBancoClinica,
+} from "../src/services/provisionamento.service.js";
+
 after(async () => {
   await desconectarTodosClientesPrisma();
 });
@@ -103,6 +107,13 @@ test("fábrica: desconectar remove o cliente do cache", async () => {
   assert.equal(clientePrismaEmCache("tenant-c"), null);
 });
 
+test("provisionamento: banco da clínica usa o prefixo clinica_", () => {
+  // O nome do banco de uma clínica nova não pode carregar a marca antiga
+  // do produto (antes: marcella_<slug>).
+  assert.equal(nomeBancoClinica("clinica-validacao"), "clinica_clinica_validacao");
+  assert.equal(nomeBancoClinica("clinica-dois"), "clinica_clinica_dois");
+});
+
 test("middleware de módulo: mapeia prefixos da API para o catálogo", () => {
   assert.equal(moduloDaRota("/marketing"), "marketing");
   assert.equal(moduloDaRota("/marketing/campanhas"), "marketing");
@@ -111,6 +122,21 @@ test("middleware de módulo: mapeia prefixos da API para o catálogo", () => {
   assert.equal(moduloDaRota("/pacientes/dashboard/geral"), "dashboard-pacientes");
   assert.equal(moduloDaRota("/pacientes"), null);
   assert.equal(moduloDaRota("/agenda"), null);
+});
+
+test("middleware de módulo: submódulos de estoque respeitam o módulo desligado", () => {
+  // Sem estes mapeamentos, uma clínica com o estoque desligado ainda
+  // conseguia listar e movimentar o estoque pelas rotas publicadas
+  // (/movimentacoes-estoque, /produto-lote, /produto-estoque), porque
+  // só /estoque e /compras estavam no mapa.
+  assert.equal(moduloDaRota("/movimentacoes-estoque"), "movimentacoes-estoque");
+  assert.equal(moduloDaRota("/movimentacoes-estoque/acoes/registrar-entrada"), "movimentacoes-estoque");
+  assert.equal(moduloDaRota("/produto-lote"), "lotes-estoque");
+  assert.equal(moduloDaRota("/movimentacao-estoque-lote"), "lotes-estoque");
+  assert.equal(moduloDaRota("/produto-estoque"), "estoque");
+  assert.equal(moduloDaRota("/procedimento-insumo"), "estoque");
+  assert.equal(moduloDaRota("/consumo-estoque-procedimento"), "estoque");
+  assert.equal(moduloDaRota("/consumo-estoque-procedimento-movimentacao"), "estoque");
 });
 
 function respostaFalsa() {

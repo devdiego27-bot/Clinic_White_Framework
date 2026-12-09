@@ -283,10 +283,10 @@ function gerarToken(
         authConfig.jwtExpiresIn,
 
       issuer:
-        "marcella-erp",
+        "clinica-framework",
 
       audience:
-        "marcella-erp-frontend",
+        "clinica-framework-frontend",
     },
   );
 }
@@ -449,7 +449,7 @@ export async function realizarLogin(
       expiresIn:
         authConfig.jwtExpiresIn,
 
-      // LOGIN_EXIGIR_TROCA_SENHA_MARCELLAERP
+      // LOGIN_EXIGIR_TROCA_SENHA
       usuario: {
         ...contexto.usuario,
         exigirTrocaSenha:

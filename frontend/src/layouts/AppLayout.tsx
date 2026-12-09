@@ -15,7 +15,6 @@ import {
 
 import Sidebar from "../components/Sidebar";
 
-import AssistenteMarcellaERP from "../components/AssistenteMarcellaERP";
 import {
   useAuth,
 } from "../contexts/AuthContext";
@@ -292,7 +291,6 @@ function AppLayout() {
         </header>
 
         <Outlet />
-        <AssistenteMarcellaERP />
       </div>
     </div>
   );

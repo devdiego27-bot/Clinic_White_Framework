@@ -2,6 +2,14 @@ import assert from "node:assert/strict";
 import { access, readFile, readdir, rm } from "node:fs/promises";
 import test from "node:test";
 
+// REGISTRO desligado para estes testes: modo single-tenant.
+// Mesmo padrao de tests/multi-tenant.test.mjs - atribuir string vazia
+// (em vez de `delete`): o dotenv, carregado na importacao do app, nao
+// sobrescreve variaveis ja definidas. Sem isso, um backend/.env presente
+// religaria o REGISTRO e as requisicoes sem Host de clinica falhariam
+// com 404 de tenant antes da autenticacao.
+process.env.REGISTRO_DATABASE_URL = "";
+
 import { validarEspecificacaoModulo } from "../src/modules/construtor-ia/services/especificacao.service.js";
 import { gerarModeloPrisma, gerarPaginaFrontend, gerarRotasBackend } from "../src/modules/construtor-ia/services/preview.service.js";
 import { gerarServicoBackendCompleto } from "../src/modules/construtor-ia/services/gerador-crud-backend.service.js";
@@ -98,7 +106,7 @@ test("endpoint real da tela aceita menu ausente e preserva menu normal", async (
     const token = jwt.sign(
       { perfil: "ADMIN" },
       authConfig.jwtSecret,
-      { subject: "admin-modulo-interno", issuer: "marcella-erp", audience: "marcella-erp-frontend", expiresIn: "5m" },
+      { subject: "admin-modulo-interno", issuer: "clinica-framework", audience: "clinica-framework-frontend", expiresIn: "5m" },
     );
     const validarNoEndpoint = async (especificacao) => {
       const resposta = await fetch(`http://127.0.0.1:${endereco.port}/api/construtor-ia/validar-especificacao`, {
@@ -106,7 +114,7 @@ test("endpoint real da tela aceita menu ausente e preserva menu normal", async (
         headers: {
           authorization: `Bearer ${token}`,
           "content-type": "application/json",
-          "x-marcellaerp-area": "HARMONIZACAO",
+          "x-clinica-area": "HARMONIZACAO",
         },
         body: JSON.stringify({ especificacao }),
       });

@@ -826,7 +826,15 @@ async function obterProfissional({
     },
   );
 }
+import {
+  garantirEstruturaReceituario,
+} from "./seed-documentos-prescritor.js";
+
 async function obterEstruturaDocumento() {
+  // Garante tipo + modelo do receituário antes de procurar: clínicas
+  // provisionadas sem o seed (todas as atuais) falhavam aqui com 422.
+  await garantirEstruturaReceituario(prisma);
+
   const tipoDocumento =
     await prisma
       .tipoDocumento
@@ -1099,6 +1107,7 @@ function montarConteudoEmitido({
   profissional,
   codigoVerificacao,
   emitidaEm,
+  nomeClinica,
 }) {
   if (
     rascunho.tipo ===
@@ -1204,6 +1213,7 @@ export async function emitirPrescricaoOdontologica({
       profissional,
       codigoVerificacao,
       emitidaEm,
+      nomeClinica,
     });
   const hashConteudo =
     createHash(

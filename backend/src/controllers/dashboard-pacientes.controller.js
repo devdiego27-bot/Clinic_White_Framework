@@ -43,7 +43,7 @@ function obterAreaDashboardPacientes(
   const area =
     String(
       request.headers[
-        "x-marcellaerp-area"
+        "x-clinica-area"
       ] ||
         "",
     )

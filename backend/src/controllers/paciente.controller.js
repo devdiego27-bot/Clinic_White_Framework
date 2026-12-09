@@ -124,7 +124,7 @@ function obterAreaPaciente(
   const area =
     String(
       request.headers[
-        "x-marcellaerp-area"
+        "x-clinica-area"
       ] ||
         "",
     )
@@ -1063,7 +1063,7 @@ export async function excluirPaciente(
       );
 
     response.setHeader(
-      "X-MarcellaERP-Paciente-Delete",
+      "X-Clinica-Paciente-Delete",
       resultado,
     );
 

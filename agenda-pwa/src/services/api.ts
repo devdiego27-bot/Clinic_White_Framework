@@ -46,7 +46,7 @@ api.interceptors.response.use(
 
       window.dispatchEvent(
         new Event(
-          "marcella:session-expired",
+          "clinica:session-expired",
         ),
       );
     }

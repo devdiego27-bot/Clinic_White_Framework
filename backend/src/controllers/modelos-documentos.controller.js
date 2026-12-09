@@ -127,7 +127,9 @@ function prepararDados(entrada, atual = null) {
         entrada.conteudoHtml,
         "o conteúdo do documento",
       )
-    : atual?.conteudoHtml;
+    : atual
+      ? atual.conteudoHtml
+      : textoObrigatorio(undefined, "o conteúdo do documento");
 
   return {
     nome,

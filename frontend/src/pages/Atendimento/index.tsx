@@ -6,13 +6,12 @@ import {
 
 import type {
   FormEvent,
+  ReactNode,
 } from "react";
 
 import axios from "axios";
 
 import {
-  FiArrowLeft,
-  FiArrowRight,
   FiCalendar,
   FiCheck,
   FiCheckCircle,
@@ -141,10 +140,16 @@ import type {
 import "./atendimento.css";
 
 /*
- * ATENDIMENTO_FLUXO_GUIADO_V1
- * Página "Atendimento": guia passo a passo do fluxo natural de atendimento
- * (recepção -> agenda -> confirmação -> prontuário -> orçamento -> pagamento).
- * Reorganiza o fluxo; não substitui as páginas atuais (Pacientes, Agenda,
+ * ATENDIMENTO_FLUXO_LIVRE_V1
+ * Página "Atendimento": tela única com as 6 etapas do fluxo natural de
+ * atendimento (recepção -> agenda -> confirmação -> prontuário ->
+ * orçamento -> pagamento) como seções na mesma página. As etapas são
+ * apenas a ordem sugerida: nenhuma seção é bloqueada e tudo pode ser
+ * feito fora de ordem (atender sem agendamento, orçar antes de
+ * confirmar, pagar depois). O sistema SUGERE o próximo passo — a
+ * primeira seção incompleta na ordem natural — e mostra o estado de
+ * cada seção (concluída / falta fazer / opcional), sem impedir nada.
+ * Não substitui as páginas atuais (Pacientes, Agenda,
  * CentralConfirmacoes, PacienteDetalhes, GestaoFinanceira).
  */
 
@@ -631,7 +636,7 @@ interface PassoFluxo {
   descricao: string;
   // Slug do catálogo de módulos do tenant; null = sempre visível.
   modulo: string | null;
-  // Etapas 3, 4 e 5 podem ser puladas sem quebrar o fluxo.
+  // Etapas 3, 4 e 5 são opcionais: podem ficar para depois sem quebrar o fluxo.
   podePular: boolean;
 }
 
@@ -694,6 +699,123 @@ const ICONES_PASSO = [
   FiFileText,
   FiDollarSign,
 ];
+
+// Texto da sugestão de próximo passo, por seção.
+const SUGESTOES_SECAO: Record<number, string> = {
+  1: "Selecione ou cadastre o paciente para começar o atendimento.",
+  2: "Agende a consulta deste paciente — ou aproveite um agendamento já marcado.",
+  3: "Envie a confirmação pelo WhatsApp ou marque a consulta como confirmada.",
+  4: "Registre a evolução do atendimento e a anamnese do paciente.",
+  5: "Monte o orçamento com os procedimentos, valores e parcelas.",
+  6: "Crie a conta a receber e registre o pagamento.",
+};
+
+function metaPasso(id: number): PassoFluxo {
+  return (
+    PASSOS_FLUXO.find((passo) => passo.id === id) ??
+    PASSOS_FLUXO[0]
+  );
+}
+
+// Cartão de uma seção da tela única de atendimento.
+function SecaoAtendimento({
+  id,
+  icone: Icone,
+  titulo,
+  descricao,
+  opcional,
+  concluido,
+  sugerido,
+  children,
+}: {
+  id: number;
+  icone: typeof FiUser;
+  titulo: string;
+  descricao: string;
+  opcional: boolean;
+  concluido: boolean;
+  sugerido: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={`atendimento-secao-${id}`}
+      className={[
+        "atendimento-secao",
+        concluido ? "atendimento-secao--concluida" : "",
+        sugerido ? "atendimento-secao--sugerida" : "",
+      ]
+        .join(" ")
+        .trim()}
+      aria-label={`Etapa ${id}: ${titulo}`}
+    >
+      <header className="atendimento-secao-header">
+        <span className="atendimento-secao-icone">
+          <Icone />
+        </span>
+
+        <div className="atendimento-secao-titulo">
+          <span className="atendimento-secao-eyebrow">
+            Etapa {id}
+            {opcional ? " · Opcional" : ""}
+          </span>
+
+          <h2>{titulo}</h2>
+
+          <p>{descricao}</p>
+        </div>
+
+        <span
+          className={[
+            "atendimento-secao-estado",
+            concluido
+              ? "atendimento-secao-estado--concluido"
+              : sugerido
+                ? "atendimento-secao-estado--sugerido"
+                : "",
+          ]
+            .join(" ")
+            .trim()}
+        >
+          {concluido
+            ? "Concluído"
+            : sugerido
+              ? "Sugerido"
+              : "Falta fazer"}
+        </span>
+      </header>
+
+      {children}
+    </section>
+  );
+}
+
+// Estado vazio de uma seção que precisa de um dado de outra seção
+// (ex.: agendar sem paciente). Mostra o motivo e um atalho — nunca
+// bloqueia a seção, que continua visível e alcançável.
+function SecaoVazia({
+  texto,
+  rotulo,
+  aoIr,
+}: {
+  texto: string;
+  rotulo: string;
+  aoIr: () => void;
+}) {
+  return (
+    <div className="atendimento-secao-vazia">
+      <p className="atendimento-vazio">{texto}</p>
+
+      <button
+        type="button"
+        className="atendimento-button atendimento-button-secondary"
+        onClick={aoIr}
+      >
+        {rotulo}
+      </button>
+    </div>
+  );
+}
 
 function Atendimento() {
   const {
@@ -769,11 +891,6 @@ function Atendimento() {
       ),
     [modulosTenant],
   );
-
-  const [
-    passoAtual,
-    setPassoAtual,
-  ] = useState(1);
 
   const [
     erro,
@@ -1066,18 +1183,6 @@ function Atendimento() {
     void carregarCadastros();
   }, []);
 
-  // Garante que o passo atual continue visível quando módulos mudam.
-  useEffect(() => {
-    if (
-      passosVisiveis.length > 0 &&
-      !passosVisiveis.some(
-        (passo) => passo.id === passoAtual,
-      )
-    ) {
-      setPassoAtual(passosVisiveis[0].id);
-    }
-  }, [passosVisiveis, passoAtual]);
-
   // ---- Conclusão de cada passo (derivada dos dados reais) ----
   const passosConcluidos = useMemo(() => {
     const concluidos = new Set<number>();
@@ -1137,86 +1242,54 @@ function Atendimento() {
     pagamentoRegistrado,
   ]);
 
-  function passoAlcancavel(
-    passoId: number,
-  ) {
-    if (passoId === 1) {
-      return true;
+  // ---- Sugestão de próximo passo (nunca bloqueia) ----
+  // O próximo passo sugerido é a primeira seção incompleta na ordem
+  // natural do atendimento, entre as seções visíveis para a clínica.
+  // "Incompleto" já leva em conta os pré-requisitos reais (ex.: a
+  // confirmação só conta como feita se houver agendamento), então a
+  // sugestão sempre aponta para algo que já dá para fazer. É só uma
+  // sugestão: todas as seções continuam alcançáveis em qualquer ordem.
+  const secaoSugerida = useMemo(() => {
+    const primeiraIncompleta = [1, 2, 3, 4, 5, 6].find(
+      (id) => !passosConcluidos.has(id),
+    );
+
+    if (primeiraIncompleta === undefined) {
+      return null;
     }
 
-    if (!paciente) {
-      return false;
-    }
-
-    if (passoId === 3) {
-      return agendamento !== null;
-    }
-
-    return true;
-  }
-
-  function irParaPasso(
-    passoId: number,
-  ) {
-    if (!passoAlcancavel(passoId)) {
-      return;
-    }
-
-    limparAvisos();
-    setPassoAtual(passoId);
-  }
-
-  function avancarPasso() {
-    const indiceAtual =
-      passosVisiveis.findIndex(
-        (passo) => passo.id === passoAtual,
-      );
-
-    for (
-      let indice = indiceAtual + 1;
-      indice < passosVisiveis.length;
-      indice += 1
+    if (
+      !passosVisiveis.some(
+        (passo) => passo.id === primeiraIncompleta,
+      )
     ) {
-      const proximo = passosVisiveis[indice];
-
-      if (passoAlcancavel(proximo.id)) {
-        limparAvisos();
-        setPassoAtual(proximo.id);
-        return;
-      }
-    }
-  }
-
-  function voltarPasso() {
-    const indiceAtual =
-      passosVisiveis.findIndex(
-        (passo) => passo.id === passoAtual,
+      return (
+        [1, 2, 3, 4, 5, 6].find(
+          (id) =>
+            !passosConcluidos.has(id) &&
+            passosVisiveis.some(
+              (passo) => passo.id === id,
+            ),
+        ) ?? null
       );
+    }
 
-    for (
-      let indice = indiceAtual - 1;
-      indice >= 0;
-      indice -= 1
-    ) {
-      const anterior = passosVisiveis[indice];
+    return primeiraIncompleta;
+  }, [passosConcluidos, passosVisiveis]);
 
-      if (passoAlcancavel(anterior.id)) {
-        limparAvisos();
-        setPassoAtual(anterior.id);
-        return;
-      }
+  // Rola até a seção sem trocar de tela: a página é uma só.
+  function rolarParaSecao(secaoId: number) {
+    const elemento = document.getElementById(
+      `atendimento-secao-${secaoId}`,
+    );
+
+    if (elemento) {
+      elemento.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     }
   }
-
-  const ehUltimoPassoVisivel =
-    passosVisiveis.length > 0 &&
-    passoAtual ===
-      passosVisiveis[passosVisiveis.length - 1].id;
-
-  const passoAtualMeta =
-    PASSOS_FLUXO.find(
-      (passo) => passo.id === passoAtual,
-    ) ?? PASSOS_FLUXO[0];
 
   function reiniciarAtendimento() {
     setPaciente(null);
@@ -1248,7 +1321,7 @@ function Atendimento() {
     setParcelaSelecionada(null);
     setFormPagamento(criarPagamentoFormInicial(0));
     limparAvisos();
-    setPassoAtual(1);
+    rolarParaSecao(1);
   }
 
   // ---- Passo 1: recepção ----
@@ -1354,7 +1427,7 @@ function Atendimento() {
       pacienteSelecionado.id,
     );
 
-    setPassoAtual(2);
+    rolarParaSecao(2);
   }
 
   function alternarAreaNovoPaciente(
@@ -1462,7 +1535,7 @@ function Atendimento() {
 
     if (!paciente) {
       setErro(
-        "Selecione um paciente no passo 1 antes de agendar.",
+        "Selecione um paciente na seção Recepção antes de agendar.",
       );
       return;
     }
@@ -1525,7 +1598,7 @@ function Atendimento() {
         "Agendamento criado com sucesso. Próximo passo: enviar a confirmação pelo WhatsApp.",
       );
 
-      setPassoAtual(3);
+      rolarParaSecao(3);
     } catch (error) {
       console.error(error);
 
@@ -1550,7 +1623,7 @@ function Atendimento() {
       `Agendamento de ${formatarDataHora(agendamentoExistente.inicio)} selecionado. Próximo passo: enviar a confirmação pelo WhatsApp.`,
     );
 
-    setPassoAtual(3);
+    rolarParaSecao(3);
   }
 
   // ---- Passo 3: confirmação via WhatsApp ----
@@ -1803,12 +1876,12 @@ function Atendimento() {
   }
 
   useEffect(() => {
-    if (paciente && passoAtual === 4) {
+    if (paciente) {
       void carregarProntuario();
     }
-    // Carrega o prontuário ao entrar no passo 4.
+    // Carrega o prontuário quando há um paciente selecionado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paciente, passoAtual]);
+  }, [paciente]);
 
   async function salvarEvolucao(
     event: FormEvent,
@@ -1959,11 +2032,12 @@ function Atendimento() {
   }
 
   useEffect(() => {
-    if (paciente && passoAtual === 5) {
+    if (paciente) {
       void carregarOrcamentos();
     }
+    // Carrega os orçamentos quando há um paciente selecionado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paciente, passoAtual]);
+  }, [paciente]);
 
   const resumoOrcamento = useMemo(() => {
     const subtotal = formOrcamento.itens.reduce(
@@ -2151,7 +2225,7 @@ function Atendimento() {
         setOrcamentoSelecionado(criado);
       }
 
-      setPassoAtual(6);
+      rolarParaSecao(6);
     } catch (error) {
       console.error(error);
 
@@ -2237,7 +2311,7 @@ function Atendimento() {
   }
 
   useEffect(() => {
-    if (paciente && passoAtual === 6) {
+    if (paciente) {
       void carregarContas();
 
       if (orcamentoSelecionado) {
@@ -2256,8 +2330,10 @@ function Atendimento() {
         }));
       }
     }
+    // Carrega as contas quando há um paciente selecionado; quando um
+    // orçamento é escolhido, a nova conta já nasce preenchida com ele.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paciente, passoAtual]);
+  }, [paciente, orcamentoSelecionado]);
 
   async function criarContaReceber(
     event: FormEvent,
@@ -2419,9 +2495,6 @@ function Atendimento() {
   }
 
   // ---- Render ----
-  const IconePassoAtual =
-    ICONES_PASSO[passoAtualMeta.id - 1] ?? FiClipboard;
-
   return (
     <main className="atendimento-page">
       <header className="atendimento-page-header">
@@ -2433,9 +2506,11 @@ function Atendimento() {
           <h1>Atendimento</h1>
 
           <p>
-            Siga o fluxo natural do atendimento, do primeiro contato na
-            recepção até o pagamento. Cada passo mostra o que falta fazer e
-            o próximo passo está sempre visível.
+            Todas as etapas do atendimento em uma só tela, na ordem
+            natural — da recepção ao pagamento. Nada aqui é bloqueado:
+            você pode atender um paciente sem agendamento, orçar antes
+            de confirmar ou registrar o pagamento depois. O sistema só
+            sugere o próximo passo.
           </p>
         </div>
 
@@ -2529,16 +2604,16 @@ function Atendimento() {
         </section>
       )}
 
+
       <nav
         className="atendimento-stepper"
-        aria-label="Passos do atendimento"
+        aria-label="Etapas do atendimento — selecione uma para ir até ela"
       >
         {passosVisiveis.map((passo) => {
           const IconePasso =
             ICONES_PASSO[passo.id - 1] ?? FiClipboard;
           const concluido = passosConcluidos.has(passo.id);
-          const atual = passo.id === passoAtual;
-          const alcancavel = passoAlcancavel(passo.id);
+          const sugerido = secaoSugerida === passo.id;
 
           return (
             <button
@@ -2546,15 +2621,13 @@ function Atendimento() {
               type="button"
               className={[
                 "atendimento-step",
-                atual ? "atendimento-step--atual" : "",
                 concluido ? "atendimento-step--concluido" : "",
-                !alcancavel ? "atendimento-step--bloqueado" : "",
+                sugerido ? "atendimento-step--sugerido" : "",
               ]
                 .join(" ")
                 .trim()}
-              onClick={() => irParaPasso(passo.id)}
-              disabled={!alcancavel}
-              aria-current={atual ? "step" : undefined}
+              onClick={() => rolarParaSecao(passo.id)}
+              aria-current={sugerido ? "step" : undefined}
             >
               <span className="atendimento-step-icone">
                 {concluido ? <FiCheck /> : <IconePasso />}
@@ -2562,7 +2635,8 @@ function Atendimento() {
 
               <span className="atendimento-step-texto">
                 <span className="atendimento-step-numero">
-                  Passo {passo.id}
+                  Etapa {passo.id}
+                  {passo.podePular ? " · Opcional" : ""}
                 </span>
 
                 <span className="atendimento-step-titulo">
@@ -2572,17 +2646,55 @@ function Atendimento() {
                 <span className="atendimento-step-estado">
                   {concluido
                     ? "Concluído"
-                    : atual
-                      ? "Em andamento"
-                      : alcancavel
-                        ? "Pendente"
-                        : "Aguardando passo anterior"}
+                    : sugerido
+                      ? "Sugerido — próximo passo"
+                      : "Falta fazer"}
                 </span>
               </span>
             </button>
           );
         })}
       </nav>
+
+      {secaoSugerida !== null && (
+        <div
+          className="atendimento-sugestao"
+          role="status"
+        >
+          <div>
+            <strong>
+              Próximo passo sugerido:{" "}
+              {metaPasso(secaoSugerida).titulo}
+            </strong>
+
+            <span>{SUGESTOES_SECAO[secaoSugerida]}</span>
+          </div>
+
+          <button
+            type="button"
+            className="atendimento-button atendimento-button-primary"
+            onClick={() => rolarParaSecao(secaoSugerida)}
+          >
+            Ir para a seção
+          </button>
+        </div>
+      )}
+
+      {secaoSugerida === null && paciente && (
+        <div
+          className="atendimento-sugestao atendimento-sugestao--concluido"
+          role="status"
+        >
+          <div>
+            <strong>Atendimento completo</strong>
+
+            <span>
+              Todas as etapas foram feitas. Você pode revisar qualquer
+              seção acima ou iniciar um novo atendimento.
+            </span>
+          </div>
+        </div>
+      )}
 
       {erro && (
         <div
@@ -2602,825 +2714,206 @@ function Atendimento() {
         </div>
       )}
 
-      <section className="atendimento-passo">
-        <header className="atendimento-passo-header">
-          <span className="atendimento-passo-icone">
-            <IconePassoAtual />
-          </span>
 
-          <div>
-            <span className="atendimento-passo-eyebrow">
-              Passo {passoAtualMeta.id} de {passosVisiveis.length}
-            </span>
+      {passosVisiveis.some((passo) => passo.id === 1) && (
+        <SecaoAtendimento
+          id={1}
+          icone={ICONES_PASSO[0]}
+          titulo={metaPasso(1).titulo}
+          descricao={metaPasso(1).descricao}
+          opcional={metaPasso(1).podePular}
+          concluido={passosConcluidos.has(1)}
+          sugerido={secaoSugerida === 1}
+        >
+        <div className="atendimento-passo-conteudo">
+          {paciente ? (
+            <div className="atendimento-selecionado">
+              <FiCheckCircle />
 
-            <h2>{passoAtualMeta.titulo}</h2>
+              <div>
+                <strong>{paciente.nome || "Sem nome"}</strong>
+                <span>
+                  {[
+                    paciente.cpf,
+                    paciente.whatsapp || paciente.telefone,
+                    paciente.email,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "Sem contato cadastrado"}
+                </span>
+              </div>
 
-            <p>{passoAtualMeta.descricao}</p>
-          </div>
-        </header>
-
-        {passoAtual === 1 && (
-          <div className="atendimento-passo-conteudo">
-            {paciente ? (
-              <div className="atendimento-selecionado">
-                <FiCheckCircle />
-
-                <div>
-                  <strong>{paciente.nome || "Sem nome"}</strong>
-                  <span>
-                    {[
-                      paciente.cpf,
-                      paciente.whatsapp || paciente.telefone,
-                      paciente.email,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "Sem contato cadastrado"}
-                  </span>
-                </div>
+              <button
+                type="button"
+                className="atendimento-button atendimento-button-secondary"
+                onClick={() => {
+                  setPaciente(null);
+                  setAgendamento(null);
+                  setOrcamentoSelecionado(null);
+                  setContaSelecionada(null);
+                  setPagamentoRegistrado(false);
+                  limparAvisos();
+                }}
+              >
+                Trocar paciente
+              </button>
+            </div>
+          ) : (
+            <>
+              <form
+                className="atendimento-busca"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void buscarPacientes(buscaPaciente);
+                }}
+              >
+                <label className="atendimento-field atendimento-field--flex">
+                  <span>Buscar paciente</span>
+                  <input
+                    type="search"
+                    value={buscaPaciente}
+                    onChange={(event) =>
+                      setBuscaPaciente(event.target.value)
+                    }
+                    placeholder="Nome, CPF ou telefone"
+                  />
+                </label>
 
                 <button
-                  type="button"
-                  className="atendimento-button atendimento-button-secondary"
-                  onClick={() => {
-                    setPaciente(null);
-                    setAgendamento(null);
-                    setOrcamentoSelecionado(null);
-                    setContaSelecionada(null);
-                    setPagamentoRegistrado(false);
-                    limparAvisos();
-                  }}
+                  type="submit"
+                  className="atendimento-button atendimento-button-primary"
+                  disabled={buscandoPacientes}
                 >
-                  Trocar paciente
+                  <FiSearch />
+                  {buscandoPacientes
+                    ? "Buscando..."
+                    : "Buscar"}
                 </button>
-              </div>
-            ) : (
-              <>
-                <form
-                  className="atendimento-busca"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void buscarPacientes(buscaPaciente);
-                  }}
-                >
-                  <label className="atendimento-field atendimento-field--flex">
-                    <span>Buscar paciente</span>
-                    <input
-                      type="search"
-                      value={buscaPaciente}
-                      onChange={(event) =>
-                        setBuscaPaciente(event.target.value)
-                      }
-                      placeholder="Nome, CPF ou telefone"
-                    />
-                  </label>
+              </form>
 
-                  <button
-                    type="submit"
-                    className="atendimento-button atendimento-button-primary"
-                    disabled={buscandoPacientes}
-                  >
-                    <FiSearch />
-                    {buscandoPacientes
-                      ? "Buscando..."
-                      : "Buscar"}
-                  </button>
-                </form>
-
-                {buscaFeita && resultadosBusca.length === 0 && (
-                  <p className="atendimento-vazio">
-                    Nenhum paciente encontrado para essa busca. Confira
-                    o termo ou cadastre um novo paciente abaixo.
-                  </p>
-                )}
-
-                {resultadosBusca.length > 0 && (
-                  <ul className="atendimento-lista">
-                    {resultadosBusca.map((item) => (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => selecionarPaciente(item)}
-                        >
-                          <strong>
-                            {item.nome || "Sem nome"}
-                          </strong>
-                          <span>
-                            {[
-                              item.cpf,
-                              item.whatsapp || item.telefone,
-                              item.email,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ") ||
-                              "Sem contato cadastrado"}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <div className="atendimento-divisor">
-                  <button
-                    type="button"
-                    className="atendimento-button atendimento-button-secondary"
-                    onClick={() =>
-                      setMostrarFormNovoPaciente(
-                        (atual) => !atual,
-                      )
-                    }
-                  >
-                    <FiUserPlus />
-                    {mostrarFormNovoPaciente
-                      ? "Fechar cadastro"
-                      : "Cadastrar novo paciente"}
-                  </button>
-                </div>
-
-                {mostrarFormNovoPaciente && (
-                  <form
-                    className="atendimento-form"
-                    onSubmit={salvarNovoPaciente}
-                  >
-                    <div className="atendimento-form-grid">
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Nome completo *</span>
-                        <input
-                          type="text"
-                          value={formNovoPaciente.nome}
-                          onChange={(event) =>
-                            setFormNovoPaciente((atual) => ({
-                              ...atual,
-                              nome: event.target.value,
-                            }))
-                          }
-                          required
-                        />
-                      </label>
-
-                      <label className="atendimento-field">
-                        <span>WhatsApp</span>
-                        <input
-                          type="tel"
-                          value={formNovoPaciente.whatsapp}
-                          onChange={(event) =>
-                            setFormNovoPaciente((atual) => ({
-                              ...atual,
-                              whatsapp: event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
-
-                      <label className="atendimento-field">
-                        <span>Telefone</span>
-                        <input
-                          type="tel"
-                          value={formNovoPaciente.telefone}
-                          onChange={(event) =>
-                            setFormNovoPaciente((atual) => ({
-                              ...atual,
-                              telefone: event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
-
-                      <label className="atendimento-field">
-                        <span>CPF</span>
-                        <input
-                          type="text"
-                          value={formNovoPaciente.cpf}
-                          onChange={(event) =>
-                            setFormNovoPaciente((atual) => ({
-                              ...atual,
-                              cpf: event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
-
-                      <label className="atendimento-field">
-                        <span>Data de nascimento</span>
-                        <input
-                          type="date"
-                          value={formNovoPaciente.dataNascimento}
-                          onChange={(event) =>
-                            setFormNovoPaciente((atual) => ({
-                              ...atual,
-                              dataNascimento:
-                                event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
-
-                      <label className="atendimento-field">
-                        <span>E-mail</span>
-                        <input
-                          type="email"
-                          value={formNovoPaciente.email}
-                          onChange={(event) =>
-                            setFormNovoPaciente((atual) => ({
-                              ...atual,
-                              email: event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
-
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Observações</span>
-                        <textarea
-                          value={formNovoPaciente.observacoes}
-                          onChange={(event) =>
-                            setFormNovoPaciente((atual) => ({
-                              ...atual,
-                              observacoes:
-                                event.target.value,
-                            }))
-                          }
-                          rows={2}
-                        />
-                      </label>
-
-                      <fieldset className="atendimento-checks">
-                        <legend>
-                          Áreas de atendimento
-                        </legend>
-
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={(
-                              formNovoPaciente
-                                .areasAtendimento ??
-                              []
-                            ).includes(
-                              "ODONTOLOGIA",
-                            )}
-                            onChange={() =>
-                              alternarAreaNovoPaciente(
-                                "ODONTOLOGIA",
-                              )
-                            }
-                          />
-
-                          Odontologia
-                        </label>
-
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={(
-                              formNovoPaciente
-                                .areasAtendimento ??
-                              []
-                            ).includes(
-                              "HARMONIZACAO",
-                            )}
-                            onChange={() =>
-                              alternarAreaNovoPaciente(
-                                "HARMONIZACAO",
-                              )
-                            }
-                          />
-
-                          Harmonização
-                        </label>
-                      </fieldset>
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="atendimento-button atendimento-button-primary"
-                      disabled={salvando}
-                    >
-                      <FiPlus />
-                      {salvando
-                        ? "Cadastrando..."
-                        : "Cadastrar e continuar"}
-                    </button>
-                  </form>
-                )}
-              </>
-            )}
-          </div>
-        )}
-
-        {passoAtual === 2 && paciente && (
-          <div className="atendimento-passo-conteudo">
-            {carregandoAgendamentosPaciente ? (
-              <p className="atendimento-vazio">
-                Carregando agendamentos do paciente...
-              </p>
-            ) : (
-              agendamentosPaciente.length > 0 && (
-                <div className="atendimento-bloco">
-                  <h3>Agendamentos já marcados para este paciente</h3>
-
-                  <ul className="atendimento-lista">
-                    {agendamentosPaciente.map((item) => (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            selecionarAgendamentoExistente(item)
-                          }
-                        >
-                          <strong>
-                            {formatarDataHora(item.inicio)}
-                          </strong>
-                          <span>
-                            {item.titulo}
-                            {item.procedimento
-                              ? ` · ${item.procedimento}`
-                              : ""}
-                            {item.profissional
-                              ? ` · ${item.profissional.nome}`
-                              : ""}
-                            {` · ${nomesStatusAgendamento[item.status]}`}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )
-            )}
-
-            <form
-              className="atendimento-form"
-              onSubmit={salvarAgendamento}
-            >
-              <h3>Novo agendamento</h3>
-
-              <div className="atendimento-form-grid">
-                <label className="atendimento-field">
-                  <span>Profissional</span>
-                  <select
-                    value={formAgendamento.profissionalId}
-                    onChange={(event) =>
-                      setFormAgendamento((atual) => ({
-                        ...atual,
-                        profissionalId: event.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">
-                      Sem profissional definido
-                    </option>
-                    {profissionais.map((profissional) => (
-                      <option
-                        key={profissional.id}
-                        value={profissional.id}
-                      >
-                        {profissional.nome}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Tipo</span>
-                  <select
-                    value={formAgendamento.tipo}
-                    onChange={(event) =>
-                      setFormAgendamento((atual) => ({
-                        ...atual,
-                        tipo: event.target
-                          .value as TipoAgendamento,
-                      }))
-                    }
-                  >
-                    {(
-                      Object.keys(
-                        nomesTipoAgendamento,
-                      ) as TipoAgendamento[]
-                    ).map((tipo) => (
-                      <option key={tipo} value={tipo}>
-                        {nomesTipoAgendamento[tipo]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Título</span>
-                  <input
-                    type="text"
-                    value={formAgendamento.titulo}
-                    onChange={(event) =>
-                      setFormAgendamento((atual) => ({
-                        ...atual,
-                        titulo: event.target.value,
-                      }))
-                    }
-                    required
-                  />
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Procedimento</span>
-                  <select
-                    value={formAgendamento.procedimento}
-                    onChange={(event) =>
-                      setFormAgendamento((atual) => ({
-                        ...atual,
-                        procedimento: event.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">
-                      Sem procedimento definido
-                    </option>
-                    {procedimentos.map((procedimento) => (
-                      <option
-                        key={procedimento.id}
-                        value={procedimento.nome}
-                      >
-                        {procedimento.nome}
-                        {` — ${formatarMoeda(procedimento.valorPadrao)}`}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Início *</span>
-                  <input
-                    type="datetime-local"
-                    value={formAgendamento.inicio}
-                    onChange={(event) =>
-                      setFormAgendamento((atual) => ({
-                        ...atual,
-                        inicio: event.target.value,
-                      }))
-                    }
-                    required
-                  />
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Fim *</span>
-                  <input
-                    type="datetime-local"
-                    value={formAgendamento.fim}
-                    onChange={(event) =>
-                      setFormAgendamento((atual) => ({
-                        ...atual,
-                        fim: event.target.value,
-                      }))
-                    }
-                    required
-                  />
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Sala</span>
-                  <select
-                    value={formAgendamento.sala}
-                    onChange={(event) =>
-                      setFormAgendamento((atual) => ({
-                        ...atual,
-                        sala: event.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">
-                      Sem sala definida
-                    </option>
-                    {salas.map((sala) => (
-                      <option key={sala.id} value={sala.nome}>
-                        {sala.nome}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Observações</span>
-                  <input
-                    type="text"
-                    value={formAgendamento.observacoes}
-                    onChange={(event) =>
-                      setFormAgendamento((atual) => ({
-                        ...atual,
-                        observacoes: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                className="atendimento-button atendimento-button-primary"
-                disabled={salvando || carregandoCadastros}
-              >
-                <FiCalendar />
-                {salvando
-                  ? "Agendando..."
-                  : "Agendar e ir para a confirmação"}
-              </button>
-            </form>
-
-            {carregandoCadastros && (
-              <p className="atendimento-vazio">
-                Carregando profissionais, procedimentos e salas...
-              </p>
-            )}
-          </div>
-        )}
-
-        {passoAtual === 3 && agendamento && (
-          <div className="atendimento-passo-conteudo">
-            <div className="atendimento-resumo-linha">
-              <div>
-                <span>Paciente</span>
-                <strong>
-                  {agendamento.paciente?.nome ||
-                    paciente?.nome ||
-                    "Sem nome"}
-                </strong>
-              </div>
-
-              <div>
-                <span>Quando</span>
-                <strong>
-                  {formatarDataHora(agendamento.inicio)}
-                </strong>
-              </div>
-
-              <div>
-                <span>Status</span>
-                <strong>
-                  {nomesStatusAgendamento[agendamento.status]}
-                </strong>
-              </div>
-
-              <div>
-                <span>Confirmação enviada</span>
-                <strong>
-                  {agendamento.confirmacaoEnviadaEm
-                    ? formatarDataHora(
-                        agendamento.confirmacaoEnviadaEm,
-                      )
-                    : "Ainda não"}
-                </strong>
-              </div>
-
-              <div>
-                <span>Lembrete enviado</span>
-                <strong>
-                  {agendamento.lembreteEnviadoEm
-                    ? formatarDataHora(
-                        agendamento.lembreteEnviadoEm,
-                      )
-                    : "Ainda não"}
-                </strong>
-              </div>
-            </div>
-
-            <p className="atendimento-explicacao">
-              A mensagem é preparada pela API com os dados do agendamento
-              e o WhatsApp abre com o texto pronto para enviar. O envio
-              fica registrado no agendamento.
-            </p>
-
-            <div className="atendimento-acoes">
-              <button
-                type="button"
-                className="atendimento-button atendimento-button-primary"
-                onClick={() => void abrirWhatsApp("CONFIRMACAO")}
-                disabled={
-                  processandoWhatsApp ===
-                  `${agendamento.id}-CONFIRMACAO-WHATSAPP`
-                }
-              >
-                <FiMessageCircle />
-                Enviar confirmação no WhatsApp
-              </button>
-
-              <button
-                type="button"
-                className="atendimento-button atendimento-button-secondary"
-                onClick={() => void abrirWhatsApp("LEMBRETE")}
-                disabled={
-                  processandoWhatsApp ===
-                  `${agendamento.id}-LEMBRETE-WHATSAPP`
-                }
-              >
-                <FiMessageCircle />
-                Enviar lembrete no WhatsApp
-              </button>
-
-              <button
-                type="button"
-                className="atendimento-button atendimento-button-secondary"
-                onClick={() =>
-                  void copiarMensagemWhatsApp("CONFIRMACAO")
-                }
-                disabled={
-                  processandoWhatsApp ===
-                  `${agendamento.id}-CONFIRMACAO-COPIAR`
-                }
-              >
-                Copiar mensagem de confirmação
-              </button>
-            </div>
-
-            {agendamento.status === "AGENDADO" && (
-              <div className="atendimento-bloco">
-                <h3>Paciente confirmou por outro canal?</h3>
-
-                <p className="atendimento-explicacao">
-                  Se o paciente confirmou por telefone, pessoalmente ou
-                  por outro meio, marque a consulta como confirmada sem
-                  enviar a mensagem.
+              {buscaFeita && resultadosBusca.length === 0 && (
+                <p className="atendimento-vazio">
+                  Nenhum paciente encontrado para essa busca. Confira
+                  o termo ou cadastre um novo paciente abaixo.
                 </p>
+              )}
 
+              {resultadosBusca.length > 0 && (
+                <ul className="atendimento-lista">
+                  {resultadosBusca.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => selecionarPaciente(item)}
+                      >
+                        <strong>
+                          {item.nome || "Sem nome"}
+                        </strong>
+                        <span>
+                          {[
+                            item.cpf,
+                            item.whatsapp || item.telefone,
+                            item.email,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") ||
+                            "Sem contato cadastrado"}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="atendimento-divisor">
                 <button
                   type="button"
                   className="atendimento-button atendimento-button-secondary"
                   onClick={() =>
-                    void alterarStatusAgendamento("CONFIRMADO")
+                    setMostrarFormNovoPaciente(
+                      (atual) => !atual,
+                    )
                   }
-                  disabled={salvando}
                 >
-                  <FiCheck />
-                  Marcar como confirmada
+                  <FiUserPlus />
+                  {mostrarFormNovoPaciente
+                    ? "Fechar cadastro"
+                    : "Cadastrar novo paciente"}
                 </button>
               </div>
-            )}
-          </div>
-        )}
 
-        {passoAtual === 4 && paciente && (
-          <div className="atendimento-passo-conteudo">
-            {carregandoProntuario ? (
-              <p className="atendimento-vazio">
-                Carregando prontuário do paciente...
-              </p>
-            ) : (
-              <>
-                <div className="atendimento-bloco">
-                  <h3>
-                    Evoluções registradas ({evolucoes.length})
-                  </h3>
-
-                  {evolucoes.length === 0 ? (
-                    <p className="atendimento-vazio">
-                      Nenhuma evolução registrada ainda. Use o formulário
-                      abaixo para registrar a primeira.
-                    </p>
-                  ) : (
-                    <ul className="atendimento-lista atendimento-lista--simples">
-                      {evolucoes.slice(0, 5).map((evolucao) => (
-                        <li key={evolucao.id}>
-                          <div>
-                            <strong>
-                              {formatarData(evolucao.data)}
-                              {" — "}
-                              {nomesTipoEvolucao[evolucao.tipo]}
-                              {evolucao.titulo
-                                ? ` — ${evolucao.titulo}`
-                                : ""}
-                            </strong>
-                            <span>{evolucao.descricao}</span>
-                          </div>
-
-                          {evolucao.status === "RASCUNHO" && (
-                            <button
-                              type="button"
-                              className="atendimento-button atendimento-button-secondary"
-                              onClick={() =>
-                                void finalizarEvolucao(evolucao.id)
-                              }
-                              disabled={salvando}
-                            >
-                              Finalizar
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
+              {mostrarFormNovoPaciente && (
                 <form
                   className="atendimento-form"
-                  onSubmit={salvarEvolucao}
+                  onSubmit={salvarNovoPaciente}
                 >
-                  <h3>Registrar evolução</h3>
-
                   <div className="atendimento-form-grid">
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Nome completo *</span>
+                      <input
+                        type="text"
+                        value={formNovoPaciente.nome}
+                        onChange={(event) =>
+                          setFormNovoPaciente((atual) => ({
+                            ...atual,
+                            nome: event.target.value,
+                          }))
+                        }
+                        required
+                      />
+                    </label>
+
                     <label className="atendimento-field">
-                      <span>Data</span>
+                      <span>WhatsApp</span>
+                      <input
+                        type="tel"
+                        value={formNovoPaciente.whatsapp}
+                        onChange={(event) =>
+                          setFormNovoPaciente((atual) => ({
+                            ...atual,
+                            whatsapp: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <label className="atendimento-field">
+                      <span>Telefone</span>
+                      <input
+                        type="tel"
+                        value={formNovoPaciente.telefone}
+                        onChange={(event) =>
+                          setFormNovoPaciente((atual) => ({
+                            ...atual,
+                            telefone: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <label className="atendimento-field">
+                      <span>CPF</span>
+                      <input
+                        type="text"
+                        value={formNovoPaciente.cpf}
+                        onChange={(event) =>
+                          setFormNovoPaciente((atual) => ({
+                            ...atual,
+                            cpf: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <label className="atendimento-field">
+                      <span>Data de nascimento</span>
                       <input
                         type="date"
-                        value={formEvolucao.data}
+                        value={formNovoPaciente.dataNascimento}
                         onChange={(event) =>
-                          setFormEvolucao((atual) => ({
+                          setFormNovoPaciente((atual) => ({
                             ...atual,
-                            data: event.target.value,
-                          }))
-                        }
-                        required
-                      />
-                    </label>
-
-                    <label className="atendimento-field">
-                      <span>Tipo</span>
-                      <select
-                        value={formEvolucao.tipo}
-                        onChange={(event) =>
-                          setFormEvolucao((atual) => ({
-                            ...atual,
-                            tipo: event.target
-                              .value as TipoEvolucaoClinica,
-                          }))
-                        }
-                      >
-                        {(
-                          Object.keys(
-                            nomesTipoEvolucao,
-                          ) as TipoEvolucaoClinica[]
-                        ).map((tipo) => (
-                          <option key={tipo} value={tipo}>
-                            {nomesTipoEvolucao[tipo]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    {formEvolucao.tipo === "PROCEDIMENTO" && (
-                      <label className="atendimento-field">
-                        <span>Procedimento realizado</span>
-                        <select
-                          value={formEvolucao.procedimentoId || ""}
-                          onChange={(event) =>
-                            setFormEvolucao((atual) => ({
-                              ...atual,
-                              procedimentoId:
-                                event.target.value,
-                            }))
-                          }
-                        >
-                          <option value="">
-                            Selecione o procedimento
-                          </option>
-                          {procedimentos.map((procedimento) => (
-                            <option
-                              key={procedimento.id}
-                              value={procedimento.id}
-                            >
-                              {procedimento.nome}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-
-                    <label className="atendimento-field">
-                      <span>Título</span>
-                      <input
-                        type="text"
-                        value={formEvolucao.titulo}
-                        onChange={(event) =>
-                          setFormEvolucao((atual) => ({
-                            ...atual,
-                            titulo: event.target.value,
-                          }))
-                        }
-                        placeholder="Ex.: Avaliação inicial"
-                      />
-                    </label>
-
-                    <label className="atendimento-field atendimento-field--largo">
-                      <span>Descrição clínica *</span>
-                      <textarea
-                        value={formEvolucao.descricao}
-                        onChange={(event) =>
-                          setFormEvolucao((atual) => ({
-                            ...atual,
-                            descricao: event.target.value,
-                          }))
-                        }
-                        rows={3}
-                        required
-                      />
-                    </label>
-
-                    <label className="atendimento-field">
-                      <span>Produtos utilizados</span>
-                      <input
-                        type="text"
-                        value={formEvolucao.produtosUtilizados}
-                        onChange={(event) =>
-                          setFormEvolucao((atual) => ({
-                            ...atual,
-                            produtosUtilizados:
+                            dataNascimento:
                               event.target.value,
                           }))
                         }
@@ -3428,14 +2921,838 @@ function Atendimento() {
                     </label>
 
                     <label className="atendimento-field">
-                      <span>Próximo retorno</span>
+                      <span>E-mail</span>
                       <input
-                        type="date"
-                        value={formEvolucao.proximoRetorno}
+                        type="email"
+                        value={formNovoPaciente.email}
+                        onChange={(event) =>
+                          setFormNovoPaciente((atual) => ({
+                            ...atual,
+                            email: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Observações</span>
+                      <textarea
+                        value={formNovoPaciente.observacoes}
+                        onChange={(event) =>
+                          setFormNovoPaciente((atual) => ({
+                            ...atual,
+                            observacoes:
+                              event.target.value,
+                          }))
+                        }
+                        rows={2}
+                      />
+                    </label>
+
+                    <fieldset className="atendimento-checks">
+                      <legend>
+                        Áreas de atendimento
+                      </legend>
+
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={(
+                            formNovoPaciente
+                              .areasAtendimento ??
+                            []
+                          ).includes(
+                            "ODONTOLOGIA",
+                          )}
+                          onChange={() =>
+                            alternarAreaNovoPaciente(
+                              "ODONTOLOGIA",
+                            )
+                          }
+                        />
+
+                        Odontologia
+                      </label>
+
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={(
+                            formNovoPaciente
+                              .areasAtendimento ??
+                            []
+                          ).includes(
+                            "HARMONIZACAO",
+                          )}
+                          onChange={() =>
+                            alternarAreaNovoPaciente(
+                              "HARMONIZACAO",
+                            )
+                          }
+                        />
+
+                        Harmonização
+                      </label>
+                    </fieldset>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="atendimento-button atendimento-button-primary"
+                    disabled={salvando}
+                  >
+                    <FiPlus />
+                    {salvando
+                      ? "Cadastrando..."
+                      : "Cadastrar e continuar"}
+                  </button>
+                </form>
+              )}
+            </>
+          )}
+        </div>
+        </SecaoAtendimento>
+      )}
+
+      {passosVisiveis.some((passo) => passo.id === 2) && (
+        <SecaoAtendimento
+          id={2}
+          icone={ICONES_PASSO[1]}
+          titulo={metaPasso(2).titulo}
+          descricao={metaPasso(2).descricao}
+          opcional={metaPasso(2).podePular}
+          concluido={passosConcluidos.has(2)}
+          sugerido={secaoSugerida === 2}
+        >
+          {!paciente ? (
+          <SecaoVazia
+            texto="Para agendar, primeiro selecione ou cadastre um paciente na seção Recepção."
+            rotulo="Ir para a Recepção"
+            aoIr={() => rolarParaSecao(1)}
+          />
+          ) : (
+
+        <div className="atendimento-passo-conteudo">
+          {carregandoAgendamentosPaciente ? (
+            <p className="atendimento-vazio">
+              Carregando agendamentos do paciente...
+            </p>
+          ) : (
+            agendamentosPaciente.length > 0 && (
+              <div className="atendimento-bloco">
+                <h3>Agendamentos já marcados para este paciente</h3>
+
+                <ul className="atendimento-lista">
+                  {agendamentosPaciente.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          selecionarAgendamentoExistente(item)
+                        }
+                      >
+                        <strong>
+                          {formatarDataHora(item.inicio)}
+                        </strong>
+                        <span>
+                          {item.titulo}
+                          {item.procedimento
+                            ? ` · ${item.procedimento}`
+                            : ""}
+                          {item.profissional
+                            ? ` · ${item.profissional.nome}`
+                            : ""}
+                          {` · ${nomesStatusAgendamento[item.status]}`}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          )}
+
+          <form
+            className="atendimento-form"
+            onSubmit={salvarAgendamento}
+          >
+            <h3>Novo agendamento</h3>
+
+            <div className="atendimento-form-grid">
+              <label className="atendimento-field">
+                <span>Profissional</span>
+                <select
+                  value={formAgendamento.profissionalId}
+                  onChange={(event) =>
+                    setFormAgendamento((atual) => ({
+                      ...atual,
+                      profissionalId: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="">
+                    Sem profissional definido
+                  </option>
+                  {profissionais.map((profissional) => (
+                    <option
+                      key={profissional.id}
+                      value={profissional.id}
+                    >
+                      {profissional.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="atendimento-field">
+                <span>Tipo</span>
+                <select
+                  value={formAgendamento.tipo}
+                  onChange={(event) =>
+                    setFormAgendamento((atual) => ({
+                      ...atual,
+                      tipo: event.target
+                        .value as TipoAgendamento,
+                    }))
+                  }
+                >
+                  {(
+                    Object.keys(
+                      nomesTipoAgendamento,
+                    ) as TipoAgendamento[]
+                  ).map((tipo) => (
+                    <option key={tipo} value={tipo}>
+                      {nomesTipoAgendamento[tipo]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="atendimento-field">
+                <span>Título</span>
+                <input
+                  type="text"
+                  value={formAgendamento.titulo}
+                  onChange={(event) =>
+                    setFormAgendamento((atual) => ({
+                      ...atual,
+                      titulo: event.target.value,
+                    }))
+                  }
+                  required
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Procedimento</span>
+                <select
+                  value={formAgendamento.procedimento}
+                  onChange={(event) =>
+                    setFormAgendamento((atual) => ({
+                      ...atual,
+                      procedimento: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="">
+                    Sem procedimento definido
+                  </option>
+                  {procedimentos.map((procedimento) => (
+                    <option
+                      key={procedimento.id}
+                      value={procedimento.nome}
+                    >
+                      {procedimento.nome}
+                      {` — ${formatarMoeda(procedimento.valorPadrao)}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="atendimento-field">
+                <span>Início *</span>
+                <input
+                  type="datetime-local"
+                  value={formAgendamento.inicio}
+                  onChange={(event) =>
+                    setFormAgendamento((atual) => ({
+                      ...atual,
+                      inicio: event.target.value,
+                    }))
+                  }
+                  required
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Fim *</span>
+                <input
+                  type="datetime-local"
+                  value={formAgendamento.fim}
+                  onChange={(event) =>
+                    setFormAgendamento((atual) => ({
+                      ...atual,
+                      fim: event.target.value,
+                    }))
+                  }
+                  required
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Sala</span>
+                <select
+                  value={formAgendamento.sala}
+                  onChange={(event) =>
+                    setFormAgendamento((atual) => ({
+                      ...atual,
+                      sala: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="">
+                    Sem sala definida
+                  </option>
+                  {salas.map((sala) => (
+                    <option key={sala.id} value={sala.nome}>
+                      {sala.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="atendimento-field">
+                <span>Observações</span>
+                <input
+                  type="text"
+                  value={formAgendamento.observacoes}
+                  onChange={(event) =>
+                    setFormAgendamento((atual) => ({
+                      ...atual,
+                      observacoes: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              className="atendimento-button atendimento-button-primary"
+              disabled={salvando || carregandoCadastros}
+            >
+              <FiCalendar />
+              {salvando
+                ? "Agendando..."
+                : "Agendar e ir para a confirmação"}
+            </button>
+          </form>
+
+          {carregandoCadastros && (
+            <p className="atendimento-vazio">
+              Carregando profissionais, procedimentos e salas...
+            </p>
+          )}
+        </div>
+          )}
+        </SecaoAtendimento>
+      )}
+
+      {passosVisiveis.some((passo) => passo.id === 3) && (
+        <SecaoAtendimento
+          id={3}
+          icone={ICONES_PASSO[2]}
+          titulo={metaPasso(3).titulo}
+          descricao={metaPasso(3).descricao}
+          opcional={metaPasso(3).podePular}
+          concluido={passosConcluidos.has(3)}
+          sugerido={secaoSugerida === 3}
+        >
+          {!paciente ? (
+          <SecaoVazia
+            texto="Para confirmar pelo WhatsApp, primeiro selecione ou cadastre um paciente na seção Recepção."
+            rotulo="Ir para a Recepção"
+            aoIr={() => rolarParaSecao(1)}
+          />
+          ) : !agendamento ? (
+          <SecaoVazia
+            texto="Para confirmar, selecione um agendamento já marcado ou crie um novo na seção Agenda."
+            rotulo="Ir para a Agenda"
+            aoIr={() => rolarParaSecao(2)}
+          />
+          ) : (
+
+        <div className="atendimento-passo-conteudo">
+          <div className="atendimento-resumo-linha">
+            <div>
+              <span>Paciente</span>
+              <strong>
+                {agendamento.paciente?.nome ||
+                  paciente?.nome ||
+                  "Sem nome"}
+              </strong>
+            </div>
+
+            <div>
+              <span>Quando</span>
+              <strong>
+                {formatarDataHora(agendamento.inicio)}
+              </strong>
+            </div>
+
+            <div>
+              <span>Status</span>
+              <strong>
+                {nomesStatusAgendamento[agendamento.status]}
+              </strong>
+            </div>
+
+            <div>
+              <span>Confirmação enviada</span>
+              <strong>
+                {agendamento.confirmacaoEnviadaEm
+                  ? formatarDataHora(
+                      agendamento.confirmacaoEnviadaEm,
+                    )
+                  : "Ainda não"}
+              </strong>
+            </div>
+
+            <div>
+              <span>Lembrete enviado</span>
+              <strong>
+                {agendamento.lembreteEnviadoEm
+                  ? formatarDataHora(
+                      agendamento.lembreteEnviadoEm,
+                    )
+                  : "Ainda não"}
+              </strong>
+            </div>
+          </div>
+
+          <p className="atendimento-explicacao">
+            A mensagem é preparada pela API com os dados do agendamento
+            e o WhatsApp abre com o texto pronto para enviar. O envio
+            fica registrado no agendamento.
+          </p>
+
+          <div className="atendimento-acoes">
+            <button
+              type="button"
+              className="atendimento-button atendimento-button-primary"
+              onClick={() => void abrirWhatsApp("CONFIRMACAO")}
+              disabled={
+                processandoWhatsApp ===
+                `${agendamento.id}-CONFIRMACAO-WHATSAPP`
+              }
+            >
+              <FiMessageCircle />
+              Enviar confirmação no WhatsApp
+            </button>
+
+            <button
+              type="button"
+              className="atendimento-button atendimento-button-secondary"
+              onClick={() => void abrirWhatsApp("LEMBRETE")}
+              disabled={
+                processandoWhatsApp ===
+                `${agendamento.id}-LEMBRETE-WHATSAPP`
+              }
+            >
+              <FiMessageCircle />
+              Enviar lembrete no WhatsApp
+            </button>
+
+            <button
+              type="button"
+              className="atendimento-button atendimento-button-secondary"
+              onClick={() =>
+                void copiarMensagemWhatsApp("CONFIRMACAO")
+              }
+              disabled={
+                processandoWhatsApp ===
+                `${agendamento.id}-CONFIRMACAO-COPIAR`
+              }
+            >
+              Copiar mensagem de confirmação
+            </button>
+          </div>
+
+          {agendamento.status === "AGENDADO" && (
+            <div className="atendimento-bloco">
+              <h3>Paciente confirmou por outro canal?</h3>
+
+              <p className="atendimento-explicacao">
+                Se o paciente confirmou por telefone, pessoalmente ou
+                por outro meio, marque a consulta como confirmada sem
+                enviar a mensagem.
+              </p>
+
+              <button
+                type="button"
+                className="atendimento-button atendimento-button-secondary"
+                onClick={() =>
+                  void alterarStatusAgendamento("CONFIRMADO")
+                }
+                disabled={salvando}
+              >
+                <FiCheck />
+                Marcar como confirmada
+              </button>
+            </div>
+          )}
+        </div>
+          )}
+        </SecaoAtendimento>
+      )}
+
+      {passosVisiveis.some((passo) => passo.id === 4) && (
+        <SecaoAtendimento
+          id={4}
+          icone={ICONES_PASSO[3]}
+          titulo={metaPasso(4).titulo}
+          descricao={metaPasso(4).descricao}
+          opcional={metaPasso(4).podePular}
+          concluido={passosConcluidos.has(4)}
+          sugerido={secaoSugerida === 4}
+        >
+          {!paciente ? (
+          <SecaoVazia
+            texto="Para registrar a evolução e a anamnese, primeiro selecione ou cadastre um paciente na seção Recepção."
+            rotulo="Ir para a Recepção"
+            aoIr={() => rolarParaSecao(1)}
+          />
+          ) : (
+
+        <div className="atendimento-passo-conteudo">
+          {carregandoProntuario ? (
+            <p className="atendimento-vazio">
+              Carregando prontuário do paciente...
+            </p>
+          ) : (
+            <>
+              <div className="atendimento-bloco">
+                <h3>
+                  Evoluções registradas ({evolucoes.length})
+                </h3>
+
+                {evolucoes.length === 0 ? (
+                  <p className="atendimento-vazio">
+                    Nenhuma evolução registrada ainda. Use o formulário
+                    abaixo para registrar a primeira.
+                  </p>
+                ) : (
+                  <ul className="atendimento-lista atendimento-lista--simples">
+                    {evolucoes.slice(0, 5).map((evolucao) => (
+                      <li key={evolucao.id}>
+                        <div>
+                          <strong>
+                            {formatarData(evolucao.data)}
+                            {" — "}
+                            {nomesTipoEvolucao[evolucao.tipo]}
+                            {evolucao.titulo
+                              ? ` — ${evolucao.titulo}`
+                              : ""}
+                          </strong>
+                          <span>{evolucao.descricao}</span>
+                        </div>
+
+                        {evolucao.status === "RASCUNHO" && (
+                          <button
+                            type="button"
+                            className="atendimento-button atendimento-button-secondary"
+                            onClick={() =>
+                              void finalizarEvolucao(evolucao.id)
+                            }
+                            disabled={salvando}
+                          >
+                            Finalizar
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <form
+                className="atendimento-form"
+                onSubmit={salvarEvolucao}
+              >
+                <h3>Registrar evolução</h3>
+
+                <div className="atendimento-form-grid">
+                  <label className="atendimento-field">
+                    <span>Data</span>
+                    <input
+                      type="date"
+                      value={formEvolucao.data}
+                      onChange={(event) =>
+                        setFormEvolucao((atual) => ({
+                          ...atual,
+                          data: event.target.value,
+                        }))
+                      }
+                      required
+                    />
+                  </label>
+
+                  <label className="atendimento-field">
+                    <span>Tipo</span>
+                    <select
+                      value={formEvolucao.tipo}
+                      onChange={(event) =>
+                        setFormEvolucao((atual) => ({
+                          ...atual,
+                          tipo: event.target
+                            .value as TipoEvolucaoClinica,
+                        }))
+                      }
+                    >
+                      {(
+                        Object.keys(
+                          nomesTipoEvolucao,
+                        ) as TipoEvolucaoClinica[]
+                      ).map((tipo) => (
+                        <option key={tipo} value={tipo}>
+                          {nomesTipoEvolucao[tipo]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  {formEvolucao.tipo === "PROCEDIMENTO" && (
+                    <label className="atendimento-field">
+                      <span>Procedimento realizado</span>
+                      <select
+                        value={formEvolucao.procedimentoId || ""}
                         onChange={(event) =>
                           setFormEvolucao((atual) => ({
                             ...atual,
-                            proximoRetorno:
+                            procedimentoId:
+                              event.target.value,
+                          }))
+                        }
+                      >
+                        <option value="">
+                          Selecione o procedimento
+                        </option>
+                        {procedimentos.map((procedimento) => (
+                          <option
+                            key={procedimento.id}
+                            value={procedimento.id}
+                          >
+                            {procedimento.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+
+                  <label className="atendimento-field">
+                    <span>Título</span>
+                    <input
+                      type="text"
+                      value={formEvolucao.titulo}
+                      onChange={(event) =>
+                        setFormEvolucao((atual) => ({
+                          ...atual,
+                          titulo: event.target.value,
+                        }))
+                      }
+                      placeholder="Ex.: Avaliação inicial"
+                    />
+                  </label>
+
+                  <label className="atendimento-field atendimento-field--largo">
+                    <span>Descrição clínica *</span>
+                    <textarea
+                      value={formEvolucao.descricao}
+                      onChange={(event) =>
+                        setFormEvolucao((atual) => ({
+                          ...atual,
+                          descricao: event.target.value,
+                        }))
+                      }
+                      rows={3}
+                      required
+                    />
+                  </label>
+
+                  <label className="atendimento-field">
+                    <span>Produtos utilizados</span>
+                    <input
+                      type="text"
+                      value={formEvolucao.produtosUtilizados}
+                      onChange={(event) =>
+                        setFormEvolucao((atual) => ({
+                          ...atual,
+                          produtosUtilizados:
+                            event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+
+                  <label className="atendimento-field">
+                    <span>Próximo retorno</span>
+                    <input
+                      type="date"
+                      value={formEvolucao.proximoRetorno}
+                      onChange={(event) =>
+                        setFormEvolucao((atual) => ({
+                          ...atual,
+                          proximoRetorno:
+                            event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+
+                  <label className="atendimento-field atendimento-field--largo">
+                    <span>Observações</span>
+                    <textarea
+                      value={formEvolucao.observacoes}
+                      onChange={(event) =>
+                        setFormEvolucao((atual) => ({
+                          ...atual,
+                          observacoes: event.target.value,
+                        }))
+                      }
+                      rows={2}
+                    />
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  className="atendimento-button atendimento-button-primary"
+                  disabled={salvando}
+                >
+                  <FiClipboard />
+                  {salvando
+                    ? "Salvando..."
+                    : "Salvar evolução"}
+                </button>
+              </form>
+
+              <form
+                className="atendimento-form"
+                onSubmit={salvarAnamnese}
+              >
+                <h3>
+                  Anamnese resumida (
+                  {ehOdontologia
+                    ? "Odontologia"
+                    : "Harmonização"}
+                  )
+                </h3>
+
+                <p className="atendimento-explicacao">
+                  Anamnese resumida para o atendimento. A ficha
+                  completa, com todos os campos, está no prontuário do
+                  paciente.
+                </p>
+
+                {ehOdontologia ? (
+                  <div className="atendimento-form-grid">
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Queixa principal</span>
+                      <input
+                        type="text"
+                        value={
+                          formAnamneseOdonto.queixaPrincipal
+                        }
+                        onChange={(event) =>
+                          setFormAnamneseOdonto((atual) => ({
+                            ...atual,
+                            queixaPrincipal:
+                              event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Histórico odontológico</span>
+                      <textarea
+                        value={
+                          formAnamneseOdonto.historicoOdontologico
+                        }
+                        onChange={(event) =>
+                          setFormAnamneseOdonto((atual) => ({
+                            ...atual,
+                            historicoOdontologico:
+                              event.target.value,
+                          }))
+                        }
+                        rows={2}
+                      />
+                    </label>
+
+                    <fieldset className="atendimento-checks">
+                      <legend>Condições de saúde</legend>
+                      {(
+                        [
+                          ["diabetes", "Diabetes"],
+                          ["hipertensao", "Hipertensão"],
+                          ["cardiopatias", "Cardiopatias"],
+                          ["gestante", "Gestante"],
+                          ["usaAnticoagulante", "Usa anticoagulante"],
+                          ["possuiAlergias", "Possui alergias"],
+                          ["tabagismo", "Tabagismo"],
+                          ["consumoAlcool", "Consome álcool"],
+                        ] as const
+                      ).map(([campo, rotulo]) => (
+                        <label key={campo}>
+                          <input
+                            type="checkbox"
+                            checked={
+                              formAnamneseOdonto[campo]
+                            }
+                            onChange={(event) =>
+                              setFormAnamneseOdonto(
+                                (atual) => ({
+                                  ...atual,
+                                  [campo]:
+                                    event.target.checked,
+                                }),
+                              )
+                            }
+                          />
+                          {rotulo}
+                        </label>
+                      ))}
+                    </fieldset>
+
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Medicamentos em uso</span>
+                      <input
+                        type="text"
+                        value={
+                          formAnamneseOdonto.medicamentosUso
+                        }
+                        onChange={(event) =>
+                          setFormAnamneseOdonto((atual) => ({
+                            ...atual,
+                            medicamentosUso:
+                              event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Descrição das alergias</span>
+                      <input
+                        type="text"
+                        value={
+                          formAnamneseOdonto.alergiasDescricao
+                        }
+                        onChange={(event) =>
+                          setFormAnamneseOdonto((atual) => ({
+                            ...atual,
+                            alergiasDescricao:
                               event.target.value,
                           }))
                         }
@@ -3445,1058 +3762,904 @@ function Atendimento() {
                     <label className="atendimento-field atendimento-field--largo">
                       <span>Observações</span>
                       <textarea
-                        value={formEvolucao.observacoes}
+                        value={formAnamneseOdonto.observacoes}
                         onChange={(event) =>
-                          setFormEvolucao((atual) => ({
+                          setFormAnamneseOdonto((atual) => ({
                             ...atual,
-                            observacoes: event.target.value,
+                            observacoes:
+                              event.target.value,
                           }))
                         }
                         rows={2}
                       />
                     </label>
                   </div>
+                ) : (
+                  <div className="atendimento-form-grid">
+                    <fieldset className="atendimento-checks">
+                      <legend>Condições de saúde</legend>
+                      {(
+                        [
+                          ["diabetes", "Diabetes"],
+                          ["hipertensao", "Hipertensão"],
+                          ["cardiopatias", "Cardiopatias"],
+                          ["gestante", "Gestante"],
+                          ["alergias", "Alergias"],
+                          ["epilepsia", "Epilepsia"],
+                          ["autoimunes", "Doença autoimune"],
+                          ["herpes", "Herpes"],
+                          ["tabagismo", "Tabagismo"],
+                          ["consumoAlcool", "Consome álcool"],
+                        ] as const
+                      ).map(([campo, rotulo]) => (
+                        <label key={campo}>
+                          <input
+                            type="checkbox"
+                            checked={
+                              formAnamneseHarmonizacao[campo]
+                            }
+                            onChange={(event) =>
+                              setFormAnamneseHarmonizacao(
+                                (atual) => ({
+                                  ...atual,
+                                  [campo]:
+                                    event.target.checked,
+                                }),
+                              )
+                            }
+                          />
+                          {rotulo}
+                        </label>
+                      ))}
+                    </fieldset>
 
-                  <button
-                    type="submit"
-                    className="atendimento-button atendimento-button-primary"
-                    disabled={salvando}
-                  >
-                    <FiClipboard />
-                    {salvando
-                      ? "Salvando..."
-                      : "Salvar evolução"}
-                  </button>
-                </form>
-
-                <form
-                  className="atendimento-form"
-                  onSubmit={salvarAnamnese}
-                >
-                  <h3>
-                    Anamnese resumida (
-                    {ehOdontologia
-                      ? "Odontologia"
-                      : "Harmonização"}
-                    )
-                  </h3>
-
-                  <p className="atendimento-explicacao">
-                    Anamnese resumida para o atendimento. A ficha
-                    completa, com todos os campos, está no prontuário do
-                    paciente.
-                  </p>
-
-                  {ehOdontologia ? (
-                    <div className="atendimento-form-grid">
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Queixa principal</span>
-                        <input
-                          type="text"
-                          value={
-                            formAnamneseOdonto.queixaPrincipal
-                          }
-                          onChange={(event) =>
-                            setFormAnamneseOdonto((atual) => ({
-                              ...atual,
-                              queixaPrincipal:
-                                event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
-
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Histórico odontológico</span>
-                        <textarea
-                          value={
-                            formAnamneseOdonto.historicoOdontologico
-                          }
-                          onChange={(event) =>
-                            setFormAnamneseOdonto((atual) => ({
-                              ...atual,
-                              historicoOdontologico:
-                                event.target.value,
-                            }))
-                          }
-                          rows={2}
-                        />
-                      </label>
-
-                      <fieldset className="atendimento-checks">
-                        <legend>Condições de saúde</legend>
-                        {(
-                          [
-                            ["diabetes", "Diabetes"],
-                            ["hipertensao", "Hipertensão"],
-                            ["cardiopatias", "Cardiopatias"],
-                            ["gestante", "Gestante"],
-                            ["usaAnticoagulante", "Usa anticoagulante"],
-                            ["possuiAlergias", "Possui alergias"],
-                            ["tabagismo", "Tabagismo"],
-                            ["consumoAlcool", "Consome álcool"],
-                          ] as const
-                        ).map(([campo, rotulo]) => (
-                          <label key={campo}>
-                            <input
-                              type="checkbox"
-                              checked={
-                                formAnamneseOdonto[campo]
-                              }
-                              onChange={(event) =>
-                                setFormAnamneseOdonto(
-                                  (atual) => ({
-                                    ...atual,
-                                    [campo]:
-                                      event.target.checked,
-                                  }),
-                                )
-                              }
-                            />
-                            {rotulo}
-                          </label>
-                        ))}
-                      </fieldset>
-
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Medicamentos em uso</span>
-                        <input
-                          type="text"
-                          value={
-                            formAnamneseOdonto.medicamentosUso
-                          }
-                          onChange={(event) =>
-                            setFormAnamneseOdonto((atual) => ({
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Medicamentos em uso</span>
+                      <input
+                        type="text"
+                        value={
+                          formAnamneseHarmonizacao.medicamentosUso
+                        }
+                        onChange={(event) =>
+                          setFormAnamneseHarmonizacao(
+                            (atual) => ({
                               ...atual,
                               medicamentosUso:
                                 event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
+                            }),
+                          )
+                        }
+                      />
+                    </label>
 
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Descrição das alergias</span>
-                        <input
-                          type="text"
-                          value={
-                            formAnamneseOdonto.alergiasDescricao
-                          }
-                          onChange={(event) =>
-                            setFormAnamneseOdonto((atual) => ({
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Procedimentos estéticos anteriores</span>
+                      <input
+                        type="text"
+                        value={
+                          formAnamneseHarmonizacao.procedimentosEsteticos
+                        }
+                        onChange={(event) =>
+                          setFormAnamneseHarmonizacao(
+                            (atual) => ({
+                              ...atual,
+                              procedimentosEsteticos:
+                                event.target.value,
+                            }),
+                          )
+                        }
+                      />
+                    </label>
+
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Descrição das alergias</span>
+                      <input
+                        type="text"
+                        value={
+                          formAnamneseHarmonizacao.alergiasDescricao
+                        }
+                        onChange={(event) =>
+                          setFormAnamneseHarmonizacao(
+                            (atual) => ({
                               ...atual,
                               alergiasDescricao:
                                 event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
+                            }),
+                          )
+                        }
+                      />
+                    </label>
 
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Observações</span>
-                        <textarea
-                          value={formAnamneseOdonto.observacoes}
-                          onChange={(event) =>
-                            setFormAnamneseOdonto((atual) => ({
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Observações</span>
+                      <textarea
+                        value={
+                          formAnamneseHarmonizacao.observacoes
+                        }
+                        onChange={(event) =>
+                          setFormAnamneseHarmonizacao(
+                            (atual) => ({
                               ...atual,
                               observacoes:
                                 event.target.value,
-                            }))
-                          }
-                          rows={2}
-                        />
-                      </label>
-                    </div>
-                  ) : (
-                    <div className="atendimento-form-grid">
-                      <fieldset className="atendimento-checks">
-                        <legend>Condições de saúde</legend>
-                        {(
-                          [
-                            ["diabetes", "Diabetes"],
-                            ["hipertensao", "Hipertensão"],
-                            ["cardiopatias", "Cardiopatias"],
-                            ["gestante", "Gestante"],
-                            ["alergias", "Alergias"],
-                            ["epilepsia", "Epilepsia"],
-                            ["autoimunes", "Doença autoimune"],
-                            ["herpes", "Herpes"],
-                            ["tabagismo", "Tabagismo"],
-                            ["consumoAlcool", "Consome álcool"],
-                          ] as const
-                        ).map(([campo, rotulo]) => (
-                          <label key={campo}>
-                            <input
-                              type="checkbox"
-                              checked={
-                                formAnamneseHarmonizacao[campo]
-                              }
-                              onChange={(event) =>
-                                setFormAnamneseHarmonizacao(
-                                  (atual) => ({
-                                    ...atual,
-                                    [campo]:
-                                      event.target.checked,
-                                  }),
-                                )
-                              }
-                            />
-                            {rotulo}
-                          </label>
-                        ))}
-                      </fieldset>
-
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Medicamentos em uso</span>
-                        <input
-                          type="text"
-                          value={
-                            formAnamneseHarmonizacao.medicamentosUso
-                          }
-                          onChange={(event) =>
-                            setFormAnamneseHarmonizacao(
-                              (atual) => ({
-                                ...atual,
-                                medicamentosUso:
-                                  event.target.value,
-                              }),
-                            )
-                          }
-                        />
-                      </label>
-
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Procedimentos estéticos anteriores</span>
-                        <input
-                          type="text"
-                          value={
-                            formAnamneseHarmonizacao.procedimentosEsteticos
-                          }
-                          onChange={(event) =>
-                            setFormAnamneseHarmonizacao(
-                              (atual) => ({
-                                ...atual,
-                                procedimentosEsteticos:
-                                  event.target.value,
-                              }),
-                            )
-                          }
-                        />
-                      </label>
-
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Descrição das alergias</span>
-                        <input
-                          type="text"
-                          value={
-                            formAnamneseHarmonizacao.alergiasDescricao
-                          }
-                          onChange={(event) =>
-                            setFormAnamneseHarmonizacao(
-                              (atual) => ({
-                                ...atual,
-                                alergiasDescricao:
-                                  event.target.value,
-                              }),
-                            )
-                          }
-                        />
-                      </label>
-
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Observações</span>
-                        <textarea
-                          value={
-                            formAnamneseHarmonizacao.observacoes
-                          }
-                          onChange={(event) =>
-                            setFormAnamneseHarmonizacao(
-                              (atual) => ({
-                                ...atual,
-                                observacoes:
-                                  event.target.value,
-                              }),
-                            )
-                          }
-                          rows={2}
-                        />
-                      </label>
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="atendimento-button atendimento-button-primary"
-                    disabled={salvando}
-                  >
-                    <FiClipboard />
-                    {salvando
-                      ? "Salvando..."
-                      : "Salvar anamnese"}
-                  </button>
-                </form>
-
-                {(anamnesesOdonto.length > 0 ||
-                  anamnesesHarmonizacao.length > 0) && (
-                  <p className="atendimento-vazio">
-                    {ehOdontologia
-                      ? `${anamnesesOdonto.length} anamnese(s) odontológica(s) registrada(s) para este paciente.`
-                      : `${anamnesesHarmonizacao.length} anamnese(s) registrada(s) para este paciente.`}{" "}
-                    Veja o histórico completo na ficha do paciente.
-                  </p>
+                            }),
+                          )
+                        }
+                        rows={2}
+                      />
+                    </label>
+                  </div>
                 )}
 
-                {agendamento &&
-                  (agendamento.status === "CONFIRMADO" ||
-                    agendamento.status === "EM_ATENDIMENTO") && (
-                    <div className="atendimento-bloco">
-                      <h3>Encerrar o atendimento</h3>
+                <button
+                  type="submit"
+                  className="atendimento-button atendimento-button-primary"
+                  disabled={salvando}
+                >
+                  <FiClipboard />
+                  {salvando
+                    ? "Salvando..."
+                    : "Salvar anamnese"}
+                </button>
+              </form>
 
-                      <p className="atendimento-explicacao">
-                        Depois de registrar a evolução, marque a consulta
-                        como atendida para fechar o atendimento na agenda.
-                      </p>
+              {(anamnesesOdonto.length > 0 ||
+                anamnesesHarmonizacao.length > 0) && (
+                <p className="atendimento-vazio">
+                  {ehOdontologia
+                    ? `${anamnesesOdonto.length} anamnese(s) odontológica(s) registrada(s) para este paciente.`
+                    : `${anamnesesHarmonizacao.length} anamnese(s) registrada(s) para este paciente.`}{" "}
+                  Veja o histórico completo na ficha do paciente.
+                </p>
+              )}
 
+              {agendamento &&
+                (agendamento.status === "CONFIRMADO" ||
+                  agendamento.status === "EM_ATENDIMENTO") && (
+                  <div className="atendimento-bloco">
+                    <h3>Encerrar o atendimento</h3>
+
+                    <p className="atendimento-explicacao">
+                      Depois de registrar a evolução, marque a consulta
+                      como atendida para fechar o atendimento na agenda.
+                    </p>
+
+                    <button
+                      type="button"
+                      className="atendimento-button atendimento-button-secondary"
+                      onClick={() =>
+                        void alterarStatusAgendamento("ATENDIDO")
+                      }
+                      disabled={salvando}
+                    >
+                      <FiCheck />
+                      Marcar consulta como atendida
+                    </button>
+                  </div>
+                )}
+            </>
+          )}
+        </div>
+          )}
+        </SecaoAtendimento>
+      )}
+
+      {passosVisiveis.some((passo) => passo.id === 5) && (
+        <SecaoAtendimento
+          id={5}
+          icone={ICONES_PASSO[4]}
+          titulo={metaPasso(5).titulo}
+          descricao={metaPasso(5).descricao}
+          opcional={metaPasso(5).podePular}
+          concluido={passosConcluidos.has(5)}
+          sugerido={secaoSugerida === 5}
+        >
+          {!paciente ? (
+          <SecaoVazia
+            texto="Para montar um orçamento, primeiro selecione ou cadastre um paciente na seção Recepção."
+            rotulo="Ir para a Recepção"
+            aoIr={() => rolarParaSecao(1)}
+          />
+          ) : (
+
+        <div className="atendimento-passo-conteudo">
+          {carregandoOrcamentos ? (
+            <p className="atendimento-vazio">
+              Carregando orçamentos do paciente...
+            </p>
+          ) : (
+            orcamentos.length > 0 && (
+              <div className="atendimento-bloco">
+                <h3>Orçamentos deste paciente</h3>
+
+                <ul className="atendimento-lista">
+                  {orcamentos.map((orcamento) => (
+                    <li key={orcamento.id}>
                       <button
                         type="button"
-                        className="atendimento-button atendimento-button-secondary"
-                        onClick={() =>
-                          void alterarStatusAgendamento("ATENDIDO")
-                        }
-                        disabled={salvando}
+                        onClick={() => {
+                          setOrcamentoSelecionado(orcamento);
+                          setMensagem(
+                            `Orçamento de ${formatarMoeda(orcamento.total)} selecionado para o pagamento.`,
+                          );
+                          rolarParaSecao(6);
+                        }}
                       >
-                        <FiCheck />
-                        Marcar consulta como atendida
-                      </button>
-                    </div>
-                  )}
-              </>
-            )}
-          </div>
-        )}
-
-        {passoAtual === 5 && paciente && (
-          <div className="atendimento-passo-conteudo">
-            {carregandoOrcamentos ? (
-              <p className="atendimento-vazio">
-                Carregando orçamentos do paciente...
-              </p>
-            ) : (
-              orcamentos.length > 0 && (
-                <div className="atendimento-bloco">
-                  <h3>Orçamentos deste paciente</h3>
-
-                  <ul className="atendimento-lista">
-                    {orcamentos.map((orcamento) => (
-                      <li key={orcamento.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOrcamentoSelecionado(orcamento);
-                            setMensagem(
-                              `Orçamento de ${formatarMoeda(orcamento.total)} selecionado para o pagamento.`,
-                            );
-                            setPassoAtual(6);
-                          }}
-                        >
-                          <strong>
-                            {orcamento.titulo || "Orçamento"}
-                            {" — "}
-                            {formatarMoeda(orcamento.total)}
-                          </strong>
-                          <span>
-                            {formatarData(orcamento.data)}
-                            {` · ${orcamento.status}`}
-                            {` · ${orcamento.parcelas} parcela(s)`}
-                          </span>
-                        </button>
-
-                        {orcamento.status === "RASCUNHO" ||
-                        orcamento.status === "ENVIADO" ? (
-                          <button
-                            type="button"
-                            className="atendimento-button atendimento-button-secondary"
-                            onClick={() =>
-                              void aprovarOrcamento(orcamento)
-                            }
-                            disabled={salvando}
-                          >
-                            Aprovar
-                          </button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )
-            )}
-
-            <form
-              className="atendimento-form"
-              onSubmit={salvarOrcamento}
-            >
-              <h3>Novo orçamento</h3>
-
-              <div className="atendimento-form-grid">
-                <label className="atendimento-field">
-                  <span>Título</span>
-                  <input
-                    type="text"
-                    value={formOrcamento.titulo}
-                    onChange={(event) =>
-                      setFormOrcamento((atual) => ({
-                        ...atual,
-                        titulo: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Data</span>
-                  <input
-                    type="date"
-                    value={formOrcamento.data}
-                    onChange={(event) =>
-                      setFormOrcamento((atual) => ({
-                        ...atual,
-                        data: event.target.value,
-                      }))
-                    }
-                    required
-                  />
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Validade</span>
-                  <input
-                    type="date"
-                    value={formOrcamento.validade}
-                    onChange={(event) =>
-                      setFormOrcamento((atual) => ({
-                        ...atual,
-                        validade: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Forma de pagamento</span>
-                  <input
-                    type="text"
-                    list="atendimento-formas-pagamento"
-                    value={formOrcamento.formaPagamento}
-                    onChange={(event) =>
-                      setFormOrcamento((atual) => ({
-                        ...atual,
-                        formaPagamento: event.target.value,
-                      }))
-                    }
-                  />
-                  <datalist id="atendimento-formas-pagamento">
-                    {formasPagamento.map((forma) => (
-                      <option
-                        key={forma.id}
-                        value={forma.nome}
-                      />
-                    ))}
-                  </datalist>
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Parcelas</span>
-                  <input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={formOrcamento.parcelas}
-                    onChange={(event) =>
-                      setFormOrcamento((atual) => ({
-                        ...atual,
-                        parcelas: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Desconto (R$)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={formOrcamento.desconto}
-                    onChange={(event) =>
-                      setFormOrcamento((atual) => ({
-                        ...atual,
-                        desconto: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-
-                <label className="atendimento-field">
-                  <span>Acréscimo (R$)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={formOrcamento.acrescimo}
-                    onChange={(event) =>
-                      setFormOrcamento((atual) => ({
-                        ...atual,
-                        acrescimo: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-              </div>
-
-              <h3>Procedimentos do orçamento</h3>
-
-              {formOrcamento.itens.map((item) => (
-                <div
-                  key={item.localId}
-                  className="atendimento-item-orcamento"
-                >
-                  <label className="atendimento-field">
-                    <span>Procedimento *</span>
-                    <select
-                      value={
-                        procedimentos.find(
-                          (procedimento) =>
-                            procedimento.nome ===
-                            item.procedimento,
-                        )?.id ?? ""
-                      }
-                      onChange={(event) =>
-                        escolherProcedimentoItem(
-                          item.localId,
-                          event.target.value,
-                        )
-                      }
-                    >
-                      <option value="">
-                        Selecione o procedimento
-                      </option>
-                      {procedimentos.map((procedimento) => (
-                        <option
-                          key={procedimento.id}
-                          value={procedimento.id}
-                        >
-                          {procedimento.nome}
-                          {` — ${formatarMoeda(procedimento.valorPadrao)}`}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="atendimento-field">
-                    <span>Qtd.</span>
-                    <input
-                      type="number"
-                      min={1}
-                      step="1"
-                      value={item.quantidade}
-                      onChange={(event) =>
-                        alterarItemOrcamento(
-                          item.localId,
-                          "quantidade",
-                          event.target.value,
-                        )
-                      }
-                    />
-                  </label>
-
-                  <label className="atendimento-field">
-                    <span>Valor unitário (R$) *</span>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={item.valorUnitario}
-                      onChange={(event) =>
-                        alterarItemOrcamento(
-                          item.localId,
-                          "valorUnitario",
-                          event.target.value,
-                        )
-                      }
-                    />
-                  </label>
-
-                  <button
-                    type="button"
-                    className="atendimento-button atendimento-button-secondary"
-                    onClick={() =>
-                      removerItemOrcamento(item.localId)
-                    }
-                    disabled={formOrcamento.itens.length <= 1}
-                    aria-label="Remover procedimento"
-                  >
-                    <FiX />
-                  </button>
-                </div>
-              ))}
-
-              <button
-                type="button"
-                className="atendimento-button atendimento-button-secondary"
-                onClick={adicionarItemOrcamento}
-              >
-                <FiPlus />
-                Adicionar procedimento
-              </button>
-
-              <div className="atendimento-resumo-valores">
-                <div>
-                  <span>Subtotal</span>
-                  <strong>
-                    {formatarMoeda(resumoOrcamento.subtotal)}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>Desconto</span>
-                  <strong>
-                    − {formatarMoeda(resumoOrcamento.desconto)}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>Acréscimo</span>
-                  <strong>
-                    + {formatarMoeda(resumoOrcamento.acrescimo)}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>Total</span>
-                  <strong>
-                    {formatarMoeda(resumoOrcamento.total)}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>
-                    {resumoOrcamento.parcelas} parcela(s) de
-                  </span>
-                  <strong>
-                    {formatarMoeda(resumoOrcamento.valorParcela)}
-                  </strong>
-                </div>
-              </div>
-
-              <label className="atendimento-field atendimento-field--largo">
-                <span>Observações</span>
-                <textarea
-                  value={formOrcamento.observacoes}
-                  onChange={(event) =>
-                    setFormOrcamento((atual) => ({
-                      ...atual,
-                      observacoes: event.target.value,
-                    }))
-                  }
-                  rows={2}
-                />
-              </label>
-
-              <button
-                type="submit"
-                className="atendimento-button atendimento-button-primary"
-                disabled={salvando}
-              >
-                <FiFileText />
-                {salvando
-                  ? "Salvando..."
-                  : "Criar orçamento e ir para o pagamento"}
-              </button>
-            </form>
-          </div>
-        )}
-
-        {passoAtual === 6 && paciente && (
-          <div className="atendimento-passo-conteudo">
-            {carregandoContas ? (
-              <p className="atendimento-vazio">
-                Carregando contas a receber do paciente...
-              </p>
-            ) : (
-              contas.length > 0 && (
-                <div className="atendimento-bloco">
-                  <h3>Contas a receber deste paciente</h3>
-
-                  <ul className="atendimento-lista">
-                    {contas.map((conta) => (
-                      <li key={conta.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setContaSelecionada(conta);
-                            setParcelaSelecionada(null);
-                            limparAvisos();
-                          }}
-                        >
-                          <strong>
-                            {conta.descricao}
-                            {" — "}
-                            {formatarMoeda(conta.valorTotal)}
-                          </strong>
-                          <span>
-                            {`Saldo: ${formatarMoeda(conta.saldo)} · ${conta.status}`}
-                            {` · ${conta.numeroParcelas} parcela(s)`}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )
-            )}
-
-            {contaSelecionada && (
-              <div className="atendimento-bloco">
-                <h3>
-                  Parcelas — {contaSelecionada.descricao}
-                </h3>
-
-                <ul className="atendimento-lista atendimento-lista--simples">
-                  {contaSelecionada.parcelas.map((parcela) => (
-                    <li key={parcela.id}>
-                      <div>
                         <strong>
-                          Parcela {parcela.numero}
+                          {orcamento.titulo || "Orçamento"}
                           {" — "}
-                          {formatarMoeda(parcela.valor)}
+                          {formatarMoeda(orcamento.total)}
                         </strong>
                         <span>
-                          {`Vencimento: ${formatarData(parcela.vencimento)} · Saldo: ${formatarMoeda(parcela.saldo)} · ${parcela.status}`}
+                          {formatarData(orcamento.data)}
+                          {` · ${orcamento.status}`}
+                          {` · ${orcamento.parcelas} parcela(s)`}
                         </span>
-                      </div>
+                      </button>
 
-                      {parcela.saldo > 0 && (
+                      {orcamento.status === "RASCUNHO" ||
+                      orcamento.status === "ENVIADO" ? (
                         <button
                           type="button"
                           className="atendimento-button atendimento-button-secondary"
                           onClick={() =>
-                            selecionarParcelaParaPagamento(parcela)
+                            void aprovarOrcamento(orcamento)
                           }
+                          disabled={salvando}
                         >
-                          <FiCreditCard />
-                          Registrar pagamento
+                          Aprovar
                         </button>
-                      )}
+                      ) : null}
                     </li>
                   ))}
                 </ul>
+              </div>
+            )
+          )}
 
-                {parcelaSelecionada && (
-                  <form
-                    className="atendimento-form"
-                    onSubmit={registrarPagamento}
+          <form
+            className="atendimento-form"
+            onSubmit={salvarOrcamento}
+          >
+            <h3>Novo orçamento</h3>
+
+            <div className="atendimento-form-grid">
+              <label className="atendimento-field">
+                <span>Título</span>
+                <input
+                  type="text"
+                  value={formOrcamento.titulo}
+                  onChange={(event) =>
+                    setFormOrcamento((atual) => ({
+                      ...atual,
+                      titulo: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Data</span>
+                <input
+                  type="date"
+                  value={formOrcamento.data}
+                  onChange={(event) =>
+                    setFormOrcamento((atual) => ({
+                      ...atual,
+                      data: event.target.value,
+                    }))
+                  }
+                  required
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Validade</span>
+                <input
+                  type="date"
+                  value={formOrcamento.validade}
+                  onChange={(event) =>
+                    setFormOrcamento((atual) => ({
+                      ...atual,
+                      validade: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Forma de pagamento</span>
+                <input
+                  type="text"
+                  list="atendimento-formas-pagamento"
+                  value={formOrcamento.formaPagamento}
+                  onChange={(event) =>
+                    setFormOrcamento((atual) => ({
+                      ...atual,
+                      formaPagamento: event.target.value,
+                    }))
+                  }
+                />
+                <datalist id="atendimento-formas-pagamento">
+                  {formasPagamento.map((forma) => (
+                    <option
+                      key={forma.id}
+                      value={forma.nome}
+                    />
+                  ))}
+                </datalist>
+              </label>
+
+              <label className="atendimento-field">
+                <span>Parcelas</span>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={formOrcamento.parcelas}
+                  onChange={(event) =>
+                    setFormOrcamento((atual) => ({
+                      ...atual,
+                      parcelas: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Desconto (R$)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={formOrcamento.desconto}
+                  onChange={(event) =>
+                    setFormOrcamento((atual) => ({
+                      ...atual,
+                      desconto: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Acréscimo (R$)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={formOrcamento.acrescimo}
+                  onChange={(event) =>
+                    setFormOrcamento((atual) => ({
+                      ...atual,
+                      acrescimo: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+            </div>
+
+            <h3>Procedimentos do orçamento</h3>
+
+            {formOrcamento.itens.map((item) => (
+              <div
+                key={item.localId}
+                className="atendimento-item-orcamento"
+              >
+                <label className="atendimento-field">
+                  <span>Procedimento *</span>
+                  <select
+                    value={
+                      procedimentos.find(
+                        (procedimento) =>
+                          procedimento.nome ===
+                          item.procedimento,
+                      )?.id ?? ""
+                    }
+                    onChange={(event) =>
+                      escolherProcedimentoItem(
+                        item.localId,
+                        event.target.value,
+                      )
+                    }
                   >
-                    <h3>
-                      Pagamento — parcela{" "}
-                      {parcelaSelecionada.numero} (
-                      {formatarMoeda(parcelaSelecionada.saldo)}{" "}
-                      em aberto)
-                    </h3>
+                    <option value="">
+                      Selecione o procedimento
+                    </option>
+                    {procedimentos.map((procedimento) => (
+                      <option
+                        key={procedimento.id}
+                        value={procedimento.id}
+                      >
+                        {procedimento.nome}
+                        {` — ${formatarMoeda(procedimento.valorPadrao)}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-                    <div className="atendimento-form-grid">
-                      <label className="atendimento-field">
-                        <span>Valor (R$) *</span>
-                        <input
-                          type="number"
-                          min={0.01}
-                          step="0.01"
-                          value={formPagamento.valor}
-                          onChange={(event) =>
-                            setFormPagamento((atual) => ({
-                              ...atual,
-                              valor: event.target.value,
-                            }))
-                          }
-                          required
-                        />
-                      </label>
+                <label className="atendimento-field">
+                  <span>Qtd.</span>
+                  <input
+                    type="number"
+                    min={1}
+                    step="1"
+                    value={item.quantidade}
+                    onChange={(event) =>
+                      alterarItemOrcamento(
+                        item.localId,
+                        "quantidade",
+                        event.target.value,
+                      )
+                    }
+                  />
+                </label>
 
-                      <label className="atendimento-field">
-                        <span>Forma de pagamento</span>
-                        <select
-                          value={formPagamento.formaPagamento}
-                          onChange={(event) =>
-                            setFormPagamento((atual) => ({
-                              ...atual,
-                              formaPagamento:
-                                event.target
-                                  .value as FormaPagamentoFinanceiro,
-                            }))
-                          }
-                        >
-                          {(
-                            Object.keys(
-                              nomesFormaPagamentoFinanceiro,
-                            ) as FormaPagamentoFinanceiro[]
-                          ).map((forma) => (
-                            <option key={forma} value={forma}>
-                              {
-                                nomesFormaPagamentoFinanceiro[
-                                  forma
-                                ]
-                              }
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                <label className="atendimento-field">
+                  <span>Valor unitário (R$) *</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={item.valorUnitario}
+                    onChange={(event) =>
+                      alterarItemOrcamento(
+                        item.localId,
+                        "valorUnitario",
+                        event.target.value,
+                      )
+                    }
+                  />
+                </label>
 
-                      <label className="atendimento-field">
-                        <span>Data do pagamento</span>
-                        <input
-                          type="date"
-                          value={formPagamento.dataPagamento}
-                          onChange={(event) =>
-                            setFormPagamento((atual) => ({
-                              ...atual,
-                              dataPagamento:
-                                event.target.value,
-                            }))
-                          }
-                          required
-                        />
-                      </label>
+                <button
+                  type="button"
+                  className="atendimento-button atendimento-button-secondary"
+                  onClick={() =>
+                    removerItemOrcamento(item.localId)
+                  }
+                  disabled={formOrcamento.itens.length <= 1}
+                  aria-label="Remover procedimento"
+                >
+                  <FiX />
+                </button>
+              </div>
+            ))}
 
-                      <label className="atendimento-field">
-                        <span>Nº do documento</span>
-                        <input
-                          type="text"
-                          value={formPagamento.numeroDocumento}
-                          onChange={(event) =>
-                            setFormPagamento((atual) => ({
-                              ...atual,
-                              numeroDocumento:
-                                event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
+            <button
+              type="button"
+              className="atendimento-button atendimento-button-secondary"
+              onClick={adicionarItemOrcamento}
+            >
+              <FiPlus />
+              Adicionar procedimento
+            </button>
 
-                      <label className="atendimento-field atendimento-field--largo">
-                        <span>Observações</span>
-                        <input
-                          type="text"
-                          value={formPagamento.observacoes}
-                          onChange={(event) =>
-                            setFormPagamento((atual) => ({
-                              ...atual,
-                              observacoes:
-                                event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
+            <div className="atendimento-resumo-valores">
+              <div>
+                <span>Subtotal</span>
+                <strong>
+                  {formatarMoeda(resumoOrcamento.subtotal)}
+                </strong>
+              </div>
+
+              <div>
+                <span>Desconto</span>
+                <strong>
+                  − {formatarMoeda(resumoOrcamento.desconto)}
+                </strong>
+              </div>
+
+              <div>
+                <span>Acréscimo</span>
+                <strong>
+                  + {formatarMoeda(resumoOrcamento.acrescimo)}
+                </strong>
+              </div>
+
+              <div>
+                <span>Total</span>
+                <strong>
+                  {formatarMoeda(resumoOrcamento.total)}
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  {resumoOrcamento.parcelas} parcela(s) de
+                </span>
+                <strong>
+                  {formatarMoeda(resumoOrcamento.valorParcela)}
+                </strong>
+              </div>
+            </div>
+
+            <label className="atendimento-field atendimento-field--largo">
+              <span>Observações</span>
+              <textarea
+                value={formOrcamento.observacoes}
+                onChange={(event) =>
+                  setFormOrcamento((atual) => ({
+                    ...atual,
+                    observacoes: event.target.value,
+                  }))
+                }
+                rows={2}
+              />
+            </label>
+
+            <button
+              type="submit"
+              className="atendimento-button atendimento-button-primary"
+              disabled={salvando}
+            >
+              <FiFileText />
+              {salvando
+                ? "Salvando..."
+                : "Criar orçamento e ir para o pagamento"}
+            </button>
+          </form>
+        </div>
+          )}
+        </SecaoAtendimento>
+      )}
+
+      {passosVisiveis.some((passo) => passo.id === 6) && (
+        <SecaoAtendimento
+          id={6}
+          icone={ICONES_PASSO[5]}
+          titulo={metaPasso(6).titulo}
+          descricao={metaPasso(6).descricao}
+          opcional={metaPasso(6).podePular}
+          concluido={passosConcluidos.has(6)}
+          sugerido={secaoSugerida === 6}
+        >
+          {!paciente ? (
+          <SecaoVazia
+            texto="Para criar a conta a receber e registrar o pagamento, primeiro selecione ou cadastre um paciente na seção Recepção."
+            rotulo="Ir para a Recepção"
+            aoIr={() => rolarParaSecao(1)}
+          />
+          ) : (
+
+        <div className="atendimento-passo-conteudo">
+          {carregandoContas ? (
+            <p className="atendimento-vazio">
+              Carregando contas a receber do paciente...
+            </p>
+          ) : (
+            contas.length > 0 && (
+              <div className="atendimento-bloco">
+                <h3>Contas a receber deste paciente</h3>
+
+                <ul className="atendimento-lista">
+                  {contas.map((conta) => (
+                    <li key={conta.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setContaSelecionada(conta);
+                          setParcelaSelecionada(null);
+                          limparAvisos();
+                        }}
+                      >
+                        <strong>
+                          {conta.descricao}
+                          {" — "}
+                          {formatarMoeda(conta.valorTotal)}
+                        </strong>
+                        <span>
+                          {`Saldo: ${formatarMoeda(conta.saldo)} · ${conta.status}`}
+                          {` · ${conta.numeroParcelas} parcela(s)`}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          )}
+
+          {contaSelecionada && (
+            <div className="atendimento-bloco">
+              <h3>
+                Parcelas — {contaSelecionada.descricao}
+              </h3>
+
+              <ul className="atendimento-lista atendimento-lista--simples">
+                {contaSelecionada.parcelas.map((parcela) => (
+                  <li key={parcela.id}>
+                    <div>
+                      <strong>
+                        Parcela {parcela.numero}
+                        {" — "}
+                        {formatarMoeda(parcela.valor)}
+                      </strong>
+                      <span>
+                        {`Vencimento: ${formatarData(parcela.vencimento)} · Saldo: ${formatarMoeda(parcela.saldo)} · ${parcela.status}`}
+                      </span>
                     </div>
 
-                    <div className="atendimento-acoes">
-                      <button
-                        type="submit"
-                        className="atendimento-button atendimento-button-primary"
-                        disabled={salvando}
-                      >
-                        <FiCheck />
-                        {salvando
-                          ? "Registrando..."
-                          : "Registrar pagamento"}
-                      </button>
-
+                    {parcela.saldo > 0 && (
                       <button
                         type="button"
                         className="atendimento-button atendimento-button-secondary"
                         onClick={() =>
-                          setParcelaSelecionada(null)
+                          selecionarParcelaParaPagamento(parcela)
                         }
                       >
-                        Cancelar
+                        <FiCreditCard />
+                        Registrar pagamento
                       </button>
-                    </div>
-                  </form>
-                )}
-              </div>
-            )}
+                    )}
+                  </li>
+                ))}
+              </ul>
 
-            <form
-              className="atendimento-form"
-              onSubmit={criarContaReceber}
-            >
-              <h3>Nova conta a receber</h3>
+              {parcelaSelecionada && (
+                <form
+                  className="atendimento-form"
+                  onSubmit={registrarPagamento}
+                >
+                  <h3>
+                    Pagamento — parcela{" "}
+                    {parcelaSelecionada.numero} (
+                    {formatarMoeda(parcelaSelecionada.saldo)}{" "}
+                    em aberto)
+                  </h3>
 
-              <p className="atendimento-explicacao">
-                {orcamentoSelecionado
-                  ? `Vinculada ao orçamento selecionado de ${formatarMoeda(orcamentoSelecionado.total)}.`
-                  : "Sem orçamento vinculado — a conta será avulsa. Para vincular, volte ao passo 5 e selecione um orçamento."}
-              </p>
+                  <div className="atendimento-form-grid">
+                    <label className="atendimento-field">
+                      <span>Valor (R$) *</span>
+                      <input
+                        type="number"
+                        min={0.01}
+                        step="0.01"
+                        value={formPagamento.valor}
+                        onChange={(event) =>
+                          setFormPagamento((atual) => ({
+                            ...atual,
+                            valor: event.target.value,
+                          }))
+                        }
+                        required
+                      />
+                    </label>
 
-              <div className="atendimento-form-grid">
-                <label className="atendimento-field atendimento-field--largo">
-                  <span>Descrição *</span>
-                  <input
-                    type="text"
-                    value={formConta.descricao}
-                    onChange={(event) =>
-                      setFormConta((atual) => ({
-                        ...atual,
-                        descricao: event.target.value,
-                      }))
-                    }
-                    required
-                  />
-                </label>
+                    <label className="atendimento-field">
+                      <span>Forma de pagamento</span>
+                      <select
+                        value={formPagamento.formaPagamento}
+                        onChange={(event) =>
+                          setFormPagamento((atual) => ({
+                            ...atual,
+                            formaPagamento:
+                              event.target
+                                .value as FormaPagamentoFinanceiro,
+                          }))
+                        }
+                      >
+                        {(
+                          Object.keys(
+                            nomesFormaPagamentoFinanceiro,
+                          ) as FormaPagamentoFinanceiro[]
+                        ).map((forma) => (
+                          <option key={forma} value={forma}>
+                            {
+                              nomesFormaPagamentoFinanceiro[
+                                forma
+                              ]
+                            }
+                          </option>
+                        ))}
+                      </select>
+                    </label>
 
-                <label className="atendimento-field">
-                  <span>Valor total (R$) *</span>
-                  <input
-                    type="number"
-                    min={0.01}
-                    step="0.01"
-                    value={formConta.valorTotal}
-                    onChange={(event) =>
-                      setFormConta((atual) => ({
-                        ...atual,
-                        valorTotal: event.target.value,
-                      }))
-                    }
-                    required
-                  />
-                </label>
+                    <label className="atendimento-field">
+                      <span>Data do pagamento</span>
+                      <input
+                        type="date"
+                        value={formPagamento.dataPagamento}
+                        onChange={(event) =>
+                          setFormPagamento((atual) => ({
+                            ...atual,
+                            dataPagamento:
+                              event.target.value,
+                          }))
+                        }
+                        required
+                      />
+                    </label>
 
-                <label className="atendimento-field">
-                  <span>Número de parcelas</span>
-                  <input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={formConta.numeroParcelas}
-                    onChange={(event) =>
-                      setFormConta((atual) => ({
-                        ...atual,
-                        numeroParcelas: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
+                    <label className="atendimento-field">
+                      <span>Nº do documento</span>
+                      <input
+                        type="text"
+                        value={formPagamento.numeroDocumento}
+                        onChange={(event) =>
+                          setFormPagamento((atual) => ({
+                            ...atual,
+                            numeroDocumento:
+                              event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
 
-                <label className="atendimento-field">
-                  <span>Data de competência</span>
-                  <input
-                    type="date"
-                    value={formConta.dataCompetencia}
-                    onChange={(event) =>
-                      setFormConta((atual) => ({
-                        ...atual,
-                        dataCompetencia: event.target.value,
-                      }))
-                    }
-                    required
-                  />
-                </label>
+                    <label className="atendimento-field atendimento-field--largo">
+                      <span>Observações</span>
+                      <input
+                        type="text"
+                        value={formPagamento.observacoes}
+                        onChange={(event) =>
+                          setFormPagamento((atual) => ({
+                            ...atual,
+                            observacoes:
+                              event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                  </div>
 
-                <label className="atendimento-field">
-                  <span>Primeiro vencimento</span>
-                  <input
-                    type="date"
-                    value={formConta.primeiroVencimento}
-                    onChange={(event) =>
-                      setFormConta((atual) => ({
-                        ...atual,
-                        primeiroVencimento:
-                          event.target.value,
-                      }))
-                    }
-                    required
-                  />
-                </label>
+                  <div className="atendimento-acoes">
+                    <button
+                      type="submit"
+                      className="atendimento-button atendimento-button-primary"
+                      disabled={salvando}
+                    >
+                      <FiCheck />
+                      {salvando
+                        ? "Registrando..."
+                        : "Registrar pagamento"}
+                    </button>
 
-                <label className="atendimento-field atendimento-field--largo">
-                  <span>Observações</span>
-                  <input
-                    type="text"
-                    value={formConta.observacoes}
-                    onChange={(event) =>
-                      setFormConta((atual) => ({
-                        ...atual,
-                        observacoes: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                className="atendimento-button atendimento-button-primary"
-                disabled={salvando}
-              >
-                <FiDollarSign />
-                {salvando
-                  ? "Criando..."
-                  : "Criar conta a receber"}
-              </button>
-            </form>
-
-            {contaSelecionada &&
-              contaSelecionada.saldo <= 0 && (
-                <div className="atendimento-alert atendimento-alert-success">
-                  Conta quitada. Atendimento concluído — você pode
-                  iniciar um novo atendimento ou voltar ao passo 1 para
-                  atender outro paciente.
-                </div>
+                    <button
+                      type="button"
+                      className="atendimento-button atendimento-button-secondary"
+                      onClick={() =>
+                        setParcelaSelecionada(null)
+                      }
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
               )}
-          </div>
-        )}
-
-        <footer className="atendimento-passo-footer">
-          <button
-            type="button"
-            className="atendimento-button atendimento-button-secondary"
-            onClick={voltarPasso}
-            disabled={passoAtual === passosVisiveis[0]?.id}
-          >
-            <FiArrowLeft />
-            Voltar
-          </button>
-
-          {passoAtualMeta.podePular &&
-            !passosConcluidos.has(passoAtualMeta.id) && (
-              <button
-                type="button"
-                className="atendimento-button atendimento-button-secondary"
-                onClick={avancarPasso}
-              >
-                Pular esta etapa
-              </button>
-            )}
-
-          {!ehUltimoPassoVisivel ? (
-            <button
-              type="button"
-              className="atendimento-button atendimento-button-primary"
-              onClick={avancarPasso}
-            >
-              Próximo passo
-              <FiArrowRight />
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="atendimento-button atendimento-button-primary"
-              onClick={reiniciarAtendimento}
-            >
-              <FiRefreshCw />
-              Concluir e iniciar novo atendimento
-            </button>
+            </div>
           )}
-        </footer>
-      </section>
+
+          <form
+            className="atendimento-form"
+            onSubmit={criarContaReceber}
+          >
+            <h3>Nova conta a receber</h3>
+
+            <p className="atendimento-explicacao">
+              {orcamentoSelecionado
+                ? `Vinculada ao orçamento selecionado de ${formatarMoeda(orcamentoSelecionado.total)}.`
+                : "Sem orçamento vinculado — a conta será avulsa. Para vincular, selecione um orçamento na seção Orçamento acima."}
+            </p>
+
+            <div className="atendimento-form-grid">
+              <label className="atendimento-field atendimento-field--largo">
+                <span>Descrição *</span>
+                <input
+                  type="text"
+                  value={formConta.descricao}
+                  onChange={(event) =>
+                    setFormConta((atual) => ({
+                      ...atual,
+                      descricao: event.target.value,
+                    }))
+                  }
+                  required
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Valor total (R$) *</span>
+                <input
+                  type="number"
+                  min={0.01}
+                  step="0.01"
+                  value={formConta.valorTotal}
+                  onChange={(event) =>
+                    setFormConta((atual) => ({
+                      ...atual,
+                      valorTotal: event.target.value,
+                    }))
+                  }
+                  required
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Número de parcelas</span>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={formConta.numeroParcelas}
+                  onChange={(event) =>
+                    setFormConta((atual) => ({
+                      ...atual,
+                      numeroParcelas: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Data de competência</span>
+                <input
+                  type="date"
+                  value={formConta.dataCompetencia}
+                  onChange={(event) =>
+                    setFormConta((atual) => ({
+                      ...atual,
+                      dataCompetencia: event.target.value,
+                    }))
+                  }
+                  required
+                />
+              </label>
+
+              <label className="atendimento-field">
+                <span>Primeiro vencimento</span>
+                <input
+                  type="date"
+                  value={formConta.primeiroVencimento}
+                  onChange={(event) =>
+                    setFormConta((atual) => ({
+                      ...atual,
+                      primeiroVencimento:
+                        event.target.value,
+                    }))
+                  }
+                  required
+                />
+              </label>
+
+              <label className="atendimento-field atendimento-field--largo">
+                <span>Observações</span>
+                <input
+                  type="text"
+                  value={formConta.observacoes}
+                  onChange={(event) =>
+                    setFormConta((atual) => ({
+                      ...atual,
+                      observacoes: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              className="atendimento-button atendimento-button-primary"
+              disabled={salvando}
+            >
+              <FiDollarSign />
+              {salvando
+                ? "Criando..."
+                : "Criar conta a receber"}
+            </button>
+          </form>
+
+          {contaSelecionada &&
+            contaSelecionada.saldo <= 0 && (
+              <div className="atendimento-alert atendimento-alert-success">
+                Conta quitada. Atendimento concluído — você pode
+                iniciar um novo atendimento ou selecionar outro paciente
+                na seção Recepção.
+              </div>
+            )}
+        </div>
+          )}
+        </SecaoAtendimento>
+      )}
     </main>
   );
 }

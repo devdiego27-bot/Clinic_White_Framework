@@ -660,11 +660,11 @@ async function inspecionarCertificado({
         "-keystore",
         caminhoCertificado,
         "-storepass:env",
-        "MARCELLAERP_CERT_PASSWORD",
+        "CLINICA_CERT_PASSWORD",
       ],
       {
         ambiente: {
-          MARCELLAERP_CERT_PASSWORD:
+          CLINICA_CERT_PASSWORD:
             senha,
         },
 

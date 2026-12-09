@@ -13,6 +13,10 @@ import {
   buscarMinhaAgenda,
 } from "../services/agenda";
 
+import {
+  obterConfiguracaoClinica,
+} from "../services/storage";
+
 import type {
   AgendamentoApp,
   BloqueioApp,
@@ -59,6 +63,10 @@ export default function Hoje() {
     usuario,
   } =
     useAuth();
+
+  const nomeClinica =
+    obterConfiguracaoClinica()?.nomeSistema?.toUpperCase() ||
+    "AGENDA";
 
   const [
     agendamentos,
@@ -269,7 +277,7 @@ export default function Hoje() {
       <header className="page-header">
         <div>
           <span className="eyebrow">
-            MARCELLA
+            {nomeClinica}
           </span>
 
           <h1>
