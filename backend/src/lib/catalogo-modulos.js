@@ -46,6 +46,7 @@ export const MODULOS_OPCIONAIS = [
   "modelos-documentos",
   "aparencia",
   "whatsapp",
+  "ortodontia",
 ];
 
 export const TODOS_MODULOS = [...MODULOS_BASE, ...MODULOS_OPCIONAIS];
@@ -62,6 +63,9 @@ export const DEPENDENCIAS_MODULOS = {
   // WhatsApp: confirmações e lembretes nascem da agenda e do cadastro de
   // pacientes; o histórico é por paciente.
   "whatsapp": ["agenda", "pacientes"],
+  // Acompanhamento ortodôntico: tratamentos, manutenções e trocas de
+  // alinhador vivem na ficha do paciente.
+  "ortodontia": ["pacientes"],
 };
 
 export function moduloValido(modulo) {

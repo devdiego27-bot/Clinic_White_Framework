@@ -38,6 +38,7 @@ import Login from "./pages/Login";
 import PacienteDetalhes from "./pages/PacienteDetalhes";
 import Pacientes from "./pages/Pacientes";
 import Orcamentos from "./pages/Orcamentos";
+import PaginaOrtodontia from "./pages/Ortodontia";
 import PainelDono from "./pages/PainelDono";
 import Usuarios from "./pages/Usuarios";
 import Aparencia from "./pages/Aparencia";
@@ -249,6 +250,25 @@ function AppRoutes() {
                 path="/atendimento"
                 element={
                   <Atendimento />
+                }
+              />
+            </Route>
+
+            <Route
+              element={
+                <AuthorizedRoute
+                  perfisPermitidos={[
+                    "ADMIN",
+                    "RECEPCAO",
+                    "PROFISSIONAL",
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="/ortodontia"
+                element={
+                  <PaginaOrtodontia />
                 }
               />
             </Route>

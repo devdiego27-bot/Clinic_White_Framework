@@ -49,6 +49,7 @@ import prescritorOdontologicoRoutes from "./routes/prescritor-odontologico.route
 import usuariosRoutes from "./routes/usuarios.routes.js";
 import whatsappAgendaRoutes from "./routes/whatsapp-agenda.routes.js";
 import whatsappRoutes from "./routes/whatsapp.routes.js";
+import ortodontiaRoutes from "./routes/ortodontia.routes.js";
 import relatoriosGerenciaisRoutes from "./routes/relatorios-gerenciais.routes.js";
 import producaoProfissionalRoutes from "./routes/producao-profissional.routes.js";
 import fechamentoFinanceiroProcedimentoRoutes from "./routes/fechamento-financeiro-procedimento.routes.js";
@@ -575,6 +576,16 @@ app.use(
 app.use(
   "/api/whatsapp",
   whatsappRoutes,
+);
+
+/*
+ * Módulo Acompanhamento Ortodôntico: tratamentos, manutenções, trocas de
+ * alinhador e retornos. Bloqueado pelo middleware de módulo quando a
+ * clínica desliga "ortodontia" e pela área ODONTOLOGIA nas rotas.
+ */
+app.use(
+  "/api/ortodontia",
+  ortodontiaRoutes,
 );
 
 app.use(

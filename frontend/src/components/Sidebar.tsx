@@ -12,6 +12,7 @@ import {
   FiLogOut,
   FiSettings,
   FiSliders,
+  FiSmile,
   FiShield,
   FiUsers,
 } from "react-icons/fi";
@@ -717,6 +718,37 @@ function Sidebar({
 
               <span>
                 WhatsApp
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessarIndividual(
+            usuario.perfil,
+            "ORTODONTIA",
+            areaEfetiva,
+            usuario.modulosPermitidos,
+          ) &&
+            moduloTenantHabilitado(
+              modulosTenant,
+              "ORTODONTIA",
+            ) && (
+            <NavLink
+              to="/ortodontia"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiSmile />
+
+              <span>
+                Ortodontia
               </span>
             </NavLink>
           )}

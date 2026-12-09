@@ -1,0 +1,758 @@
+.ortodontia-page,
+.ortodontia-page * {
+  box-sizing: border-box;
+}
+
+.ortodontia-page {
+  width: min(1540px, calc(100% - 40px));
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 29px 0 60px;
+  color: #342f29;
+}
+
+.ortodontia-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+
+.ortodontia-eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  color: #27804d;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+}
+
+.ortodontia-header h1 {
+  margin: 0;
+  color: #2f2b25;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.08;
+}
+
+.ortodontia-header p {
+  margin: 9px 0 0;
+  color: #847c71;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ortodontia-refresh-button {
+  display: inline-flex;
+  min-height: 43px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 1px solid #d6cbb9;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #6a5737;
+  font-size: 10px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px rgba(61, 54, 42, 0.05);
+  cursor: pointer;
+}
+
+.ortodontia-refresh-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ortodontia-alert {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border-radius: 11px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ortodontia-alert.sucesso {
+  border: 1px solid #bfe3c8;
+  background: #eef8f0;
+  color: #1f6b34;
+}
+
+.ortodontia-alert.erro {
+  border: 1px solid #f3c2b8;
+  background: #fdeeea;
+  color: #8c2b1d;
+}
+
+.ortodontia-alert.info {
+  border: 1px solid #bcd8f0;
+  background: #eef5fc;
+  color: #1d4e7a;
+}
+
+.ortodontia-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.ortodontia-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.ortodontia-summary-card span {
+  color: #847c71;
+  font-size: 11px;
+}
+
+.ortodontia-summary-card strong {
+  color: #2f2b25;
+  font-size: 24px;
+}
+
+.ortodontia-list-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.ortodontia-filters {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.ortodontia-search-field {
+  display: flex;
+  flex: 1;
+  min-width: 240px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #847c71;
+}
+
+.ortodontia-search-field input {
+  width: 100%;
+  min-height: 40px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #342f29;
+  font-size: 13px;
+}
+
+.ortodontia-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #847c71;
+  font-size: 12px;
+}
+
+.ortodontia-filter select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #342f29;
+  font-size: 13px;
+}
+
+.ortodontia-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ortodontia-card {
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.ortodontia-card-main {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border: none;
+  background: transparent;
+  color: #342f29;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ortodontia-card-main > svg:last-child {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: #847c71;
+}
+
+.ortodontia-patient-avatar {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #e6f2e9;
+  color: #27804d;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.ortodontia-card-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ortodontia-card-info strong {
+  font-size: 14px;
+}
+
+.ortodontia-card-info > span {
+  color: #847c71;
+  font-size: 12px;
+}
+
+.ortodontia-next-return-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ortodontia-status-badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ortodontia-status-badge.status-ativo,
+.ortodontia-status-badge.status-realizada {
+  background: #e6f2e9;
+  color: #1f6b34;
+}
+
+.ortodontia-status-badge.status-pausado,
+.ortodontia-status-badge.status-agendada {
+  background: #fff3cd;
+  color: #8a6d1b;
+}
+
+.ortodontia-status-badge.status-finalizado {
+  background: #e3f0f8;
+  color: #1d4e7a;
+}
+
+.ortodontia-status-badge.status-faltou {
+  background: #fdecea;
+  color: #8c2b1d;
+}
+
+.ortodontia-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 48px 20px;
+  border: 1px dashed #d6cbb9;
+  border-radius: 12px;
+  background: #ffffff;
+  text-align: center;
+}
+
+.ortodontia-empty svg {
+  color: #27804d;
+  font-size: 28px;
+}
+
+.ortodontia-empty strong {
+  font-size: 14px;
+}
+
+.ortodontia-empty p {
+  margin: 0;
+  color: #847c71;
+  font-size: 12px;
+}
+
+.ortodontia-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px 0;
+  color: #847c71;
+  font-size: 13px;
+}
+
+.ortodontia-loading svg {
+  animation: ortodontia-spin 1s linear infinite;
+}
+
+.is-spinning {
+  animation: ortodontia-spin 1s linear infinite;
+}
+
+@keyframes ortodontia-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ortodontia-section {
+  margin-bottom: 20px;
+  padding: 18px;
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.ortodontia-section h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.ortodontia-section h3 {
+  margin: 20px 0 12px;
+  font-size: 14px;
+}
+
+.ortodontia-section-hint {
+  margin: 0 0 14px;
+  color: #847c71;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ortodontia-empty-note {
+  margin: 0 0 14px;
+  color: #847c71;
+  font-size: 12px;
+}
+
+.ortodontia-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ortodontia-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #4c463e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ortodontia-field-wide {
+  grid-column: 1 / -1;
+}
+
+.ortodontia-form-grid input,
+.ortodontia-form-grid select {
+  padding: 10px 12px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #342f29;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.ortodontia-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ortodontia-primary-button,
+.ortodontia-cancel-button,
+.ortodontia-pause-button,
+.ortodontia-resume-button,
+.ortodontia-finish-button,
+.ortodontia-delete-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ortodontia-primary-button:disabled,
+.ortodontia-cancel-button:disabled,
+.ortodontia-pause-button:disabled,
+.ortodontia-resume-button:disabled,
+.ortodontia-finish-button:disabled,
+.ortodontia-delete-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ortodontia-primary-button {
+  border: none;
+  background: #27804d;
+  color: #ffffff;
+}
+
+.ortodontia-cancel-button {
+  border: 1px solid #e0d9cc;
+  background: #faf8f4;
+  color: #6f6a62;
+}
+
+.ortodontia-pause-button {
+  border: 1px solid #f0d9a0;
+  background: #fff8e1;
+  color: #6b4e12;
+}
+
+.ortodontia-resume-button,
+.ortodontia-finish-button {
+  border: 1px solid #bfe3c8;
+  background: #eef8f0;
+  color: #1f6b34;
+}
+
+.ortodontia-delete-button {
+  border: 1px solid #f3c2b8;
+  background: #fdeeea;
+  color: #8c2b1d;
+}
+
+.ortodontia-selected-patient {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #bfe3c8;
+  border-radius: 10px;
+  background: #eef8f0;
+  font-weight: 400;
+}
+
+.ortodontia-selected-patient button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: #1f6b34;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ortodontia-searching {
+  color: #847c71;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.ortodontia-patient-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.ortodontia-patient-results li + li {
+  border-top: 1px solid #e7dfd2;
+}
+
+.ortodontia-patient-results button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: #ffffff;
+  color: #342f29;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ortodontia-patient-results button:hover {
+  background: #faf8f4;
+}
+
+.ortodontia-back-button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 14px;
+  padding: 0 12px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #6a5737;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ortodontia-detail-card {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 18px;
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.ortodontia-detail-patient {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ortodontia-detail-patient > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ortodontia-detail-patient a {
+  color: #2f2b25;
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ortodontia-detail-patient a:hover {
+  text-decoration: underline;
+}
+
+.ortodontia-detail-patient > div > span {
+  color: #847c71;
+  font-size: 12px;
+}
+
+.ortodontia-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+}
+
+.ortodontia-detail-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ortodontia-detail-grid dt {
+  color: #847c71;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ortodontia-detail-grid dd {
+  margin: 0;
+  font-size: 13px;
+}
+
+.ortodontia-detail-observacoes {
+  grid-column: 1 / -1;
+}
+
+.ortodontia-patient-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 16px;
+  color: #27804d;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ortodontia-patient-link:hover {
+  text-decoration: underline;
+}
+
+.ortodontia-next-return {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px dashed #d6cbb9;
+  border-radius: 12px;
+  background: #faf8f4;
+}
+
+.ortodontia-next-return.has-return {
+  border: 1px solid #bfe3c8;
+  background: #eef8f0;
+}
+
+.ortodontia-next-return > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #847c71;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ortodontia-next-return strong {
+  font-size: 18px;
+}
+
+.ortodontia-next-return small {
+  color: #847c71;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ortodontia-detail-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.ortodontia-pause-box {
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  border: 1px solid #f0d9a0;
+  border-radius: 12px;
+  background: #fff8e1;
+}
+
+.ortodontia-pause-box label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #4c463e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ortodontia-pause-box input {
+  padding: 10px 12px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #342f29;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.ortodontia-table-wrap {
+  overflow-x: auto;
+}
+
+.ortodontia-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ortodontia-table th,
+.ortodontia-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e7dfd2;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ortodontia-table th {
+  color: #847c71;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ortodontia-row-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.ortodontia-row-actions button {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d6cbb9;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #6a5737;
+  cursor: pointer;
+}
+
+.ortodontia-row-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 900px) {
+  .ortodontia-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ortodontia-detail-card {
+    grid-template-columns: 1fr;
+  }
+
+  .ortodontia-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ortodontia-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}

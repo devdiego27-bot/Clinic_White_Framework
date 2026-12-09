@@ -103,6 +103,23 @@ const modulosBaseProfissional:
       ordem:
         30,
     },
+
+    {
+      recurso:
+        "ORTODONTIA",
+
+      titulo:
+        "Acompanhamento Ortodôntico",
+
+      descricao:
+        "Manutenções do aparelho, trocas de alinhador e retornos ortodônticos.",
+
+      grupo:
+        "Gestão",
+
+      ordem:
+        40,
+    },
   ];
 
 const nomesGrupo:

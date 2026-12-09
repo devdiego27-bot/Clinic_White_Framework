@@ -240,6 +240,9 @@ model Usuario {
   documentosEmitidos       DocumentoEmitido[]       @relation("DocumentosEmitidosProfissional")
   prescricoesOdontologicas PrescricaoOdontologica[] @relation("PrescricaoOdontologicaProfissional")
 
+  tratamentosOrtodonticosResponsavel TratamentoOrtodontico[] @relation("TratamentoOrtodonticoProfissional")
+  manutencoesOrtodonticas ManutencaoOrtodontica[] @relation("ManutencaoOrtodonticaProfissional")
+
   producoesProfissionais ProducaoProfissional[]
 
   fechamentosRepasseProfissional FechamentoRepasseProfissional[] @relation("ProfissionalFechamentosRepasse")
@@ -338,6 +341,7 @@ model Paciente {
   producoesProfissionais ProducaoProfissional[]
   areasAtendimento     PacienteArea[]
   mensagensWhatsApp    MensagemWhatsApp[]
+  tratamentosOrtodonticos TratamentoOrtodontico[]
 
   @@index([statusPaciente])
   @@index([classificacaoPaciente])
@@ -859,6 +863,7 @@ model Agendamento {
   googleCalendarEventId String? @unique
 
   mensagensWhatsApp MensagemWhatsApp[]
+  manutencoesOrtodonticas ManutencaoOrtodontica[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3142,4 +3147,102 @@ model MensagemWhatsApp {
   @@index([status])
   @@index([tipo])
   @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Módulo Acompanhamento Ortodôntico (framework multi-clínica).
+//
+// Tratamento ortodôntico por paciente (aparelho fixo ou alinhadores), com
+// manutenções mensais, trocas de alinhador e previsão de alta. Os retornos
+// são agendamentos (tipo MANUTENCAO, área ODONTOLOGIA) ligados a uma
+// manutenção AGENDADA.
+// ---------------------------------------------------------------------------
+
+enum TipoTratamentoOrtodontico {
+  APARELHO_FIXO
+  ALINHADORES
+}
+
+enum StatusTratamentoOrtodontico {
+  ATIVO
+  PAUSADO
+  FINALIZADO
+}
+
+enum StatusManutencaoOrtodontica {
+  AGENDADA
+  REALIZADA
+  FALTOU
+}
+
+model TratamentoOrtodontico {
+  id String @id @default(cuid())
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  tipo       TipoTratamentoOrtodontico
+  dataInicio DateTime
+
+  profissionalId String?
+  profissional   Usuario? @relation("TratamentoOrtodonticoProfissional", fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  status       StatusTratamentoOrtodontico @default(ATIVO)
+  previsaoAlta DateTime?
+  finalizadoEm DateTime?
+  motivoPausa  String? @db.Text
+  observacoes  String? @db.Text
+
+  manutencoes     ManutencaoOrtodontica[]
+  trocasAlinhador TrocaAlinhador[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([status])
+  @@index([profissionalId])
+}
+
+model ManutencaoOrtodontica {
+  id String @id @default(cuid())
+
+  tratamentoId String
+  tratamento   TratamentoOrtodontico @relation(fields: [tratamentoId], references: [id], onDelete: Cascade)
+
+  data         DateTime
+  procedimento String
+
+  profissionalId String?
+  profissional   Usuario? @relation("ManutencaoOrtodonticaProfissional", fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  status      StatusManutencaoOrtodontica @default(AGENDADA)
+  observacoes String? @db.Text
+
+  agendamentoId String?
+  agendamento   Agendamento? @relation(fields: [agendamentoId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tratamentoId])
+  @@index([data])
+  @@index([status])
+}
+
+model TrocaAlinhador {
+  id String @id @default(cuid())
+
+  tratamentoId String
+  tratamento   TratamentoOrtodontico @relation(fields: [tratamentoId], references: [id], onDelete: Cascade)
+
+  numero      Int
+  dataTroca   DateTime
+  observacoes String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tratamentoId])
+  @@unique([tratamentoId, numero])
 }

@@ -40,6 +40,12 @@ const PERFIS_WHATSAPP = [
   "RECEPCAO",
 ];
 
+const PERFIS_ORTODONTIA = [
+  "ADMIN",
+  "RECEPCAO",
+  "PROFISSIONAL",
+];
+
 const PERFIS_CLINICOS = [
   "ADMIN",
   "PROFISSIONAL",
@@ -822,6 +828,34 @@ const regrasPermissao = [
 
       DELETE:
         PERFIS_WHATSAPP,
+    },
+  },
+
+  /*
+   * Módulo Acompanhamento Ortodôntico (tratamentos, manutenções, trocas
+   * de alinhador e retornos). Leitura e escrita: ADMIN, RECEPCAO e
+   * PROFISSIONAL. Exclusão: só ADMIN.
+   */
+  {
+    modulo:
+      "ORTODONTIA",
+
+    caminho:
+      /^\/ortodontia(?:\/.*)?$/,
+
+    metodos: {
+      GET:
+        PERFIS_ORTODONTIA,
+
+      POST:
+        PERFIS_ORTODONTIA,
+
+      PATCH:
+        PERFIS_ORTODONTIA,
+
+      DELETE: [
+        "ADMIN",
+      ],
     },
   },
 

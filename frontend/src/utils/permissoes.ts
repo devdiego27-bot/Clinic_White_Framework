@@ -21,6 +21,7 @@ type RecursoSistemaBase =
   | "AGENDA"
   | "CONFIRMACOES"
   | "WHATSAPP"
+  | "ORTODONTIA"
   | "PACIENTES"
   | "USUARIOS"
   | "AUDITORIA"
@@ -86,6 +87,12 @@ const perfisPorRecursoBase: Record<
     "RECEPCAO",
   ],
 
+  ORTODONTIA: [
+    "ADMIN",
+    "RECEPCAO",
+    "PROFISSIONAL",
+  ],
+
   PACIENTES: [
     "ADMIN",
     "RECEPCAO",
@@ -141,6 +148,10 @@ const areasPorRecursoBase: Record<
 
   WHATSAPP:
     todasAreas,
+
+  ORTODONTIA: [
+    "ODONTOLOGIA",
+  ],
 
   PACIENTES:
     todasAreas,
@@ -247,6 +258,13 @@ const rotasRecursosBase: Array<{
 
     rota:
       "/whatsapp",
+  },
+  {
+    recurso:
+      "ORTODONTIA",
+
+    rota:
+      "/ortodontia",
   },
   {
     recurso:
@@ -498,6 +516,9 @@ export function obterRotaInicialPerfil(
 
       WHATSAPP:
         "/whatsapp",
+
+      ORTODONTIA:
+        "/ortodontia",
 
       PACIENTES:
         "/pacientes",
