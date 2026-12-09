@@ -28,7 +28,10 @@ COPY . .
 # Diego e a resolução por domínio não funcionam.
 RUN npx prisma generate --schema prisma-registro/schema.prisma
 
-RUN chmod +x /app/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /app/docker-entrypoint.sh && chmod +x /app/docker-entrypoint.sh
+# O sed acima é defesa em profundidade junto com o .gitattributes:
+# mesmo que o clone no Windows traga o script em CRLF, o build
+# normaliza para LF antes de executar (visto em 2026-12-09).
 
 RUN mkdir -p /app/open-pdf-sign \
     && curl \

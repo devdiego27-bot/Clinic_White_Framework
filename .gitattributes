@@ -1,0 +1,15 @@
+# Normalizar finais de linha no checkout/clone.
+# Sem isto, o Git no Windows converte arquivos para CRLF e o
+# docker-entrypoint.sh deixa de executar dentro do container Linux
+# ("exec /app/docker-entrypoint.sh: no such file or directory").
+# Visto no primeiro teste com Docker no Windows em 2026-12-09.
+*.sh text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.conf text eol=lf
+Dockerfile text eol=lf

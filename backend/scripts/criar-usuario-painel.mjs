@@ -2,8 +2,14 @@
 // Uso (uma vez, no servidor):
 //   REGISTRO_DATABASE_URL=... PAINEL_EMAIL=... PAINEL_NOME=... \
 //     node scripts/criar-usuario-painel.mjs
+//   ou, com o e-mail como argumento:
+//     node scripts/criar-usuario-painel.mjs diego@exemplo.com
+//   ou sem nada: o script pergunta o e-mail no terminal.
 // A senha é lida de PAINEL_SENHA ou pedida no terminal (não fica em arquivo).
 // Se já existir ao menos um usuário no painel, o script não cria outro.
+// No Docker, passe o e-mail assim (o `exec` sem -it não pergunta):
+//   docker compose exec -e PAINEL_EMAIL=diego@exemplo.com backend \
+//     node scripts/criar-usuario-painel.mjs
 
 import "dotenv/config";
 
@@ -27,8 +33,18 @@ function perguntar(pergunta, ocultar = false) {
   });
 }
 
-const email = String(process.env.PAINEL_EMAIL || "").trim().toLowerCase();
+let email = String(
+  process.env.PAINEL_EMAIL || process.argv[2] || "",
+)
+  .trim()
+  .toLowerCase();
 const nome = String(process.env.PAINEL_NOME || "Diego Martins").trim();
+
+if (!email) {
+  email = String(await perguntar("E-mail do painel: "))
+    .trim()
+    .toLowerCase();
+}
 
 if (!email) {
   console.error("Informe PAINEL_EMAIL (ex.: PAINEL_EMAIL=diego@exemplo.com).");

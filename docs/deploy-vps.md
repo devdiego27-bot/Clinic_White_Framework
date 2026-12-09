@@ -121,11 +121,13 @@ O painel do Diego é a tela de super-admin do framework, em
 `/painel-dono` (login próprio, separado do login das clínicas).
 
 ```bash
-docker compose exec backend node scripts/criar-usuario-painel.mjs
+docker compose exec -e PAINEL_EMAIL=diego@exemplo.com backend node scripts/criar-usuario-painel.mjs
 ```
 
-O script pede o e-mail e a senha (ou lê `PAINEL_EMAIL` /
-`PAINEL_SENHA` do ambiente). A senha não fica em arquivo.
+O script pede a senha no terminal (ou lê `PAINEL_SENHA` do ambiente).
+Sem o `-e PAINEL_EMAIL=...` ele pede o e-mail, mas o `docker compose
+exec` sem `-it` não entrega a digitação — por isso o e-mail vai no
+comando. A senha não fica em arquivo.
 
 Depois abra `https://DOMINIO_BASE/painel-dono` e entre com esse
 e-mail e senha. A tela mostra a lista de clínicas (vazia no início),
