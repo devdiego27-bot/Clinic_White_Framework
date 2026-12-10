@@ -3,14 +3,18 @@
 // Rotas em /api/whatsapp (ver routes/whatsapp.routes.js).
 //
 // Regra de honestidade do módulo: nenhuma mensagem é marcada como ENVIADA
-// sem envio real. Não existe integração com a API do WhatsApp Business /
-// Meta — o envio é manual via link wa.me. O fluxo é:
-//   1. POST /whatsapp/enviar -> cria o registro com status PENDENTE e
-//      devolve o link wa.me com a mensagem pronta;
-//   2. a recepção abre o link e envia no WhatsApp Web/app;
-//   3. POST de confirmação (PATCH /whatsapp/historico/:id/enviado) marca
-//      ENVIADO — é a recepção atestando que enviou, mesma semântica do
-//      PATCH /agendamentos/:id/whatsapp/enviado que já existia.
+// sem envio real. Dois modos de envio:
+//   - automático, pela Cloud API do WhatsApp Business (Meta), quando a
+//     clínica conectou o próprio número (ver
+//     services/whatsapp-business.service.js e a aba "Conexão" do módulo);
+//   - manual via link wa.me, quando não há conexão: o fluxo é
+//       1. POST /whatsapp/enviar -> cria o registro com status PENDENTE e
+//          devolve o link wa.me com a mensagem pronta;
+//       2. a recepção abre o link e envia no WhatsApp Web/app;
+//       3. POST de confirmação (PATCH /whatsapp/historico/:id/enviado)
+//          marca ENVIADO — é a recepção atestando que enviou, mesma
+//          semântica do PATCH /agendamentos/:id/whatsapp/enviado que já
+//          existia.
 
 import prisma from "../lib/prisma-multiarea.js";
 
@@ -22,6 +26,19 @@ import {
   obterStatusConfirmacao,
   prepararEnvioMensagem,
 } from "../services/whatsapp.service.js";
+
+import {
+  enviarTemplateWhatsApp,
+  enviarTextoWhatsApp,
+  extrairParametrosTemplate,
+  mapearErroMeta,
+  obterConfiguracaoAtiva,
+  obterConfiguracaoWhatsApp,
+  obterTokenGuardado,
+  salvarConfiguracaoWhatsApp,
+  serializarConfiguracao,
+  testarConexaoWhatsApp,
+} from "../services/whatsapp-business.service.js";
 
 const tiposMensagemPermitidos = new Set(TIPOS_MENSAGEM_WHATSAPP);
 
@@ -105,6 +122,8 @@ function serializarModelo(modelo) {
     conteudo: modelo.conteudo,
     ativo: modelo.ativo,
     sistema: modelo.sistema,
+    templateMetaNome: modelo.templateMetaNome || null,
+    templateMetaIdioma: modelo.templateMetaIdioma || "pt_BR",
     createdAt: modelo.createdAt,
     updatedAt: modelo.updatedAt,
   };
@@ -143,9 +162,53 @@ function serializarMensagem(mensagem) {
     status: mensagem.status,
     motivoFalha: mensagem.motivoFalha,
     enviadoEm: mensagem.enviadoEm,
+    mensagemExternaId: mensagem.mensagemExternaId || null,
+    modoEnvio: mensagem.modoEnvio || "manual",
+    statusEntrega: mensagem.statusEntrega || null,
     createdAt: mensagem.createdAt,
     updatedAt: mensagem.updatedAt,
   };
+}
+
+function exigirAdmin(request) {
+  if (request.usuario?.perfil !== "ADMIN") {
+    throw criarErro(
+      "Somente o administrador da clínica pode alterar a conexão do WhatsApp.",
+      403,
+    );
+  }
+}
+
+function normalizarTemplateMetaNome(valor) {
+  if (valor === null || valor === undefined || valor === "") {
+    return null;
+  }
+
+  const nome = String(valor).trim().toLowerCase();
+
+  if (!/^[a-z0-9_]{1,512}$/.test(nome)) {
+    throw criarErro(
+      "Nome do template da Meta inválido: use só letras minúsculas, números e underline.",
+    );
+  }
+
+  return nome;
+}
+
+function normalizarTemplateMetaIdioma(valor) {
+  if (valor === null || valor === undefined || valor === "") {
+    return "pt_BR";
+  }
+
+  const idioma = String(valor).trim();
+
+  if (!/^[a-z]{2}(_[A-Z]{2})?$/.test(idioma)) {
+    throw criarErro(
+      "Idioma do template inválido (ex.: pt_BR).",
+    );
+  }
+
+  return idioma;
 }
 
 const incluirMensagem = {
@@ -165,20 +228,209 @@ const incluirMensagem = {
   modelo: { select: { id: true, nome: true } },
 };
 
-// GET /whatsapp/status — a clínica precisa conectar o WhatsApp Business
-// para enviar de verdade. Hoje não há conexão: modo manual via wa.me.
+// GET /whatsapp/status — reflete a conexão real da clínica: conectado
+// (envio automático pela Cloud API), desconectado (envio manual via
+// wa.me) ou erro na última verificação.
 export async function obterStatusWhatsApp(request, response) {
-  return response.json({
-    conectado: false,
-    modo: "manual",
-    provedor: null,
-    mensagem:
-      "O WhatsApp Business ainda não está conectado. As mensagens são preparadas aqui e enviadas manualmente pelo WhatsApp Web ou aplicativo da clínica, através do link gerado para cada paciente.",
-    proximosPassos: [
-      "Conectar uma conta do WhatsApp Business na Meta para habilitar o envio automático pela API oficial.",
-      "Enquanto isso, use o botão de envio: o sistema abre a conversa pronta no WhatsApp e registra o envio como pendente até a confirmação.",
-    ],
-  });
+  try {
+    const configuracao = await obterConfiguracaoWhatsApp(prisma);
+    const serializada = serializarConfiguracao(configuracao);
+
+    if (!configuracao || configuracao.status !== "CONECTADO") {
+      return response.json({
+        conectado: false,
+        modo: "manual",
+        provedor: "WhatsApp Business (Cloud API)",
+        configuracao: serializada,
+        mensagem:
+          "O WhatsApp Business ainda não está conectado. As mensagens são preparadas aqui e enviadas manualmente pelo WhatsApp Web ou aplicativo da clínica, através do link gerado para cada paciente.",
+        proximosPassos: [
+          "Abra a aba Conexão e conecte o número do WhatsApp Business da clínica (Phone Number ID e token permanente da Meta) para habilitar o envio automático pela API oficial.",
+          "Enquanto isso, use o botão de envio: o sistema abre a conversa pronta no WhatsApp e registra o envio como pendente até a confirmação.",
+        ],
+      });
+    }
+
+    return response.json({
+      conectado: true,
+      modo: "api",
+      provedor: "WhatsApp Business (Cloud API)",
+      configuracao: serializada,
+      mensagem:
+        "O WhatsApp Business está conectado. Confirmações e lembretes são enviados automaticamente pela API oficial da Meta.",
+      proximosPassos: [
+        "Modelos com template da Meta enviam fora da janela de 24h; modelos sem template enviam texto livre (só dentro da janela de 24h).",
+        "A entrega e a leitura chegam pelo webhook e aparecem no histórico da mensagem.",
+      ],
+    });
+  } catch (error) {
+    return tratarErro(error, response);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Conexão do WhatsApp Business (Cloud API da Meta) — uma por clínica.
+// O token nunca volta numa resposta HTTP; só "temToken: true/false".
+// ---------------------------------------------------------------------------
+
+// GET /whatsapp/conexao
+export async function obterConfiguracaoWhatsAppController(
+  request,
+  response,
+) {
+  try {
+    const configuracao = await obterConfiguracaoWhatsApp(prisma);
+
+    return response.json({
+      configuracao: serializarConfiguracao(configuracao),
+    });
+  } catch (error) {
+    return tratarErro(error, response);
+  }
+}
+
+// POST /whatsapp/conexao — ADMIN. Guarda Phone Number ID, token
+// permanente, app secret (opcional) e verify token (opcional: gerado).
+export async function salvarConfiguracaoWhatsAppController(
+  request,
+  response,
+) {
+  try {
+    exigirAdmin(request);
+
+    const configuracao = await salvarConfiguracaoWhatsApp(prisma, {
+      phoneNumberId: request.body?.phoneNumberId,
+      token: request.body?.token,
+      nomeExibicao: request.body?.nomeExibicao,
+      appSecret: request.body?.appSecret,
+      verifyToken: request.body?.verifyToken,
+    });
+
+    return response.status(201).json({
+      configuracao,
+      aviso:
+        "Credenciais guardadas. Use “Testar conexão” para confirmar que a Meta aceita o número e o token.",
+    });
+  } catch (error) {
+    return tratarErro(error, response);
+  }
+}
+
+// POST /whatsapp/conexao/testar — ADMIN. Consulta o número na Meta com o
+// token guardado (ou com o token informado no corpo, antes de salvar).
+// Sucesso: status CONECTADO. Falha: status ERRO com o motivo.
+export async function testarConexaoWhatsAppController(request, response) {
+  try {
+    exigirAdmin(request);
+
+    const guardada = await obterConfiguracaoWhatsApp(prisma);
+
+    const phoneNumberId =
+      String(request.body?.phoneNumberId || "").trim() ||
+      guardada?.phoneNumberId ||
+      "";
+
+    const token =
+      String(request.body?.token || "").trim() || null;
+
+    if (!phoneNumberId) {
+      throw criarErro(
+        "Informe o Phone Number ID do número no WhatsApp Business.",
+      );
+    }
+
+    let tokenParaTestar = token;
+
+    if (!tokenParaTestar) {
+      if (!guardada) {
+        throw criarErro(
+          "Informe o token de acesso permanente para testar a conexão.",
+        );
+      }
+
+      // Lê o token guardado sem exigir status CONECTADO: a configuração
+      // recém-salva está DESCONECTADO até o primeiro teste passar.
+      tokenParaTestar = await obterTokenGuardado(prisma);
+
+      if (!tokenParaTestar) {
+        throw criarErro(
+          "Não foi possível ler o token guardado. Salve a conexão novamente.",
+        );
+      }
+    }
+
+    try {
+      const resultado = await testarConexaoWhatsApp({
+        phoneNumberId,
+        token: tokenParaTestar,
+      });
+
+      let configuracao = guardada;
+
+      if (guardada) {
+        configuracao = await prisma.whatsAppConfiguracao.update({
+          where: { id: "principal" },
+          data: {
+            status: "CONECTADO",
+            nomeExibicao:
+              resultado.displayName || guardada.nomeExibicao,
+            ultimoErro: null,
+            ultimaVerificacao: new Date(),
+          },
+        });
+      }
+
+      return response.json({
+        ok: true,
+        configuracao: serializarConfiguracao(configuracao),
+        numero: resultado,
+        mensagem: `Conectado ao WhatsApp Business${resultado.displayName ? ` (${resultado.displayName})` : ""}.`,
+      });
+    } catch (error) {
+      const motivo = mapearErroMeta(error);
+
+      if (guardada) {
+        await prisma.whatsAppConfiguracao.update({
+          where: { id: "principal" },
+          data: {
+            status: "ERRO",
+            ultimoErro: motivo,
+            ultimaVerificacao: new Date(),
+          },
+        });
+      }
+
+      return response.status(502).json({
+        ok: false,
+        erro: motivo,
+        configuracao: serializarConfiguracao(
+          await obterConfiguracaoWhatsApp(prisma),
+        ),
+      });
+    }
+  } catch (error) {
+    return tratarErro(error, response);
+  }
+}
+
+// DELETE /whatsapp/conexao — ADMIN. Apaga as credenciais; o módulo volta
+// ao envio manual.
+export async function desconectarWhatsAppController(request, response) {
+  try {
+    exigirAdmin(request);
+
+    await prisma.whatsAppConfiguracao.deleteMany({
+      where: { id: "principal" },
+    });
+
+    return response.json({
+      desconectado: true,
+      mensagem:
+        "WhatsApp Business desconectado. O módulo voltou ao envio manual.",
+    });
+  } catch (error) {
+    return tratarErro(error, response);
+  }
 }
 
 // GET /whatsapp/modelos — lista (semeia os 4 padrões na primeira vez).
@@ -223,6 +475,12 @@ export async function criarModeloMensagem(request, response) {
         conteudo,
         ativo: request.body?.ativo !== false,
         sistema: false,
+        templateMetaNome: normalizarTemplateMetaNome(
+          request.body?.templateMetaNome,
+        ),
+        templateMetaIdioma: normalizarTemplateMetaIdioma(
+          request.body?.templateMetaIdioma,
+        ),
       },
     });
 
@@ -257,6 +515,18 @@ export async function atualizarModeloMensagem(request, response) {
 
     if (request.body?.ativo !== undefined) {
       dados.ativo = Boolean(request.body.ativo);
+    }
+
+    if (request.body?.templateMetaNome !== undefined) {
+      dados.templateMetaNome = normalizarTemplateMetaNome(
+        request.body.templateMetaNome,
+      );
+    }
+
+    if (request.body?.templateMetaIdioma !== undefined) {
+      dados.templateMetaIdioma = normalizarTemplateMetaIdioma(
+        request.body.templateMetaIdioma,
+      );
     }
 
     if (Object.keys(dados).length === 0) {
@@ -432,8 +702,12 @@ export async function listarConfirmacoesWhatsApp(request, response) {
   }
 }
 
-// POST /whatsapp/enviar — prepara o envio: cria o registro PENDENTE e
-// devolve o link wa.me. Não marca como enviado.
+// POST /whatsapp/enviar — cria o registro PENDENTE e envia:
+//   - conectado: pela Cloud API da Meta (template aprovado quando o
+//     modelo tem templateMetaNome; texto livre caso contrário). Sucesso
+//     marca ENVIADO com o id externo; falha marca FALHOU com o motivo e
+//     devolve o link wa.me como fallback manual.
+//   - desconectado: devolve o link wa.me e mantém o fluxo manual.
 export async function enviarMensagemWhatsApp(request, response) {
   try {
     const agendamentoId = normalizarTextoObrigatorio(
@@ -459,14 +733,20 @@ export async function enviarMensagemWhatsApp(request, response) {
       }
     }
 
-    const { agendamento, telefone, mensagem, url } =
-      await prepararEnvioMensagem({
-        agendamentoId,
-        tipo,
-        modelo,
-        // Nome da clínica do tenant da requisição (ou o padrão).
-        nomeClinica: obterNomeClinicaTenant(request.tenant),
-      });
+    const {
+      agendamento,
+      telefone,
+      mensagem,
+      url,
+      variaveis,
+      conteudoModelo,
+    } = await prepararEnvioMensagem({
+      agendamentoId,
+      tipo,
+      modelo,
+      // Nome da clínica do tenant da requisição (ou o padrão).
+      nomeClinica: obterNomeClinicaTenant(request.tenant),
+    });
 
     const registro = await prisma.mensagemWhatsApp.create({
       data: {
@@ -481,13 +761,103 @@ export async function enviarMensagemWhatsApp(request, response) {
       include: incluirMensagem,
     });
 
-    return response.status(201).json({
-      mensagem: serializarMensagem(registro),
-      url,
-      telefone,
-      aviso:
-        "Mensagem registrada como pendente. Abra o link, envie no WhatsApp e confirme o envio para registrar como enviada.",
-    });
+    // Conexão ativa? Tenta o envio pela Cloud API. Sem conexão (ou sem
+    // conseguir ler a configuração), mantém o fluxo manual de sempre.
+    let configuracaoAtiva = null;
+
+    try {
+      configuracaoAtiva = await obterConfiguracaoAtiva(prisma);
+    } catch {
+      configuracaoAtiva = null;
+    }
+
+    if (!configuracaoAtiva) {
+      return response.status(201).json({
+        mensagem: serializarMensagem(registro),
+        modo: "manual",
+        url,
+        telefone,
+        aviso:
+          "Mensagem registrada como pendente. Abra o link, envie no WhatsApp e confirme o envio para registrar como enviada.",
+      });
+    }
+
+    const { configuracao, token } = configuracaoAtiva;
+
+    try {
+      const mensagemExternaId = modelo?.templateMetaNome
+        ? await enviarTemplateWhatsApp({
+            phoneNumberId: configuracao.phoneNumberId,
+            token,
+            telefone,
+            templateNome: modelo.templateMetaNome,
+            idioma: modelo.templateMetaIdioma || "pt_BR",
+            parametros: extrairParametrosTemplate(
+              conteudoModelo,
+              variaveis,
+            ),
+          })
+        : await enviarTextoWhatsApp({
+            phoneNumberId: configuracao.phoneNumberId,
+            token,
+            telefone,
+            texto: mensagem,
+          });
+
+      const agora = new Date();
+
+      const enviada = await prisma.mensagemWhatsApp.update({
+        where: { id: registro.id },
+        data: {
+          status: "ENVIADO",
+          enviadoEm: agora,
+          mensagemExternaId,
+          modoEnvio: "api",
+          statusEntrega: "sent",
+        },
+        include: incluirMensagem,
+      });
+
+      if (tipo === "CONFIRMACAO") {
+        await prisma.agendamento.update({
+          where: { id: agendamento.id },
+          data: { confirmacaoEnviadaEm: agora },
+        });
+      } else if (tipo === "LEMBRETE") {
+        await prisma.agendamento.update({
+          where: { id: agendamento.id },
+          data: { lembreteEnviadoEm: agora },
+        });
+      }
+
+      return response.status(201).json({
+        mensagem: serializarMensagem(enviada),
+        modo: "api",
+        messageId: mensagemExternaId,
+        url: null,
+        telefone,
+        aviso:
+          "Mensagem enviada automaticamente pelo WhatsApp Business.",
+      });
+    } catch (error) {
+      const motivo = mapearErroMeta(error);
+
+      const falhada = await prisma.mensagemWhatsApp.update({
+        where: { id: registro.id },
+        data: { status: "FALHOU", motivoFalha: motivo },
+        include: incluirMensagem,
+      });
+
+      return response.status(502).json({
+        erro: motivo,
+        mensagem: serializarMensagem(falhada),
+        modo: "api",
+        url,
+        telefone,
+        aviso:
+          "O envio automático falhou. Você pode enviar manualmente pelo link do WhatsApp.",
+      });
+    }
   } catch (error) {
     return tratarErro(error, response);
   }

@@ -3,6 +3,7 @@
 import api from "./api";
 
 import type {
+  ConfiguracaoWhatsApp,
   ConfirmacaoWhatsApp,
   EnvioMensagemWhatsAppResposta,
   MensagemWhatsAppHistorico,
@@ -15,6 +16,58 @@ import type {
 
 export async function obterStatusWhatsApp(): Promise<StatusConexaoWhatsApp> {
   const response = await api.get<StatusConexaoWhatsApp>("/whatsapp/status");
+
+  return response.data;
+}
+
+// Conexão do WhatsApp Business (Cloud API da Meta) — uma por clínica.
+// O token nunca volta do backend; só "temToken: true/false".
+export async function obterConfiguracaoWhatsApp(): Promise<ConfiguracaoWhatsApp | null> {
+  const response = await api.get<{ configuracao: ConfiguracaoWhatsApp | null }>(
+    "/whatsapp/conexao",
+  );
+
+  return response.data.configuracao;
+}
+
+export async function salvarConfiguracaoWhatsApp(dados: {
+  phoneNumberId: string;
+  token: string;
+  nomeExibicao?: string;
+  appSecret?: string;
+  verifyToken?: string;
+}): Promise<{ configuracao: ConfiguracaoWhatsApp; aviso: string }> {
+  const response = await api.post<{ configuracao: ConfiguracaoWhatsApp; aviso: string }>(
+    "/whatsapp/conexao",
+    dados,
+  );
+
+  return response.data;
+}
+
+export async function testarConexaoWhatsApp(dados: {
+  phoneNumberId?: string;
+  token?: string;
+}): Promise<{
+  ok: boolean;
+  configuracao: ConfiguracaoWhatsApp | null;
+  numero: { phoneNumberId: string; displayName: string | null } | null;
+  mensagem: string;
+}> {
+  const response = await api.post<{
+    ok: boolean;
+    configuracao: ConfiguracaoWhatsApp | null;
+    numero: { phoneNumberId: string; displayName: string | null } | null;
+    mensagem: string;
+  }>("/whatsapp/conexao/testar", dados);
+
+  return response.data;
+}
+
+export async function desconectarWhatsApp(): Promise<{ desconectado: boolean; mensagem: string }> {
+  const response = await api.delete<{ desconectado: boolean; mensagem: string }>(
+    "/whatsapp/conexao",
+  );
 
   return response.data;
 }
@@ -49,6 +102,8 @@ export async function criarModeloWhatsApp(dados: {
   tipo: TipoMensagemWhatsApp;
   conteudo: string;
   ativo?: boolean;
+  templateMetaNome?: string | null;
+  templateMetaIdioma?: string;
 }): Promise<ModeloMensagemWhatsApp> {
   const response = await api.post<ModeloMensagemWhatsApp>(
     "/whatsapp/modelos",
@@ -65,6 +120,8 @@ export async function atualizarModeloWhatsApp(
     tipo: TipoMensagemWhatsApp;
     conteudo: string;
     ativo: boolean;
+    templateMetaNome: string | null;
+    templateMetaIdioma: string;
   }>,
 ): Promise<ModeloMensagemWhatsApp> {
   const response = await api.patch<ModeloMensagemWhatsApp>(

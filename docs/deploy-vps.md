@@ -177,7 +177,8 @@ do passo 4 de novo para republicar o frontend).
 **Nota — WhatsApp:** o envio de confirmações funciona em modo
 manual desde o primeiro dia (o sistema gera o link `wa.me` e registra
 o envio). O envio automático depende de conectar o WhatsApp Business
-na Meta — fica para depois, não trava o deploy.
+na Meta — fica para depois, não trava o deploy. Para ligar o envio
+automático numa clínica, veja a seção 9 (WhatsApp Business).
 
 ## 8. Backup do Postgres
 
@@ -201,7 +202,59 @@ Restaurar:
 docker compose exec -T postgres psql -U framework -d marcella_registro < backup-registro-AAAA-MM-DD.sql
 ```
 
-## 9. Atualização (deploy novo)
+## 9. WhatsApp Business (envio automático) — por clínica
+
+O envio automático usa a Cloud API oficial da Meta. Cada clínica
+conecta o **próprio número** com a **própria conta da Meta**; o dono
+(Diego) não precisa fazer nada no servidor além de ter a variável
+`META_TOKEN_ENCRYPTION_KEY` preenchida no `.env` (ela criptografa os
+tokens guardados no banco da clínica — sem ela, salvar a conexão falha
+com erro claro). A conexão é feita pelo administrador da clínica na
+aba **Conexão** do módulo WhatsApp.
+
+Passo a passo no painel da Meta (conta da clínica):
+
+1. Em [Meta for Developers](https://developers.facebook.com/apps),
+   crie um app do tipo **Business** (ou use o app existente da clínica)
+   e adicione o produto **WhatsApp**.
+2. Em **WhatsApp → Configuração da API**, copie o **Phone Number ID**
+   do número da clínica (só dígitos).
+3. Em **WhatsApp → Configuração da API → Token temporário**, gere um
+   **token permanente**: crie um **usuário de sistema** no Gerenciador
+   de Negócios, dê a ele acesso ao app do WhatsApp e gere o token com
+   a permissão `whatsapp_business_messaging` (e
+   `whatsapp_business_management` se for criar templates por API).
+   O token temporário de 24h **não serve** — ele expira e o envio para.
+4. Em **Configurações do app → Básico**, copie o **App secret**
+   (opcional, mas recomendado: sem ele o webhook não verifica a
+   assinatura dos callbacks).
+5. Na aba **Conexão** do módulo WhatsApp, como administrador da
+   clínica, preencha Phone Number ID, token permanente e app secret
+   (o verify token é gerado automaticamente se ficar vazio) e clique
+   em **Salvar conexão** e depois em **Testar conexão**. Se a Meta
+   aceitar, o status vira **Conectado** e o envio automático liga.
+6. Para receber entrega e leitura no histórico, configure o webhook
+   no painel da Meta (**WhatsApp → Configuração → Webhook**):
+   - **URL de callback:** `https://<slug>.DOMINIO_BASE/webhooks/whatsapp`
+   - **Verify token:** o token mostrado na aba Conexão (botão Copiar)
+   - Assine o campo **messages** (status de entrega/leitura).
+   O backend responde à verificação (GET com `hub.verify_token`) e
+   verifica a assinatura `X-Hub-Signature-256` de cada callback.
+7. Crie e aprove os **templates** na conta da Meta (**WhatsApp →
+   Gerenciador de modelos**). Fora da janela de 24h da última mensagem
+   do paciente, a Meta só aceita template aprovado. No módulo, vincule
+   o template ao modelo na aba **Modelos de mensagem** (nome do
+   template + idioma): os parâmetros do template são os valores das
+   variáveis `{{...}}` do texto, na ordem em que aparecem — o template
+   aprovado precisa ter os placeholders `{{1}}`, `{{2}}`... nessa
+   mesma ordem e quantidade.
+
+Sem conexão, o módulo segue no envio manual (`wa.me`) — nada quebra.
+Se a Meta recusar um envio (token expirado, fora da janela sem
+template, template não aprovado), a mensagem fica como **FALHOU** com
+o motivo e a recepção pode enviar manualmente pelo link do WhatsApp.
+
+## 10. Atualização (deploy novo)
 
 ```bash
 git pull
@@ -217,7 +270,7 @@ e não impede as outras). Para rodar só o runner manualmente:
 docker compose exec backend npm run migrations:tenants
 ```
 
-## 10. Rollback
+## 11. Rollback
 
 ```bash
 git checkout <commit-anterior>

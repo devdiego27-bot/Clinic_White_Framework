@@ -9,6 +9,7 @@ import {
   atualizarModeloMensagem,
   cancelarMensagem,
   criarModeloMensagem,
+  desconectarWhatsAppController,
   enviarMensagemWhatsApp,
   excluirModeloMensagem,
   listarConfirmacoesWhatsApp,
@@ -17,12 +18,26 @@ import {
   listarModelosMensagem,
   marcarMensagemEnviada,
   marcarMensagemFalhou,
+  obterConfiguracaoWhatsAppController,
   obterStatusWhatsApp,
+  salvarConfiguracaoWhatsAppController,
+  testarConexaoWhatsAppController,
 } from "../controllers/whatsapp.controller.js";
 
 const whatsappRoutes = Router();
 
 whatsappRoutes.get("/status", obterStatusWhatsApp);
+
+// Conexão do WhatsApp Business (Cloud API da Meta) — uma por clínica.
+// Escrita e teste exigem ADMIN (verificado no controller); a leitura
+// usa as permissões do módulo como as demais rotas.
+whatsappRoutes.get("/conexao", obterConfiguracaoWhatsAppController);
+whatsappRoutes.post("/conexao", salvarConfiguracaoWhatsAppController);
+whatsappRoutes.post(
+  "/conexao/testar",
+  testarConexaoWhatsAppController,
+);
+whatsappRoutes.delete("/conexao", desconectarWhatsAppController);
 
 whatsappRoutes.get("/confirmacoes", listarConfirmacoesWhatsApp);
 

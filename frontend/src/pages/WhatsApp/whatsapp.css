@@ -98,6 +98,40 @@
   line-height: 1.55;
 }
 
+.whatsapp-connection-banner.conectado {
+  border-color: #bfe3c8;
+  background: #eef8f0;
+  color: #1f6b34;
+}
+
+.whatsapp-connection-banner.erro {
+  border-color: #f3c2b8;
+  background: #fdeeea;
+  color: #8c2b1d;
+}
+
+.whatsapp-connection-banner.erro > svg {
+  color: #b3261e;
+}
+
+.whatsapp-connection-banner > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.whatsapp-banner-button {
+  flex-shrink: 0;
+  align-self: center;
+  padding: 8px 14px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .whatsapp-alert {
   display: flex;
   gap: 10px;
@@ -193,6 +227,21 @@
   border-color: #27804d;
   background: #27804d;
   color: #ffffff;
+}
+
+.whatsapp-tab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d9c9a8;
+}
+
+.whatsapp-tab-dot.conectado {
+  background: #25d366;
+}
+
+.whatsapp-tabs button.active .whatsapp-tab-dot.conectado {
+  background: #ffffff;
 }
 
 .whatsapp-filters {
@@ -831,5 +880,198 @@
   .whatsapp-confirmation-actions {
     flex-direction: row;
     flex-wrap: wrap;
+  }
+
+  .whatsapp-connection-banner {
+    flex-wrap: wrap;
+  }
+
+  .whatsapp-conexao-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .whatsapp-conexao-actions button {
+    width: 100%;
+  }
+}
+
+/* Aba Conexão (WhatsApp Business) e campos de template da Meta. */
+
+.whatsapp-conexao h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  color: #2f2b25;
+  font-size: 18px;
+}
+
+.whatsapp-conexao-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #faf8f4;
+  font-size: 13px;
+}
+
+.whatsapp-conexao-status.status-conectado {
+  border-color: #bfe3c8;
+  background: #eef8f0;
+  color: #1f6b34;
+}
+
+.whatsapp-conexao-status.status-erro {
+  border-color: #f3c2b8;
+  background: #fdeeea;
+  color: #8c2b1d;
+}
+
+.whatsapp-conexao-status strong {
+  font-size: 14px;
+}
+
+.whatsapp-conexao-erro {
+  font-weight: 600;
+}
+
+.whatsapp-conexao-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.whatsapp-conexao-form label,
+.whatsapp-webhook-box label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #2f2b25;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.whatsapp-conexao-form input,
+.whatsapp-webhook-box input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #2f2b25;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.whatsapp-conexao-field-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.whatsapp-conexao-field-row input {
+  flex: 1;
+}
+
+.whatsapp-show-token-button {
+  flex-shrink: 0;
+  padding: 0 14px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #6a5737;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.whatsapp-show-token-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.whatsapp-conexao-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.whatsapp-webhook-box {
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.whatsapp-webhook-box h3 {
+  margin: 0 0 8px;
+  color: #2f2b25;
+  font-size: 15px;
+}
+
+.whatsapp-webhook-box p {
+  margin: 8px 0;
+  color: #6a6257;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.whatsapp-webhook-box label {
+  margin-top: 12px;
+}
+
+.whatsapp-template-fields {
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #faf8f4;
+}
+
+.whatsapp-template-fields h3 {
+  margin: 0 0 6px;
+  color: #2f2b25;
+  font-size: 14px;
+}
+
+.whatsapp-template-fields p {
+  margin: 6px 0 12px;
+  color: #847c71;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.whatsapp-template-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: #2f2b25;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.whatsapp-template-fields input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #2f2b25;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+@media (max-width: 900px) {
+  .whatsapp-conexao-form {
+    grid-template-columns: 1fr;
   }
 }

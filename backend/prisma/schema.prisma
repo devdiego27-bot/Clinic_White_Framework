@@ -3107,6 +3107,17 @@ model ModeloMensagemWhatsApp {
   // editado e desativado, mas não excluído.
   sistema Boolean @default(false)
 
+  // Template da Meta (WhatsApp Business Cloud API): quando preenchido, o
+  // envio usa o template aprovado na Meta em vez de texto livre. Os
+  // parâmetros do template são os valores das variáveis {{...}} do
+  // conteúdo, na ordem em que aparecem (ver
+  // services/whatsapp-business.service.js). O template precisa existir e
+  // estar aprovado na conta da clínica, com o mesmo número de
+  // placeholders {{1}}, {{2}}... na mesma ordem.
+  templateMetaNome    String?
+  // Código de idioma do template na Meta (ex.: pt_BR). Padrão: pt_BR.
+  templateMetaIdioma  String? @default("pt_BR")
+
   mensagens MensagemWhatsApp[]
 
   createdAt DateTime @default(now())
@@ -3139,6 +3150,14 @@ model MensagemWhatsApp {
   motivoFalha String? @db.Text
   enviadoEm   DateTime?
 
+  // Envio pela Cloud API da Meta (quando conectado): id externo da
+  // mensagem (wamid), modo de envio e último status de entrega recebido
+  // pelo webhook (sent | delivered | read | failed). No envio manual
+  // esses campos ficam nulos.
+  mensagemExternaId String? @unique
+  modoEnvio         String @default("manual")
+  statusEntrega     String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -3147,6 +3166,47 @@ model MensagemWhatsApp {
   @@index([status])
   @@index([tipo])
   @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Conexão do WhatsApp Business (Cloud API oficial da Meta) — uma por
+// clínica (singleton id "principal"). Cada clínica conecta o próprio
+// número com a própria conta da Meta; o token e o app secret ficam
+// criptografados (AES-256-GCM, mesmo formato do Marketing) e nunca
+// saem do backend. Sem configuração, o módulo segue no envio manual.
+// ---------------------------------------------------------------------------
+model WhatsAppConfiguracao {
+  id String @id @default("principal")
+
+  // Phone Number ID do número no WhatsApp Business (só dígitos).
+  phoneNumberId String @unique
+
+  // Token de acesso permanente da Meta, criptografado.
+  tokenCriptografado String @db.Text
+
+  // Nome de exibição do número (devolvido pela Meta no teste de conexão).
+  nomeExibicao String?
+
+  // App secret do app da Meta (para verificar a assinatura
+  // X-Hub-Signature-256 do webhook), criptografado. Opcional: sem ele, o
+  // backend usa WHATSAPP_APP_SECRET do ambiente; sem nenhum dos dois, o
+  // webhook rejeita os callbacks.
+  appSecretCriptografado String? @db.Text
+
+  // Token de verificação do webhook (hub.verify_token): string aleatória
+  // que o dono copia para o painel da Meta. Gerado automaticamente se o
+  // dono não informar um.
+  verifyToken String?
+
+  // DESCONECTADO | CONECTADO | ERRO
+  status String @default("DESCONECTADO")
+
+  ultimoErro String? @db.Text
+
+  ultimaVerificacao DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // ---------------------------------------------------------------------------

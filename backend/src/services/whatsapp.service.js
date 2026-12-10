@@ -223,8 +223,10 @@ export async function prepararEnvioMensagem({
   });
 
   let mensagem;
+  let conteudoModelo;
 
   if (modelo) {
+    conteudoModelo = modelo.conteudo;
     mensagem = renderizarModeloWhatsApp(modelo.conteudo, variaveis);
   } else {
     const modeloPadrao = MODELOS_PADRAO_WHATSAPP.find(
@@ -237,6 +239,7 @@ export async function prepararEnvioMensagem({
       );
     }
 
+    conteudoModelo = modeloPadrao.conteudo;
     mensagem = renderizarModeloWhatsApp(modeloPadrao.conteudo, variaveis);
   }
 
@@ -245,6 +248,10 @@ export async function prepararEnvioMensagem({
     telefone,
     mensagem,
     url: `https://wa.me/${telefone}?text=${encodeURIComponent(mensagem)}`,
+    // Devolvidos para o envio pela Cloud API: os parâmetros do template
+    // da Meta são os valores das variáveis {{...}} do conteúdo, na ordem.
+    variaveis,
+    conteudoModelo,
   };
 }
 

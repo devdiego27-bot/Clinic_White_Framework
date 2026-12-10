@@ -64,6 +64,7 @@ import {
 import marketingRoutes from "./routes/marketing.routes.js";
 import painelDonoRoutes from "./routes/painel-dono.routes.js";
 import tenantContextoRoutes from "./routes/tenant-contexto.routes.js";
+import whatsappWebhookRoutes from "./routes/whatsapp-webhook.routes.js";
 
 import { resolverTenant } from "./middlewares/resolver-tenant.middleware.js";
 import { exigirModuloTenantPorRota } from "./middlewares/modulo-tenant.middleware.js";
@@ -230,6 +231,22 @@ app.use(
     optionsSuccessStatus:
       204,
   }),
+);
+
+/*
+ * Webhook do WhatsApp Business (Cloud API da Meta).
+ *
+ * Montado ANTES do express.json() global, com express.raw(): a
+ * verificação da assinatura X-Hub-Signature-256 precisa do corpo cru.
+ * Não passa pelo resolver de tenant nem por JWT — o tenant é resolvido
+ * pelo phone_number_id do callback. A Meta chama:
+ *   GET  /webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...
+ *   POST /webhooks/whatsapp (callbacks de status e mensagens recebidas)
+ */
+app.use(
+  "/webhooks/whatsapp",
+  express.raw({ type: "*/*", limit: "1mb" }),
+  whatsappWebhookRoutes,
 );
 
 app.use(

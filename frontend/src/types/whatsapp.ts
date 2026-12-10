@@ -20,10 +20,25 @@ export type StatusConfirmacaoWhatsApp =
   | "falhou"
   | "cancelado";
 
+export interface ConfiguracaoWhatsApp {
+  conectado: boolean;
+  status: "DESCONECTADO" | "CONECTADO" | "ERRO";
+  phoneNumberId: string | null;
+  nomeExibicao: string | null;
+  temToken: boolean;
+  temAppSecret: boolean;
+  // Verify token do webhook: o dono copia para o painel da Meta.
+  verifyToken: string | null;
+  ultimoErro: string | null;
+  ultimaVerificacao: string | null;
+  updatedAt: string | null;
+}
+
 export interface StatusConexaoWhatsApp {
   conectado: boolean;
   modo: "manual" | "api";
   provedor: string | null;
+  configuracao: ConfiguracaoWhatsApp | null;
   mensagem: string;
   proximosPassos: string[];
 }
@@ -35,6 +50,11 @@ export interface ModeloMensagemWhatsApp {
   conteudo: string;
   ativo: boolean;
   sistema: boolean;
+  // Template da Meta (Cloud API): quando preenchido, o envio usa o
+  // template aprovado em vez de texto livre (e funciona fora da janela
+  // de 24h). Sem ele, o envio automático usa texto livre.
+  templateMetaNome: string | null;
+  templateMetaIdioma: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -65,6 +85,11 @@ export interface MensagemWhatsAppHistorico {
   status: StatusMensagemWhatsApp;
   motivoFalha: string | null;
   enviadoEm: string | null;
+  // Envio pela Cloud API: id externo (wamid), modo e último status de
+  // entrega do webhook (sent | delivered | read | failed).
+  mensagemExternaId: string | null;
+  modoEnvio: "manual" | "api";
+  statusEntrega: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -100,7 +125,11 @@ export interface ConfirmacaoWhatsApp {
 
 export interface EnvioMensagemWhatsAppResposta {
   mensagem: MensagemWhatsAppHistorico;
-  url: string;
+  // "api" = enviado automaticamente pela Cloud API (url é null);
+  // "manual" = abrir o link wa.me e confirmar o envio.
+  modo: "manual" | "api";
+  url: string | null;
   telefone: string;
   aviso: string;
+  messageId?: string;
 }
