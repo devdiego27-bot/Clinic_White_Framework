@@ -266,8 +266,8 @@
 .modulo-crud-search > input,
 .modulo-crud-search > select,
 .modulo-crud-search > div {
-  min-width: 190px;
-  flex: 1 1 190px;
+  min-width: 300px;
+  flex: 1 1 300px;
 }
 
 .modulo-crud-search > div input,

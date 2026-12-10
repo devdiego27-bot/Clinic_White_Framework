@@ -408,7 +408,7 @@
 
 .management-report-table-wrapper table {
   width: 100%;
-  min-width: 720px;
+  min-width: 0;
   border-collapse: collapse;
 }
 

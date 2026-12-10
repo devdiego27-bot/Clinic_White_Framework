@@ -685,14 +685,14 @@ td small {
 
 /* Resumo */
 
-.patients-summary-grid {
+.pacientes-page .patients-summary-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 18px;
 }
 
-.patients-summary-card {
+.pacientes-page .patients-summary-card {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -704,7 +704,7 @@ td small {
   box-shadow: 0 10px 28px rgba(54, 46, 34, 0.055);
 }
 
-.patients-summary-symbol {
+.pacientes-page .patients-summary-symbol {
   display: inline-flex;
   width: 45px;
   height: 45px;
@@ -718,12 +718,12 @@ td small {
   font-weight: 900;
 }
 
-.patients-summary-green {
+.pacientes-page .patients-summary-green {
   background: #e8f4ec;
   color: #457a57;
 }
 
-.patients-summary-card small {
+.pacientes-page .patients-summary-card small {
   display: block;
   color: #91887b;
   font-size: 9px;
@@ -732,7 +732,7 @@ td small {
   text-transform: uppercase;
 }
 
-.patients-summary-card strong {
+.pacientes-page .patients-summary-card strong {
   display: block;
   margin-top: 3px;
   color: #302c26;
@@ -740,7 +740,7 @@ td small {
   line-height: 1.05;
 }
 
-.patients-summary-card p {
+.pacientes-page .patients-summary-card p {
   margin: 5px 0 0;
   color: #9b948a;
   font-size: 10px;
@@ -903,13 +903,13 @@ td small {
 }
 
 @media (max-width: 1150px) {
-  .patients-summary-grid {
+  .pacientes-page .patients-summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 760px) {
-  .patients-summary-grid {
+  .pacientes-page .patients-summary-grid {
     grid-template-columns: 1fr;
   }
 

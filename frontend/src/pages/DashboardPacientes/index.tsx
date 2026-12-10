@@ -1454,7 +1454,7 @@ function DashboardPacientes() {
             </span>
           </div>
 
-          <div className="patients-summary-grid">
+          <div className="patients-summary-grid patients-summary-grid--quatro">
             <div>
               <span>
                 Total

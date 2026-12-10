@@ -209,9 +209,9 @@
 .auditoria-filters-grid {
   display: grid;
   grid-template-columns:
-    minmax(260px, 1.7fr)
-    repeat(3, minmax(150px, 1fr))
-    repeat(3, minmax(135px, 0.8fr));
+    minmax(220px, 1.7fr)
+    repeat(3, minmax(140px, 1fr))
+    repeat(3, minmax(125px, 0.8fr));
   gap: 10px;
 }
 

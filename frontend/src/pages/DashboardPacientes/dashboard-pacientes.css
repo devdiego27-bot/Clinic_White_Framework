@@ -350,7 +350,11 @@
   margin-bottom: 16px;
 }
 
-.patients-summary-grid {
+.patients-dashboard-page .patients-summary-card {
+  display: block;
+}
+
+.patients-dashboard-page .patients-summary-grid {
   display: grid;
   grid-template-columns:
     repeat(
@@ -360,22 +364,29 @@
   gap: 9px;
 }
 
-.patients-summary-grid > div {
-  padding: 13px;
+.patients-dashboard-page .patients-summary-grid--quatro {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.patients-dashboard-page .patients-summary-grid > div {
+  min-width: 0;
+  padding: 10px;
   border: 1px solid rgba(185, 188, 179, 0.42);
   border-radius: 13px;
   background: #faf9f5;
 }
 
-.patients-summary-grid span {
+.patients-dashboard-page .patients-summary-grid span {
   display: block;
+  overflow-wrap: break-word;
   color: #818983;
   font-size: 8px;
   font-weight: 800;
+  line-height: 1.4;
   text-transform: uppercase;
 }
 
-.patients-summary-grid strong {
+.patients-dashboard-page .patients-summary-grid strong {
   display: block;
   margin-top: 6px;
   color: #59635d;
@@ -669,7 +680,7 @@
     grid-column: auto;
   }
 
-  .patients-summary-grid {
+  .patients-dashboard-page .patients-summary-grid {
     grid-template-columns:
       repeat(
         2,
@@ -704,7 +715,7 @@
     padding: 16px;
   }
 
-  .patients-summary-grid {
+  .patients-dashboard-page .patients-summary-grid {
     grid-template-columns: 1fr;
   }
 
