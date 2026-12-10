@@ -1075,3 +1075,136 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Link wa.me + QR da própria clínica (número de atendimento). */
+.whatsapp-link-clinica {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #fffdf9;
+}
+
+.whatsapp-link-header h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+
+.whatsapp-link-header p {
+  margin: 0;
+  color: #6a6257;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.whatsapp-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 560px;
+}
+
+.whatsapp-link-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #3d3831;
+}
+
+.whatsapp-link-form input,
+.whatsapp-link-form textarea {
+  padding: 10px 12px;
+  border: 1px solid #ddd3c2;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.whatsapp-link-form textarea {
+  resize: vertical;
+}
+
+.whatsapp-link-form label span {
+  font-weight: 400;
+  color: #6a6257;
+  font-size: 12px;
+}
+
+.whatsapp-link-conteudo {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.whatsapp-link-qr img {
+  width: 280px;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.whatsapp-link-dados {
+  flex: 1;
+  min-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 14px;
+}
+
+.whatsapp-link-dados p {
+  margin: 0;
+}
+
+.whatsapp-link-dados > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #3d3831;
+}
+
+.whatsapp-link-url {
+  display: flex;
+  gap: 8px;
+}
+
+.whatsapp-link-url input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #ddd3c2;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 13px;
+  font-family: ui-monospace, monospace;
+}
+
+.whatsapp-link-url button {
+  flex-shrink: 0;
+}
+
+.whatsapp-link-dica {
+  color: #6a6257;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 900px) {
+  .whatsapp-link-conteudo {
+    flex-direction: column;
+  }
+
+  .whatsapp-link-qr {
+    margin: 0 auto;
+  }
+}

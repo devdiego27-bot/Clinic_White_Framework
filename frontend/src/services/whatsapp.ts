@@ -6,6 +6,7 @@ import type {
   ConfiguracaoWhatsApp,
   ConfirmacaoWhatsApp,
   EnvioMensagemWhatsAppResposta,
+  LinkClinicaWhatsApp,
   MensagemWhatsAppHistorico,
   ModeloMensagemWhatsApp,
   StatusConexaoWhatsApp,
@@ -68,6 +69,28 @@ export async function desconectarWhatsApp(): Promise<{ desconectado: boolean; me
   const response = await api.delete<{ desconectado: boolean; mensagem: string }>(
     "/whatsapp/conexao",
   );
+
+  return response.data;
+}
+
+// Link wa.me + QR da própria clínica (número de atendimento).
+// Só exibe o link/QR — não é login por QR nem conexão de sessão.
+export async function obterLinkClinicaWhatsApp(): Promise<LinkClinicaWhatsApp> {
+  const response = await api.get<{ linkClinica: LinkClinicaWhatsApp }>(
+    "/whatsapp/link-clinica",
+  );
+
+  return response.data.linkClinica;
+}
+
+export async function salvarLinkClinicaWhatsApp(dados: {
+  numero: string;
+  mensagemInicial?: string;
+}): Promise<{ linkClinica: LinkClinicaWhatsApp; mensagem: string }> {
+  const response = await api.put<{
+    linkClinica: LinkClinicaWhatsApp;
+    mensagem: string;
+  }>("/whatsapp/link-clinica", dados);
 
   return response.data;
 }

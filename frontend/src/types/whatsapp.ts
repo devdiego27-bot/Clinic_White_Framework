@@ -20,6 +20,18 @@ export type StatusConfirmacaoWhatsApp =
   | "falhou"
   | "cancelado";
 
+// Link wa.me + QR da própria clínica (número de atendimento).
+//
+// NÃO é login por QR nem sessão do WhatsApp Web: o QR só codifica o
+// link público wa.me do número da clínica, para o paciente abrir a
+// conversa no app ou no WhatsApp Web. Não conecta sessão nenhuma.
+export interface LinkClinicaWhatsApp {
+  numero: string | null;
+  numeroFormatado: string | null;
+  mensagemInicial: string | null;
+  link: string | null;
+}
+
 export interface ConfiguracaoWhatsApp {
   conectado: boolean;
   status: "DESCONECTADO" | "CONECTADO" | "ERRO";
@@ -36,6 +48,7 @@ export interface ConfiguracaoWhatsApp {
 
 export interface StatusConexaoWhatsApp {
   conectado: boolean;
+  // "manual" = sem conexão (wa.me); "api" = Cloud API oficial.
   modo: "manual" | "api";
   provedor: string | null;
   configuracao: ConfiguracaoWhatsApp | null;

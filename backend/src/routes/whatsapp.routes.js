@@ -19,8 +19,10 @@ import {
   marcarMensagemEnviada,
   marcarMensagemFalhou,
   obterConfiguracaoWhatsAppController,
+  obterLinkClinicaWhatsAppController,
   obterStatusWhatsApp,
   salvarConfiguracaoWhatsAppController,
+  salvarLinkClinicaWhatsAppController,
   testarConexaoWhatsAppController,
 } from "../controllers/whatsapp.controller.js";
 
@@ -40,6 +42,12 @@ whatsappRoutes.post(
 whatsappRoutes.delete("/conexao", desconectarWhatsAppController);
 
 whatsappRoutes.get("/confirmacoes", listarConfirmacoesWhatsApp);
+
+// Link wa.me + QR da própria clínica (número de atendimento). Só
+// exibe o link/QR — não conecta sessão nenhuma. A escrita exige
+// ADMIN (verificado no controller).
+whatsappRoutes.get("/link-clinica", obterLinkClinicaWhatsAppController);
+whatsappRoutes.put("/link-clinica", salvarLinkClinicaWhatsAppController);
 
 whatsappRoutes.get("/modelos", listarModelosMensagem);
 whatsappRoutes.post("/modelos", criarModeloMensagem);
