@@ -3210,30 +3210,6 @@ model WhatsAppConfiguracao {
 }
 
 // ---------------------------------------------------------------------------
-// Link wa.me da própria clínica (número de atendimento) + QR code para
-// o paciente abrir a conversa — uma por clínica (singleton id
-// "principal").
-//
-// NÃO é login por QR nem sessão do WhatsApp Web: o QR só codifica o
-// link público wa.me do número. Não conecta sessão nenhuma.
-// A clínica pode ter o link/QR mesmo sem ter conectado a Cloud API.
-// ---------------------------------------------------------------------------
-model WhatsAppLinkClinica {
-  id String @id @default("principal")
-
-  // Número de atendimento da clínica, só dígitos com código do país
-  // (ex.: 5561999998888). Normalizado em lib/whatsapp-link-clinica.js.
-  numeroContato String
-
-  // Mensagem inicial opcional, pré-preenchida no link (?text=...).
-  mensagemInicial String? @db.Text
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-
-// ---------------------------------------------------------------------------
 // Módulo Acompanhamento Ortodôntico (framework multi-clínica).
 //
 // Tratamento ortodôntico por paciente (aparelho fixo ou alinhadores), com

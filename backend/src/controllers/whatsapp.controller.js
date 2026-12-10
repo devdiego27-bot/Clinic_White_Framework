@@ -40,12 +40,6 @@ import {
   testarConexaoWhatsApp,
 } from "../services/whatsapp-business.service.js";
 
-import {
-  montarLinkWaMe,
-  normalizarNumeroWhatsapp,
-  serializarLinkClinica,
-} from "../lib/whatsapp-link-clinica.js";
-
 const tiposMensagemPermitidos = new Set(TIPOS_MENSAGEM_WHATSAPP);
 
 const statusMensagemPermitidos = new Set(STATUS_MENSAGEM_WHATSAPP);
@@ -433,100 +427,6 @@ export async function desconectarWhatsAppController(request, response) {
       desconectado: true,
       mensagem:
         "WhatsApp Business desconectado. O módulo voltou ao envio manual.",
-    });
-  } catch (error) {
-    return tratarErro(error, response);
-  }
-}
-
-// GET /whatsapp/link-clinica — link wa.me + QR da própria clínica
-// (número de atendimento). Leitura liberada para quem tem o módulo:
-// sem número informado, devolve numero/link nulos e o frontend mostra
-// o formulário em vez do QR.
-//
-// NÃO é login por QR nem sessão do WhatsApp Web: o QR só codifica o
-// link público wa.me do número da clínica.
-export async function obterLinkClinicaWhatsAppController(
-  request,
-  response,
-) {
-  try {
-    const registro = await prisma.whatsAppLinkClinica.findUnique({
-      where: { id: "principal" },
-    });
-
-    return response.json({
-      linkClinica: serializarLinkClinica(registro),
-    });
-  } catch (error) {
-    return tratarErro(error, response);
-  }
-}
-
-// PUT /whatsapp/link-clinica — ADMIN. Guarda o número de atendimento
-// da clínica e a mensagem inicial opcional. Número vazio apaga o link
-// (a seção volta a pedir o número).
-export async function salvarLinkClinicaWhatsAppController(
-  request,
-  response,
-) {
-  try {
-    if (request.usuario?.perfil !== "ADMIN") {
-      throw criarErro(
-        "Somente o administrador da clínica pode alterar o número do WhatsApp.",
-        403,
-      );
-    }
-
-    const numeroInformado = String(request.body?.numero ?? "").trim();
-
-    if (!numeroInformado) {
-      await prisma.whatsAppLinkClinica.deleteMany({
-        where: { id: "principal" },
-      });
-
-      return response.json({
-        linkClinica: serializarLinkClinica(null),
-        mensagem: "Link do WhatsApp removido.",
-      });
-    }
-
-    // A lib lança Error simples (sem statusCode): converter para 400,
-    // senão o tratarErro devolveria 500 para um número inválido.
-    let numero;
-
-    try {
-      numero = normalizarNumeroWhatsapp(numeroInformado);
-    } catch (error) {
-      throw criarErro(error.message, 400);
-    }
-
-    const mensagemInicial = String(
-      request.body?.mensagemInicial ?? "",
-    ).trim();
-
-    if (mensagemInicial.length > 1000) {
-      throw criarErro(
-        "A mensagem inicial deve ter no máximo 1000 caracteres.",
-      );
-    }
-
-    const registro = await prisma.whatsAppLinkClinica.upsert({
-      where: { id: "principal" },
-      update: {
-        numeroContato: numero,
-        mensagemInicial: mensagemInicial || null,
-      },
-      create: {
-        id: "principal",
-        numeroContato: numero,
-        mensagemInicial: mensagemInicial || null,
-      },
-    });
-
-    return response.json({
-      linkClinica: serializarLinkClinica(registro),
-      mensagem: `Link do WhatsApp guardado: ${montarLinkWaMe(numero, mensagemInicial || null)}.`,
     });
   } catch (error) {
     return tratarErro(error, response);

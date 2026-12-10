@@ -13,12 +13,9 @@ import {
   useState,
 } from "react";
 
-import QRCode from "qrcode";
-
 import axios from "axios";
 
 import {
-  FaQrcode,
   FaWhatsapp,
 } from "react-icons/fa";
 
@@ -29,7 +26,6 @@ import {
   FiCheckCircle,
   FiClock,
   FiCopy,
-  FiDownload,
   FiEdit2,
   FiExternalLink,
   FiLink,
@@ -66,17 +62,14 @@ import {
   marcarMensagemEnviada,
   marcarMensagemFalhou,
   obterConfiguracaoWhatsApp,
-  obterLinkClinicaWhatsApp,
   obterStatusWhatsApp,
   salvarConfiguracaoWhatsApp,
-  salvarLinkClinicaWhatsApp,
   testarConexaoWhatsApp,
 } from "../../services/whatsapp";
 
 import type {
   ConfiguracaoWhatsApp,
   ConfirmacaoWhatsApp,
-  LinkClinicaWhatsApp,
   MensagemWhatsAppHistorico,
   ModeloMensagemWhatsApp,
   StatusConexaoWhatsApp,
@@ -91,8 +84,7 @@ type AbaWhatsApp =
   | "confirmacoes"
   | "modelos"
   | "historico"
-  | "conexao"
-  | "link";
+  | "conexao";
 
 interface AvisoTela {
   tipo: "sucesso" | "erro" | "info";
@@ -248,17 +240,6 @@ function PaginaWhatsApp() {
     useState<StatusConexaoWhatsApp | null>(null);
   const [configuracao, setConfiguracao] =
     useState<ConfiguracaoWhatsApp | null>(null);
-  // Link wa.me + QR da própria clínica (número de atendimento): só
-  // exibe o link/QR — não é login por QR nem conexão de sessão.
-  const [linkClinica, setLinkClinica] =
-    useState<LinkClinicaWhatsApp | null>(null);
-  const [qrLinkClinica, setQrLinkClinica] = useState<string | null>(null);
-  const [formLinkClinica, setFormLinkClinica] = useState({
-    numero: "",
-    mensagemInicial: "Olá! Vim pelo site da clínica.",
-  });
-  const [editandoLinkClinica, setEditandoLinkClinica] = useState(false);
-  const [copiadoLinkClinica, setCopiadoLinkClinica] = useState(false);
   const [formConexao, setFormConexao] = useState({
     phoneNumberId: "",
     token: "",
@@ -308,7 +289,6 @@ function PaginaWhatsApp() {
         listaModelos,
         listaHistorico,
         configuracaoAtual,
-        linkAtual,
       ] = await Promise.all([
         obterStatusWhatsApp(),
         listarConfirmacoesWhatsApp({
@@ -318,7 +298,6 @@ function PaginaWhatsApp() {
         listarModelosWhatsApp(),
         listarHistoricoWhatsApp({ limite: 100 }),
         obterConfiguracaoWhatsApp(),
-        obterLinkClinicaWhatsApp(),
       ]);
 
       setStatusConexao(status);
@@ -326,8 +305,6 @@ function PaginaWhatsApp() {
       setModelos(listaModelos);
       setHistorico(listaHistorico);
       setConfiguracao(configuracaoAtual);
-      setLinkClinica(linkAtual);
-      await gerarQrLinkClinica(linkAtual);
 
       if (configuracaoAtual) {
         setFormConexao((atual) => ({
@@ -375,81 +352,6 @@ function PaginaWhatsApp() {
     } catch (error) {
       console.error(error);
     }
-  }
-
-  // QR do link wa.me da clínica, gerado no navegador (lib qrcode).
-  // O QR só codifica o link — não é login nem conexão de sessão.
-  async function gerarQrLinkClinica(link: LinkClinicaWhatsApp | null) {
-    if (!link?.link) {
-      setQrLinkClinica(null);
-      return;
-    }
-
-    try {
-      setQrLinkClinica(
-        await QRCode.toDataURL(link.link, {
-          width: 512,
-          margin: 1,
-          errorCorrectionLevel: "M",
-        }),
-      );
-    } catch (error) {
-      console.error(error);
-      setQrLinkClinica(null);
-    }
-  }
-
-  async function salvarLinkClinica(evento: React.FormEvent) {
-    evento.preventDefault();
-    setProcessando("link-clinica");
-    setAviso(null);
-
-    try {
-      const { linkClinica: salvo, mensagem } =
-        await salvarLinkClinicaWhatsApp({
-          numero: formLinkClinica.numero,
-          mensagemInicial: formLinkClinica.mensagemInicial,
-        });
-
-      setLinkClinica(salvo);
-      await gerarQrLinkClinica(salvo);
-      setEditandoLinkClinica(false);
-      setAviso({ tipo: "sucesso", texto: mensagem });
-    } catch (error) {
-      setAviso({
-        tipo: "erro",
-        texto: extrairMensagemErro(
-          error,
-          "Não foi possível guardar o link do WhatsApp.",
-        ),
-      });
-    } finally {
-      setProcessando("");
-    }
-  }
-
-  async function copiarLinkClinica() {
-    if (!linkClinica?.link) return;
-
-    try {
-      await copiarTexto(linkClinica.link);
-      setCopiadoLinkClinica(true);
-      window.setTimeout(() => setCopiadoLinkClinica(false), 2000);
-    } catch {
-      setAviso({
-        tipo: "erro",
-        texto: "Não foi possível copiar o link.",
-      });
-    }
-  }
-
-  function baixarQrLinkClinica() {
-    if (!qrLinkClinica) return;
-
-    const a = document.createElement("a");
-    a.href = qrLinkClinica;
-    a.download = "qr-whatsapp-clinica.png";
-    a.click();
   }
 
   useEffect(() => {
@@ -1455,15 +1357,6 @@ function PaginaWhatsApp() {
             <span className="whatsapp-tab-dot" />
           )}
         </button>
-
-        <button
-          type="button"
-          className={aba === "link" ? "active" : ""}
-          onClick={() => setAba("link")}
-        >
-          <FaQrcode />
-          Link da clínica
-        </button>
       </nav>
 
       {carregando ? (
@@ -2113,192 +2006,6 @@ function PaginaWhatsApp() {
                     </p>
                   </div>
                 </>
-              )}
-            </section>
-          )}
-
-          {aba === "link" && (
-            <section className="whatsapp-link-clinica">
-              <header className="whatsapp-link-header">
-                <h2>Link da clínica</h2>
-                <p>
-                  QR code e link do WhatsApp da clínica: o paciente
-                  escaneia o código ou abre o link e a conversa abre no
-                  app ou no WhatsApp Web. Isto não é login nem conexão
-                  de sessão — o QR só aponta para o link wa.me do
-                  número de atendimento.
-                </p>
-              </header>
-
-              {!linkClinica?.link || editandoLinkClinica ? (
-                ehAdmin ? (
-                  <form
-                    className="whatsapp-link-form"
-                    onSubmit={(evento) => void salvarLinkClinica(evento)}
-                  >
-                    <label>
-                      Número do WhatsApp da clínica
-                      <input
-                        value={formLinkClinica.numero}
-                        onChange={(evento) =>
-                          setFormLinkClinica((atual) => ({
-                            ...atual,
-                            numero: evento.target.value,
-                          }))
-                        }
-                        placeholder="(61) 99999-8888"
-                        inputMode="tel"
-                        autoComplete="tel"
-                      />
-                    </label>
-
-                    <label>
-                      Mensagem inicial (opcional)
-                      <textarea
-                        value={formLinkClinica.mensagemInicial}
-                        onChange={(evento) =>
-                          setFormLinkClinica((atual) => ({
-                            ...atual,
-                            mensagemInicial: evento.target.value,
-                          }))
-                        }
-                        placeholder="Olá! Vim pelo site da clínica."
-                        maxLength={1000}
-                        rows={2}
-                      />
-                      <span>
-                        A mensagem já vem pré-preenchida para o paciente
-                        quando ele abre o link.
-                      </span>
-                    </label>
-
-                    <div className="whatsapp-conexao-actions">
-                      <button
-                        type="submit"
-                        className="whatsapp-confirm-button"
-                        disabled={processando === "link-clinica"}
-                      >
-                        {processando === "link-clinica" ? (
-                          <FiRefreshCw className="is-spinning" />
-                        ) : (
-                          <FiCheck />
-                        )}
-                        Guardar link
-                      </button>
-
-                      {linkClinica?.link && (
-                        <button
-                          type="button"
-                          className="whatsapp-cancel-button"
-                          onClick={() => setEditandoLinkClinica(false)}
-                        >
-                          Cancelar
-                        </button>
-                      )}
-                    </div>
-                  </form>
-                ) : (
-                  <p className="whatsapp-conexao-aviso">
-                    A clínica ainda não informou o número do WhatsApp.
-                    Peça ao administrador para abrir esta aba e informar
-                    o número.
-                  </p>
-                )
-              ) : (
-                <div className="whatsapp-link-conteudo">
-                  <div className="whatsapp-link-qr">
-                    {qrLinkClinica ? (
-                      <img
-                        src={qrLinkClinica}
-                        alt="QR code do WhatsApp da clínica"
-                      />
-                    ) : (
-                      <p>Gerando QR code…</p>
-                    )}
-                  </div>
-
-                  <div className="whatsapp-link-dados">
-                    <p>
-                      <strong>Número: </strong>
-                      {linkClinica.numeroFormatado}
-                    </p>
-
-                    <label>
-                      Link
-                      <div className="whatsapp-link-url">
-                        <input
-                          readOnly
-                          value={linkClinica.link}
-                          onFocus={(evento) => evento.target.select()}
-                        />
-                        <button
-                          type="button"
-                          className="whatsapp-confirm-button"
-                          onClick={() => void copiarLinkClinica()}
-                        >
-                          <FiCopy />
-                          {copiadoLinkClinica ? "Copiado!" : "Copiar link"}
-                        </button>
-                      </div>
-                    </label>
-
-                    {linkClinica.mensagemInicial && (
-                      <p>
-                        <strong>Mensagem inicial: </strong>
-                        {linkClinica.mensagemInicial}
-                      </p>
-                    )}
-
-                    <div className="whatsapp-conexao-actions">
-                      <a
-                        className="whatsapp-confirm-button"
-                        href={linkClinica.link}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <FiExternalLink />
-                        Abrir conversa
-                      </a>
-
-                      <button
-                        type="button"
-                        className="whatsapp-confirm-button"
-                        onClick={baixarQrLinkClinica}
-                        disabled={!qrLinkClinica}
-                      >
-                        <FiDownload />
-                        Baixar QR (PNG)
-                      </button>
-
-                      {ehAdmin && (
-                        <button
-                          type="button"
-                          className="whatsapp-cancel-button"
-                          onClick={() => {
-                            setFormLinkClinica({
-                              numero:
-                                linkClinica.numeroFormatado ||
-                                linkClinica.numero ||
-                                "",
-                              mensagemInicial:
-                                linkClinica.mensagemInicial || "",
-                            });
-                            setEditandoLinkClinica(true);
-                          }}
-                        >
-                          <FiEdit2 />
-                          Alterar número
-                        </button>
-                      )}
-                    </div>
-
-                    <p className="whatsapp-link-dica">
-                      Imprima o QR e coloque na recepção, no cartão ou
-                      na bio do Instagram: quem escanear abre a conversa
-                      com a clínica.
-                    </p>
-                  </div>
-                </div>
               )}
             </section>
           )}
