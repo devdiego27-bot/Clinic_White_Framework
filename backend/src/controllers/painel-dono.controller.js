@@ -188,6 +188,11 @@ export async function criarTenant(request, response) {
   try {
     const tenant = await provisionarClinica(dados);
 
+    // Limpa qualquer ausência cacheada deste host (ex.: alguém abriu o
+    // endereço da clínica antes dela existir): sem isso o login caía em
+    // tenant_nao_encontrado até o cache expirar.
+    invalidarCacheDominios(tenant);
+
     return response.status(201).json(comEstadoAcesso(tenant));
   } catch (error) {
     console.error("Falha ao provisionar clínica:", error);

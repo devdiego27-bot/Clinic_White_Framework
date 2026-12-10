@@ -55,10 +55,16 @@ async function resolverTenantComCache(host) {
 
   const tenant = await buscarTenantPorHost(hostNormalizado);
 
-  cacheTenantPorHost.set(hostNormalizado, {
-    tenant,
-    expiraEm: agora + TTL_CACHE_MS,
-  });
+  // Não cachear ausência: um host consultado antes da clínica existir
+  // (ou antes do provisionamento terminar) ficaria "não encontrado" por
+  // até 60s mesmo depois de criado — o login logo após criar a clínica
+  // caía nesse buraco. Só resultados positivos entram no cache.
+  if (tenant) {
+    cacheTenantPorHost.set(hostNormalizado, {
+      tenant,
+      expiraEm: agora + TTL_CACHE_MS,
+    });
+  }
 
   return tenant;
 }

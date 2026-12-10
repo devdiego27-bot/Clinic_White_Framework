@@ -324,6 +324,23 @@ function tratarErro(
       });
   }
 
+  // P1003: o banco da clínica não existe (ex.: clínica provisionada com
+  // falha ou banco removido fora do painel). Não é erro interno do
+  // servidor: a clínica não está disponível neste endereço.
+  if (
+    error.code ===
+    "P1003"
+  ) {
+    return response
+      .status(404)
+      .json({
+        erro:
+          "Clínica não encontrada neste endereço.",
+        codigo:
+          "tenant_nao_encontrado",
+      });
+  }
+
   return response
     .status(500)
     .json({
