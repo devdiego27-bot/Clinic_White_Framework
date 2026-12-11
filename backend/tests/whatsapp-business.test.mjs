@@ -280,8 +280,8 @@ test("Cloud API (mock): testar, enviar template e texto; erro fora da janela", a
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({
           id: "123456789",
-          display_name: "Clínica Teste",
           verified_name: "Clínica Teste",
+          display_phone_number: "+55 61 99999-0000",
         }));
 
         return;

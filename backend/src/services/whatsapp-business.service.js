@@ -249,14 +249,15 @@ async function cloudApiRequisicao({
 export async function testarConexaoWhatsApp({ phoneNumberId, token }) {
   const dados = await cloudApiRequisicao({
     metodo: "GET",
-    caminho: `${encodeURIComponent(phoneNumberId)}?fields=id,display_name,verified_name`,
+    caminho: `${encodeURIComponent(phoneNumberId)}?fields=id,verified_name,display_phone_number`,
     token,
   });
 
   return {
     phoneNumberId: String(dados.id || phoneNumberId),
-    displayName: dados.display_name || dados.verified_name || null,
+    displayName: dados.verified_name || null,
     verifiedName: dados.verified_name || null,
+    displayPhoneNumber: dados.display_phone_number || null,
   };
 }
 
