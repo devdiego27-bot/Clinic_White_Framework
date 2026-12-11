@@ -1,29 +1,37 @@
 # Caddyfile do framework (VPS).
 # DOMINIO_BASE é o domínio-mãe das clínicas (a preencher pelo Diego).
 # Cada clínica ganha https://<slug>.DOMINIO_BASE automaticamente.
-# Domínios personalizados (www.clinica.com.br) entram no REGISTRO e
-# precisam do DNS apontado para a VPS; o Caddy emite o certificado
-# automaticamente (on-demand TLS) quando a primeira requisição chega.
+#
+# Não há bloco curinga (*.DOMINIO_BASE): certificado curinga só sai via
+# desafio DNS-01 com plugin do provedor de DNS, que o Caddy padrão não
+# tem — e a decisão é não usar API/token do provedor. Em vez disso,
+# subdomínios de clínicas e domínios personalizados caem no bloco
+# on-demand abaixo e ganham um certificado individual, emitido
+# automaticamente no primeiro acesso (e renovado pelo Caddy).
+# O registro DNS curinga `*` apontando para a VPS continua necessário:
+# é ele que faz qualquer <slug>.DOMINIO_BASE resolver para este servidor
+# sem configurar DNS a cada clínica nova.
 
 {
-	# Certificados sob demanda para domínios personalizados de clínicas.
-	# Sem isso, só o DOMINIO_BASE e os subdomínios teriam certificado.
+	# Certificados sob demanda: o Caddy pergunta ao backend antes de
+	# emitir. O backend responde 200 só para o domínio base e para
+	# hosts cadastrados no REGISTRO (subdomínio da clínica criada no
+	# painel ou domínio personalizado); qualquer outro host recebe
+	# 404 e não ganha certificado.
 	on_demand_tls {
 		ask http://backend:3333/api/tenant/caddy-permitir-dominio
 	}
 }
 
+# Domínio base (painel do dono): certificado próprio, emitido na subida.
 {$DOMINIO_BASE} {
 	reverse_proxy frontend:80
 }
 
-*.{$DOMINIO_BASE} {
-	reverse_proxy frontend:80
-}
-
-# Domínios personalizados das clínicas (qualquer host que o REGISTRO
-# reconhecer; o backend responde 200 em /caddy-permitir-dominio só para
-# hosts cadastrados).
+# Subdomínios das clínicas (<slug>.DOMINIO_BASE) e domínios
+# personalizados (www.clinica.com.br, com DNS apontado para a VPS):
+# qualquer host que o REGISTRO reconhecer ganha certificado individual
+# sob demanda no primeiro acesso.
 :443 {
 	tls {
 		on_demand

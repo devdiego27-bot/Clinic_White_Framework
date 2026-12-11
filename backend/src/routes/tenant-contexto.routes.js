@@ -16,33 +16,47 @@ import { COR_PRINCIPAL_PADRAO } from "./tema-padrao.js";
 
 const router = Router();
 
+// Decisão do endpoint do Caddy (on-demand TLS), separada da rota para
+// ser testável sem banco: devolve o status HTTP a responder.
+// Aprova só o próprio domínio base ou host cadastrado no REGISTRO
+// (subdomínio da clínica criada no painel — que já grava o host em
+// Dominio — ou domínio personalizado). Subdomínio do domínio base sem
+// clínica cadastrada é recusado: aprovar qualquer *.DOMINIO_BASE
+// permitiria a terceiros forçar emissão de certificados em massa e
+// queimar o rate-limit da Let's Encrypt do domínio.
+export async function avaliarPermissaoCertificado({
+  hostBruto,
+  dominioBase,
+  buscarTenant = buscarTenantPorHost,
+  registroAtivo = registroConfigurado,
+} = {}) {
+  const host = normalizarHost(hostBruto || "");
+
+  if (!host) return 400;
+
+  const base = normalizarHost(dominioBase || "");
+
+  if (base && host === base) return 200;
+
+  if (!registroAtivo()) return 404;
+
+  const tenant = await buscarTenant(host);
+
+  return tenant ? 200 : 404;
+}
+
 // Endpoint para o Caddy (on-demand TLS) na VPS: o Caddy pergunta aqui se
 // pode emitir certificado para um domínio (`?domain=host`). Responde 200
-// só para hosts cadastrados no REGISTRO (ou do domínio base); qualquer
+// só para o domínio base e hosts cadastrados no REGISTRO; qualquer
 // outro host recebe 404 e não ganha certificado.
 router.get("/caddy-permitir-dominio", async (request, response) => {
-  const dominioBase = String(process.env.DOMINIO_BASE || "")
-    .trim()
-    .toLowerCase();
+  const status = await avaliarPermissaoCertificado({
+    hostBruto: request.query.domain || "",
+    dominioBase: process.env.DOMINIO_BASE || "",
+  });
 
-  const host = normalizarHost(request.query.domain || "");
-
-  if (!host) return response.status(400).send("domain ausente");
-
-  if (
-    dominioBase &&
-    (host === dominioBase || host.endsWith(`.${dominioBase}`))
-  ) {
-    return response.status(200).send("ok");
-  }
-
-  if (!registroConfigurado()) {
-    return response.status(404).send("desconhecido");
-  }
-
-  const tenant = await buscarTenantPorHost(host);
-
-  if (!tenant) return response.status(404).send("desconhecido");
+  if (status === 400) return response.status(400).send("domain ausente");
+  if (status === 404) return response.status(404).send("desconhecido");
 
   return response.status(200).send("ok");
 });

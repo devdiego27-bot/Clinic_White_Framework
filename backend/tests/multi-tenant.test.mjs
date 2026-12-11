@@ -251,3 +251,62 @@ test("API sem REGISTRO: rota protegida sem token continua 401 (não 404 de tenan
 
   assert.equal(response.status, 401);
 });
+
+// Certificado sob demanda (Caddy on-demand TLS): sem certificado
+// curinga, cada subdomínio ganha certificado individual no primeiro
+// acesso — mas só se a clínica estiver cadastrada no REGISTRO.
+async function avaliarCertificado(hostBruto, opcoes = {}) {
+  const { avaliarPermissaoCertificado } = await import(
+    "../src/routes/tenant-contexto.routes.js"
+  );
+
+  const hostsCadastrados = new Set([
+    "marcellacaetano.dmsolucoes.digital",
+    "www.clinica-exemplo.com.br",
+  ]);
+
+  return avaliarPermissaoCertificado({
+    hostBruto,
+    dominioBase: "dmsolucoes.digital",
+    registroAtivo: () => true,
+    buscarTenant: async (host) =>
+      hostsCadastrados.has(host) ? { slug: "clinica" } : null,
+    ...opcoes,
+  });
+}
+
+test("certificado sob demanda: aprova domínio base e hosts cadastrados", async () => {
+  // Domínio base (painel do dono).
+  assert.equal(await avaliarCertificado("dmsolucoes.digital"), 200);
+  // Subdomínio de clínica cadastrada no painel.
+  assert.equal(
+    await avaliarCertificado("marcellacaetano.dmsolucoes.digital"),
+    200,
+  );
+  // Domínio personalizado cadastrado.
+  assert.equal(await avaliarCertificado("www.clinica-exemplo.com.br"), 200);
+});
+
+test("certificado sob demanda: recusa subdomínio não cadastrado e host ausente", async () => {
+  // Subdomínio do domínio base sem clínica: não pode forçar emissão
+  // de certificado (abuso/rate-limit da Let's Encrypt).
+  assert.equal(
+    await avaliarCertificado("qualquer-coisa.dmsolucoes.digital"),
+    404,
+  );
+  // Host qualquer fora do domínio base e do REGISTRO.
+  assert.equal(await avaliarCertificado("desconhecido.exemplo.com"), 404);
+  // Sem host: 400.
+  assert.equal(await avaliarCertificado(""), 400);
+  assert.equal(await avaliarCertificado(undefined), 400);
+});
+
+test("certificado sob demanda: sem REGISTRO, só o domínio base é aprovado", async () => {
+  const semRegistro = { registroAtivo: () => false };
+
+  assert.equal(await avaliarCertificado("dmsolucoes.digital", semRegistro), 200);
+  assert.equal(
+    await avaliarCertificado("marcellacaetano.dmsolucoes.digital", semRegistro),
+    404,
+  );
+});

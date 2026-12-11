@@ -43,11 +43,15 @@ a VPS não sobe com HTTPS. O `.env` nunca vai para o GitHub
 | `DOMINIO_BASE` | A | IP público da VPS |
 | `*.DOMINIO_BASE` | A | IP público da VPS |
 
-O curinga `*.DOMINIO_BASE` é o que faz cada clínica ganhar seu
-subdomínio (`https://<slug>.DOMINIO_BASE`) sem você configurar nada a
-cada clínica nova. Domínios personalizados de clínicas
-(`www.clinica.com.br`, por exemplo) também apontam para o mesmo IP;
-o certificado HTTPS deles é emitido automaticamente.
+O registro curinga `*` no DNS é o que faz cada clínica ganhar seu
+subdomínio (`https://<slug>.DOMINIO_BASE`) sem você configurar DNS a
+cada clínica nova. Não há certificado curinga: cada subdomínio de
+clínica cadastrada — e cada domínio personalizado
+(`www.clinica.com.br`, por exemplo, também apontado para o mesmo IP) —
+ganha um certificado HTTPS individual, emitido automaticamente pelo
+Caddy sob demanda (on-demand TLS) no primeiro acesso e renovado por
+ele. Subdomínio sem clínica cadastrada no painel não ganha
+certificado.
 
 Confira a propagação antes de subir:
 
@@ -101,8 +105,9 @@ docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
 O que sobe: Postgres (REGISTRO + banco principal), backend (com
 bootstrap das migrations do REGISTRO, do principal e de todos os
 tenants ativos), frontend, agenda PWA e Caddy (reverse proxy com
-HTTPS automático via Let's Encrypt, incluindo certificados sob
-demanda para domínios personalizados de clínicas). Só o Caddy expõe
+HTTPS automático via Let's Encrypt: certificado próprio do domínio
+base e certificado individual sob demanda para cada subdomínio de
+clínica cadastrada e domínio personalizado). Só o Caddy expõe
 portas na internet (80/443); frontend e backend não publicam porta.
 
 Verificar:
@@ -154,7 +159,9 @@ o botão **Nova clínica** e a ação **Executar migrations em todas**.
 
 Para um domínio personalizado (ex.: `www.clinica.com.br`): aponte o
 DNS dele para o IP da VPS e cadastre o domínio na tela de detalhe da
-clínica, no painel. O HTTPS é emitido sozinho.
+clínica, no painel. O certificado HTTPS individual é emitido sozinho,
+sob demanda, no primeiro acesso — o mesmo vale para o subdomínio
+`<slug>.DOMINIO_BASE` da clínica recém-criada.
 
 ## 7. Verificação pós-deploy
 
