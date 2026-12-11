@@ -17,7 +17,7 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      DOMINIO_BASE: ${DOMINIO_BASE:?defina DOMINIO_BASE no .env (ex.: clinicas.exemplo.com.br)}
+      DOMINIO_BASE: "${DOMINIO_BASE:?defina DOMINIO_BASE no .env}"
     volumes:
       - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

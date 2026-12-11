@@ -6,10 +6,13 @@
 // A correção normaliza o host num só lugar (`normalizarHost`, em
 // lib/registro.js) e usa nos dois lados — escrita e leitura.
 //
-// Sem banco real: cobre a normalização/validação (puras) e a resolução por
+// Sem banco real: cobre a normalização/validação (puras), a resolução por
 // Host com um REGISTRO falso injetado em
-// `buscarTenantPorHostComRegistro`. O fluxo de API real (provisionamento
-// + login com Host com porta) está em
+// `buscarTenantPorHostComRegistro` e a conclusão do subdomínio com o
+// DOMINIO_BASE (`resolverHostDominio`, bug da VPS em 2026-12-11: clínica
+// criada com tipo SUBDOMINIO digitando só o rótulo gravava o host sem o
+// domínio base e o HTTPS do subdomínio falhava). O fluxo de API real
+// (provisionamento + login com Host com porta) está em
 // validacao-local/fluxo-dominio-com-porta.mjs.
 
 import assert from "node:assert/strict";
@@ -19,6 +22,7 @@ import { test } from "node:test";
 import {
   buscarTenantPorHostComRegistro,
   normalizarHost,
+  resolverHostDominio,
   validarHost,
 } from "../src/lib/registro.js";
 
@@ -142,4 +146,115 @@ test("buscarTenantPorHost: host desconhecido continua null e entrada vazia não 
   // Só o host desconhecido gerou consulta; as entradas vazias/inválidas
   // nem chegam ao banco.
   assert.deepEqual(registro.consultas, ["outra.localhost"]);
+});
+
+test("resolverHostDominio: SUBDOMINIO só com o rótulo completa com o DOMINIO_BASE", () => {
+  assert.equal(
+    resolverHostDominio("marcellacaetano", "SUBDOMINIO", "dmsolucoes.digital"),
+    "marcellacaetano.dmsolucoes.digital",
+  );
+  // A normalização continua valendo antes de completar.
+  assert.equal(
+    resolverHostDominio("https://MarcellaCaetano:8443/login", "SUBDOMINIO", "dmsolucoes.digital"),
+    "marcellacaetano.dmsolucoes.digital",
+  );
+  // DOMINIO_BASE também é normalizado (caixa, esquema, porta, ponto final).
+  assert.equal(
+    resolverHostDominio("marcellacaetano", "SUBDOMINIO", "https://DMSolucoes.Digital:443/"),
+    "marcellacaetano.dmsolucoes.digital",
+  );
+  assert.equal(
+    resolverHostDominio("marcellacaetano", "SUBDOMINIO", "dmsolucoes.digital."),
+    "marcellacaetano.dmsolucoes.digital",
+  );
+});
+
+test("resolverHostDominio: SUBDOMINIO já completo não duplica o domínio base", () => {
+  assert.equal(
+    resolverHostDominio(
+      "marcellacaetano.dmsolucoes.digital",
+      "SUBDOMINIO",
+      "dmsolucoes.digital",
+    ),
+    "marcellacaetano.dmsolucoes.digital",
+  );
+  assert.equal(
+    resolverHostDominio(
+      "https://MarcellaCaetano.DMSolucoes.Digital:8443/",
+      "SUBDOMINIO",
+      "dmsolucoes.digital",
+    ),
+    "marcellacaetano.dmsolucoes.digital",
+  );
+  // O próprio domínio base não ganha sufixo.
+  assert.equal(
+    resolverHostDominio("dmsolucoes.digital", "SUBDOMINIO", "dmsolucoes.digital"),
+    "dmsolucoes.digital",
+  );
+});
+
+test("resolverHostDominio: PERSONALIZADO nunca completa com o DOMINIO_BASE", () => {
+  assert.equal(
+    resolverHostDominio("www.clinica.com.br", "PERSONALIZADO", "dmsolucoes.digital"),
+    "www.clinica.com.br",
+  );
+  assert.equal(
+    resolverHostDominio("clinica", "PERSONALIZADO", "dmsolucoes.digital"),
+    "clinica",
+  );
+});
+
+test("resolverHostDominio: sem DOMINIO_BASE mantém como digitado (local)", () => {
+  assert.equal(
+    resolverHostDominio("marcella.localhost", "SUBDOMINIO", ""),
+    "marcella.localhost",
+  );
+  assert.equal(
+    resolverHostDominio("marcella.localhost:8080", "SUBDOMINIO", ""),
+    "marcella.localhost",
+  );
+  assert.equal(
+    resolverHostDominio("marcellacaetano", "SUBDOMINIO", "   "),
+    "marcellacaetano",
+  );
+});
+
+test("resolverHostDominio: usa DOMINIO_BASE do ambiente quando não informado", () => {
+  const anterior = process.env.DOMINIO_BASE;
+
+  try {
+    process.env.DOMINIO_BASE = "dmsolucoes.digital";
+
+    assert.equal(
+      resolverHostDominio("marcellacaetano", "SUBDOMINIO"),
+      "marcellacaetano.dmsolucoes.digital",
+    );
+
+    process.env.DOMINIO_BASE = "";
+
+    assert.equal(
+      resolverHostDominio("marcella.localhost", "SUBDOMINIO"),
+      "marcella.localhost",
+    );
+  } finally {
+    if (anterior === undefined) {
+      delete process.env.DOMINIO_BASE;
+    } else {
+      process.env.DOMINIO_BASE = anterior;
+    }
+  }
+});
+
+test("resolverHostDominio: entrada inválida continua inválida para validarHost", () => {
+  assert.equal(resolverHostDominio("", "SUBDOMINIO", "dmsolucoes.digital"), "");
+  assert.equal(
+    validarHost(resolverHostDominio("foo_bar", "SUBDOMINIO", "dmsolucoes.digital")),
+    false,
+  );
+  assert.equal(
+    validarHost(
+      resolverHostDominio("marcellacaetano", "SUBDOMINIO", "dmsolucoes.digital"),
+    ),
+    true,
+  );
 });

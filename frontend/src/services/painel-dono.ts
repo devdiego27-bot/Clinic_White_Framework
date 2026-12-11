@@ -359,6 +359,7 @@ export const MODULOS_OPCIONAIS: readonly string[] = [
   "modelos-documentos",
   "aparencia",
   "whatsapp",
+  "ortodontia",
   "laboratorio-protese",
 ];
 
@@ -396,6 +397,7 @@ export const ROTULOS_MODULOS: Record<string, string> = {
   "modelos-documentos": "Modelos de documentos",
   aparencia: "Aparência",
   whatsapp: "WhatsApp",
+  ortodontia: "Ortodontia",
   "laboratorio-protese": "Laboratório de Prótese",
 };
 
@@ -413,6 +415,7 @@ export const DEPENDENCIAS_MODULOS: Record<string, readonly string[]> = {
   marketing: ["pacientes"],
   "dashboard-pacientes": ["pacientes"],
   whatsapp: ["agenda", "pacientes"],
+  ortodontia: ["pacientes"],
   "laboratorio-protese": ["pacientes"],
 };
 

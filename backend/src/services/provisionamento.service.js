@@ -20,7 +20,7 @@ import { PrismaClient } from "@prisma/client";
 
 import { obterClienteRegistro } from "../lib/registro.js";
 import {
-  normalizarHost,
+  resolverHostDominio,
   validarHost,
 } from "../lib/registro.js";
 import { obterClientePrisma } from "../lib/prisma-tenant.js";
@@ -214,8 +214,11 @@ export async function provisionarClinica({
   // (`marcella.localhost:8080`, `http://marcella.localhost:8080/`): guarda
   // só o hostname canônico, senão a resolução por Host (que procura sem
   // porta) nunca encontra a clínica e o login responde "Clínica não
-  // encontrada".
-  const hostNormalizado = normalizarHost(host);
+  // encontrada". Com tipo SUBDOMINIO e DOMINIO_BASE definido, só o
+  // rótulo digitado (`marcellacaetano`) é completado com o domínio
+  // base — sem isso o host gravado nunca casa com o endereço completo
+  // que o navegador e o Caddy procuram.
+  const hostNormalizado = resolverHostDominio(host, tipoDominio);
 
   if (!validarHost(hostNormalizado)) {
     throw new Error(

@@ -112,6 +112,60 @@ export function validarHost(valor) {
     .every((rotulo) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(rotulo));
 }
 
+// Resolve o host que deve ser gravado no REGISTRO a partir do endereço
+// digitado no painel e do tipo de domínio escolhido.
+//
+// Bug que motivou (VPS, 2026-12-11): ao criar a clínica com tipo
+// SUBDOMINIO digitando só o rótulo (`marcellacaetano`), o host era
+// gravado sem o domínio base. A resolução por Host e a autorização de
+// certificado do Caddy procuram o endereço completo
+// (`marcellacaetano.dmsolucoes.digital`), não encontram a clínica e o
+// HTTPS do subdomínio falha.
+//
+// Regra:
+// - SUBDOMINIO com DOMINIO_BASE definido: completa o endereço com o
+//   domínio base (`marcellacaetano` -> `marcellacaetano.dmsolucoes.digital`);
+//   se já vier completo (termina com `.DOMINIO_BASE`, ou é o próprio
+//   domínio base), mantém como está — nunca duplica o sufixo.
+// - PERSONALIZADO: nunca completa; guarda o endereço como digitado
+//   (normalizado).
+// - Sem DOMINIO_BASE (desenvolvimento local): mantém como digitado
+//   (ex.: `marcella.localhost`).
+//
+// A entrada passa por normalizarHost antes (esquema/porta/path/caixa
+// saem), e o DOMINIO_BASE também é normalizado. Quem chama continua
+// validando o resultado com validarHost antes de gravar.
+export function resolverHostDominio(
+  host,
+  tipoDominio,
+  dominioBase = process.env.DOMINIO_BASE,
+) {
+  const hostNormalizado = normalizarHost(host);
+
+  if (!hostNormalizado || tipoDominio !== "SUBDOMINIO") {
+    return hostNormalizado;
+  }
+
+  // Literal IPv6 não é rótulo de subdomínio: mantém para a validação
+  // de quem chama decidir.
+  if (hostNormalizado.startsWith("[")) return hostNormalizado;
+
+  const base = normalizarHost(dominioBase || "");
+
+  if (!base || base.startsWith("[") || !validarHost(base)) {
+    return hostNormalizado;
+  }
+
+  if (
+    hostNormalizado === base ||
+    hostNormalizado.endsWith(`.${base}`)
+  ) {
+    return hostNormalizado;
+  }
+
+  return `${hostNormalizado}.${base}`;
+}
+
 let clienteRegistro = null;
 let avisoAusenciaEmitido = false;
 

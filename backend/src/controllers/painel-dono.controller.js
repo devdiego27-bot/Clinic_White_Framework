@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { obterClienteRegistro } from "../lib/registro.js";
 import {
-  normalizarHost,
+  resolverHostDominio,
   validarHost,
 } from "../lib/registro.js";
 import {
@@ -456,8 +456,13 @@ export async function adicionarDominio(request, response) {
 
   // Mesmo canônico da criação da clínica: aceita porta, esquema, barra
   // e maiúsculas (`marcella.localhost:8080`, `https://x.com.br/`) e guarda
-  // só o hostname — senão o domínio fica inalcançável na resolução por Host.
-  const host = normalizarHost(validacao.data.host);
+  // só o hostname — senão o domínio fica inalcançável na resolução por
+  // Host. Com tipo SUBDOMINIO e DOMINIO_BASE definido, só o rótulo
+  // digitado é completado com o domínio base.
+  const host = resolverHostDominio(
+    validacao.data.host,
+    validacao.data.tipo,
+  );
 
   if (!validarHost(host)) {
     return response.status(400).json({
