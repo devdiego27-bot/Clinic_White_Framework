@@ -168,6 +168,7 @@ export const MODULOS_CATALOGO_TENANT = new Set([
   "aparencia",
   "whatsapp",
   "ortodontia",
+  "laboratorio-protese",
 ]);
 
 // Recursos do frontend cujo nome não bate com o slug do catálogo.

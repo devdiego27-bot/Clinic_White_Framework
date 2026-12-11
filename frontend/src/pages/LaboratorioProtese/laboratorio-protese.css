@@ -1,0 +1,805 @@
+.protese-page,
+.protese-page * {
+  box-sizing: border-box;
+}
+
+.protese-page {
+  width: min(1540px, calc(100% - 40px));
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 29px 0 60px;
+  color: #342f29;
+}
+
+.protese-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+
+.protese-eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  color: #27804d;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+}
+
+.protese-header h1 {
+  margin: 0;
+  color: #2f2b25;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.08;
+}
+
+.protese-header p {
+  margin: 9px 0 0;
+  color: #847c71;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.protese-refresh-button {
+  display: inline-flex;
+  min-height: 43px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 1px solid #d6cbb9;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #6a5737;
+  font-size: 10px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px rgba(61, 54, 42, 0.05);
+  cursor: pointer;
+}
+
+.protese-refresh-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.protese-alert {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border-radius: 11px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.protese-alert.sucesso {
+  border: 1px solid #bfe3c8;
+  background: #eef8f0;
+  color: #1f6b34;
+}
+
+.protese-alert.erro {
+  border: 1px solid #f3c2b8;
+  background: #fdeeea;
+  color: #8c2b1d;
+}
+
+.protese-alert.info {
+  border: 1px solid #bcd8f0;
+  background: #eef5fc;
+  color: #1d4e7a;
+}
+
+.protese-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.protese-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.protese-summary-card span {
+  color: #847c71;
+  font-size: 11px;
+}
+
+.protese-summary-card strong {
+  color: #2f2b25;
+  font-size: 24px;
+}
+
+.protese-list-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.protese-filters {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex: 1;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.protese-search-field {
+  display: flex;
+  flex: 1;
+  min-width: 240px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #847c71;
+}
+
+.protese-search-field input {
+  width: 100%;
+  min-height: 40px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #342f29;
+  font-size: 13px;
+}
+
+.protese-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #847c71;
+  font-size: 12px;
+}
+
+.protese-filter select,
+.protese-filter input {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #342f29;
+  font-size: 13px;
+}
+
+.protese-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.protese-card {
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.protese-card-main {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border: none;
+  background: transparent;
+  color: #342f29;
+  text-align: left;
+  cursor: pointer;
+}
+
+.protese-card-main > svg:last-child {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: #847c71;
+}
+
+.protese-patient-avatar {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #e6f2e9;
+  color: #27804d;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.protese-card-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.protese-card-info strong {
+  font-size: 14px;
+}
+
+.protese-card-info > span {
+  color: #847c71;
+  font-size: 12px;
+}
+
+.protese-prazo-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.protese-status-badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.protese-status-badge.status-recebido,
+.protese-status-badge.status-instalado {
+  background: #e6f2e9;
+  color: #1f6b34;
+}
+
+.protese-status-badge.status-aguardando_envio,
+.protese-status-badge.status-refeito {
+  background: #fff3cd;
+  color: #8a6d1b;
+}
+
+.protese-status-badge.status-enviado,
+.protese-status-badge.status-em_producao {
+  background: #e3f0f8;
+  color: #1d4e7a;
+}
+
+.protese-status-badge.status-cancelado {
+  background: #fdecea;
+  color: #8c2b1d;
+}
+
+/* Pedido atrasado: prazo vencido e trabalho ainda no laboratório. */
+.protese-card.atrasado {
+  border-color: #e5a49b;
+  background: #fff8f7;
+}
+
+.protese-atrasado-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fdecea;
+  color: #8c2b1d;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.protese-prazo-line.atrasado {
+  color: #8c2b1d;
+  font-weight: 700;
+}
+
+.protese-summary-card.atrasados {
+  border-color: #e5a49b;
+  background: #fff8f7;
+}
+
+.protese-summary-card.atrasados strong {
+  color: #8c2b1d;
+}
+
+.protese-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 48px 20px;
+  border: 1px dashed #d6cbb9;
+  border-radius: 12px;
+  background: #ffffff;
+  text-align: center;
+}
+
+.protese-empty svg {
+  color: #27804d;
+  font-size: 28px;
+}
+
+.protese-empty strong {
+  font-size: 14px;
+}
+
+.protese-empty p {
+  margin: 0;
+  color: #847c71;
+  font-size: 12px;
+}
+
+.protese-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px 0;
+  color: #847c71;
+  font-size: 13px;
+}
+
+.protese-loading svg {
+  animation: protese-spin 1s linear infinite;
+}
+
+.is-spinning {
+  animation: protese-spin 1s linear infinite;
+}
+
+@keyframes protese-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.protese-section {
+  margin-bottom: 20px;
+  padding: 18px;
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.protese-section h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.protese-section h3 {
+  margin: 20px 0 12px;
+  font-size: 14px;
+}
+
+.protese-section-hint {
+  margin: 0 0 14px;
+  color: #847c71;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.protese-empty-note {
+  margin: 0 0 14px;
+  color: #847c71;
+  font-size: 12px;
+}
+
+.protese-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.protese-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #4c463e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.protese-field-wide {
+  grid-column: 1 / -1;
+}
+
+.protese-form-grid input,
+.protese-form-grid select {
+  padding: 10px 12px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #342f29;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.protese-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.protese-primary-button,
+.protese-cancel-button,
+.protese-pause-button,
+.protese-resume-button,
+.protese-finish-button,
+.protese-delete-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.protese-primary-button:disabled,
+.protese-cancel-button:disabled,
+.protese-pause-button:disabled,
+.protese-resume-button:disabled,
+.protese-finish-button:disabled,
+.protese-delete-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.protese-primary-button {
+  border: none;
+  background: #27804d;
+  color: #ffffff;
+}
+
+.protese-cancel-button {
+  border: 1px solid #e0d9cc;
+  background: #faf8f4;
+  color: #6f6a62;
+}
+
+.protese-pause-button {
+  border: 1px solid #f0d9a0;
+  background: #fff8e1;
+  color: #6b4e12;
+}
+
+.protese-resume-button,
+.protese-finish-button {
+  border: 1px solid #bfe3c8;
+  background: #eef8f0;
+  color: #1f6b34;
+}
+
+.protese-delete-button {
+  border: 1px solid #f3c2b8;
+  background: #fdeeea;
+  color: #8c2b1d;
+}
+
+.protese-selected-patient {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #bfe3c8;
+  border-radius: 10px;
+  background: #eef8f0;
+  font-weight: 400;
+}
+
+.protese-selected-patient button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: #1f6b34;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.protese-searching {
+  color: #847c71;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.protese-patient-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.protese-patient-results li + li {
+  border-top: 1px solid #e7dfd2;
+}
+
+.protese-patient-results button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: #ffffff;
+  color: #342f29;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.protese-patient-results button:hover {
+  background: #faf8f4;
+}
+
+.protese-back-button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 14px;
+  padding: 0 12px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #6a5737;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.protese-detail-card {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 18px;
+  border: 1px solid #e7dfd2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.protese-detail-patient {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.protese-detail-patient > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.protese-detail-patient a {
+  color: #2f2b25;
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.protese-detail-patient a:hover {
+  text-decoration: underline;
+}
+
+.protese-detail-patient > div > span {
+  color: #847c71;
+  font-size: 12px;
+}
+
+.protese-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+}
+
+.protese-detail-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.protese-detail-grid dt {
+  color: #847c71;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.protese-detail-grid dd {
+  margin: 0;
+  font-size: 13px;
+}
+
+.protese-detail-observacoes {
+  grid-column: 1 / -1;
+}
+
+.protese-patient-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 16px;
+  color: #27804d;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.protese-patient-link:hover {
+  text-decoration: underline;
+}
+
+.protese-prazo-destaque {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px dashed #d6cbb9;
+  border-radius: 12px;
+  background: #faf8f4;
+}
+
+.protese-prazo-destaque.has-return {
+  border: 1px solid #bfe3c8;
+  background: #eef8f0;
+}
+
+.protese-prazo-destaque > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #847c71;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.protese-prazo-destaque strong {
+  font-size: 18px;
+}
+
+.protese-prazo-destaque small {
+  color: #847c71;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.protese-detail-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.protese-status-box {
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  border: 1px solid #f0d9a0;
+  border-radius: 12px;
+  background: #fff8e1;
+}
+
+.protese-status-box label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #4c463e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.protese-status-box input {
+  padding: 10px 12px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #342f29;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.protese-table-wrap {
+  overflow-x: auto;
+}
+
+.protese-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.protese-table th,
+.protese-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e7dfd2;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.protese-table th {
+  color: #847c71;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.protese-row-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.protese-row-actions button {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d6cbb9;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #6a5737;
+  cursor: pointer;
+}
+
+.protese-row-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 900px) {
+  .protese-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .protese-detail-card {
+    grid-template-columns: 1fr;
+  }
+
+  .protese-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .protese-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.protese-card {
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.protese-detail-card.atrasado {
+  border-color: #e5a49b;
+}

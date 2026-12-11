@@ -13,6 +13,7 @@ import {
   FiSettings,
   FiSliders,
   FiSmile,
+  FiTool,
   FiShield,
   FiUsers,
 } from "react-icons/fi";
@@ -749,6 +750,37 @@ function Sidebar({
 
               <span>
                 Ortodontia
+              </span>
+            </NavLink>
+          )}
+
+          {usuarioPodeAcessarIndividual(
+            usuario.perfil,
+            "LABORATORIO_PROTESE",
+            areaEfetiva,
+            usuario.modulosPermitidos,
+          ) &&
+            moduloTenantHabilitado(
+              modulosTenant,
+              "LABORATORIO_PROTESE",
+            ) && (
+            <NavLink
+              to="/laboratorio-protese"
+              onClick={
+                aoFechar
+              }
+              className={({
+                isActive,
+              }) =>
+                isActive
+                  ? "active"
+                  : ""
+              }
+            >
+              <FiTool />
+
+              <span>
+                Laboratório de Prótese
               </span>
             </NavLink>
           )}

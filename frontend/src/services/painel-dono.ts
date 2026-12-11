@@ -359,6 +359,7 @@ export const MODULOS_OPCIONAIS: readonly string[] = [
   "modelos-documentos",
   "aparencia",
   "whatsapp",
+  "laboratorio-protese",
 ];
 
 export const ROTULOS_MODULOS: Record<string, string> = {
@@ -395,6 +396,7 @@ export const ROTULOS_MODULOS: Record<string, string> = {
   "modelos-documentos": "Modelos de documentos",
   aparencia: "Aparência",
   whatsapp: "WhatsApp",
+  "laboratorio-protese": "Laboratório de Prótese",
 };
 
 export function rotuloModulo(slug: string): string {
@@ -411,6 +413,7 @@ export const DEPENDENCIAS_MODULOS: Record<string, readonly string[]> = {
   marketing: ["pacientes"],
   "dashboard-pacientes": ["pacientes"],
   whatsapp: ["agenda", "pacientes"],
+  "laboratorio-protese": ["pacientes"],
 };
 
 export function modulosHabilitados(tenant: TenantPainel): string[] {

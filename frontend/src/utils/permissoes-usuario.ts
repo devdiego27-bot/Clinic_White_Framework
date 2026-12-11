@@ -120,6 +120,23 @@ const modulosBaseProfissional:
       ordem:
         40,
     },
+
+    {
+      recurso:
+        "LABORATORIO_PROTESE",
+
+      titulo:
+        "Laboratório de Prótese",
+
+      descricao:
+        "Pedidos de trabalhos protéticos, prazos e histórico de status.",
+
+      grupo:
+        "Gestão",
+
+      ordem:
+        50,
+    },
   ];
 
 const nomesGrupo:

@@ -50,6 +50,7 @@ import usuariosRoutes from "./routes/usuarios.routes.js";
 import whatsappAgendaRoutes from "./routes/whatsapp-agenda.routes.js";
 import whatsappRoutes from "./routes/whatsapp.routes.js";
 import ortodontiaRoutes from "./routes/ortodontia.routes.js";
+import laboratorioProteseRoutes from "./routes/laboratorio-protese.routes.js";
 import relatoriosGerenciaisRoutes from "./routes/relatorios-gerenciais.routes.js";
 import producaoProfissionalRoutes from "./routes/producao-profissional.routes.js";
 import fechamentoFinanceiroProcedimentoRoutes from "./routes/fechamento-financeiro-procedimento.routes.js";
@@ -603,6 +604,17 @@ app.use(
 app.use(
   "/api/ortodontia",
   ortodontiaRoutes,
+);
+
+/*
+ * Módulo Laboratório de Prótese: pedidos de trabalhos protéticos,
+ * prazos, custo do laboratório e histórico de status. Bloqueado pelo
+ * middleware de módulo quando a clínica desliga "laboratorio-protese"
+ * e pela área ODONTOLOGIA nas rotas.
+ */
+app.use(
+  "/api/laboratorio-protese",
+  laboratorioProteseRoutes,
 );
 
 app.use(

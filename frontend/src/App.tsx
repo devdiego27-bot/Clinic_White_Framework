@@ -39,6 +39,7 @@ import PacienteDetalhes from "./pages/PacienteDetalhes";
 import Pacientes from "./pages/Pacientes";
 import Orcamentos from "./pages/Orcamentos";
 import PaginaOrtodontia from "./pages/Ortodontia";
+import PaginaLaboratorioProtese from "./pages/LaboratorioProtese";
 import PainelDono from "./pages/PainelDono";
 import Usuarios from "./pages/Usuarios";
 import Aparencia from "./pages/Aparencia";
@@ -269,6 +270,13 @@ function AppRoutes() {
                 path="/ortodontia"
                 element={
                   <PaginaOrtodontia />
+                }
+              />
+
+              <Route
+                path="/laboratorio-protese"
+                element={
+                  <PaginaLaboratorioProtese />
                 }
               />
             </Route>

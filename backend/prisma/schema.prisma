@@ -242,6 +242,8 @@ model Usuario {
 
   tratamentosOrtodonticosResponsavel TratamentoOrtodontico[] @relation("TratamentoOrtodonticoProfissional")
   manutencoesOrtodonticas ManutencaoOrtodontica[] @relation("ManutencaoOrtodonticaProfissional")
+  pedidosProteseResponsavel PedidoProtese[] @relation("PedidoProteseProfissional")
+  historicosStatusPedidoProtese HistoricoStatusPedidoProtese[] @relation("HistoricoStatusPedidoProteseUsuario")
 
   producoesProfissionais ProducaoProfissional[]
 
@@ -342,6 +344,7 @@ model Paciente {
   areasAtendimento     PacienteArea[]
   mensagensWhatsApp    MensagemWhatsApp[]
   tratamentosOrtodonticos TratamentoOrtodontico[]
+  pedidosProtese       PedidoProtese[]
 
   @@index([statusPaciente])
   @@index([classificacaoPaciente])
@@ -3305,4 +3308,89 @@ model TrocaAlinhador {
 
   @@index([tratamentoId])
   @@unique([tratamentoId, numero])
+}
+
+// ---------------------------------------------------------------------------
+// Laboratório de prótese: pedidos de trabalhos protéticos terceirizados
+// (coroa, ponte, prótese total etc.) por paciente, com prazos, custo do
+// laboratório, status validado por transição e histórico de mudanças.
+// O laboratório é texto livre (com sugestões dos nomes já usados), sem
+// cadastro próprio.
+// ---------------------------------------------------------------------------
+
+enum TipoTrabalhoProtese {
+  COROA
+  PONTE_FIXA
+  PROTESE_TOTAL
+  PROTESE_PARCIAL_REMOVIVEL
+  PROTESE_SOBRE_IMPLANTE
+  FACETA_LENTE
+  APARELHO
+  OUTRO
+}
+
+enum StatusPedidoProtese {
+  AGUARDANDO_ENVIO
+  ENVIADO
+  EM_PRODUCAO
+  RECEBIDO
+  INSTALADO
+  REFEITO
+  CANCELADO
+}
+
+model PedidoProtese {
+  id String @id @default(cuid())
+
+  pacienteId String
+  paciente   Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  tipo      TipoTrabalhoProtese
+  descricao String?             @db.Text
+  dentes    String?
+
+  laboratorio String
+
+  profissionalId String?
+  profissional   Usuario? @relation("PedidoProteseProfissional", fields: [profissionalId], references: [id], onDelete: SetNull)
+
+  status StatusPedidoProtese @default(AGUARDANDO_ENVIO)
+
+  dataEnvio       DateTime?
+  prazoEntrega    DateTime?
+  dataRecebimento DateTime?
+  dataInstalacao  DateTime?
+
+  custoLaboratorio Decimal? @db.Decimal(12, 2)
+  observacoes      String?  @db.Text
+
+  historico HistoricoStatusPedidoProtese[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pacienteId])
+  @@index([status])
+  @@index([profissionalId])
+  @@index([laboratorio])
+  @@index([prazoEntrega])
+}
+
+model HistoricoStatusPedidoProtese {
+  id String @id @default(cuid())
+
+  pedidoId String
+  pedido   PedidoProtese @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  // Nulo no registro de criação do pedido.
+  statusAnterior StatusPedidoProtese?
+  statusNovo     StatusPedidoProtese
+  observacoes    String?              @db.Text
+
+  usuarioId String?
+  usuario   Usuario? @relation("HistoricoStatusPedidoProteseUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([pedidoId])
 }

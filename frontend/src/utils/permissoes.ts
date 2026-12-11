@@ -22,6 +22,7 @@ type RecursoSistemaBase =
   | "CONFIRMACOES"
   | "WHATSAPP"
   | "ORTODONTIA"
+  | "LABORATORIO_PROTESE"
   | "PACIENTES"
   | "USUARIOS"
   | "AUDITORIA"
@@ -93,6 +94,12 @@ const perfisPorRecursoBase: Record<
     "PROFISSIONAL",
   ],
 
+  LABORATORIO_PROTESE: [
+    "ADMIN",
+    "RECEPCAO",
+    "PROFISSIONAL",
+  ],
+
   PACIENTES: [
     "ADMIN",
     "RECEPCAO",
@@ -150,6 +157,10 @@ const areasPorRecursoBase: Record<
     todasAreas,
 
   ORTODONTIA: [
+    "ODONTOLOGIA",
+  ],
+
+  LABORATORIO_PROTESE: [
     "ODONTOLOGIA",
   ],
 
@@ -265,6 +276,13 @@ const rotasRecursosBase: Array<{
 
     rota:
       "/ortodontia",
+  },
+  {
+    recurso:
+      "LABORATORIO_PROTESE",
+
+    rota:
+      "/laboratorio-protese",
   },
   {
     recurso:
@@ -519,6 +537,9 @@ export function obterRotaInicialPerfil(
 
       ORTODONTIA:
         "/ortodontia",
+
+      LABORATORIO_PROTESE:
+        "/laboratorio-protese",
 
       PACIENTES:
         "/pacientes",

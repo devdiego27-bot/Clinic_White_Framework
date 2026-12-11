@@ -47,6 +47,7 @@ export const MODULOS_OPCIONAIS = [
   "aparencia",
   "whatsapp",
   "ortodontia",
+  "laboratorio-protese",
 ];
 
 export const TODOS_MODULOS = [...MODULOS_BASE, ...MODULOS_OPCIONAIS];
@@ -66,6 +67,8 @@ export const DEPENDENCIAS_MODULOS = {
   // Acompanhamento ortodôntico: tratamentos, manutenções e trocas de
   // alinhador vivem na ficha do paciente.
   "ortodontia": ["pacientes"],
+  // Laboratório de prótese: pedidos de trabalhos protéticos por paciente.
+  "laboratorio-protese": ["pacientes"],
 };
 
 export function moduloValido(modulo) {

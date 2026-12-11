@@ -46,6 +46,12 @@ const PERFIS_ORTODONTIA = [
   "PROFISSIONAL",
 ];
 
+const PERFIS_LABORATORIO_PROTESE = [
+  "ADMIN",
+  "RECEPCAO",
+  "PROFISSIONAL",
+];
+
 const PERFIS_CLINICOS = [
   "ADMIN",
   "PROFISSIONAL",
@@ -852,6 +858,34 @@ const regrasPermissao = [
 
       PATCH:
         PERFIS_ORTODONTIA,
+
+      DELETE: [
+        "ADMIN",
+      ],
+    },
+  },
+
+  /*
+   * Módulo Laboratório de Prótese (pedidos de trabalhos protéticos,
+   * prazos e histórico de status). Leitura e escrita: ADMIN, RECEPCAO
+   * e PROFISSIONAL. Exclusão: só ADMIN.
+   */
+  {
+    modulo:
+      "LABORATORIO_PROTESE",
+
+    caminho:
+      /^\/laboratorio-protese(?:\/.*)?$/,
+
+    metodos: {
+      GET:
+        PERFIS_LABORATORIO_PROTESE,
+
+      POST:
+        PERFIS_LABORATORIO_PROTESE,
+
+      PATCH:
+        PERFIS_LABORATORIO_PROTESE,
 
       DELETE: [
         "ADMIN",
