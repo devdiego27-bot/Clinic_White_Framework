@@ -1,10 +1,10 @@
-// Página do módulo WhatsApp: confirmações/lembretes, modelos de mensagem,
-// histórico por paciente e conexão com o WhatsApp Business (Cloud API).
+// Página do módulo WhatsApp: confirmações/lembretes, modelos de mensagem
+// e histórico por paciente.
 //
-// Envio automático quando a clínica conectou o número (aba Conexão);
-// sem conexão, o envio é manual: o botão prepara a mensagem, registra
-// como PENDENTE e abre o link wa.me. Nada é marcado como enviado sem
-// envio real (API) ou confirmação da recepção (manual).
+// Envio manual definitivo: o botão prepara a mensagem, registra como
+// PENDENTE e abre o link wa.me. Nada é marcado como enviado sem a
+// confirmação da recepção. (O backend da conexão oficial segue intacto
+// e reversível; só a interface de conexão foi removida a pedido do dono.)
 
 import {
   useCallback,
@@ -28,13 +28,11 @@ import {
   FiCopy,
   FiEdit2,
   FiExternalLink,
-  FiLink,
   FiMessageCircle,
   FiPlus,
   FiRefreshCw,
   FiSearch,
   FiSend,
-  FiSettings,
   FiTrash2,
   FiUser,
   FiUsers,
@@ -47,13 +45,10 @@ import {
 
 import api from "../../services/api";
 
-import { useAuth } from "../../contexts/AuthContext";
-
 import {
   atualizarModeloWhatsApp,
   cancelarMensagemWhatsApp,
   criarModeloWhatsApp,
-  desconectarWhatsApp,
   enviarMensagemWhatsApp,
   excluirModeloWhatsApp,
   listarConfirmacoesWhatsApp,
@@ -61,18 +56,12 @@ import {
   listarModelosWhatsApp,
   marcarMensagemEnviada,
   marcarMensagemFalhou,
-  obterConfiguracaoWhatsApp,
-  obterStatusWhatsApp,
-  salvarConfiguracaoWhatsApp,
-  testarConexaoWhatsApp,
 } from "../../services/whatsapp";
 
 import type {
-  ConfiguracaoWhatsApp,
   ConfirmacaoWhatsApp,
   MensagemWhatsAppHistorico,
   ModeloMensagemWhatsApp,
-  StatusConexaoWhatsApp,
   StatusConfirmacaoWhatsApp,
   StatusMensagemWhatsApp,
   TipoMensagemWhatsApp,
@@ -80,11 +69,7 @@ import type {
 
 import "./whatsapp.css";
 
-type AbaWhatsApp =
-  | "confirmacoes"
-  | "modelos"
-  | "historico"
-  | "conexao";
+type AbaWhatsApp = "confirmacoes" | "modelos" | "historico";
 
 interface AvisoTela {
   tipo: "sucesso" | "erro" | "info";
@@ -232,22 +217,7 @@ async function copiarTexto(texto: string) {
 }
 
 function PaginaWhatsApp() {
-  const { usuario } = useAuth();
-  const ehAdmin = usuario?.perfil === "ADMIN";
-
   const [aba, setAba] = useState<AbaWhatsApp>("confirmacoes");
-  const [statusConexao, setStatusConexao] =
-    useState<StatusConexaoWhatsApp | null>(null);
-  const [configuracao, setConfiguracao] =
-    useState<ConfiguracaoWhatsApp | null>(null);
-  const [formConexao, setFormConexao] = useState({
-    phoneNumberId: "",
-    token: "",
-    nomeExibicao: "",
-    appSecret: "",
-    verifyToken: "",
-  });
-  const [mostrarToken, setMostrarToken] = useState(false);
   const [confirmacoes, setConfirmacoes] = useState<ConfirmacaoWhatsApp[]>([]);
   const [modelos, setModelos] = useState<ModeloMensagemWhatsApp[]>([]);
   const [historico, setHistorico] = useState<MensagemWhatsAppHistorico[]>([]);
@@ -274,8 +244,6 @@ function PaginaWhatsApp() {
     tipo: TipoMensagemWhatsApp;
     conteudo: string;
     ativo: boolean;
-    templateMetaNome: string;
-    templateMetaIdioma: string;
   } | null>(null);
 
   const carregarTudo = useCallback(async () => {
@@ -283,37 +251,19 @@ function PaginaWhatsApp() {
     setAviso(null);
 
     try {
-      const [
-        status,
-        listaConfirmacoes,
-        listaModelos,
-        listaHistorico,
-        configuracaoAtual,
-      ] = await Promise.all([
-        obterStatusWhatsApp(),
-        listarConfirmacoesWhatsApp({
-          inicio: obterInicioHoje().toISOString(),
-          fim: obterFimPeriodo().toISOString(),
-        }),
-        listarModelosWhatsApp(),
-        listarHistoricoWhatsApp({ limite: 100 }),
-        obterConfiguracaoWhatsApp(),
-      ]);
+      const [listaConfirmacoes, listaModelos, listaHistorico] =
+        await Promise.all([
+          listarConfirmacoesWhatsApp({
+            inicio: obterInicioHoje().toISOString(),
+            fim: obterFimPeriodo().toISOString(),
+          }),
+          listarModelosWhatsApp(),
+          listarHistoricoWhatsApp({ limite: 100 }),
+        ]);
 
-      setStatusConexao(status);
       setConfirmacoes(listaConfirmacoes);
       setModelos(listaModelos);
       setHistorico(listaHistorico);
-      setConfiguracao(configuracaoAtual);
-
-      if (configuracaoAtual) {
-        setFormConexao((atual) => ({
-          ...atual,
-          phoneNumberId: configuracaoAtual.phoneNumberId || "",
-          nomeExibicao: configuracaoAtual.nomeExibicao || "",
-          verifyToken: configuracaoAtual.verifyToken || "",
-        }));
-      }
     } catch (error) {
       console.error(error);
 
@@ -328,31 +278,6 @@ function PaginaWhatsApp() {
       setCarregando(false);
     }
   }, []);
-
-  async function recarregarStatusConexao() {
-    try {
-      const [status, configuracaoAtual] = await Promise.all([
-        obterStatusWhatsApp(),
-        obterConfiguracaoWhatsApp(),
-      ]);
-
-      setStatusConexao(status);
-      setConfiguracao(configuracaoAtual);
-
-      if (configuracaoAtual) {
-        setFormConexao((atual) => ({
-          ...atual,
-          phoneNumberId: configuracaoAtual.phoneNumberId || "",
-          nomeExibicao: configuracaoAtual.nomeExibicao || "",
-          verifyToken: configuracaoAtual.verifyToken || "",
-          token: "",
-          appSecret: "",
-        }));
-      }
-    } catch (error) {
-      console.error(error);
-    }
-  }
 
   useEffect(() => {
     void carregarTudo();
@@ -479,16 +404,6 @@ function PaginaWhatsApp() {
 
       await recarregarListas();
 
-      if (resultado.modo === "api") {
-        setAviso({
-          tipo: "sucesso",
-          texto:
-            "Mensagem enviada automaticamente pelo WhatsApp Business.",
-        });
-
-        return;
-      }
-
       if (resultado.url) {
         window.open(resultado.url, "_blank");
       }
@@ -501,8 +416,8 @@ function PaginaWhatsApp() {
     } catch (error) {
       console.error(error);
 
-      // A API recusou (ex.: fora da janela de 24h sem template): o
-      // backend devolve o link wa.me para enviar manualmente.
+      // Se o backend devolver o link wa.me mesmo no erro, abre a
+      // conversa para a recepção enviar manualmente.
       if (
         axios.isAxiosError(error) &&
         typeof error.response?.data?.url === "string" &&
@@ -516,7 +431,7 @@ function PaginaWhatsApp() {
 
         setAviso({
           tipo: "info",
-          texto: `${extrairMensagemErro(error, "O envio automático falhou.")} A conversa foi aberta no WhatsApp para enviar manualmente — depois confirme aqui com o botão “Já enviei”.`,
+          texto: `${extrairMensagemErro(error, "Não foi possível preparar o envio.")} A conversa foi aberta no WhatsApp para enviar manualmente — depois confirme aqui com o botão “Já enviei”.`,
         });
 
         return;
@@ -685,8 +600,6 @@ function PaginaWhatsApp() {
             tipo: modelo.tipo,
             conteudo: modelo.conteudo,
             ativo: modelo.ativo,
-            templateMetaNome: modelo.templateMetaNome || "",
-            templateMetaIdioma: modelo.templateMetaIdioma || "pt_BR",
           }
         : {
             id: null,
@@ -694,8 +607,6 @@ function PaginaWhatsApp() {
             tipo: "GERAL",
             conteudo: "",
             ativo: true,
-            templateMetaNome: "",
-            templateMetaIdioma: "pt_BR",
           },
     );
   }
@@ -714,9 +625,6 @@ function PaginaWhatsApp() {
         tipo: editorModelo.tipo,
         conteudo: editorModelo.conteudo,
         ativo: editorModelo.ativo,
-        templateMetaNome: editorModelo.templateMetaNome.trim() || null,
-        templateMetaIdioma:
-          editorModelo.templateMetaIdioma.trim() || "pt_BR",
       };
 
       if (editorModelo.id) {
@@ -735,126 +643,6 @@ function PaginaWhatsApp() {
       setAviso({
         tipo: "erro",
         texto: extrairMensagemErro(error, "Não foi possível salvar o modelo."),
-      });
-    } finally {
-      setProcessando("");
-    }
-  }
-
-  async function salvarConexao() {
-    const chave = "salvar-conexao";
-
-    try {
-      setProcessando(chave);
-      setAviso(null);
-
-      await salvarConfiguracaoWhatsApp({
-        phoneNumberId: formConexao.phoneNumberId.trim(),
-        token: formConexao.token.trim(),
-        nomeExibicao: formConexao.nomeExibicao.trim() || undefined,
-        appSecret: formConexao.appSecret.trim() || undefined,
-        verifyToken: formConexao.verifyToken.trim() || undefined,
-      });
-
-      await recarregarStatusConexao();
-
-      setAviso({
-        tipo: "sucesso",
-        texto:
-          "Conexão guardada. Agora use “Testar conexão” para confirmar que a Meta aceita o número e o token.",
-      });
-    } catch (error) {
-      console.error(error);
-
-      setAviso({
-        tipo: "erro",
-        texto: extrairMensagemErro(
-          error,
-          "Não foi possível guardar a conexão.",
-        ),
-      });
-    } finally {
-      setProcessando("");
-    }
-  }
-
-  async function testarConexao() {
-    const chave = "testar-conexao";
-
-    try {
-      setProcessando(chave);
-      setAviso(null);
-
-      const resultado = await testarConexaoWhatsApp({
-        phoneNumberId: formConexao.phoneNumberId.trim() || undefined,
-        token: formConexao.token.trim() || undefined,
-      });
-
-      await recarregarStatusConexao();
-
-      setAviso({
-        tipo: "sucesso",
-        texto:
-          resultado.mensagem ||
-          "Conexão com o WhatsApp Business confirmada.",
-      });
-    } catch (error) {
-      console.error(error);
-
-      await recarregarStatusConexao();
-
-      setAviso({
-        tipo: "erro",
-        texto: extrairMensagemErro(
-          error,
-          "A Meta recusou a conexão. Confira o Phone Number ID e o token.",
-        ),
-      });
-    } finally {
-      setProcessando("");
-    }
-  }
-
-  async function desconectar() {
-    if (
-      !window.confirm(
-        "Desconectar o WhatsApp Business? As credenciais serão apagadas e o módulo volta ao envio manual.",
-      )
-    ) {
-      return;
-    }
-
-    const chave = "desconectar";
-
-    try {
-      setProcessando(chave);
-      setAviso(null);
-
-      await desconectarWhatsApp();
-      setConfiguracao(null);
-      setFormConexao({
-        phoneNumberId: "",
-        token: "",
-        nomeExibicao: "",
-        appSecret: "",
-        verifyToken: "",
-      });
-
-      await recarregarStatusConexao();
-
-      setAviso({
-        tipo: "info",
-        texto: "WhatsApp Business desconectado. O módulo voltou ao envio manual.",
-      });
-    } catch (error) {
-      console.error(error);
-
-      setAviso({
-        tipo: "erro",
-        texto: extrairMensagemErro(
-          error,
-          "Não foi possível desconectar.",
-        ),
       });
     } finally {
       setProcessando("");
@@ -1179,87 +967,6 @@ function PaginaWhatsApp() {
         </button>
       </header>
 
-      {statusConexao && statusConexao.conectado && (
-        <div className="whatsapp-connection-banner conectado">
-          <FaWhatsapp />
-
-          <div>
-            <strong>
-              WhatsApp Business conectado — envio automático
-              {statusConexao.configuracao?.nomeExibicao
-                ? ` (${statusConexao.configuracao.nomeExibicao})`
-                : ""}
-            </strong>
-
-            <p>{statusConexao.mensagem}</p>
-          </div>
-
-          <button
-            type="button"
-            className="whatsapp-banner-button"
-            onClick={() => setAba("conexao")}
-          >
-            Ver conexão
-          </button>
-        </div>
-      )}
-
-      {statusConexao &&
-        !statusConexao.conectado &&
-        statusConexao.configuracao?.status === "ERRO" && (
-          <div className="whatsapp-connection-banner erro">
-            <FiAlertTriangle />
-
-            <div>
-              <strong>
-                WhatsApp Business com erro na conexão — envio manual
-              </strong>
-
-              <p>
-                {statusConexao.configuracao.ultimoErro ||
-                  "A última verificação da conexão falhou."}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              className="whatsapp-banner-button"
-              onClick={() => setAba("conexao")}
-            >
-              Ver conexão
-            </button>
-          </div>
-        )}
-
-      {statusConexao &&
-        !statusConexao.conectado &&
-        statusConexao.configuracao?.status !== "ERRO" && (
-          <div className="whatsapp-connection-banner">
-            <FaWhatsapp />
-
-            <div>
-              <strong>WhatsApp Business não conectado — envio manual</strong>
-
-              <p>{statusConexao.mensagem}</p>
-
-              <p>
-                Para enviar de verdade, a clínica precisa conectar o
-                WhatsApp Business. Enquanto isso, nenhuma mensagem é marcada
-                como enviada automaticamente: ela fica como pendente até a
-                recepção confirmar o envio.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              className="whatsapp-banner-button"
-              onClick={() => setAba("conexao")}
-            >
-              Conectar
-            </button>
-          </div>
-        )}
-
       {aviso && (
         <div className={`whatsapp-alert ${aviso.tipo}`}>
           {aviso.tipo === "sucesso" ? (
@@ -1344,19 +1051,6 @@ function PaginaWhatsApp() {
           Histórico
         </button>
 
-        <button
-          type="button"
-          className={aba === "conexao" ? "active" : ""}
-          onClick={() => setAba("conexao")}
-        >
-          <FiLink />
-          Conexão
-          {statusConexao?.conectado ? (
-            <span className="whatsapp-tab-dot conectado" />
-          ) : (
-            <span className="whatsapp-tab-dot" />
-          )}
-        </button>
       </nav>
 
       {carregando ? (
@@ -1404,10 +1098,9 @@ function PaginaWhatsApp() {
               </div>
 
               <p className="whatsapp-section-hint">
-                Consultas dos próximos 7 dias.{" "}
-                {statusConexao?.conectado
-                  ? "O envio é automático pelo WhatsApp Business conectado."
-                  : "O envio abre a conversa pronta no WhatsApp — a mensagem só é registrada como enviada depois da confirmação da recepção."}
+                Consultas dos próximos 7 dias. O envio abre a conversa
+                pronta no WhatsApp — a mensagem só é registrada como
+                enviada depois da confirmação da recepção.
               </p>
 
               {confirmacoesFiltradas.length > 0 ? (
@@ -1457,9 +1150,6 @@ function PaginaWhatsApp() {
                           {ROTULOS_TIPO[modelo.tipo]}
                           {modelo.sistema ? " • Padrão do sistema" : ""}
                           {!modelo.ativo ? " • Desativado" : ""}
-                          {modelo.templateMetaNome
-                            ? ` • Template Meta: ${modelo.templateMetaNome} (${modelo.templateMetaIdioma || "pt_BR"})`
-                            : ""}
                         </span>
                       </div>
 
@@ -1574,55 +1264,6 @@ function PaginaWhatsApp() {
                       Variáveis disponíveis: {VARIAVEIS_MODELO.join(" ")}
                     </p>
 
-                    <div className="whatsapp-template-fields">
-                      <h3>Template da Meta (opcional)</h3>
-
-                      <p>
-                        Quando o WhatsApp Business está conectado, um modelo
-                        com template envia pela API oficial mesmo fora da
-                        janela de 24h. Sem template, o envio automático usa
-                        texto livre — que a Meta só aceita dentro da janela
-                        de 24h da última mensagem do paciente.
-                      </p>
-
-                      <label>
-                        Nome do template na Meta
-                        <input
-                          value={editorModelo.templateMetaNome}
-                          onChange={(event) =>
-                            setEditorModelo({
-                              ...editorModelo,
-                              templateMetaNome: event.target.value,
-                            })
-                          }
-                          placeholder="Ex.: confirmacao_consulta"
-                        />
-                      </label>
-
-                      <label>
-                        Idioma do template
-                        <input
-                          value={editorModelo.templateMetaIdioma}
-                          onChange={(event) =>
-                            setEditorModelo({
-                              ...editorModelo,
-                              templateMetaIdioma: event.target.value,
-                            })
-                          }
-                          placeholder="pt_BR"
-                        />
-                      </label>
-
-                      <p className="whatsapp-variables-hint">
-                        Os parâmetros do template são os valores das
-                        variáveis do texto acima, na ordem em que aparecem
-                        ({"{{primeiro_nome}}"}, {"{{data}}"}, {"{{hora}}"}
-                        ...). O template aprovado na Meta precisa ter os
-                        placeholders {"{{1}}"}, {"{{2}}"}... nessa mesma
-                        ordem e quantidade.
-                      </p>
-                    </div>
-
                     <div className="whatsapp-modal-actions">
                       <button
                         type="button"
@@ -1710,305 +1351,6 @@ function PaginaWhatsApp() {
             </section>
           )}
 
-          {aba === "conexao" && (
-            <section className="whatsapp-conexao">
-              <h2>
-                <FiSettings />
-                Conexão do WhatsApp Business
-              </h2>
-
-              <p className="whatsapp-section-hint">
-                Conecte o número do WhatsApp Business desta clínica pela API
-                oficial da Meta (Cloud API). Com a conexão ativa, confirmações
-                e lembretes são enviados automaticamente; sem ela, o módulo
-                segue no envio manual pelo link do WhatsApp.
-              </p>
-
-              {configuracao && (
-                <div
-                  className={`whatsapp-conexao-status status-${configuracao.status.toLowerCase()}`}
-                >
-                  <strong>
-                    {configuracao.status === "CONECTADO"
-                      ? "Conectado"
-                      : configuracao.status === "ERRO"
-                        ? "Erro na conexão"
-                        : "Desconectado"}
-                  </strong>
-
-                  {configuracao.phoneNumberId && (
-                    <span>Phone Number ID: {configuracao.phoneNumberId}</span>
-                  )}
-
-                  {configuracao.nomeExibicao && (
-                    <span>Nome de exibição: {configuracao.nomeExibicao}</span>
-                  )}
-
-                  {configuracao.ultimaVerificacao && (
-                    <span>
-                      Última verificação:{" "}
-                      {formatarDataHora(configuracao.ultimaVerificacao)}
-                    </span>
-                  )}
-
-                  {configuracao.ultimoErro && (
-                    <span className="whatsapp-conexao-erro">
-                      {configuracao.ultimoErro}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {!ehAdmin ? (
-                <div className="whatsapp-alert info">
-                  <FiMessageCircle />
-                  <span>
-                    Somente o administrador da clínica pode conectar o
-                    WhatsApp Business. Peça ao administrador para abrir esta
-                    aba e preencher os dados da Meta.
-                  </span>
-                </div>
-              ) : (
-                <>
-                  <div className="whatsapp-conexao-form">
-                    <label>
-                      Phone Number ID
-                      <input
-                        value={formConexao.phoneNumberId}
-                        onChange={(event) =>
-                          setFormConexao({
-                            ...formConexao,
-                            phoneNumberId: event.target.value,
-                          })
-                        }
-                        placeholder="Ex.: 123456789012345"
-                        inputMode="numeric"
-                      />
-                    </label>
-
-                    <label>
-                      Token de acesso permanente
-                      <span className="whatsapp-conexao-field-row">
-                        <input
-                          type={mostrarToken ? "text" : "password"}
-                          value={formConexao.token}
-                          onChange={(event) =>
-                            setFormConexao({
-                              ...formConexao,
-                              token: event.target.value,
-                            })
-                          }
-                          placeholder={
-                            configuracao?.temToken
-                              ? "Token guardado — preencha só para trocar"
-                              : "Cole o token permanente da Meta"
-                          }
-                          autoComplete="off"
-                        />
-
-                        <button
-                          type="button"
-                          className="whatsapp-show-token-button"
-                          onClick={() => setMostrarToken(!mostrarToken)}
-                        >
-                          {mostrarToken ? "Ocultar" : "Mostrar"}
-                        </button>
-                      </span>
-                    </label>
-
-                    <label>
-                      Nome de exibição (opcional)
-                      <input
-                        value={formConexao.nomeExibicao}
-                        onChange={(event) =>
-                          setFormConexao({
-                            ...formConexao,
-                            nomeExibicao: event.target.value,
-                          })
-                        }
-                        placeholder="Preenchido automaticamente no teste"
-                      />
-                    </label>
-
-                    <label>
-                      App secret da Meta (opcional)
-                      <input
-                        type="password"
-                        value={formConexao.appSecret}
-                        onChange={(event) =>
-                          setFormConexao({
-                            ...formConexao,
-                            appSecret: event.target.value,
-                          })
-                        }
-                        placeholder="Necessário para verificar o webhook"
-                        autoComplete="off"
-                      />
-                    </label>
-
-                    <label>
-                      Verify token do webhook (opcional)
-                      <input
-                        value={formConexao.verifyToken}
-                        onChange={(event) =>
-                          setFormConexao({
-                            ...formConexao,
-                            verifyToken: event.target.value,
-                          })
-                        }
-                        placeholder="Gerado automaticamente se vazio"
-                        autoComplete="off"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="whatsapp-conexao-actions">
-                    <button
-                      type="button"
-                      className="whatsapp-confirm-button"
-                      disabled={
-                        processando === "salvar-conexao" ||
-                        !formConexao.phoneNumberId.trim() ||
-                        (!formConexao.token.trim() && !configuracao?.temToken)
-                      }
-                      onClick={() => void salvarConexao()}
-                    >
-                      {processando === "salvar-conexao" ? (
-                        <FiRefreshCw className="is-spinning" />
-                      ) : (
-                        <FiCheck />
-                      )}
-                      Salvar conexão
-                    </button>
-
-                    <button
-                      type="button"
-                      className="whatsapp-send-button"
-                      disabled={
-                        processando === "testar-conexao" ||
-                        (!formConexao.phoneNumberId.trim() &&
-                          !configuracao?.phoneNumberId)
-                      }
-                      onClick={() => void testarConexao()}
-                    >
-                      {processando === "testar-conexao" ? (
-                        <FiRefreshCw className="is-spinning" />
-                      ) : (
-                        <FiLink />
-                      )}
-                      Testar conexão
-                    </button>
-
-                    {configuracao && (
-                      <button
-                        type="button"
-                        className="whatsapp-failed-button"
-                        disabled={processando === "desconectar"}
-                        onClick={() => void desconectar()}
-                      >
-                        {processando === "desconectar" ? (
-                          <FiRefreshCw className="is-spinning" />
-                        ) : (
-                          <FiX />
-                        )}
-                        Desconectar
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="whatsapp-webhook-box">
-                    <h3>Webhook (status de entrega e leitura)</h3>
-
-                    <p>
-                      Para a Meta avisar quando a mensagem for entregue e
-                      lida, configure no painel da Meta (WhatsApp → Configuração
-                      → Webhook) a URL abaixo e o verify token desta conexão.
-                      Assine o campo <strong>messages</strong>.
-                    </p>
-
-                    <label>
-                      URL do webhook
-                      <span className="whatsapp-conexao-field-row">
-                        <input
-                          readOnly
-                          value={`${window.location.origin}/webhooks/whatsapp`}
-                          onFocus={(event) => event.target.select()}
-                        />
-
-                        <button
-                          type="button"
-                          className="whatsapp-show-token-button"
-                          onClick={() =>
-                            void copiarTexto(
-                              `${window.location.origin}/webhooks/whatsapp`,
-                            )
-                          }
-                        >
-                          <FiCopy />
-                          Copiar
-                        </button>
-                      </span>
-                    </label>
-
-                    <label>
-                      Verify token
-                      <span className="whatsapp-conexao-field-row">
-                        <input
-                          readOnly
-                          value={configuracao?.verifyToken || "—"}
-                          onFocus={(event) => event.target.select()}
-                        />
-
-                        <button
-                          type="button"
-                          className="whatsapp-show-token-button"
-                          disabled={!configuracao?.verifyToken}
-                          onClick={() =>
-                            void copiarTexto(
-                              configuracao?.verifyToken || "",
-                            )
-                          }
-                        >
-                          <FiCopy />
-                          Copiar
-                        </button>
-                      </span>
-                    </label>
-
-                    <p className="whatsapp-variables-hint">
-                      O token é guardado criptografado no banco da clínica e
-                      nunca aparece aqui. O app secret serve para verificar a
-                      assinatura dos callbacks da Meta; sem ele, o backend usa
-                      o WHATSAPP_APP_SECRET do servidor.
-                    </p>
-                  </div>
-
-                  <div className="whatsapp-webhook-box">
-                    <h3>Regras da Meta para o envio</h3>
-
-                    <p>
-                      Fora da janela de 24h da última mensagem do paciente, a
-                      Meta só aceita mensagem de modelo (template) aprovado.
-                      Texto livre só funciona dentro da janela de 24h. Por
-                      isso, vincule um template da Meta aos modelos de
-                      confirmação e lembrete na aba Modelos de mensagem — os
-                      parâmetros do template são os valores das variáveis do
-                      texto, na ordem em que aparecem.
-                    </p>
-
-                    <p>
-                      Templates precisam ser criados e aprovados na conta da
-                      Meta antes do primeiro envio. O envio automático nunca
-                      marca uma mensagem como enviada sem a Meta aceitar: se
-                      ela recusar, a mensagem fica como FALHOU com o motivo,
-                      e a recepção pode enviar manualmente pelo link do
-                      WhatsApp.
-                    </p>
-                  </div>
-                </>
-              )}
-            </section>
-          )}
         </>
       )}
 
@@ -2078,9 +1420,8 @@ function PaginaWhatsApp() {
             </label>
 
             <p className="whatsapp-modal-note">
-              {statusConexao?.conectado
-                ? "O envio é automático pelo WhatsApp Business: a mensagem sai pela API oficial da Meta e já fica registrada como enviada."
-                : "O envio é manual: a conversa abre pronta no WhatsApp e a mensagem fica como pendente até você confirmar o envio aqui."}
+              O envio é manual: a conversa abre pronta no WhatsApp e a
+              mensagem fica como pendente até você confirmar o envio aqui.
             </p>
 
             <div className="whatsapp-modal-actions">
@@ -2103,10 +1444,8 @@ function PaginaWhatsApp() {
                 ) : (
                   <FaWhatsapp />
                 )}
-                {statusConexao?.conectado
-                  ? "Enviar automaticamente"
-                  : "Abrir WhatsApp"}
-                {!statusConexao?.conectado && <FiExternalLink />}
+                Abrir WhatsApp
+                <FiExternalLink />
               </button>
             </div>
           </div>
