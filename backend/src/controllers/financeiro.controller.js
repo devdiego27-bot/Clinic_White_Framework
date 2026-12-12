@@ -3,6 +3,10 @@ import {
 } from "@prisma/client";
 
 import prisma from "../lib/prisma-multiarea.js";
+import {
+  formaPagamentoParaEnum,
+  validarFormaPagamentoCadastrada,
+} from "../services/orcamento-unificado.service.js";
 
 const formasPagamentoPermitidas =
   new Set([
@@ -2070,11 +2074,21 @@ export async function registrarPagamento(
       );
     }
 
-    const formaPagamento =
-      normalizarFormaPagamento(
-        request.body
-          .formaPagamento,
-      );
+    let formaPagamento;
+    const formaInformada = textoOuNull(request.body.formaPagamento);
+    if (!formaInformada) {
+      // Sem forma no corpo, vale a combinada na conta (aprovação do
+      // orçamento); sem nenhuma, o erro continua claro.
+      formaPagamento = formaPagamentoParaEnum(parcela.contaReceber.formaPagamento);
+      if (!formaPagamento) {
+        throw criarErroValidacao("Informe a forma de pagamento.");
+      }
+    } else if (formasPagamentoPermitidas.has(formaInformada.toUpperCase())) {
+      formaPagamento = normalizarFormaPagamento(formaInformada);
+    } else {
+      const formaCadastrada = await validarFormaPagamentoCadastrada(prisma, formaInformada);
+      formaPagamento = formaPagamentoParaEnum(formaCadastrada.tipo || formaCadastrada.nome);
+    }
 
     const resultado =
       await prisma.$transaction(
@@ -2607,5 +2621,80 @@ export async function resumoFinanceiroPaciente(
       error,
       response,
     );
+  }
+}
+
+/*
+ * Gestão Financeira — contas a RECEBER (2026-12-12).
+ * Mesmos dados da aba Financeiro do paciente, com filtros por paciente,
+ * vencimento (da parcela) e status (dinâmico: atrasada pelo calendário).
+ * A baixa usa o mesmo registrarPagamento das parcelas do paciente,
+ * montado também em POST /financeiro/parcelas-receber/:parcelaId/pagamentos.
+ */
+export async function listarContasReceberGestao(request, response) {
+  try {
+    const pacienteId = textoOuNull(request.query.pacienteId);
+    const busca = textoOuNull(request.query.busca);
+    const statusFiltro = String(request.query.status || "").trim().toUpperCase();
+    const statusValidos = new Set(["PENDENTE", "PARCIAL", "PAGA", "ATRASADA", "CANCELADA"]);
+    if (statusFiltro && !statusValidos.has(statusFiltro)) {
+      throw criarErroValidacao("Status da conta a receber inválido.");
+    }
+    const vencimentoDe = converterData(request.query.vencimentoDe, "Vencimento inicial", null);
+    const vencimentoAte = converterData(request.query.vencimentoAte, "Vencimento final", null);
+    const pagina = Math.max(1, Number(request.query.pagina) || 1);
+    const limite = Math.min(100, Math.max(1, Number(request.query.limite) || 20));
+
+    const where = {};
+    if (pacienteId) where.pacienteId = pacienteId;
+    if (busca) {
+      where.OR = [
+        { descricao: { contains: busca, mode: "insensitive" } },
+        { paciente: { nome: { contains: busca, mode: "insensitive" } } },
+      ];
+    }
+    if (vencimentoDe || vencimentoAte) {
+      where.parcelas = {
+        some: {
+          vencimento: {
+            ...(vencimentoDe ? { gte: vencimentoDe } : {}),
+            ...(vencimentoAte ? { lte: vencimentoAte } : {}),
+          },
+        },
+      };
+    }
+
+    const contas = await prisma.contaReceber.findMany({
+      where,
+      include: includeContaReceber,
+      orderBy: [{ dataCompetencia: "desc" }, { createdAt: "desc" }],
+    });
+
+    const serializadas = contas
+      .map((conta) => serializarConta(aplicarStatusFinanceiroLeitura(conta)))
+      .filter((conta) => !statusFiltro || conta.status === statusFiltro);
+
+    const resumo = serializadas.reduce(
+      (acumulador, conta) => {
+        acumulador.total += conta.valorTotal;
+        acumulador.totalRecebido += conta.valorPago;
+        if (conta.status !== "CANCELADA") acumulador.totalPendente += conta.saldo;
+        if (conta.status === "ATRASADA") acumulador.totalVencido += conta.saldo;
+        return acumulador;
+      },
+      { total: 0, totalRecebido: 0, totalPendente: 0, totalVencido: 0 },
+    );
+    for (const chave of Object.keys(resumo)) {
+      resumo[chave] = Number(resumo[chave].toFixed(2));
+    }
+
+    const total = serializadas.length;
+    return response.json({
+      itens: serializadas.slice((pagina - 1) * limite, pagina * limite),
+      paginacao: { pagina, limite, total, totalPaginas: Math.max(1, Math.ceil(total / limite)) },
+      resumo,
+    });
+  } catch (error) {
+    return tratarErro(error, response);
   }
 }

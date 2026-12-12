@@ -37,6 +37,7 @@ export interface UsuarioSistema {
     string[];
 
   ativo: boolean;
+  acessoSistema?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -84,6 +85,7 @@ export interface DadosCriarUsuario {
   nome: string;
   email: string;
   senha: string;
+  semAcesso?: boolean;
 
   perfil:
     PerfilUsuario;

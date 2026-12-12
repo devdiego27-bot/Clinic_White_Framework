@@ -48,6 +48,7 @@ const selecaoUsuarioSeguro = {
   areasPermitidas: true,
   modulosPermitidos: true,
   ativo: true,
+  acessoSistema: true,
   exigirTrocaSenha: true,
   createdAt: true,
   updatedAt: true,
@@ -1057,16 +1058,32 @@ export async function criarUsuario(
         request.body.nome,
       );
 
-    const email =
+    const emailInformado =
       normalizarEmail(
         request.body.email,
       );
 
-    const senha =
+    const email = emailInformado ||
+      (request.body.semAcesso === true || request.body.acessoSistema === false
+        ? `sem-acesso-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}@interno.local`
+        : emailInformado);
+
+    const semAcesso =
+      request.body.semAcesso === true ||
+      request.body.acessoSistema === false;
+
+    const senhaInformada =
       String(
         request.body.senha ||
           "",
       );
+
+    // Sem acesso: senha aleatória que ninguém conhece (login também é
+    // recusado por acessoSistema=false) e e-mail interno gerado quando
+    // não informado, para não exigir dados de login de quem não acessa.
+    const senha = semAcesso
+      ? `SemAcesso!${Math.random().toString(36).slice(2)}${Date.now().toString(36)}#9`
+      : senhaInformada;
 
     const perfil =
       normalizarPerfil(
@@ -1223,7 +1240,9 @@ export async function criarUsuario(
                 )
               : true,
 
-          exigirTrocaSenha: true,
+          acessoSistema: !semAcesso,
+
+          exigirTrocaSenha: !semAcesso,
         },
 
         select:

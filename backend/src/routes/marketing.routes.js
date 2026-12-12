@@ -6,6 +6,7 @@ import prisma from "../lib/prisma.js";
 
 import {
   concluirOAuthMeta,
+  conectarMetaComToken,
   criarUrlAutorizacaoMeta,
   desconectarMeta,
   listarContasMeta,
@@ -312,6 +313,36 @@ marketingRoutes.put(
       return response.json({
         integracao,
       });
+    } catch (error) {
+      return erroResposta(
+        response,
+        error,
+      );
+    }
+  },
+);
+
+marketingRoutes.post(
+  "/meta/conectar-token",
+  async (
+    request,
+    response,
+  ) => {
+    try {
+      const resultado =
+        await conectarMetaComToken({
+          adAccountId:
+            request.body
+              ?.adAccountId,
+
+          token:
+            request.body
+              ?.token,
+        });
+
+      return response.json(
+        resultado,
+      );
     } catch (error) {
       return erroResposta(
         response,

@@ -1223,3 +1223,22 @@
     margin-right: 16px;
   }
 }
+
+/* Modal de recebimento: Confirmar sempre visível (ações fixas). */
+.finance-modal {
+  max-height: calc(100dvh - 32px);
+}
+.finance-modal-actions,
+.finance-receipt-modal-actions {
+  position: sticky;
+  bottom: 0;
+  background: #ffffff;
+  padding-bottom: 6px;
+  z-index: 2;
+}
+@media (max-height: 700px) {
+  .finance-modal-backdrop {
+    align-items: flex-start;
+    padding: 12px;
+  }
+}

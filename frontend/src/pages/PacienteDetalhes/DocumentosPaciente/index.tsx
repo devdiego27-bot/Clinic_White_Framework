@@ -2722,7 +2722,9 @@ function DocumentosPaciente({
                 required
               >
                 <option value="">
-                  Selecione um modelo
+                  {modelos.length === 0
+                    ? "Nenhum modelo ativo nesta área — crie em Modelos de Documentos"
+                    : "Selecione um modelo"}
                 </option>
 
                 {modelos.map(
@@ -2731,7 +2733,11 @@ function DocumentosPaciente({
                       key={modelo.id}
                       value={modelo.id}
                     >
-                      {modelo.nome} — versão {modelo.versaoAtual}
+                      {modelo.nome}
+                      {modelo.tipoDocumento?.nome
+                        ? ` — ${modelo.tipoDocumento.nome}`
+                        : ""}{" "}
+                      (versão {modelo.versaoAtual})
                     </option>
                   ),
                 )}

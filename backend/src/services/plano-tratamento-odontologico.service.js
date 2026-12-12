@@ -17,6 +17,9 @@ import {
   garantirContaReceberPlanoOdontologico,
 } from "./recebimento-producao.service.js";
 
+import { converterDataCalendario } from "../utils/data-calendario.js";
+import { listarProfissionaisClinica } from "./orcamento-unificado.service.js";
+
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
 
@@ -547,26 +550,15 @@ function normalizarData(
     return null;
   }
 
-  const data =
-    valor instanceof Date
-      ? valor
-      : new Date(
-          valor,
-        );
-
-  if (
-    Number.isNaN(
-      data.getTime(),
-    )
-  ) {
+  try {
+    return converterDataCalendario(valor);
+  } catch {
     throw criarErro(
       "A data informada é inválida.",
       422,
       "DATA_INVALIDA",
     );
   }
-
-  return data;
 }
 
 function converterNumero(
@@ -950,16 +942,16 @@ async function validarProfissional({
           id:
             profissionalId,
 
-          perfil:
-            "PROFISSIONAL",
-
           ativo:
             true,
 
-          areasPermitidas: {
-            has:
-              AREA_ODONTOLOGIA,
-          },
+          OR: [
+            { perfil: "ADMIN" },
+            {
+              perfil: "PROFISSIONAL",
+              areasPermitidas: { has: AREA_ODONTOLOGIA },
+            },
+          ],
         },
 
         select: {
@@ -2113,6 +2105,7 @@ export async function buscarPlanoTratamentoOdontologico({
 
 export async function listarOpcoesPlanoTratamentoOdontologico({
   pacienteId,
+  usuario = null,
   cliente = prisma,
 }) {
   garantirAreaOdontologia();
@@ -2252,41 +2245,10 @@ export async function listarOpcoesPlanoTratamentoOdontologico({
           },
         }),
 
-      cliente
-        .usuario
-        .findMany({
-          where: {
-            perfil:
-              "PROFISSIONAL",
-
-            ativo:
-              true,
-
-            areasPermitidas: {
-              has:
-                AREA_ODONTOLOGIA,
-            },
-          },
-
-          orderBy: {
-            nome:
-              "asc",
-          },
-
-          select: {
-            id:
-              true,
-
-            nome:
-              true,
-
-            email:
-              true,
-
-            profissao:
-              true,
-          },
-        }),
+      listarProfissionaisClinica(cliente, {
+        areaSistema: AREA_ODONTOLOGIA,
+        usuarioLogado: usuario,
+      }),
     ]);
 
   return {
@@ -2357,7 +2319,9 @@ export async function criarPlanoTratamentoOdontologico({
         ) ??
         (
           usuario?.perfil ===
-            "PROFISSIONAL"
+            "PROFISSIONAL" ||
+          usuario?.perfil ===
+            "ADMIN"
             ? usuario.id
             : null
         ),

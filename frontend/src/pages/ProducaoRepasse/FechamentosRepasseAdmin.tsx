@@ -6,6 +6,8 @@ import {
 
 import axios from "axios";
 
+import SeletorBuscavel from "../../components/SeletorBuscavel";
+
 import {
   FiAlertTriangle,
   FiBarChart2,
@@ -1314,6 +1316,24 @@ export default function FechamentosRepasseAdmin({
                 <p>
                   Somente produções liberadas e ainda sem fechamento serão consideradas.
                 </p>
+
+                <p>
+                  Como o repasse é calculado: cada produção nasce do procedimento
+                  realizado, com o percentual (ou valor fixo) de repasse configurado
+                  no cadastro do procedimento, sobre a base definida lá (valor
+                  cobrado ou recebido). Procedimento sem percentual configurado
+                  gera repasse R$ 0,00 — confira em Procedimentos. Produção só
+                  entra no fechamento depois de liberada na aba Produção e dentro
+                  do período escolhido; fora disso, a simulação vem zerada.
+                </p>
+
+                {profissionais.length === 0 && !carregandoOpcoes && (
+                  <p role="alert">
+                    Nenhum profissional encontrado para esta área. Cadastre o
+                    profissional em Usuários (pode ser sem acesso ao sistema) com
+                    esta área permitida para ele aparecer aqui.
+                  </p>
+                )}
               </div>
             </header>
 
@@ -1328,46 +1348,22 @@ export default function FechamentosRepasseAdmin({
                   Profissional
                 </span>
 
-                <select
-                  data-cadastro-rapido-ignorar="true"
-                  value={
-                    formulario.profissionalId
-                  }
-                  disabled={
-                    carregandoOpcoes
-                  }
-                  onChange={(
-                    evento,
-                  ) =>
+                <SeletorBuscavel
+                  ariaLabel="Profissional"
+                  placeholder="Digite o nome do profissional..."
+                  disabled={carregandoOpcoes}
+                  valor={formulario.profissionalId}
+                  opcoes={profissionais.map((profissional) => ({
+                    valor: profissional.id,
+                    rotulo: profissional.nome,
+                  }))}
+                  onChange={(valor) =>
                     alterarFormulario(
                       "profissionalId",
-                      evento.target.value,
+                      valor,
                     )
                   }
-                >
-                  <option value="">
-                    {carregandoOpcoes
-                      ? "Carregando..."
-                      : "Selecione o profissional"}
-                  </option>
-
-                  {profissionais.map(
-                    (
-                      profissional,
-                    ) => (
-                      <option
-                        key={
-                          profissional.id
-                        }
-                        value={
-                          profissional.id
-                        }
-                      >
-                        {profissional.nome}
-                      </option>
-                    ),
-                  )}
-                </select>
+                />
               </label>
 
               <label>

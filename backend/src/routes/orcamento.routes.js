@@ -3,6 +3,8 @@ import {
 } from "express";
 
 import {
+  aprovarOrcamento,
+  aprovarPlanoLegado,
   atualizarOrcamento,
   atualizarStatusOrcamento,
   buscarOrcamento,
@@ -10,6 +12,7 @@ import {
   excluirOrcamento,
   listarOrcamentosPaciente,
   listarOrcamentosGeral,
+  listarOrcamentosUnificados,
 } from "../controllers/orcamento.controller.js";
 
 const orcamentoRoutes =
@@ -28,6 +31,21 @@ orcamentoRoutes.get(
 orcamentoRoutes.post(
   "/pacientes/:pacienteId/orcamentos",
   criarOrcamento,
+);
+
+orcamentoRoutes.get(
+  "/orcamentos/unificados",
+  listarOrcamentosUnificados,
+);
+
+orcamentoRoutes.post(
+  "/orcamentos/unificados/plano-legado/:id/aprovar",
+  aprovarPlanoLegado,
+);
+
+orcamentoRoutes.post(
+  "/orcamentos/:id/aprovar",
+  aprovarOrcamento,
 );
 
 orcamentoRoutes.get(

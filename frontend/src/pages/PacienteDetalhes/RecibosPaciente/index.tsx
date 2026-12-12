@@ -3,6 +3,7 @@ import axios from "axios";
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -405,6 +406,14 @@ function RecibosPaciente({
       "",
     );
 
+  const feedbackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (erro || sucesso) {
+      feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [erro, sucesso]);
+
   const resumo =
     useMemo(
       () => {
@@ -617,11 +626,20 @@ function RecibosPaciente({
     recibo:
       ReciboPagamento,
   ) {
+    if (!podeGerenciar) {
+      setErro(
+        "Seu perfil não emite recibos: emissão é operação financeira (ADMIN, RECEPCAO ou FINANCEIRO).",
+      );
+      return;
+    }
+
     if (
-      !podeGerenciar ||
       recibo.status !==
         "RASCUNHO"
     ) {
+      setErro(
+        `Este recibo está ${recibo.status.toLowerCase()} e não pode ser emitido novamente.`,
+      );
       return;
     }
 
@@ -817,6 +835,7 @@ function RecibosPaciente({
 
       {erro && (
         <div
+          ref={feedbackRef}
           className="recibos-feedback recibos-feedback--erro"
           role="alert"
         >
@@ -826,6 +845,7 @@ function RecibosPaciente({
 
       {sucesso && (
         <div
+          ref={feedbackRef}
           className="recibos-feedback recibos-feedback--sucesso"
           role="status"
         >

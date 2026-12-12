@@ -264,17 +264,30 @@ function PacienteDetalhes() {
    * Deep link da lista geral de orçamentos (/orcamentos):
    * ?aba=orcamentos abre o paciente direto na aba de orçamentos.
    */
-  const abaInicial: Aba =
-    parametrosBusca.get("aba") ===
-    "orcamentos"
-      ? "orcamentos"
-      : "dados";
+  const abaInicial: Aba = (() => {
+    const aba = parametrosBusca.get("aba");
+    if (aba === "orcamentos") return "orcamentos";
+    if (aba === "prontuario" || aba === "evolucao") return "prontuario";
+    if (aba === "financeiro") return "financeiro";
+    return "dados";
+  })();
 
   const [
     abaAtiva,
     setAbaAtiva,
   ] =
     useState<Aba>(abaInicial);
+
+  const abaParamHarmonizacao = parametrosBusca.get("aba");
+  useEffect(() => {
+    if (abaParamHarmonizacao === "orcamentos") setAbaAtiva("orcamentos");
+    else if (
+      abaParamHarmonizacao === "prontuario" ||
+      abaParamHarmonizacao === "evolucao"
+    )
+      setAbaAtiva("prontuario");
+    else if (abaParamHarmonizacao === "financeiro") setAbaAtiva("financeiro");
+  }, [abaParamHarmonizacao]);
 
   /*
    * Mantém somente abas compatíveis com a área clínica ativa.

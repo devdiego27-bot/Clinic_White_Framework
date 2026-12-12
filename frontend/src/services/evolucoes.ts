@@ -13,16 +13,21 @@ import type {
  * EVOLUCAO_CLINICA_V2_SERVICO
  */
 
+export interface AjusteBaixaEvolucao {
+  produtoId: string;
+  quantidade: number;
+}
+
 function prepararFormulario(
   formulario: EvolucaoFormData,
+  opcoes: { finalizar?: boolean; ajustesBaixa?: AjusteBaixaEvolucao[] } = {},
 ) {
+  const { pontosAplicacao, ...resto } = formulario;
   return {
-    ...formulario,
+    ...resto,
 
-    data:
-      formulario.data
-        ? `${formulario.data}T12:00:00`
-        : undefined,
+    // Data de calendário AAAA-MM-DD (sem -1 dia, contrato do backend).
+    data: formulario.data || undefined,
 
     titulo:
       formulario.titulo.trim() ||
@@ -49,10 +54,28 @@ function prepararFormulario(
       formulario.observacoes.trim() ||
       null,
 
-    proximoRetorno:
-      formulario.proximoRetorno
-        ? `${formulario.proximoRetorno}T12:00:00`
-        : null,
+    proximoRetorno: formulario.proximoRetorno || null,
+
+    pontosAplicacao: (pontosAplicacao ?? []).map((ponto, indice) => ({
+      numero: indice + 1,
+      regiao: ponto.regiao.trim() || null,
+      produtoId: ponto.produtoId || null,
+      produtoNome: ponto.produtoNome.trim() || null,
+      quantidade: Number(String(ponto.quantidade).replace(",", ".")) || 0,
+      unidade: ponto.unidade || "U",
+      vista: ponto.vista,
+      posicaoX: ponto.posicaoX,
+      posicaoY: ponto.posicaoY,
+      marca: ponto.marca.trim() || null,
+      lote: ponto.lote.trim() || null,
+      observacao: ponto.observacao.trim() || null,
+      cor: ponto.cor || "#B38B49",
+    })),
+
+    ...(opcoes.finalizar ? { finalizar: true } : {}),
+    ...(opcoes.ajustesBaixa?.length
+      ? { ajustesBaixa: opcoes.ajustesBaixa }
+      : {}),
   };
 }
 
@@ -70,13 +93,12 @@ export async function listarEvolucoesPaciente(
 export async function criarEvolucaoPaciente(
   pacienteId: string,
   formulario: EvolucaoFormData,
+  opcoes: { finalizar?: boolean; ajustesBaixa?: AjusteBaixaEvolucao[] } = {},
 ) {
   const resposta =
     await api.post<EvolucaoClinica>(
       `/pacientes/${pacienteId}/evolucoes`,
-      prepararFormulario(
-        formulario,
-      ),
+      prepararFormulario(formulario, opcoes),
     );
 
   return resposta.data;
@@ -85,13 +107,12 @@ export async function criarEvolucaoPaciente(
 export async function atualizarEvolucaoPaciente(
   evolucaoId: string,
   formulario: EvolucaoFormData,
+  opcoes: { finalizar?: boolean; ajustesBaixa?: AjusteBaixaEvolucao[] } = {},
 ) {
   const resposta =
     await api.put<EvolucaoClinica>(
       `/evolucoes/${evolucaoId}`,
-      prepararFormulario(
-        formulario,
-      ),
+      prepararFormulario(formulario, opcoes),
     );
 
   return resposta.data;
@@ -107,11 +128,12 @@ export async function excluirRascunhoEvolucao(
 
 export async function finalizarEvolucaoPaciente(
   evolucaoId: string,
+  ajustesBaixa: AjusteBaixaEvolucao[] = [],
 ) {
   const resposta =
     await api.post<EvolucaoClinica>(
       `/evolucoes/${evolucaoId}/finalizar`,
-      {},
+      ajustesBaixa.length ? { ajustesBaixa } : {},
     );
 
   return resposta.data;

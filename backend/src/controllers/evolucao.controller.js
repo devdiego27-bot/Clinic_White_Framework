@@ -11,6 +11,8 @@ import {
   cancelarFinanceiroEProducaoHarmonizacao,
   registrarFinanceiroEProducaoHarmonizacao,
 } from "../services/producao-profissional.service.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import { converterDataCalendario } from "../utils/data-calendario.js";
 
 /*
  * EVOLUCAO_CLINICA_V2_BACKEND
@@ -134,21 +136,15 @@ function dataOpcional(
     return null;
   }
 
-  const resultado = new Date(valor);
-
-  if (
-    Number.isNaN(
-      resultado.getTime(),
-    )
-  ) {
+  try {
+    return converterDataCalendario(valor);
+  } catch {
     throw criarErro(
       `${nomeCampo} possui uma data inválida.`,
       400,
       "DATA_INVALIDA",
     );
   }
-
-  return resultado;
 }
 
 function obterProfissional(
@@ -308,7 +304,7 @@ function prepararDados(
     try {
       dados.quantidadeRealizada = new Prisma.Decimal(valor).toDecimalPlaces(3);
     } catch {
-      throw criarErro("A quantidade realizada deve ser um decimal valido.", 422, "QUANTIDADE_REALIZADA_INVALIDA");
+      throw criarErro("A quantidade realizada deve ser um decimal válido.", 422, "QUANTIDADE_REALIZADA_INVALIDA");
     }
     if (dados.quantidadeRealizada.lessThanOrEqualTo(0)) {
       throw criarErro("A quantidade realizada deve ser maior que zero.", 422, "QUANTIDADE_REALIZADA_INVALIDA");
@@ -428,252 +424,280 @@ async function buscarObrigatoria(
   return evolucao;
 }
 
-export async function listarEvolucoes(
-  request,
-  response,
-) {
-  try {
-    const pacienteId =
-      texto(
-        request.params.pacienteId,
-      );
 
-    if (!pacienteId) {
-      throw criarErro(
-        "O paciente não foi informado.",
-        400,
-        "PACIENTE_NAO_INFORMADO",
-      );
-    }
+const includeEvolucaoCompleta = {
+  paciente: {
+    select: { id: true, nome: true, cpf: true, dataNascimento: true },
+  },
+  procedimento: {
+    select: { id: true, nome: true, valorPadrao: true, duracaoMinutos: true, areaSistema: true },
+  },
+  pontosAplicacao: { orderBy: { numero: "asc" } },
+};
 
-    const paciente =
-      await prisma
-        .paciente
-        .findUnique({
-          where: {
-            id: pacienteId,
-          },
+function serializarEvolucao(evolucao) {
+  if (!evolucao) return evolucao;
+  const pontos = (evolucao.pontosAplicacao || []).map((ponto) => ({
+    ...ponto,
+    posicaoX: ponto.posicaoX === null || ponto.posicaoX === undefined ? null : Number(ponto.posicaoX),
+    posicaoY: ponto.posicaoY === null || ponto.posicaoY === undefined ? null : Number(ponto.posicaoY),
+    quantidade: Number(ponto.quantidade),
+  }));
+  const totais = new Map();
+  for (const ponto of pontos) {
+    const chave = ponto.produtoId || `nome:${ponto.produtoNome}`;
+    const atual = totais.get(chave) || {
+      produtoId: ponto.produtoId,
+      produtoNome: ponto.produtoNome,
+      unidade: ponto.unidade,
+      quantidadeTotal: new Prisma.Decimal(0),
+    };
+    atual.quantidadeTotal = atual.quantidadeTotal.plus(ponto.quantidade);
+    totais.set(chave, atual);
+  }
+  return {
+    ...evolucao,
+    pontosAplicacao: pontos,
+    totalPontosPorProduto: [...totais.values()].map((item) => ({
+      ...item,
+      quantidadeTotal: Number(item.quantidadeTotal.toDecimalPlaces(3)),
+    })),
+  };
+}
 
-          select: {
-            id: true,
-          },
-        });
-
-    if (!paciente) {
-      throw criarErro(
-        "Paciente não encontrado.",
-        404,
-        "PACIENTE_NAO_ENCONTRADO",
-      );
-    }
-
-    const evolucoes =
-      await prisma
-        .evolucaoClinica
-        .findMany({
-          where: {
-            pacienteId,
-          },
-
-          orderBy: [
-            {
-              data: "desc",
-            },
-
-            {
-              createdAt: "desc",
-            },
-          ],
-        });
-
-    return response.json(
-      evolucoes,
+// Procedimento válido da área ativa nunca é recusado ao salvar; inválido
+// (inexistente, inativo ou de outra área) retorna erro claro, sem 500.
+async function validarProcedimentoEvolucao(cliente, procedimentoId, areaSistema) {
+  if (!procedimentoId) return null;
+  const procedimento = await cliente.procedimento.findFirst({
+    where: { id: procedimentoId, areaSistema, ativo: true, deletedAt: null },
+    select: { id: true, nome: true, valorPadrao: true, duracaoMinutos: true, areaSistema: true },
+  });
+  if (!procedimento) {
+    throw criarErro(
+      "O procedimento informado não existe, está inativo ou não pertence à área ativa.",
+      422,
+      "PROCEDIMENTO_INVALIDO_PARA_AREA",
     );
   }
-  catch (erro) {
-    return responderErro(
-      erro,
-      response,
-    );
+  return procedimento;
+}
+
+function prepararPontosAplicacao(pontos) {
+  if (pontos === undefined || pontos === null) return null;
+  if (!Array.isArray(pontos)) {
+    throw criarErro("Os pontos de aplicação devem ser enviados em uma lista.", 422, "PONTOS_APLICACAO_INVALIDOS");
+  }
+  const numeros = new Set();
+  return pontos.map((ponto, indice) => {
+    const numero = Number(ponto?.numero ?? indice + 1);
+    if (!Number.isInteger(numero) || numero <= 0 || numeros.has(numero)) {
+      throw criarErro(`Número do ponto de aplicação inválido ou repetido: ${ponto?.numero}.`, 422, "PONTOS_APLICACAO_INVALIDOS");
+    }
+    numeros.add(numero);
+    let quantidade;
+    try {
+      quantidade = new Prisma.Decimal(ponto?.quantidade).toDecimalPlaces(3);
+    } catch {
+      throw criarErro(`Informe a quantidade do ponto ${numero}.`, 422, "PONTOS_APLICACAO_INVALIDOS");
+    }
+    if (quantidade.lessThanOrEqualTo(0)) {
+      throw criarErro(`A quantidade do ponto ${numero} deve ser maior que zero.`, 422, "PONTOS_APLICACAO_INVALIDOS");
+    }
+    const vista = texto(ponto?.vista || "FRONTAL").toUpperCase();
+    if (!["FRONTAL", "PERFIL_ESQUERDO", "PERFIL_DIREITO"].includes(vista)) {
+      throw criarErro(`Vista do ponto ${numero} inválida.`, 422, "PONTOS_APLICACAO_INVALIDOS");
+    }
+    const posicao = (valor, campo) => {
+      if (valor === null || valor === undefined || valor === "") return null;
+      const numeroPosicao = Number(valor);
+      if (!Number.isFinite(numeroPosicao) || numeroPosicao < 0 || numeroPosicao > 100) {
+        throw criarErro(`${campo} do ponto ${numero} deve estar entre 0 e 100.`, 422, "PONTOS_APLICACAO_INVALIDOS");
+      }
+      return new Prisma.Decimal(numeroPosicao.toFixed(2));
+    };
+    return {
+      numero,
+      vista,
+      posicaoX: posicao(ponto?.posicaoX, "Posição horizontal"),
+      posicaoY: posicao(ponto?.posicaoY, "Posição vertical"),
+      regiao: textoOpcional(ponto?.regiao),
+      produtoId: textoOpcional(ponto?.produtoId),
+      produtoNome: textoOpcional(ponto?.produtoNome || ponto?.produto),
+      marca: textoOpcional(ponto?.marca),
+      quantidade,
+      unidade: textoOpcional(ponto?.unidade),
+      lote: textoOpcional(ponto?.lote),
+      observacao: textoOpcional(ponto?.observacao),
+      cor: textoOpcional(ponto?.cor) || "#B38B49",
+    };
+  });
+}
+
+// Resolve produto dos pontos: produtoId válido preenche nome/unidade;
+// ponto só com nome é aceito (registro clínico), mas não baixa estoque.
+async function resolverPontosAplicacao(cliente, pontos) {
+  if (!pontos) return null;
+  const resolvidos = [];
+  for (const ponto of pontos) {
+    if (ponto.produtoId) {
+      const produto = await cliente.produto.findFirst({
+        where: { id: ponto.produtoId, ativo: true, deletedAt: null },
+        select: { id: true, nome: true, unidadeMedida: true },
+      });
+      if (!produto) {
+        throw criarErro(
+          `O produto do ponto ${ponto.numero} não existe ou está inativo.`,
+          422,
+          "PRODUTO_PONTO_INVALIDO",
+        );
+      }
+      resolvidos.push({
+        ...ponto,
+        produtoNome: ponto.produtoNome || produto.nome,
+        unidade: ponto.unidade || produto.unidadeMedida || "un",
+      });
+    } else {
+      if (!ponto.produtoNome) {
+        throw criarErro(`Informe o produto do ponto ${ponto.numero}.`, 422, "PONTOS_APLICACAO_INVALIDOS");
+      }
+      resolvidos.push({ ...ponto, unidade: ponto.unidade || "un" });
+    }
+  }
+  return resolvidos;
+}
+
+async function substituirPontosAplicacao(cliente, evolucaoId, pontos) {
+  if (!pontos) return;
+  await cliente.evolucaoPontoAplicacao.deleteMany({ where: { evolucaoId } });
+  if (pontos.length) {
+    await cliente.evolucaoPontoAplicacao.createMany({
+      data: pontos.map((ponto) => ({ ...ponto, evolucaoId })),
+    });
   }
 }
 
-export async function buscarEvolucao(
-  request,
-  response,
-) {
+
+export async function listarEvolucoes(request, response) {
   try {
-    const evolucao =
-      await buscarObrigatoria(
-        request.params.id,
-        {
-          include: {
-            paciente: {
-              select: {
-                id: true,
-                nome: true,
-                cpf: true,
-                dataNascimento: true,
-              },
-            },
-          },
+    const pacienteId = texto(request.params.pacienteId);
+    if (!pacienteId) throw criarErro("O paciente não foi informado.", 400, "PACIENTE_NAO_INFORMADO");
+    const paciente = await prisma.paciente.findUnique({ where: { id: pacienteId }, select: { id: true } });
+    if (!paciente) throw criarErro("Paciente não encontrado.", 404, "PACIENTE_NAO_ENCONTRADO");
+    const evolucoes = await prisma.evolucaoClinica.findMany({
+      where: { pacienteId },
+      include: {
+        procedimento: { select: { id: true, nome: true, valorPadrao: true, duracaoMinutos: true, areaSistema: true } },
+        pontosAplicacao: { orderBy: { numero: "asc" } },
+      },
+      orderBy: [{ data: "desc" }, { createdAt: "desc" }],
+    });
+    return response.json(evolucoes.map(serializarEvolucao));
+  } catch (erro) {
+    return responderErro(erro, response);
+  }
+}
+
+
+export async function buscarEvolucao(request, response) {
+  try {
+    const evolucao = await buscarObrigatoria(request.params.id, { include: includeEvolucaoCompleta });
+    return response.json(serializarEvolucao(evolucao));
+  } catch (erro) {
+    return responderErro(erro, response);
+  }
+}
+
+
+export async function criarEvolucao(request, response) {
+  try {
+    const pacienteId = texto(request.params.pacienteId);
+    if (!pacienteId) throw criarErro("O paciente não foi informado.", 400, "PACIENTE_NAO_INFORMADO");
+    const paciente = await prisma.paciente.findUnique({ where: { id: pacienteId }, select: { id: true } });
+    if (!paciente) throw criarErro("Paciente não encontrado.", 404, "PACIENTE_NAO_ENCONTRADO");
+    const profissional = obterProfissional(request);
+    const dados = prepararDados(request.body);
+    const pontos = prepararPontosAplicacao(request.body?.pontosAplicacao);
+    const finalizar = request.body?.finalizar === true;
+
+    const resultado = await prisma.$transaction(async (cliente) => {
+      const areaSistema = obterAreaAtivaContexto() || "HARMONIZACAO";
+      await validarProcedimentoEvolucao(cliente, dados.procedimentoId, areaSistema);
+      const pontosResolvidos = await resolverPontosAplicacao(cliente, pontos);
+      const evolucao = await cliente.evolucaoClinica.create({
+        data: {
+          pacienteId,
+          ...dados,
+          status: "RASCUNHO",
+          profissionalId: profissional.id,
+          profissionalNome: profissional.nome,
         },
-      );
+      });
+      await substituirPontosAplicacao(cliente, evolucao.id, pontosResolvidos);
+      if (finalizar) {
+        return finalizarEvolucaoInterno(cliente, evolucao.id, request, null, request.body?.ajustesBaixa);
+      }
+      const criada = await buscarObrigatoria(evolucao.id, { include: includeEvolucaoCompleta }, cliente);
+      return serializarEvolucao(criada);
+    }, { timeout: 60_000 });
 
-    return response.json(
-      evolucao,
-    );
-  }
-  catch (erro) {
-    return responderErro(
-      erro,
-      response,
-    );
-  }
-}
-
-export async function criarEvolucao(
-  request,
-  response,
-) {
-  try {
-    const pacienteId =
-      texto(
-        request.params.pacienteId,
-      );
-
-    if (!pacienteId) {
-      throw criarErro(
-        "O paciente não foi informado.",
-        400,
-        "PACIENTE_NAO_INFORMADO",
-      );
-    }
-
-    const paciente =
-      await prisma
-        .paciente
-        .findUnique({
-          where: {
-            id: pacienteId,
-          },
-
-          select: {
-            id: true,
-          },
-        });
-
-    if (!paciente) {
-      throw criarErro(
-        "Paciente não encontrado.",
-        404,
-        "PACIENTE_NAO_ENCONTRADO",
-      );
-    }
-
-    const profissional =
-      obterProfissional(
-        request,
-      );
-
-    const dados =
-      prepararDados(
-        request.body,
-      );
-
-    const evolucao =
-      await prisma
-        .evolucaoClinica
-        .create({
-          data: {
-            pacienteId,
-            ...dados,
-
-            status: "RASCUNHO",
-
-            profissionalId:
-              profissional.id,
-
-            profissionalNome:
-              profissional.nome,
-          },
-        });
-
-    return response
-      .status(201)
-      .json(evolucao);
-  }
-  catch (erro) {
-    return responderErro(
-      erro,
-      response,
-    );
+    return response.status(201).json(resultado);
+  } catch (erro) {
+    return responderErro(erro, response);
   }
 }
 
-export async function atualizarEvolucao(
-  request,
-  response,
-) {
+
+export async function atualizarEvolucao(request, response) {
   try {
-    const atual =
-      await buscarObrigatoria(
-        request.params.id,
-      );
+    const finalizar = request.body?.finalizar === true;
+    const temPontos = possuiPropriedade(request.body, "pontosAplicacao");
+    const pontos = temPontos ? prepararPontosAplicacao(request.body.pontosAplicacao) : null;
 
-    if (
-      atual.status !==
-      "RASCUNHO"
-    ) {
-      throw criarErro(
-        "Somente evoluções em rascunho podem ser editadas.",
-        409,
-        "EVOLUCAO_BLOQUEADA",
-      );
-    }
-
-    const dados =
-      prepararDados(
-        request.body,
-        {
-          parcial: true,
-        },
-      );
-
-    const resultado =
-      await prisma
-        .evolucaoClinica
-        .updateMany({
-          where: {
-            id: atual.id,
-            status: "RASCUNHO",
-          },
-
+    const resultado = await prisma.$transaction(async (cliente) => {
+      const atual = await buscarObrigatoria(request.params.id, {}, cliente);
+      if (atual.status !== "RASCUNHO") {
+        // Salvar + finalizar repetido sobre evolução já finalizada é
+        // idempotente: devolve o registro sem baixar de novo.
+        if (finalizar && ["FINALIZADA", "ASSINADA"].includes(atual.status)) {
+          return finalizarEvolucaoInterno(cliente, atual.id, request, null);
+        }
+        throw criarErro("Somente evoluções em rascunho podem ser editadas.", 409, "EVOLUCAO_BLOQUEADA");
+      }
+      let dados = {};
+      try {
+        dados = prepararDados(request.body, { parcial: true });
+      } catch (erro) {
+        // PUT só com pontosAplicacao/finalizar também é salvamento válido.
+        if (!temPontos && !finalizar) throw erro;
+        if (erro.codigo !== "DADOS_ATUALIZACAO_AUSENTES") throw erro;
+      }
+      if (possuiPropriedade(dados, "procedimentoId")) {
+        await validarProcedimentoEvolucao(cliente, dados.procedimentoId, atual.areaSistema);
+      }
+      if (Object.keys(dados).length) {
+        const atualizacao = await cliente.evolucaoClinica.updateMany({
+          where: { id: atual.id, status: "RASCUNHO" },
           data: dados,
         });
+        if (atualizacao.count !== 1) {
+          throw criarErro("A evolução foi alterada por outro usuário e não pode mais ser editada.", 409, "EVOLUCAO_ALTERADA_CONCORRENTEMENTE");
+        }
+      }
+      if (temPontos) {
+        const pontosResolvidos = await resolverPontosAplicacao(cliente, pontos);
+        await substituirPontosAplicacao(cliente, atual.id, pontosResolvidos);
+      }
+      if (finalizar) {
+        return finalizarEvolucaoInterno(cliente, atual.id, request, null, request.body?.ajustesBaixa);
+      }
+      const atualizada = await buscarObrigatoria(atual.id, { include: includeEvolucaoCompleta }, cliente);
+      return serializarEvolucao(atualizada);
+    }, { timeout: 60_000 });
 
-    if (resultado.count !== 1) {
-      throw criarErro(
-        "A evolução foi alterada por outro usuário e não pode mais ser editada.",
-        409,
-        "EVOLUCAO_ALTERADA_CONCORRENTEMENTE",
-      );
-    }
-
-    const atualizada =
-      await buscarObrigatoria(
-        atual.id,
-      );
-
-    return response.json(
-      atualizada,
-    );
-  }
-  catch (erro) {
-    return responderErro(
-      erro,
-      response,
-    );
+    return response.json(resultado);
+  } catch (erro) {
+    return responderErro(erro, response);
   }
 }
 
@@ -728,233 +752,224 @@ export async function excluirEvolucao(
   }
 }
 
-export async function finalizarEvolucao(
-  request,
-  response,
-) {
-  try {
-    const finalizada = await prisma.$transaction(async (cliente) => {
-    const evolucao =
-      await buscarObrigatoria(
-        request.params.id,
-        {
-          include: {
-            paciente: {
-              select: {
-                id: true,
-                nome: true,
-                cpf: true,
-                dataNascimento: true,
-              },
-            },
-          },
-        },
-        cliente,
-      );
+// Finalização reutilizável (endpoint /finalizar, criar com finalizar:true
+// e PUT com finalizar:true — salvar + finalizar numa chamada só).
+// Idempotente: evolução já FINALIZADA/ASSINADA devolve o registro com
+// baixaEstoque.idempotente=true, sem baixar nem gerar financeiro de novo.
+async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalvar, ajustesBaixa = null) {
+  let evolucao = await buscarObrigatoria(evolucaoId, { include: includeEvolucaoCompleta }, cliente);
 
-    if (
-      evolucao.status !==
-      "RASCUNHO"
-    ) {
-      throw criarErro(
-        "Somente evoluções em rascunho podem ser finalizadas.",
-        409,
-        "EVOLUCAO_NAO_ELEGIVEL",
-      );
-    }
-
-    if (
-      texto(
-        evolucao.descricao,
-      ).length < 3
-    ) {
-      throw criarErro(
-        "A evolução não possui uma descrição clínica válida.",
-        400,
-        "DESCRICAO_EVOLUCAO_INVALIDA",
-      );
-    }
-
-    const profissional =
-      obterProfissional(
-        request,
-      );
-
-    if (evolucao.tipo === "PROCEDIMENTO" && !evolucao.procedimentoId) {
-      throw criarErro("Selecione o procedimento realizado antes de finalizar a evolucao.", 422, "PROCEDIMENTO_OBRIGATORIO");
-    }
-
-    const agora = new Date();
-
-    const snapshot = {
-      versao: 2,
-      tipoRegistro: "EVOLUCAO_CLINICA",
-
-      paciente: {
-        id:
-          evolucao.paciente.id,
-
-        nome:
-          evolucao.paciente.nome,
-
-        cpf:
-          evolucao.paciente.cpf,
-
-        dataNascimento:
-          evolucao.paciente
-            .dataNascimento
-            ?.toISOString() ||
-          null,
-      },
-
-      profissional: {
-        id:
-          profissional.id,
-
-        nome:
-          profissional.nome,
-
-        perfil:
-          profissional.perfil,
-      },
-
-      evolucao: {
-        id:
-          evolucao.id,
-
-        pacienteId:
-          evolucao.pacienteId,
-
-        data:
-          evolucao.data
-            .toISOString(),
-
-        tipo:
-          evolucao.tipo,
-
-        titulo:
-          evolucao.titulo,
-
-        descricao:
-          evolucao.descricao,
-
-        procedimentoId:
-          evolucao.procedimentoId,
-
-        quantidadeRealizada:
-          evolucao.quantidadeRealizada?.toString() || null,
-
-        produtosUtilizados:
-          evolucao.produtosUtilizados,
-
-        fotos:
-          evolucao.fotos,
-
-        observacoes:
-          evolucao.observacoes,
-
-        proximoRetorno:
-          evolucao.proximoRetorno
-            ?.toISOString() ||
-          null,
-
-        criadaEm:
-          evolucao.createdAt
-            .toISOString(),
-
-        atualizadaEm:
-          evolucao.updatedAt
-            .toISOString(),
-      },
-
-      finalizadaEm:
-        agora.toISOString(),
-    };
-
-    const hashDocumento =
-      gerarHashDocumento(
-        snapshot,
-      );
-
-    /*
-     * Baixa automática de estoque (decisão do Diego, 2026-12-12):
-     * lançou o procedimento na evolução e finalizou, baixa os insumos
-     * da ficha na área da evolução — Odontologia e Harmonização.
-     * Saldo insuficiente não bloqueia: baixa parcial + pendência
-     * registrada. Na Odontologia, o dedupe por paciente+procedimento
-     * no mesmo dia evita baixar de novo quando o item do plano de
-     * tratamento também é concluído (e vice-versa).
-     */
-    let baixaEstoque = null;
-    if (evolucao.tipo === "PROCEDIMENTO") {
-      if (evolucao.areaSistema === "HARMONIZACAO") {
-        await registrarFinanceiroEProducaoHarmonizacao({
-          cliente,
-          evolucao,
-          profissional,
-        });
-      }
-
-      const resultadoBaixa = await consumirEstoqueDoProcedimento({
-        cliente,
+  if (["FINALIZADA", "ASSINADA"].includes(evolucao.status)) {
+    const consumo = await cliente.consumoEstoqueProcedimento.findFirst({
+      where: {
         areaSistema: evolucao.areaSistema,
-        usuario: request.usuario,
-        procedimentoId: evolucao.procedimentoId,
-        quantidadeRealizada: evolucao.quantidadeRealizada ?? 1,
         origemTipo: `${evolucao.areaSistema}_EVOLUCAO`,
         origemRegistroId: evolucao.id,
-        pacienteId: evolucao.pacienteId,
-        pacienteNome: evolucao.paciente?.nome || null,
-      });
-      baixaEstoque = {
-        movimentacoes: resultadoBaixa.movimentacoes.length,
-        pendencias: resultadoBaixa.pendencias || [],
-        idempotente: resultadoBaixa.idempotente,
-      };
-    }
-
-    const resultado =
-      await cliente
-        .evolucaoClinica
-        .updateMany({
-          where: {
-            id: evolucao.id,
-            status: "RASCUNHO",
-          },
-
-          data: {
-            status: "FINALIZADA",
-            finalizadaEm: agora,
-            dadosSnapshot: snapshot,
-            hashDocumento,
-
-            profissionalId:
-              profissional.id,
-
-            profissionalNome:
-              profissional.nome,
-          },
-        });
-
-    if (resultado.count !== 1) {
-      throw criarErro(
-        "A evolução foi alterada por outro usuário e não pôde ser finalizada.",
-        409,
-        "EVOLUCAO_ALTERADA_CONCORRENTEMENTE",
-      );
-    }
-
-    const registroFinalizado = await buscarObrigatoria(evolucao.id, {}, cliente);
-    return { ...registroFinalizado, baixaEstoque };
-    }, { timeout: 60_000 });
-
-    return response.json(finalizada);
+      },
+      select: { id: true, pendenciasEstoque: true },
+    }).catch(() => null);
+    return {
+      ...serializarEvolucao(evolucao),
+      baixaEstoque: {
+        movimentacoes: 0,
+        transferencias: [],
+        pendencias: consumo?.pendenciasEstoque || [],
+        idempotente: true,
+      },
+    };
   }
-  catch (erro) {
-    return responderErro(
-      erro,
-      response,
+  if (evolucao.status !== "RASCUNHO") {
+    throw criarErro("Somente evoluções em rascunho podem ser finalizadas.", 409, "EVOLUCAO_NAO_ELEGIVEL");
+  }
+
+  // Salvar + finalizar: aplica os campos enviados antes de fechar.
+  if (dadosSalvar && Object.keys(dadosSalvar).length) {
+    const { pontosAplicacao, ajustesBaixa: _ajustesBaixaIgnorado, ...campos } = dadosSalvar;
+    let dados = {};
+    try {
+      dados = prepararDados(campos, { parcial: true });
+    } catch (erro) {
+      if (erro.codigo !== "DADOS_ATUALIZACAO_AUSENTES") throw erro;
+    }
+    if (possuiPropriedade(dados, "procedimentoId")) {
+      await validarProcedimentoEvolucao(cliente, dados.procedimentoId, evolucao.areaSistema);
+    }
+    if (Object.keys(dados).length) {
+      await cliente.evolucaoClinica.updateMany({
+        where: { id: evolucao.id, status: "RASCUNHO" },
+        data: dados,
+      });
+    }
+    if (ajustesBaixa == null && dadosSalvar.ajustesBaixa !== undefined) {
+      ajustesBaixa = dadosSalvar.ajustesBaixa;
+    }
+    if (pontosAplicacao !== undefined) {
+      const pontosResolvidos = await resolverPontosAplicacao(
+        cliente,
+        prepararPontosAplicacao(pontosAplicacao),
+      );
+      await substituirPontosAplicacao(cliente, evolucao.id, pontosResolvidos);
+    }
+    evolucao = await buscarObrigatoria(evolucao.id, { include: includeEvolucaoCompleta }, cliente);
+  }
+
+  if (texto(evolucao.descricao).length < 3) {
+    throw criarErro("A evolução não possui uma descrição clínica válida.", 400, "DESCRICAO_EVOLUCAO_INVALIDA");
+  }
+  const profissional = obterProfissional(request);
+  if (evolucao.tipo === "PROCEDIMENTO") {
+    if (!evolucao.procedimentoId) {
+      throw criarErro("Selecione o procedimento realizado antes de finalizar a evolução.", 422, "PROCEDIMENTO_OBRIGATORIO");
+    }
+    await validarProcedimentoEvolucao(cliente, evolucao.procedimentoId, evolucao.areaSistema);
+  }
+
+  const agora = new Date();
+  const pontosSerializados = serializarEvolucao(evolucao).pontosAplicacao;
+  const snapshot = {
+    versao: 3,
+    tipoRegistro: "EVOLUCAO_CLINICA",
+    paciente: {
+      id: evolucao.paciente.id,
+      nome: evolucao.paciente.nome,
+      cpf: evolucao.paciente.cpf,
+      dataNascimento: evolucao.paciente.dataNascimento?.toISOString() || null,
+    },
+    profissional: { id: profissional.id, nome: profissional.nome, perfil: profissional.perfil },
+    evolucao: {
+      id: evolucao.id,
+      pacienteId: evolucao.pacienteId,
+      data: evolucao.data.toISOString(),
+      tipo: evolucao.tipo,
+      titulo: evolucao.titulo,
+      descricao: evolucao.descricao,
+      procedimentoId: evolucao.procedimentoId,
+      procedimentoNome: evolucao.procedimento?.nome || null,
+      quantidadeRealizada: evolucao.quantidadeRealizada?.toString() || null,
+      produtosUtilizados: evolucao.produtosUtilizados,
+      ajustesBaixa: Array.isArray(ajustesBaixa) ? ajustesBaixa : null,
+      pontosAplicacao: pontosSerializados.map((ponto) => ({
+        numero: ponto.numero,
+        regiao: ponto.regiao,
+        produtoId: ponto.produtoId,
+        produtoNome: ponto.produtoNome,
+        quantidade: ponto.quantidade,
+        unidade: ponto.unidade,
+      })),
+      fotos: evolucao.fotos,
+      observacoes: evolucao.observacoes,
+      proximoRetorno: evolucao.proximoRetorno?.toISOString() || null,
+      criadaEm: evolucao.createdAt.toISOString(),
+      atualizadaEm: evolucao.updatedAt.toISOString(),
+    },
+    finalizadaEm: agora.toISOString(),
+  };
+  const hashDocumento = gerarHashDocumento(snapshot);
+
+  /*
+   * Baixa automática de estoque (decisão do Diego, 2026-12-12): lançou o
+   * procedimento na evolução e finalizou, baixa os insumos da ficha na
+   * área da evolução — Odontologia e Harmonização. Na Harmonização, os
+   * pontos de aplicação (produto + quantidade) somam como consumo.
+   * Saldo insuficiente não bloqueia: baixa parcial + pendência; saldo
+   * só na outra área gera transferência registrada entre áreas.
+   */
+  let baixaEstoque = null;
+  if (evolucao.tipo === "PROCEDIMENTO") {
+    if (evolucao.areaSistema === "HARMONIZACAO") {
+      await registrarFinanceiroEProducaoHarmonizacao({ cliente, evolucao, profissional });
+    }
+    const consumosExtras = [];
+    const pontosSemProduto = [];
+    if (evolucao.areaSistema === "HARMONIZACAO") {
+      const porProduto = new Map();
+      for (const ponto of evolucao.pontosAplicacao || []) {
+        if (!ponto.produtoId) {
+          pontosSemProduto.push(ponto);
+          continue;
+        }
+        const atual = porProduto.get(ponto.produtoId) || {
+          produtoId: ponto.produtoId,
+          produtoNome: ponto.produtoNome,
+          quantidade: new Prisma.Decimal(0),
+        };
+        atual.quantidade = atual.quantidade.plus(ponto.quantidade);
+        porProduto.set(ponto.produtoId, atual);
+      }
+      consumosExtras.push(...porProduto.values());
+    }
+    const resultadoBaixa = await consumirEstoqueDoProcedimento({
+      cliente,
+      areaSistema: evolucao.areaSistema,
+      usuario: request.usuario,
+      procedimentoId: evolucao.procedimentoId,
+      quantidadeRealizada: evolucao.quantidadeRealizada ?? 1,
+      origemTipo: `${evolucao.areaSistema}_EVOLUCAO`,
+      origemRegistroId: evolucao.id,
+      pacienteId: evolucao.pacienteId,
+      pacienteNome: evolucao.paciente?.nome || null,
+      consumosExtras,
+      quantidadesAjustadas: Array.isArray(ajustesBaixa) ? ajustesBaixa : [],
+    });
+    const pendencias = [...(resultadoBaixa.pendencias || [])];
+    for (const ponto of pontosSemProduto) {
+      pendencias.push({
+        produtoId: null,
+        produtoNome: ponto.produtoNome,
+        quantidadeNecessaria: new Prisma.Decimal(ponto.quantidade).toFixed(3),
+        quantidadeBaixada: "0.000",
+        quantidadeFaltante: new Prisma.Decimal(ponto.quantidade).toFixed(3),
+        motivo: "Ponto de aplicação sem produto vinculado ao cadastro; baixa não realizada.",
+      });
+    }
+    if (pontosSemProduto.length && resultadoBaixa.consumo?.id && !resultadoBaixa.idempotente) {
+      await cliente.consumoEstoqueProcedimento.update({
+        where: { id: resultadoBaixa.consumo.id },
+        data: { pendenciasEstoque: pendencias },
+      });
+    }
+    baixaEstoque = {
+      movimentacoes: resultadoBaixa.movimentacoes.length,
+      transferencias: resultadoBaixa.transferencias || [],
+      pendencias,
+      idempotente: resultadoBaixa.idempotente,
+    };
+  }
+
+  const resultado = await cliente.evolucaoClinica.updateMany({
+    where: { id: evolucao.id, status: "RASCUNHO" },
+    data: {
+      status: "FINALIZADA",
+      finalizadaEm: agora,
+      dadosSnapshot: snapshot,
+      hashDocumento,
+      profissionalId: profissional.id,
+      profissionalNome: profissional.nome,
+    },
+  });
+  if (resultado.count !== 1) {
+    throw criarErro("A evolução foi alterada por outro usuário e não pôde ser finalizada.", 409, "EVOLUCAO_ALTERADA_CONCORRENTEMENTE");
+  }
+  const registroFinalizado = await buscarObrigatoria(evolucao.id, { include: includeEvolucaoCompleta }, cliente);
+  return { ...serializarEvolucao(registroFinalizado), baixaEstoque };
+}
+
+export async function finalizarEvolucao(request, response) {
+  try {
+    const corpo = request.body && typeof request.body === "object" ? request.body : {};
+    const { finalizar, ...dadosSalvar } = corpo;
+    const finalizada = await prisma.$transaction(
+      (cliente) => finalizarEvolucaoInterno(
+        cliente,
+        request.params.id,
+        request,
+        Object.keys(dadosSalvar).length ? dadosSalvar : null,
+      ),
+      { timeout: 60_000 },
     );
+    return response.json(finalizada);
+  } catch (erro) {
+    return responderErro(erro, response);
   }
 }
 
@@ -1048,7 +1063,7 @@ export async function cancelarEvolucao(
       );
     }
 
-    return buscarObrigatoria(evolucao.id, {}, cliente);
+    return serializarEvolucao(await buscarObrigatoria(evolucao.id, { include: includeEvolucaoCompleta }, cliente));
     }, { timeout: 60_000 });
 
     return response.json(cancelada);

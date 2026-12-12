@@ -11,6 +11,60 @@ export type StatusEvolucaoClinica =
   | "ASSINADA"
   | "CANCELADA";
 
+export interface PontoAplicacaoEvolucao {
+  id?: string;
+  numero: number;
+  regiao: string | null;
+  produtoId: string | null;
+  produtoNome: string;
+  quantidade: number;
+  unidade: string;
+  vista: "FRONTAL" | "PERFIL_ESQUERDO" | "PERFIL_DIREITO";
+  posicaoX: number;
+  posicaoY: number;
+  marca: string | null;
+  lote: string | null;
+  observacao: string | null;
+  cor: string;
+}
+
+export interface PontoAplicacaoFormData {
+  localId: string;
+  numero: number;
+  regiao: string;
+  produtoId: string;
+  produtoNome: string;
+  quantidade: string;
+  unidade: string;
+  vista: "FRONTAL" | "PERFIL_ESQUERDO" | "PERFIL_DIREITO";
+  posicaoX: number;
+  posicaoY: number;
+  marca: string;
+  lote: string;
+  observacao: string;
+  cor: string;
+}
+
+export interface BaixaEstoqueEvolucao {
+  movimentacoes: number;
+  transferencias: Array<{
+    produtoId: string;
+    produtoNome: string;
+    quantidade: string;
+    areaOrigem: string;
+    areaDestino: string;
+  }>;
+  pendencias: Array<{
+    produtoId: string | null;
+    produtoNome: string;
+    quantidadeNecessaria: string;
+    quantidadeBaixada: string;
+    quantidadeFaltante: string;
+    motivo: string;
+  }>;
+  idempotente: boolean;
+}
+
 export interface EvolucaoClinica {
   id: string;
   pacienteId: string;
@@ -57,6 +111,22 @@ export interface EvolucaoClinica {
 
   createdAt: string;
   updatedAt: string;
+
+  procedimento?: {
+    id: string;
+    nome: string;
+    valorPadrao: number;
+    duracaoMinutos: number;
+    areaSistema: string;
+  } | null;
+  pontosAplicacao?: PontoAplicacaoEvolucao[];
+  totalPontosPorProduto?: Array<{
+    produtoId: string | null;
+    produtoNome: string;
+    unidade: string;
+    quantidadeTotal: number;
+  }>;
+  baixaEstoque?: BaixaEstoqueEvolucao;
 }
 
 export interface EvolucaoFormData {
@@ -73,4 +143,6 @@ export interface EvolucaoFormData {
   observacoes: string;
 
   proximoRetorno: string;
+
+  pontosAplicacao?: PontoAplicacaoFormData[];
 }

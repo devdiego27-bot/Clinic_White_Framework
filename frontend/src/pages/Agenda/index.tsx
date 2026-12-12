@@ -36,7 +36,19 @@ import {
 
 import {
   Link,
+  useSearchParams,
 } from "react-router-dom";
+import SeletorProcedimento from "../../components/FluxoModulos/SeletorProcedimento";
+import SeletorBuscavel from "../../components/SeletorBuscavel";
+import ProximoPasso from "../../components/FluxoModulos/ProximoPasso";
+import {
+  buscarProcedimentosArea,
+  type ProcedimentoBusca,
+} from "../../services/fluxo-modulos";
+import {
+  lerContextoFluxo,
+  urlEvolucaoPaciente,
+} from "../../utils/contexto-fluxo";
 
 import api from "../../services/api";
 
@@ -83,6 +95,8 @@ interface FormularioAgendamento {
 
   titulo: string;
   procedimento: string;
+  procedimentoId: string;
+  duracaoMinutos: number;
 
   tipo: TipoAgendamento;
   status: StatusAgendamento;
@@ -330,6 +344,8 @@ function criarFormularioAgendamento(
 
     titulo: "Avaliação",
     procedimento: "",
+    procedimentoId: "",
+    duracaoMinutos: 30,
 
     tipo: "AVALIACAO",
     status: "AGENDADO",
@@ -1068,6 +1084,78 @@ function Agenda() {
       usuario?.id,
     );
 
+  const [parametrosBuscaAgenda] = useSearchParams();
+  const contextoFluxoAgenda = lerContextoFluxo(parametrosBuscaAgenda);
+  const [procedimentoAgenda, setProcedimentoAgenda] =
+    useState<ProcedimentoBusca | null>(null);
+  const [proximoPassoAgenda, setProximoPassoAgenda] = useState<{
+    pacienteId: string;
+    pacienteNome?: string;
+    procedimentoId?: string;
+    procedimentoNome?: string;
+    valor?: string;
+    data?: string;
+    profissionalId?: string;
+    agendamentoId: string;
+  } | null>(null);
+
+  // Contexto do próximo passo (paciente criado → Agendar): abre o
+  // novo agendamento pré-preenchido uma única vez.
+  const contextoAplicadoRef = useMemo(() => ({ aplicado: false }), []);
+  useEffect(() => {
+    if (contextoAplicadoRef.aplicado) return;
+    if (parametrosBuscaAgenda.get("novo") !== "1") return;
+    if (!contextoFluxoAgenda.pacienteId) return;
+    contextoAplicadoRef.aplicado = true;
+    abrirNovoAgendamento();
+    setFormularioAgendamento((atual) => ({
+      ...atual,
+      pacienteId: contextoFluxoAgenda.pacienteId || atual.pacienteId,
+      profissionalId:
+        contextoFluxoAgenda.profissionalId || atual.profissionalId,
+      procedimentoId:
+        contextoFluxoAgenda.procedimentoId || atual.procedimentoId,
+      procedimento:
+        contextoFluxoAgenda.procedimentoNome || atual.procedimento,
+      titulo: contextoFluxoAgenda.procedimentoNome || atual.titulo,
+    }));
+    if (contextoFluxoAgenda.procedimentoId) {
+      buscarProcedimentosArea(contextoFluxoAgenda.procedimentoNome || "")
+        .then((itens) => {
+          const encontrado = itens.find(
+            (item) => item.id === contextoFluxoAgenda.procedimentoId,
+          );
+          if (encontrado) aplicarProcedimentoAgenda(encontrado);
+        })
+        .catch(() => undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parametrosBuscaAgenda]);
+
+  function aplicarProcedimentoAgenda(
+    procedimento: ProcedimentoBusca | null,
+  ) {
+    setProcedimentoAgenda(procedimento);
+    setFormularioAgendamento((atual) => {
+      const duracao = procedimento?.duracaoMinutos || atual.duracaoMinutos;
+      const inicio = new Date(atual.inicio);
+      const fim = Number.isNaN(inicio.getTime())
+        ? atual.fim
+        : converterParaInputDataHora(
+            new Date(inicio.getTime() + duracao * 60 * 1000),
+          );
+      return {
+        ...atual,
+        procedimentoId: procedimento?.id || "",
+        procedimento: procedimento?.nome || "",
+        titulo: procedimento?.nome || atual.titulo,
+        tipo: procedimento ? "PROCEDIMENTO" : atual.tipo,
+        duracaoMinutos: duracao,
+        fim,
+      };
+    });
+  }
+
   function abrirNovoAgendamento(
     inicio?: Date,
     fim?: Date,
@@ -1192,6 +1280,10 @@ function Agenda() {
         agendamento.procedimento ||
         "",
 
+      procedimentoId: agendamento.procedimentoId || "",
+      duracaoMinutos:
+        agendamento.procedimentoCadastro?.duracaoMinutos || 30,
+
       tipo:
         agendamento.tipo,
 
@@ -1227,6 +1319,20 @@ function Agenda() {
         "",
     });
 
+    setProcedimentoAgenda(
+      agendamento.procedimentoCadastro
+        ? {
+            id: agendamento.procedimentoCadastro.id,
+            nome: agendamento.procedimentoCadastro.nome,
+            categoria: null,
+            descricao: null,
+            valorPadrao: agendamento.procedimentoCadastro.valorPadrao,
+            duracaoMinutos: agendamento.procedimentoCadastro.duracaoMinutos,
+            areaSistema: agendamento.procedimentoCadastro.areaSistema,
+            controlaEstoque: true,
+          }
+        : null,
+    );
     setModalAberto(
       "AGENDAMENTO",
     );
@@ -1353,6 +1459,18 @@ function Agenda() {
           [campo]: valor,
         };
 
+        if (campo === "inicio" && estadoAtual.duracaoMinutos) {
+          const inicio = new Date(valor as string);
+          if (!Number.isNaN(inicio.getTime())) {
+            novoEstado.fim = converterParaInputDataHora(
+              new Date(
+                inicio.getTime() +
+                  estadoAtual.duracaoMinutos * 60 * 1000,
+              ),
+            );
+          }
+        }
+
         if (
           campo ===
           "tipo"
@@ -1465,6 +1583,9 @@ function Agenda() {
             .procedimento ||
           null,
 
+        procedimentoId:
+          formularioAgendamento.procedimentoId || null,
+
         tipo:
           formularioAgendamento
             .tipo,
@@ -1509,26 +1630,36 @@ function Agenda() {
           null,
       };
 
-      if (
+      const respostaAgendamento = agendamentoEmEdicao
+        ? await api.put<Agendamento>(
+            `/agendamentos/${agendamentoEmEdicao.id}`,
+            dados,
+          )
+        : await api.post<Agendamento>("/agendamentos", dados);
+
+      setMensagem(
         agendamentoEmEdicao
-      ) {
-        await api.put(
-          `/agendamentos/${agendamentoEmEdicao.id}`,
-          dados,
-        );
-
-        setMensagem(
-          "Agendamento atualizado com sucesso.",
-        );
-      } else {
-        await api.post(
-          "/agendamentos",
-          dados,
-        );
-
-        setMensagem(
-          "Agendamento criado com sucesso.",
-        );
+          ? "Agendamento atualizado com sucesso."
+          : "Agendamento criado com sucesso.",
+      );
+      const salvo = respostaAgendamento.data;
+      if (salvo?.id) {
+        setProximoPassoAgenda({
+          pacienteId: salvo.pacienteId,
+          pacienteNome: salvo.paciente?.nome || undefined,
+          procedimentoId: salvo.procedimentoId || undefined,
+          procedimentoNome:
+            salvo.procedimentoCadastro?.nome ||
+            salvo.procedimento ||
+            undefined,
+          valor:
+            salvo.procedimentoCadastro?.valorPadrao != null
+              ? String(salvo.procedimentoCadastro.valorPadrao)
+              : undefined,
+          data: salvo.inicio?.slice(0, 10),
+          profissionalId: salvo.profissionalId || undefined,
+          agendamentoId: salvo.id,
+        });
       }
 
       setModalAberto(
@@ -1741,6 +1872,25 @@ function Agenda() {
           novoStatus
         ].toLowerCase()}.`,
       );
+
+      if (novoStatus === "ATENDIDO") {
+        setProximoPassoAgenda({
+          pacienteId: agendamento.pacienteId,
+          pacienteNome: agendamento.paciente?.nome || undefined,
+          procedimentoId: agendamento.procedimentoId || undefined,
+          procedimentoNome:
+            agendamento.procedimentoCadastro?.nome ||
+            agendamento.procedimento ||
+            undefined,
+          valor:
+            agendamento.procedimentoCadastro?.valorPadrao != null
+              ? String(agendamento.procedimentoCadastro.valorPadrao)
+              : undefined,
+          data: agendamento.inicio?.slice(0, 10),
+          profissionalId: agendamento.profissionalId || undefined,
+          agendamentoId: agendamento.id,
+        });
+      }
 
       setModalAberto(
         null,
@@ -2168,6 +2318,28 @@ function Agenda() {
           </button>
         </div>
       </header>
+
+      {proximoPassoAgenda && (
+        <ProximoPasso
+          titulo="Próximo passo"
+          descricao="Agendamento registrado. Ao concluir o atendimento, registre a evolução já pré-preenchida com paciente, procedimento e data."
+          acoes={[
+            {
+              rotulo: "Registrar evolução",
+              principal: true,
+              href: urlEvolucaoPaciente(proximoPassoAgenda.pacienteId, {
+                pacienteNome: proximoPassoAgenda.pacienteNome,
+                procedimentoId: proximoPassoAgenda.procedimentoId,
+                procedimentoNome: proximoPassoAgenda.procedimentoNome,
+                valor: proximoPassoAgenda.valor,
+                data: proximoPassoAgenda.data,
+                profissionalId: proximoPassoAgenda.profissionalId,
+                agendamentoId: proximoPassoAgenda.agendamentoId,
+              }),
+            },
+          ]}
+        />
+      )}
 
       {mensagem && (
         <div className="agenda-alert success">
@@ -2693,48 +2865,26 @@ function Agenda() {
                       Paciente *
                     </span>
 
-                    <select
+                    <SeletorBuscavel
                       required
-                      value={
+                      ariaLabel="Paciente"
+                      placeholder="Digite o nome do paciente..."
+                      valor={
                         formularioAgendamento
                           .pacienteId
                       }
-                      onChange={(
-                        event,
-                      ) =>
+                      opcoes={pacientes.map((paciente) => ({
+                        valor: paciente.id,
+                        rotulo: obterNomePaciente(paciente),
+                        detalhe: paciente.whatsapp || undefined,
+                      }))}
+                      onChange={(valor) =>
                         alterarCampoAgendamento(
                           "pacienteId",
-                          event.target
-                            .value,
+                          valor,
                         )
                       }
-                    >
-                      <option value="">
-                        Selecione o paciente
-                      </option>
-
-                      {pacientes.map(
-                        (
-                          paciente,
-                        ) => (
-                          <option
-                            key={
-                              paciente.id
-                            }
-                            value={
-                              paciente.id
-                            }
-                          >
-                            {obterNomePaciente(
-                              paciente,
-                            )}
-                            {paciente.whatsapp
-                              ? ` — ${paciente.whatsapp}`
-                              : ""}
-                          </option>
-                        ),
-                      )}
-                    </select>
+                    />
                   </label>
 
                   <label className="agenda-field">
@@ -2841,28 +2991,21 @@ function Agenda() {
                     />
                   </label>
 
-                  <label className="agenda-field agenda-full-field">
-                    <span>
-                      Procedimento
-                    </span>
-
-                    <input
-                      value={
-                        formularioAgendamento
-                          .procedimento
-                      }
-                      onChange={(
-                        event,
-                      ) =>
-                        alterarCampoAgendamento(
-                          "procedimento",
-                          event.target
-                            .value,
-                        )
-                      }
-                      placeholder="Ex.: Toxina botulínica, preenchimento ou retorno"
+                  <div className="agenda-field agenda-full-field">
+                    <SeletorProcedimento
+                      rotulo="Procedimento (cadastro da área)"
+                      procedimentoSelecionado={procedimentoAgenda}
+                      nomeInicial={formularioAgendamento.procedimento}
+                      placeholder="Digite para buscar — define título, duração e término"
+                      onSelecionar={aplicarProcedimentoAgenda}
                     />
-                  </label>
+                    {formularioAgendamento.duracaoMinutos ? (
+                      <small>
+                        Duração: {formularioAgendamento.duracaoMinutos} min —
+                        o término recalcula ao mudar o início.
+                      </small>
+                    ) : null}
+                  </div>
 
                   <label className="agenda-field">
                     <span>
@@ -2917,42 +3060,25 @@ function Agenda() {
                       Profissional
                     </span>
 
-                    <select
-                      value={
+                    <SeletorBuscavel
+                      ariaLabel="Profissional"
+                      placeholder="Digite o nome do profissional..."
+                      rotuloVazio="Sem profissional definido"
+                      valor={
                         formularioAgendamento
                           .profissionalId
                       }
-                      onChange={(
-                        event,
-                      ) =>
+                      opcoes={profissionais.map((profissional) => ({
+                        valor: profissional.id,
+                        rotulo: profissional.nome,
+                      }))}
+                      onChange={(valor) =>
                         alterarCampoAgendamento(
                           "profissionalId",
-                          event.target
-                            .value,
+                          valor,
                         )
                       }
-                    >
-                      <option value="">
-                        Sem profissional definido
-                      </option>
-
-                      {profissionais.map(
-                        (
-                          profissional,
-                        ) => (
-                          <option
-                            key={
-                              profissional.id
-                            }
-                            value={
-                              profissional.id
-                            }
-                          >
-                            {profissional.nome}
-                          </option>
-                        ),
-                      )}
-                    </select>
+                    />
                   </label>
 
                   <label className="agenda-field">

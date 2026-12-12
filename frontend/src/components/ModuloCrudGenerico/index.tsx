@@ -956,6 +956,7 @@ function ModuloCrudGenerico({
 }: PropriedadesModuloCrudGenerico) {
   const {
     usuario,
+    areaAtiva,
   } =
     useAuth();
 
@@ -1384,6 +1385,9 @@ function ModuloCrudGenerico({
       filtrosAplicados,
       podeVisualizar,
       configuracao.recursos.listagem,
+      // Trocar de ambiente (Odontologia/Harmonização) com a tela aberta
+      // recarrega: sem isso a lista misturava saldos da outra área.
+      areaAtiva,
     ],
   );
 

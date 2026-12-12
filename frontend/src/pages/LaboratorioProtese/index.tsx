@@ -501,8 +501,9 @@ function PaginaLaboratorioProtese() {
     () => ({
       total: contadores?.total ?? pedidos.length,
       atrasados: contadores?.atrasados ?? 0,
+      // "No laboratório" = já saiu da clínica: enviado, em produção ou
+      // em retrabalho. Aguardando envio ainda está na clínica.
       aguardando:
-        (contadores?.porStatus.AGUARDANDO_ENVIO ?? 0) +
         (contadores?.porStatus.ENVIADO ?? 0) +
         (contadores?.porStatus.EM_PRODUCAO ?? 0) +
         (contadores?.porStatus.REFEITO ?? 0),

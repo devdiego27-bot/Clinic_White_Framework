@@ -1208,8 +1208,13 @@ export async function listarOpcoesProducoesProfissionais({
   const profissionais =
     await prisma.usuario.findMany({
       where: {
-        perfil:
-          "PROFISSIONAL",
+        // Quem produz nem sempre tem perfil PROFISSIONAL: a dona da
+        // clínica costuma ser ADMIN e também produz/recebe repasse.
+        // Sem o ADMIN aqui, o seletor de "Fechar repasse" ficava vazio
+        // e a produção dela aparecia zerada.
+        perfil: {
+          in: ["PROFISSIONAL", "ADMIN"],
+        },
 
         ativo:
           true,

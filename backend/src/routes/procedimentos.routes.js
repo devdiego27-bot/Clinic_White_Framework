@@ -10,6 +10,7 @@ import {
 import {
   atualizar,
   buscarPorId,
+  buscarProcedimentosArea,
   criar,
   excluir,
   listar,
@@ -36,6 +37,17 @@ router.get(
     "FINANCEIRO",
   ),
   listar,
+);
+
+router.get(
+  "/busca",
+  autorizarPerfis(
+    "ADMIN",
+    "RECEPCAO",
+    "PROFISSIONAL",
+    "FINANCEIRO",
+  ),
+  buscarProcedimentosArea,
 );
 
 router.get(

@@ -132,6 +132,9 @@ export async function obterOpcoesPlanoTratamento(
         pacienteId:
           request.params
             .pacienteId,
+
+        usuario:
+          request.usuario,
       });
 
     return response.json({

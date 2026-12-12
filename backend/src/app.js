@@ -23,6 +23,10 @@ import {
 } from "./middlewares/auditoria-paciente.middleware.js";
 
 import {
+  auditarOperacoesGerais,
+} from "./middlewares/auditoria-geral.middleware.js";
+
+import {
   autorizarAcessoIndividualPorModulo,
   autorizarAcessoPorModulo,
 } from "./middlewares/permissoes.middleware.js";
@@ -41,6 +45,7 @@ import financeiroRoutes from "./routes/financeiro.routes.js";
 import recibosRoutes from "./routes/recibos.routes.js";
 import fotoPacienteRoutes from "./routes/foto-paciente.routes.js";
 import orcamentoRoutes from "./routes/orcamento.routes.js";
+import profissionaisRoutes from "./routes/profissionais.routes.js";
 import pacienteRoutes from "./routes/paciente.routes.js";
 import odontologiaRoutes from "./routes/odontologia.routes.js";
 import anamneseOdontologicaRoutes from "./routes/anamnese-odontologica.routes.js";
@@ -375,6 +380,14 @@ app.use(
 );
 
 /*
+ * Auditoria ampliada: financeiro, estoque e cadastros (registra no
+ * finish da resposta, sem duplicar pacientes/clínica/agenda).
+ */
+app.use(
+  auditarOperacoesGerais,
+);
+
+/*
  * Configuracao administrativa da clinica.
  */
 app.use(
@@ -549,6 +562,11 @@ app.use(
 app.use(
   "/api",
   orcamentoRoutes,
+);
+
+app.use(
+  "/api",
+  profissionaisRoutes,
 );
 
 app.use(

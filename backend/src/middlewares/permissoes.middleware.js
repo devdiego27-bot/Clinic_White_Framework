@@ -336,6 +336,15 @@ const moduloPaiPorRegraLegada = {
   ORCAMENTO:
     "PACIENTES",
 
+  ORCAMENTOS_UNIFICADOS:
+    "PACIENTES",
+
+  APROVAR_ORCAMENTO:
+    "PACIENTES",
+
+  PROFISSIONAIS_CLINICA:
+    "PACIENTES",
+
   WHATSAPP_AGENDAMENTO_ENVIADO:
     "AGENDA",
 
@@ -787,6 +796,45 @@ const regrasPermissao = [
 
     metodos: {
       PATCH:
+        PERFIS_ORCAMENTOS,
+    },
+  },
+
+  {
+    modulo:
+      "ORCAMENTOS_UNIFICADOS",
+
+    caminho:
+      /^\/orcamentos\/unificados\/?$/,
+
+    metodos: {
+      GET:
+        PERFIS_ORCAMENTOS,
+    },
+  },
+
+  {
+    modulo:
+      "APROVAR_ORCAMENTO",
+
+    caminho:
+      /^\/orcamentos\/(?:[^/]+\/aprovar|unificados\/plano-legado\/[^/]+\/aprovar)\/?$/,
+
+    metodos: {
+      POST:
+        PERFIS_ORCAMENTOS,
+    },
+  },
+
+  {
+    modulo:
+      "PROFISSIONAIS_CLINICA",
+
+    caminho:
+      /^\/profissionais\/?$/,
+
+    metodos: {
+      GET:
         PERFIS_ORCAMENTOS,
     },
   },

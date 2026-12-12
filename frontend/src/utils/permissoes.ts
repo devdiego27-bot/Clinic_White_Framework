@@ -197,6 +197,7 @@ const areasPorModuloPublicado:
 
     MODELOS_DOCUMENTOS: [
       "HARMONIZACAO",
+      "ODONTOLOGIA",
     ],
   };
 

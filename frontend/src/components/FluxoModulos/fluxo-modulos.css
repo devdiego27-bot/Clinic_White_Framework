@@ -1,0 +1,71 @@
+/* Fluxo por módulos: seletor de procedimento, próximo passo,
+   conferência de baixa, pontos da evolução, aprovação e receber. */
+
+.fluxo-seletor { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.fluxo-seletor > span { font-weight: 600; }
+.fluxo-seletor input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d8cfc0; border-radius: 10px; background: #fff; }
+.fluxo-seletor-lista { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 60; max-height: 280px; overflow-y: auto; background: #fff; border: 1px solid #d8cfc0; border-radius: 12px; box-shadow: 0 16px 40px rgba(60, 48, 30, 0.18); padding: 6px; }
+.fluxo-seletor-item { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.fluxo-seletor-item:hover, .fluxo-seletor-item:focus-visible { background: #f4ecdd; }
+.fluxo-seletor-item small { color: #7a6f5f; white-space: nowrap; }
+.fluxo-seletor-selecionado { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #f4ecdd; border: 1px solid #e0d2b8; border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+.fluxo-seletor-selecionado button { border: 0; background: transparent; color: #8a6d3b; font-weight: 700; cursor: pointer; }
+.fluxo-seletor-vazio { padding: 10px; color: #7a6f5f; font-size: 14px; }
+
+.fluxo-proximo-passo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #f8f3e8; border: 1px solid #e0d2b8; border-radius: 14px; padding: 14px 16px; margin: 14px 0; }
+.fluxo-proximo-passo strong { display: block; }
+.fluxo-proximo-passo small { color: #6f6353; }
+.fluxo-proximo-passo-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.fluxo-botao { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #c9a86a; background: #fff; color: #5c4a26; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; text-decoration: none; }
+.fluxo-botao--principal { background: #b38b49; color: #fff; }
+.fluxo-botao:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.fluxo-conferencia { border: 1px solid #e0d2b8; background: #fffdf7; border-radius: 14px; padding: 14px 16px; margin: 14px 0; }
+.fluxo-conferencia h4 { margin: 0 0 4px; }
+.fluxo-conferencia p { margin: 0 0 10px; color: #6f6353; font-size: 14px; }
+.fluxo-conferencia table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.fluxo-conferencia th, .fluxo-conferencia td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #eee3d0; }
+.fluxo-conferencia input { width: 110px; padding: 7px 9px; border: 1px solid #d8cfc0; border-radius: 8px; }
+.fluxo-resultado-baixa { border-radius: 14px; padding: 14px 16px; margin: 14px 0; border: 1px solid #bcd8c2; background: #f0f8f1; }
+.fluxo-resultado-baixa--pendencia { border-color: #ecd9a8; background: #fdf6e0; }
+.fluxo-resultado-baixa ul { margin: 8px 0 0; padding-left: 18px; }
+
+.fluxo-pontos { border: 1px solid #e4d9c6; border-radius: 14px; padding: 14px 16px; margin: 14px 0; background: #fff; }
+.fluxo-pontos-cabecalho { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
+.fluxo-pontos-vistas { display: flex; gap: 6px; }
+.fluxo-pontos-vistas button { border: 1px solid #d8cfc0; background: #fff; border-radius: 999px; padding: 6px 12px; cursor: pointer; font-weight: 600; }
+.fluxo-pontos-vistas button.ativo { background: #b38b49; color: #fff; border-color: #b38b49; }
+.fluxo-pontos-corpo { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 12px; align-items: start; }
+@media (max-width: 900px) { .fluxo-pontos-corpo { grid-template-columns: 1fr; } }
+.fluxo-pontos-mapa { max-width: 340px; margin: 0 auto; width: 100%; }
+.fluxo-pontos-lista { display: flex; flex-direction: column; gap: 10px; max-height: 560px; overflow-y: auto; padding-right: 4px; }
+.fluxo-ponto-linha { border: 1px solid #eee3d0; border-radius: 12px; padding: 10px; display: grid; grid-template-columns: 34px 1fr 1fr; gap: 8px; align-items: start; }
+.fluxo-ponto-linha.selecionado { border-color: #b38b49; background: #fbf6ea; }
+.fluxo-ponto-numero { width: 28px; height: 28px; border-radius: 50%; background: #b38b49; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+.fluxo-ponto-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; grid-column: 2 / -1; }
+.fluxo-ponto-campos label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.fluxo-ponto-campos input, .fluxo-ponto-campos select { padding: 8px 10px; border: 1px solid #d8cfc0; border-radius: 8px; width: 100%; box-sizing: border-box; }
+.fluxo-ponto-acoes { display: flex; gap: 6px; grid-column: 2 / -1; }
+.fluxo-ponto-acoes button { border: 1px solid #d8cfc0; background: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-weight: 600; }
+.fluxo-pontos-totais { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.fluxo-pontos-totais span { background: #f4ecdd; border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 14px; }
+
+.fluxo-modal-fundo { position: fixed; inset: 0; background: rgba(30, 24, 16, 0.55); z-index: 120; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+.fluxo-modal { background: #fff; border-radius: 18px; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px; box-sizing: border-box; }
+.fluxo-modal h3 { margin-top: 0; }
+.fluxo-modal-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.fluxo-modal-grade label { display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 14px; }
+.fluxo-modal-grade input, .fluxo-modal-grade select { padding: 10px 12px; border: 1px solid #d8cfc0; border-radius: 10px; width: 100%; box-sizing: border-box; }
+.fluxo-modal-acoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; position: sticky; bottom: -22px; background: #fff; padding: 12px 0 2px; }
+.fluxo-modal-erro { background: #fdecec; border: 1px solid #f3c2c2; color: #8c2b2b; border-radius: 10px; padding: 10px 12px; margin: 12px 0; }
+.fluxo-modal-sucesso { background: #eef7ef; border: 1px solid #bcd8c2; border-radius: 10px; padding: 10px 12px; margin: 12px 0; }
+
+.fluxo-receber-filtros { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.fluxo-receber-filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; }
+.fluxo-receber-filtros input, .fluxo-receber-filtros select { padding: 9px 11px; border: 1px solid #d8cfc0; border-radius: 9px; background: #fff; }
+.fluxo-receber-tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
+.fluxo-receber-tabela th, .fluxo-receber-tabela td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #eee3d0; vertical-align: top; }
+.fluxo-status { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 800; background: #f4ecdd; }
+.fluxo-status--atrasada { background: #fdecec; color: #8c2b2b; }
+.fluxo-status--paga { background: #e3f2e5; color: #27632f; }
+.fluxo-status--parcial { background: #fdf3d7; color: #7a5c14; }

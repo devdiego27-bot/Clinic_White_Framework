@@ -749,17 +749,14 @@ async function obterProfissional(
 async function obterAnamneseClinica(
   pacienteId,
 ) {
-  return prisma
+  const buscarPorStatus = (status) => prisma
     .anamneseOdontologica
     .findFirst({
       where: {
         pacienteId,
 
         status: {
-          in: [
-            "FINALIZADA",
-            "ASSINADA",
-          ],
+          in: status,
         },
       },
 
@@ -852,6 +849,23 @@ async function obterAnamneseClinica(
           true,
       },
     });
+
+  const finalizada = await buscarPorStatus([
+    "FINALIZADA",
+    "ASSINADA",
+  ]);
+
+  if (finalizada) {
+    return finalizada;
+  }
+
+  // Anamnese salva em rascunho também é localizada: antes o receituário
+  // dizia "não localizada" mesmo com a anamnese preenchida e salva,
+  // porque só FINALIZADA/ASSINADA eram consultadas. O alerta de
+  // rascunho (montarAlertasClinicos) pede a finalização.
+  return buscarPorStatus([
+    "RASCUNHO",
+  ]);
 }
 
 function adicionarAlerta(
@@ -910,6 +924,24 @@ function montarAlertasClinicos(
       ],
     };
   }
+
+  adicionarAlerta(
+    alertas,
+    anamnese.status === "RASCUNHO",
+    {
+      codigo:
+        "ANAMNESE_EM_RASCUNHO",
+
+      nivel:
+        "ATENCAO",
+
+      titulo:
+        "Anamnese odontológica em rascunho",
+
+      descricao:
+        "A anamnese foi localizada, mas ainda está em rascunho. Finalize a anamnese antes de concluir a prescrição.",
+    },
+  );
 
   adicionarAlerta(
     alertas,

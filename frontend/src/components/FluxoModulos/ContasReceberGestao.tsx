@@ -1,0 +1,376 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import axios from "axios";
+import {
+  baixarParcelaReceber,
+  formatarDataCalendario,
+  formatarMoedaFluxo,
+  listarContasReceberGestao,
+  listarFormasPagamentoCadastradas,
+  type ContaReceberGestao,
+  type FormaPagamentoCadastrada,
+  type ParcelaReceberGestao,
+  type RespostaContasReceberGestao,
+} from "../../services/fluxo-modulos";
+import { lerContextoFluxo, urlFinanceiroPaciente } from "../../utils/contexto-fluxo";
+import "./fluxo-modulos.css";
+
+const NOMES_STATUS: Record<string, string> = {
+  PENDENTE: "Pendente",
+  PARCIAL: "Parcial",
+  PAGA: "Paga",
+  ATRASADA: "Atrasada",
+  CANCELADA: "Cancelada",
+};
+
+function hojeLocal() {
+  const agora = new Date();
+  const local = new Date(
+    agora.getTime() - agora.getTimezoneOffset() * 60 * 1000,
+  );
+  return local.toISOString().slice(0, 10);
+}
+
+interface BaixaSelecionada {
+  conta: ContaReceberGestao;
+  parcela: ParcelaReceberGestao;
+}
+
+// Aba Receber da Gestão Financeira: mesmos dados da aba Financeiro
+// do paciente, com filtro por paciente/vencimento/status e baixa
+// de pagamento. Após a baixa, lista e resumo atualizam sem
+// recarregar a página (parcela sai de "Atrasada").
+function ContasReceberGestao() {
+  const [parametros] = useSearchParams();
+  const contexto = lerContextoFluxo(parametros);
+  const [resposta, setResposta] =
+    useState<RespostaContasReceberGestao | null>(null);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
+  const [mensagem, setMensagem] = useState("");
+  const [busca, setBusca] = useState(contexto.pacienteNome || "");
+  const [status, setStatus] = useState("");
+  const [vencimentoDe, setVencimentoDe] = useState("");
+  const [vencimentoAte, setVencimentoAte] = useState("");
+  const [baixa, setBaixa] = useState<BaixaSelecionada | null>(null);
+  const [valorBaixa, setValorBaixa] = useState("");
+  const [formaBaixa, setFormaBaixa] = useState("");
+  const [dataBaixa, setDataBaixa] = useState(hojeLocal());
+  const [formas, setFormas] = useState<FormaPagamentoCadastrada[]>([]);
+  const [salvando, setSalvando] = useState(false);
+
+  const carregar = useCallback(async () => {
+    try {
+      setCarregando(true);
+      setErro("");
+      const dados = await listarContasReceberGestao({
+        busca,
+        status,
+        vencimentoDe,
+        vencimentoAte,
+        limite: 100,
+      });
+      setResposta(dados);
+    } catch (erroCarregamento) {
+      setErro(
+        axios.isAxiosError(erroCarregamento)
+          ? erroCarregamento.response?.data?.erro ||
+              "Não foi possível carregar as contas a receber."
+          : "Não foi possível carregar as contas a receber.",
+      );
+    } finally {
+      setCarregando(false);
+    }
+  }, [busca, status, vencimentoDe, vencimentoAte]);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
+
+  useEffect(() => {
+    listarFormasPagamentoCadastradas()
+      .then(setFormas)
+      .catch(() => setFormas([]));
+  }, []);
+
+  function abrirBaixa(conta: ContaReceberGestao, parcela: ParcelaReceberGestao) {
+    const saldoParcela = Math.max(0, parcela.valor - (parcela.valorPago || 0));
+    setBaixa({ conta, parcela });
+    setValorBaixa(String(saldoParcela));
+    setFormaBaixa(conta.formaPagamento || "");
+    setDataBaixa(hojeLocal());
+    setErro("");
+  }
+
+  async function confirmarBaixa() {
+    if (!baixa) return;
+    try {
+      setSalvando(true);
+      setErro("");
+      await baixarParcelaReceber(baixa.parcela.id, {
+        valor: Number(String(valorBaixa).replace(",", ".")),
+        formaPagamento: formaBaixa || undefined,
+        dataPagamento: dataBaixa || undefined,
+      });
+      setMensagem(
+        `Recebimento registrado para ${baixa.conta.paciente?.nome || "o paciente"}.`,
+      );
+      setBaixa(null);
+      await carregar();
+    } catch (erroBaixa) {
+      setErro(
+        axios.isAxiosError(erroBaixa)
+          ? erroBaixa.response?.data?.erro ||
+              "Não foi possível registrar o recebimento."
+          : "Não foi possível registrar o recebimento.",
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  const resumo = resposta?.resumo;
+
+  return (
+    <section aria-label="Contas a receber">
+      {resumo && (
+        <div className="fluxo-pontos-totais" aria-label="Resumo a receber">
+          <span>Total: {formatarMoedaFluxo(resumo.total)}</span>
+          <span>Recebido: {formatarMoedaFluxo(resumo.totalRecebido)}</span>
+          <span>Pendente: {formatarMoedaFluxo(resumo.totalPendente)}</span>
+          <span>Vencido: {formatarMoedaFluxo(resumo.totalVencido)}</span>
+        </div>
+      )}
+
+      <form
+        className="fluxo-receber-filtros"
+        onSubmit={(evento) => {
+          evento.preventDefault();
+          void carregar();
+        }}
+      >
+        <label>
+          Paciente
+          <input
+            type="search"
+            value={busca}
+            placeholder="Buscar por paciente"
+            onChange={(evento) => setBusca(evento.target.value)}
+          />
+        </label>
+        <label>
+          Status
+          <select value={status} onChange={(evento) => setStatus(evento.target.value)}>
+            <option value="">Todos</option>
+            {Object.entries(NOMES_STATUS).map(([valor, nome]) => (
+              <option key={valor} value={valor}>
+                {nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Vencimento de
+          <input
+            type="date"
+            value={vencimentoDe}
+            onChange={(evento) => setVencimentoDe(evento.target.value)}
+          />
+        </label>
+        <label>
+          Vencimento até
+          <input
+            type="date"
+            value={vencimentoAte}
+            onChange={(evento) => setVencimentoAte(evento.target.value)}
+          />
+        </label>
+        <button type="submit" className="fluxo-botao">
+          Filtrar
+        </button>
+      </form>
+
+      {mensagem && (
+        <div className="fluxo-modal-sucesso" role="status">{mensagem}</div>
+      )}
+      {erro && (
+        <div className="fluxo-modal-erro" role="alert">{erro}</div>
+      )}
+
+      {carregando ? (
+        <p>Carregando contas a receber...</p>
+      ) : !resposta || resposta.itens.length === 0 ? (
+        <p>Nenhuma conta a receber encontrada com esses filtros.</p>
+      ) : (
+        <div style={{ overflowX: "auto" }}>
+          <table className="fluxo-receber-tabela">
+            <thead>
+              <tr>
+                <th>Paciente</th>
+                <th>Conta</th>
+                <th>Parcelas</th>
+                <th>Total / saldo</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {resposta.itens.map((conta) => (
+                <tr
+                  key={conta.id}
+                  style={
+                    contexto.contaId === conta.id
+                      ? { background: "#fbf6ea" }
+                      : undefined
+                  }
+                >
+                  <td>
+                    <strong>{conta.paciente?.nome || "Paciente"}</strong>
+                    <div>
+                      <Link
+                        to={urlFinanceiroPaciente(conta.pacienteId, {
+                          contaId: conta.id,
+                        })}
+                      >
+                        Ver no financeiro do paciente
+                      </Link>
+                    </div>
+                  </td>
+                  <td>
+                    {conta.descricao}
+                    {conta.formaPagamento ? (
+                      <div><small>{conta.formaPagamento}</small></div>
+                    ) : null}
+                  </td>
+                  <td>
+                    {conta.parcelas.map((parcela) => (
+                      <div key={parcela.id}>
+                        {parcela.numero}x {formatarMoedaFluxo(parcela.valor)} —
+                        vence {formatarDataCalendario(parcela.vencimento)}{" "}
+                        <span
+                          className={`fluxo-status fluxo-status--${parcela.status.toLowerCase()}`}
+                        >
+                          {NOMES_STATUS[parcela.status] || parcela.status}
+                        </span>{" "}
+                        {parcela.status !== "PAGA" &&
+                        parcela.status !== "CANCELADA" ? (
+                          <button
+                            type="button"
+                            className="fluxo-botao"
+                            onClick={() => abrirBaixa(conta, parcela)}
+                          >
+                            Receber
+                          </button>
+                        ) : null}
+                      </div>
+                    ))}
+                  </td>
+                  <td>
+                    {formatarMoedaFluxo(conta.valorTotal)}
+                    <div>
+                      <small>Saldo {formatarMoedaFluxo(conta.saldo)}</small>
+                    </div>
+                  </td>
+                  <td>
+                    <span
+                      className={`fluxo-status fluxo-status--${conta.status.toLowerCase()}`}
+                    >
+                      {NOMES_STATUS[conta.status] || conta.status}
+                    </span>
+                  </td>
+                  <td>
+                    <Link
+                      className="fluxo-botao"
+                      to={urlFinanceiroPaciente(conta.pacienteId, {
+                        contaId: conta.id,
+                      })}
+                    >
+                      Ver conta
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {baixa && (
+        <div
+          className="fluxo-modal-fundo"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Registrar recebimento"
+        >
+          <div className="fluxo-modal">
+            <h3>Registrar recebimento</h3>
+            <p>
+              {baixa.conta.paciente?.nome || "Paciente"} — parcela{" "}
+              {baixa.parcela.numero} de {formatarMoedaFluxo(baixa.parcela.valor)},
+              vencimento em {formatarDataCalendario(baixa.parcela.vencimento)}.
+            </p>
+            {erro && <div className="fluxo-modal-erro" role="alert">{erro}</div>}
+            <div className="fluxo-modal-grade">
+              <label>
+                Valor recebido (R$)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={valorBaixa}
+                  onChange={(evento) => setValorBaixa(evento.target.value)}
+                />
+              </label>
+              <label>
+                Forma de pagamento
+                <select
+                  value={formaBaixa}
+                  onChange={(evento) => setFormaBaixa(evento.target.value)}
+                >
+                  <option value="">Forma combinada na conta</option>
+                  {formas.map((forma) => (
+                    <option key={forma.id} value={forma.nome}>
+                      {forma.nome}
+                    </option>
+                  ))}
+                  {formaBaixa &&
+                  !formas.some((forma) => forma.nome === formaBaixa) ? (
+                    <option value={formaBaixa}>{formaBaixa}</option>
+                  ) : null}
+                </select>
+              </label>
+              <label>
+                Data do pagamento
+                <input
+                  type="date"
+                  value={dataBaixa}
+                  onChange={(evento) => setDataBaixa(evento.target.value)}
+                />
+              </label>
+            </div>
+            <div className="fluxo-modal-acoes">
+              <button
+                type="button"
+                className="fluxo-botao"
+                onClick={() => setBaixa(null)}
+                disabled={salvando}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="fluxo-botao fluxo-botao--principal"
+                onClick={() => void confirmarBaixa()}
+                disabled={salvando}
+              >
+                {salvando ? "Registrando..." : "Confirmar recebimento"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default ContasReceberGestao;

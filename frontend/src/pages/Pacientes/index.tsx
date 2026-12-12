@@ -25,6 +25,8 @@ import type {
   StatusPaciente,
 } from "../../types/paciente";
 
+import ProximoPasso from "../../components/FluxoModulos/ProximoPasso";
+import { urlAgendaPaciente } from "../../utils/contexto-fluxo";
 import "./pacientes.css";
 
 const nomesStatus: Record<
@@ -40,7 +42,7 @@ const nomesClassificacao: Record<
   ClassificacaoPaciente,
   string
 > = {
-  PADRAO: "Padrao",
+  PADRAO: "Padrão",
   BRONZE: "Bronze",
   PRATA: "Prata",
   OURO: "Ouro",
@@ -202,6 +204,12 @@ function Pacientes() {
     useState(false);
 
   // PACIENTES_LISTA_PREMIUM_V4
+  const [cadastroRapido, setCadastroRapido] = useState(true);
+  const [pacienteRecemCriado, setPacienteRecemCriado] = useState<{
+    id: string;
+    nome: string;
+  } | null>(null);
+
   const [
     filtrosAvancadosAbertos,
     setFiltrosAvancadosAbertos,
@@ -222,7 +230,7 @@ function Pacientes() {
       console.error(error);
 
       setErro(
-        "Nao foi possivel carregar as opcoes do cadastro.",
+        "Não foi possível carregar as opções do cadastro.",
       );
     }
   }
@@ -279,7 +287,7 @@ function Pacientes() {
       console.error(error);
 
       setErro(
-        "Nao foi possivel carregar os pacientes.",
+        "Não foi possível carregar os pacientes.",
       );
     } finally {
       setCarregando(false);
@@ -380,6 +388,7 @@ function Pacientes() {
 
   function abrirNovoPaciente() {
     limparFormulario();
+    setCadastroRapido(true);
 
     setMensagem("");
 
@@ -410,26 +419,38 @@ function Pacientes() {
       setErro("");
       setMensagem("");
 
+      const dadosPaciente = {
+        ...formulario,
+        // Cadastro rápido: telefone copia para o WhatsApp.
+        whatsapp: formulario.whatsapp.trim() || formulario.telefone.trim(),
+      };
+
       if (
         pacienteEmEdicao
       ) {
         await api.put(
           `/pacientes/${pacienteEmEdicao}`,
-          formulario,
+          dadosPaciente,
         );
 
         setMensagem(
           "Paciente atualizado com sucesso.",
         );
       } else {
-        await api.post(
+        const resposta = await api.post<Paciente>(
           "/pacientes",
-          formulario,
+          dadosPaciente,
         );
 
         setMensagem(
           "Paciente cadastrado com sucesso.",
         );
+        if (resposta.data?.id) {
+          setPacienteRecemCriado({
+            id: resposta.data.id,
+            nome: resposta.data.nome || formulario.nome,
+          });
+        }
       }
 
       setFormulario(
@@ -455,11 +476,11 @@ function Pacientes() {
       ) {
         setErro(
           error.response?.data?.erro ||
-            "Nao foi possivel salvar o paciente.",
+            "Não foi possível salvar o paciente.",
         );
       } else {
         setErro(
-          "Nao foi possivel salvar o paciente.",
+          "Não foi possível salvar o paciente.",
         );
       }
     } finally {
@@ -470,6 +491,7 @@ function Pacientes() {
   function editarPaciente(
     paciente: Paciente,
   ) {
+    setCadastroRapido(false);
     setPacienteEmEdicao(
       paciente.id,
     );
@@ -664,7 +686,7 @@ dataUltimoContato:
       );
 
       setMensagem(
-        "Paciente excluido com sucesso.",
+        "Paciente excluído com sucesso.",
       );
 
       if (
@@ -679,7 +701,7 @@ dataUltimoContato:
       console.error(error);
 
       setErro(
-        "Nao foi possivel excluir o paciente.",
+        "Não foi possível excluir o paciente.",
       );
     }
   }
@@ -725,7 +747,7 @@ dataUltimoContato:
     data: string | null,
   ) {
     if (!data) {
-      return "Nao informada";
+      return "Não informada";
     }
 
     return new Intl.DateTimeFormat(
@@ -743,14 +765,14 @@ dataUltimoContato:
       <header className="page-header">
         <div>
           <span className="page-eyebrow">
-            Gestao de relacionamento
+            Gestão de relacionamento
           </span>
 
           <h1>Pacientes</h1>
 
           <p>
-            Cadastro clinico, relacionamento,
-            origem e fidelizacao dos pacientes.
+            Cadastro clínico, relacionamento,
+            origem e fidelização dos pacientes.
           </p>
         </div>
 
@@ -776,6 +798,27 @@ dataUltimoContato:
         <div className="alert alert-success">
           {mensagem}
         </div>
+      )}
+
+      {pacienteRecemCriado && (
+        <ProximoPasso
+          titulo="Próximo passo"
+          descricao={`Paciente ${pacienteRecemCriado.nome} cadastrado. Agende a primeira consulta já com o paciente pré-selecionado.`}
+          acoes={[
+            {
+              rotulo: "Agendar",
+              principal: true,
+              href: urlAgendaPaciente({
+                pacienteId: pacienteRecemCriado.id,
+                pacienteNome: pacienteRecemCriado.nome,
+              }),
+            },
+            {
+              rotulo: "Abrir ficha do paciente",
+              href: `/pacientes/${pacienteRecemCriado.id}`,
+            },
+          ]}
+        />
       )}
 
       {erro && (
@@ -827,7 +870,7 @@ dataUltimoContato:
 
             <p>
               Os campos podem ser preenchidos
-              conforme as informacoes disponiveis.
+              conforme as informações disponíveis.
             </p>
           </div>
 
@@ -839,16 +882,93 @@ dataUltimoContato:
                 fecharFormulario
               }
             >
-              Cancelar edicao
+              Cancelar edição
             </button>
           )}
         </div>
+
+        {!pacienteEmEdicao && (
+          <div className="fluxo-pontos-vistas" role="tablist" aria-label="Modo de cadastro">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={cadastroRapido}
+              className={cadastroRapido ? "ativo" : ""}
+              onClick={() => setCadastroRapido(true)}
+            >
+              Cadastro rápido
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!cadastroRapido}
+              className={!cadastroRapido ? "ativo" : ""}
+              onClick={() => setCadastroRapido(false)}
+            >
+              Cadastro completo
+            </button>
+          </div>
+        )}
 
         <form
           onSubmit={
             salvarPaciente
           }
+          className={cadastroRapido && !pacienteEmEdicao ? "cadastro-rapido-ativo" : ""}
         >
+          {cadastroRapido && !pacienteEmEdicao && (
+            <div className="patient-form-section cadastro-rapido-campos">
+              <p>
+                Só o essencial agora: nome, telefone (copia para o
+                WhatsApp), CPF e nascimento. O complemento pode ser
+                preenchido depois na ficha ou no cadastro completo.
+              </p>
+              <div className="form-grid">
+                <label className="field field-large">
+                  <span>Nome *</span>
+                  <input
+                    required
+                    value={formulario.nome}
+                    onChange={(event) =>
+                      alterarCampo("nome", event.target.value)
+                    }
+                    placeholder="Nome completo do paciente"
+                  />
+                </label>
+                <label className="field">
+                  <span>Telefone / WhatsApp</span>
+                  <input
+                    value={formulario.telefone}
+                    onChange={(event) => {
+                      alterarCampo("telefone", event.target.value);
+                      alterarCampo("whatsapp", event.target.value);
+                    }}
+                    placeholder="(61) 99999-9999"
+                  />
+                </label>
+                <label className="field">
+                  <span>CPF</span>
+                  <input
+                    value={formulario.cpf}
+                    onChange={(event) =>
+                      alterarCampo("cpf", event.target.value)
+                    }
+                    placeholder="000.000.000-00"
+                  />
+                </label>
+                <label className="field">
+                  <span>Data de nascimento</span>
+                  <input
+                    type="date"
+                    value={formulario.dataNascimento}
+                    onChange={(event) =>
+                      alterarCampo("dataNascimento", event.target.value)
+                    }
+                  />
+                </label>
+              </div>
+            </div>
+          )}
           <div className="patient-form-section">
             <div className="patient-form-section-title">
               <span>01</span>

@@ -10,7 +10,7 @@ export async function listarOrcamentosGeral(
 ) {
   const resposta =
     await api.get<RespostaListaOrcamentosGeral>(
-      "/orcamentos",
+      "/orcamentos/unificados",
       {
         params,
       },

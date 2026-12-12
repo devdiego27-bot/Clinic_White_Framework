@@ -72,12 +72,15 @@ import NovaContaPagarModal from "./NovaContaPagarModal";
 import RegistrarPagamentoModal from "./RegistrarPagamentoModal";
 import FluxoCaixa from "./FluxoCaixa";
 import DreGerencial from "./DreGerencial";
+import ContasReceberGestao from "../../components/FluxoModulos/ContasReceberGestao";
+import { useSearchParams } from "react-router-dom";
 
 import "./gestao-financeira.css";
 import "./contas-pagar.css";
 import "./pagamentos.css";
 
 type AbaFinanceira =
+  | "CONTAS_RECEBER"
   | "CONTAS_PAGAR"
   | "CATEGORIAS"
   | "FORNECEDORES"
@@ -164,6 +167,12 @@ const nomesFormaPagamento: Record<
 };
 
 const abas = [
+  {
+    id: "CONTAS_RECEBER" as const,
+    titulo: "Contas a receber",
+    descricao: "Recebimentos de pacientes e baixas",
+    icone: <FiDollarSign />,
+  },
   {
     id: "CONTAS_PAGAR" as const,
     titulo: "Contas a pagar",
@@ -310,9 +319,13 @@ function obterProximaParcela(
     );
 }
 
-function ConteudoFornecedores() {
+function ConteudoFornecedores({
+  aoAlterar,
+}: {
+  aoAlterar?: () => void;
+}) {
   return (
-    <Fornecedores />
+    <Fornecedores aoAlterar={aoAlterar} />
   );
 }
 
@@ -322,12 +335,16 @@ function GestaoFinanceira() {
   } =
     useAuth();
 
+  const [parametrosBuscaFinanceiro] = useSearchParams();
+
   const [
     abaAtiva,
     setAbaAtiva,
   ] =
     useState<AbaFinanceira>(
-      "CONTAS_PAGAR",
+      parametrosBuscaFinanceiro.get("aba") === "receber"
+        ? "CONTAS_RECEBER"
+        : "CONTAS_PAGAR",
     );
 
   const [
@@ -506,6 +523,20 @@ function GestaoFinanceira() {
       void carregarCadastrosAuxiliares();
     },
     [
+      carregarCadastrosAuxiliares,
+    ],
+  );
+
+  // Fornecedor/categoria criados em outra aba aparecem nos selects da
+  // conta a pagar sem recarregar a página.
+  useEffect(
+    () => {
+      if (abaAtiva === "CONTAS_PAGAR") {
+        void carregarCadastrosAuxiliares();
+      }
+    },
+    [
+      abaAtiva,
       carregarCadastrosAuxiliares,
     ],
   );
@@ -1768,6 +1799,10 @@ function GestaoFinanceira() {
   }
 
   function renderizarConteudo() {
+    if (abaAtiva === "CONTAS_RECEBER") {
+      return <ContasReceberGestao />;
+    }
+
     if (
       abaAtiva === "CATEGORIAS"
     ) {
@@ -1784,7 +1819,11 @@ function GestaoFinanceira() {
       abaAtiva === "FORNECEDORES"
     ) {
       return (
-        <ConteudoFornecedores />
+        <ConteudoFornecedores
+          aoAlterar={
+            carregarCadastrosAuxiliares
+          }
+        />
       );
     }
 
@@ -1820,8 +1859,8 @@ function GestaoFinanceira() {
           </h1>
 
           <p>
-            Controle completo das despesas,
-            pagamentos, fornecedores e categorias
+            Contas a receber e a pagar, recebimentos,
+            despesas, fornecedores e categorias
             financeiras da clínica.
           </p>
         </div>

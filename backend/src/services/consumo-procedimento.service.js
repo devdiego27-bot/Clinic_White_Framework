@@ -3,7 +3,10 @@ import { Prisma } from "@prisma/client";
 import {
   estornarConsumoProcedimentoEstoque,
   registrarConsumoProdutoEstoque,
+  transferirEstoqueEntreAreas,
 } from "../modules/estoque/handlers-movimentacao-estoque.js";
+import { executarComAcessoEntreAreas } from "../lib/contexto-area-requisicao.js";
+import { rotuloArea } from "../utils/data-calendario.js";
 
 function erroConsumo(codigo, mensagem, status = 422) {
   const erro = new Error(mensagem);
@@ -18,7 +21,7 @@ function quantidadePositiva(valor, campo) {
   try {
     quantidade = new Prisma.Decimal(valor).toDecimalPlaces(3);
   } catch {
-    throw erroConsumo("quantidade_realizada_invalida", `${campo} deve ser uma quantidade decimal valida.`);
+    throw erroConsumo("quantidade_realizada_invalida", `${campo} deve ser uma quantidade decimal válida.`);
   }
   if (quantidade.lessThanOrEqualTo(0)) {
     throw erroConsumo("quantidade_realizada_invalida", `${campo} deve ser maior que zero.`);
@@ -59,10 +62,18 @@ export async function consumirEstoqueDoProcedimento({
   origemRegistroId,
   pacienteId = null,
   pacienteNome = null,
+  // Consumo além da ficha (ex.: pontos de aplicação da Harmonização,
+  // já somados por produto): [{ produtoId, produtoNome, quantidade }].
+  consumosExtras = [],
+  // Conferência editável da baixa (frontend, 2026-12-12): quantidade
+  // total ajustada por produto [{ produtoId, quantidade }]; 0 = não
+  // baixar. Só vale para produtos da ficha/pontos já previstos.
+  quantidadesAjustadas = [],
   registrarConsumo = registrarConsumoProdutoEstoque,
+  transferirEstoque = transferirEstoqueEntreAreas,
 }) {
   if (!cliente || !areaSistema || !usuario?.id) {
-    throw erroConsumo("contexto_consumo_invalido", "Nao foi possivel identificar a transacao, area e usuario do consumo.", 500);
+    throw erroConsumo("contexto_consumo_invalido", "Não foi possível identificar a transação, a área e o usuário do consumo.", 500);
   }
 
   const quantidade = quantidadePositiva(quantidadeRealizada, "Quantidade realizada");
@@ -70,7 +81,7 @@ export async function consumirEstoqueDoProcedimento({
     where: { areaSistema, origemTipo, origemRegistroId },
     include: { construtorIaConsumoEstoqueProcedimentoMovimentacaoConsumoEstoqueProcedimentoId: true },
   });
-  if (existente) return { consumo: existente, idempotente: true, movimentacoes: [], pendencias: existente.pendenciasEstoque || [] };
+  if (existente) return { consumo: existente, idempotente: true, movimentacoes: [], transferencias: [], pendencias: existente.pendenciasEstoque || [] };
 
   if (pacienteId) {
     const { inicio, fim } = inicioFimDiaSaoPaulo();
@@ -82,7 +93,7 @@ export async function consumirEstoqueDoProcedimento({
       },
     });
     if (mesmoDia) {
-      return { consumo: mesmoDia, idempotente: true, duplicadoMesmoDia: true, movimentacoes: [], pendencias: mesmoDia.pendenciasEstoque || [] };
+      return { consumo: mesmoDia, idempotente: true, duplicadoMesmoDia: true, movimentacoes: [], transferencias: [], pendencias: mesmoDia.pendenciasEstoque || [] };
     }
   }
 
@@ -99,7 +110,7 @@ export async function consumirEstoqueDoProcedimento({
     },
   });
   if (!procedimento) {
-    throw erroConsumo("procedimento_invalido_para_area", "O procedimento nao existe ou nao pertence a area ativa.", 404);
+    throw erroConsumo("procedimento_invalido_para_area", "O procedimento não existe ou não pertence à área ativa.", 404);
   }
 
   const consumo = await cliente.consumoEstoqueProcedimento.create({
@@ -115,13 +126,120 @@ export async function consumirEstoqueDoProcedimento({
   });
 
   const movimentacoes = [];
+  const transferencias = [];
   const pendencias = [];
   const rotuloPaciente = pacienteNome ? ` Paciente: ${pacienteNome}.` : "";
+
+  // Ficha de insumos (quantidade prevista x realizada) somada ao consumo
+  // extra por produto (pontos de aplicação): um único consumo por produto.
+  const itensConsumo = new Map();
   for (const insumo of procedimento.construtorIaProcedimentoInsumoProcedimentoId) {
     const quantidadeConsumir = quantidade
       .times(insumo.quantidadePrevista)
       .toDecimalPlaces(3);
     if (quantidadeConsumir.lessThanOrEqualTo(0)) continue;
+    itensConsumo.set(insumo.produtoId, {
+      produtoId: insumo.produtoId,
+      produtoNome: insumo.produto.nome,
+      quantidadeConsumir,
+    });
+  }
+  for (const extra of consumosExtras || []) {
+    if (!extra?.produtoId) continue;
+    const quantidadeExtra = new Prisma.Decimal(extra.quantidade).toDecimalPlaces(3);
+    if (quantidadeExtra.lessThanOrEqualTo(0)) continue;
+    const atual = itensConsumo.get(extra.produtoId);
+    if (atual) {
+      atual.quantidadeConsumir = atual.quantidadeConsumir.plus(quantidadeExtra).toDecimalPlaces(3);
+    } else {
+      itensConsumo.set(extra.produtoId, {
+        produtoId: extra.produtoId,
+        produtoNome: extra.produtoNome || extra.produtoId,
+        quantidadeConsumir: quantidadeExtra,
+      });
+    }
+  }
+
+  for (const ajuste of quantidadesAjustadas || []) {
+    const item = ajuste?.produtoId ? itensConsumo.get(ajuste.produtoId) : null;
+    if (!item) continue;
+    let quantidadeAjustada;
+    try { quantidadeAjustada = new Prisma.Decimal(ajuste.quantidade).toDecimalPlaces(3); }
+    catch { throw erroConsumo("ajuste_baixa_invalido", "Quantidade ajustada da baixa inválida."); }
+    if (quantidadeAjustada.lessThan(0)) {
+      throw erroConsumo("ajuste_baixa_invalido", "Quantidade ajustada da baixa não pode ser negativa.");
+    }
+    if (quantidadeAjustada.equals(0)) itensConsumo.delete(ajuste.produtoId);
+    else item.quantidadeConsumir = quantidadeAjustada;
+  }
+
+  const outraArea = areaSistema === "ODONTOLOGIA" ? "HARMONIZACAO" : "ODONTOLOGIA";
+  async function saldoNaArea(produtoId, area) {
+    try {
+      const estoque = await executarComAcessoEntreAreas(() =>
+        cliente.produtoEstoque?.findFirst({
+          where: { produtoId, areaSistema: area, deletedAt: null },
+          select: { saldoAtual: true },
+        }));
+      return estoque ? new Prisma.Decimal(estoque.saldoAtual).toDecimalPlaces(3) : new Prisma.Decimal(0);
+    } catch {
+      return new Prisma.Decimal(0);
+    }
+  }
+
+  for (const insumo of itensConsumo.values()) {
+    const quantidadeConsumir = insumo.quantidadeConsumir;
+    let motivoTransferencia = null;
+
+    // Saldo só na outra área não recusa a baixa: transfere o faltante
+    // com movimentações registradas dos dois lados e consome na área
+    // do atendimento. Falha na transferência não bloqueia a evolução:
+    // vira baixa parcial + pendência, como o saldo insuficiente.
+    const saldoArea = await saldoNaArea(insumo.produtoId, areaSistema);
+    if (saldoArea.lessThan(quantidadeConsumir)) {
+      const saldoOutra = await saldoNaArea(insumo.produtoId, outraArea);
+      const faltante = quantidadeConsumir.minus(saldoArea).toDecimalPlaces(3);
+      const transferir = Prisma.Decimal.min(faltante, saldoOutra);
+      if (transferir.greaterThan(0)) {
+        try {
+          const resultadoTransferencia = await transferirEstoque({
+            prisma: cliente,
+            usuario,
+            entrada: {
+              produtoId: insumo.produtoId,
+              quantidade: transferir,
+              areaOrigem: outraArea,
+              areaDestino: areaSistema,
+              observacao: `Transferência automática entre áreas para a baixa do procedimento ${procedimento.nome} (${origemTipo}:${origemRegistroId}): saldo estava em ${rotuloArea(outraArea)}.${rotuloPaciente}`,
+            },
+          });
+          for (const movimentacaoTransferencia of [
+            resultadoTransferencia.movimentacaoSaida,
+            resultadoTransferencia.movimentacaoEntrada,
+          ]) {
+            if (!movimentacaoTransferencia) continue;
+            await cliente.consumoEstoqueProcedimentoMovimentacao.create({
+              data: {
+                consumoEstoqueProcedimentoId: consumo.id,
+                movimentacaoEstoqueId: movimentacaoTransferencia.id,
+                areaSistema: movimentacaoTransferencia.areaSistema || areaSistema,
+              },
+            });
+          }
+          transferencias.push({
+            produtoId: insumo.produtoId,
+            produtoNome: insumo.produtoNome,
+            quantidade: transferir.toFixed(3),
+            areaOrigem: outraArea,
+            areaDestino: areaSistema,
+            movimentacaoSaidaId: resultadoTransferencia.movimentacaoSaida?.id || null,
+            movimentacaoEntradaId: resultadoTransferencia.movimentacaoEntrada?.id || null,
+          });
+        } catch (erroTransferencia) {
+          motivoTransferencia = erroTransferencia.message;
+        }
+      }
+    }
 
     const baixar = async (quantidadeBaixa, parcial) => {
       const resultado = await registrarConsumo({
@@ -171,11 +289,11 @@ export async function consumirEstoqueDoProcedimento({
       }
       pendencias.push({
         produtoId: insumo.produtoId,
-        produtoNome: insumo.produto.nome,
+        produtoNome: insumo.produtoNome,
         quantidadeNecessaria: quantidadeConsumir.toFixed(3),
         quantidadeBaixada: baixado.toFixed(3),
         quantidadeFaltante: quantidadeConsumir.minus(baixado).toDecimalPlaces(3).toFixed(3),
-        motivo: erro.message,
+        motivo: motivoTransferencia ? `${erro.message} Transferência entre áreas não concluída: ${motivoTransferencia}` : erro.message,
       });
     }
   }
@@ -186,7 +304,7 @@ export async function consumirEstoqueDoProcedimento({
         data: { pendenciasEstoque: pendencias },
       })
     : consumo;
-  return { consumo: consumoFinal, idempotente: false, movimentacoes, pendencias };
+  return { consumo: consumoFinal, idempotente: false, movimentacoes, transferencias, pendencias };
 }
 
 export async function estornarEstoqueDoProcedimento({
@@ -203,26 +321,34 @@ export async function estornarEstoqueDoProcedimento({
     include: {
       construtorIaConsumoEstoqueProcedimentoMovimentacaoConsumoEstoqueProcedimentoId: {
         where: { areaSistema },
-        include: { movimentacaoEstoque: { select: { id: true, produtoId: true } } },
+        include: { movimentacaoEstoque: { select: { id: true, produtoId: true, tipoMovimentacao: true, areaSistema: true } } },
       },
     },
   });
   if (!consumo) return { consumo: null, idempotente: true, estornos: [] };
   if (consumo.estornadoEm) return { consumo, idempotente: true, estornos: [] };
 
+  // Ordem do estorno: primeiro devolve o consumo à área do atendimento,
+  // depois desfaz a entrada da transferência e por último a saída na
+  // outra área — assim nenhum saldo fica negativo no caminho.
+  const ordemEstorno = { CONSUMO: 0, TRANSFERENCIA_ENTRADA: 1, TRANSFERENCIA_SAIDA: 2 };
   const vinculos = [...consumo.construtorIaConsumoEstoqueProcedimentoMovimentacaoConsumoEstoqueProcedimentoId]
-    .sort((a, b) => a.movimentacaoEstoque.produtoId.localeCompare(b.movimentacaoEstoque.produtoId));
+    .sort((a, b) =>
+      (ordemEstorno[a.movimentacaoEstoque.tipoMovimentacao] ?? 0) -
+        (ordemEstorno[b.movimentacaoEstoque.tipoMovimentacao] ?? 0) ||
+      a.movimentacaoEstoque.produtoId.localeCompare(b.movimentacaoEstoque.produtoId));
   const estornos = [];
   for (const vinculo of vinculos) {
-    const resultado = await estornarMovimentacao({
+    const areaMovimentacao = vinculo.movimentacaoEstoque.areaSistema || areaSistema;
+    const resultado = await executarComAcessoEntreAreas(() => estornarMovimentacao({
       prisma: cliente,
-      areaSistema,
+      areaSistema: areaMovimentacao,
       usuario,
       entrada: {
         movimentacaoId: vinculo.movimentacaoEstoqueId,
-        observacao: observacao || `Estorno automatico do procedimento ${origemTipo}:${origemRegistroId}.`,
+        observacao: observacao || `Estorno automático do procedimento ${origemTipo}:${origemRegistroId}.`,
       },
-    });
+    }));
     estornos.push(resultado.movimentacao);
   }
 

@@ -37,6 +37,8 @@ const crud =
                 "CONSUMO",
                 "AJUSTE_POSITIVO",
                 "AJUSTE_NEGATIVO",
+                "TRANSFERENCIA_SAIDA",
+                "TRANSFERENCIA_ENTRADA",
                 "ESTORNO"
             ],
             "somenteLeitura": true,
@@ -123,6 +125,7 @@ const crud =
                 "INVENTARIO",
                 "PROCEDIMENTO",
                 "ESTORNO",
+                "TRANSFERENCIA_AREA",
                 "SALDO_INICIAL"
             ],
             "somenteLeitura": true,

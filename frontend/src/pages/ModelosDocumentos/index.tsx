@@ -908,7 +908,12 @@ function ModelosDocumentos() {
           <p>
             Crie modelos reutilizáveis com dados automáticos
             do paciente, profissional, clínica, procedimentos
-            e orçamentos.
+            e orçamentos. Cada modelo usa um Tipo de Documento
+            (cadastrado em Tipos de Documentos): o tipo define
+            categoria e assinaturas, o modelo define o texto, e
+            na ficha do paciente o modelo ativo aparece para
+            emissão. Vale para Odontologia e Harmonização,
+            conforme o ambiente ativo.
           </p>
         </div>
 
@@ -1020,6 +1025,13 @@ function ModelosDocumentos() {
                   ),
                 )}
               </select>
+              {tiposDocumentos.length === 0 && (
+                <small>
+                  Nenhum tipo ativo encontrado. Cadastre/ative em{" "}
+                  <a href="/tipos-documentos">Tipos de Documentos</a> e
+                  clique em Atualizar.
+                </small>
+              )}
             </label>
 
             <label>

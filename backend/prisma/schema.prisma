@@ -213,6 +213,9 @@ model Usuario {
   areasPermitidas   AreaSistema[]    @default([HARMONIZACAO])
   modulosPermitidos String[]         @default([])
   ativo             Boolean          @default(true)
+  // Profissional sem acesso: produz/atende e aparece nos seletores,
+  // mas nao faz login (senha aleatoria desconhecida + login recusado).
+  acessoSistema    Boolean          @default(true)
   exigirTrocaSenha Boolean          @default(false)
   corPrincipal      String?
 
@@ -222,6 +225,7 @@ model Usuario {
   especialidadeProfissional  String?
 
   agendamentos                    Agendamento[]
+  orcamentosProfissional          Orcamento[] @relation("OrcamentoProfissional")
   bloqueiosAgenda                 BloqueioAgenda[]
   pacientesResponsavelAtendimento Paciente[]       @relation("PacienteResponsavelAtendimento")
 
@@ -510,6 +514,8 @@ model EvolucaoClinica {
   certificadoThumbprint String?
   assinaturaPadrao      String?
 
+  pontosAplicacao EvolucaoPontoAplicacao[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -573,6 +579,14 @@ model Orcamento {
   parcelas       Int     @default(1)
   observacoes    String? @db.Text
 
+  // Orçamento unificado (2026-12-12): o mesmo objeto serve Odontologia
+  // (plano de tratamento) e Harmonização, criado pela tela de Orçamentos.
+  profissionalId   String?
+  profissional     Usuario?  @relation("OrcamentoProfissional", fields: [profissionalId], references: [id], onDelete: SetNull)
+  profissionalNome String?
+  aprovadoEm       DateTime?
+  primeiroVencimento DateTime?
+
   itens           OrcamentoItem[]
   pontosAplicacao OrcamentoPontoAplicacao[]
   contaReceber    ContaReceber?
@@ -594,6 +608,10 @@ model OrcamentoItem {
   orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
 
   ordem Int @default(0)
+
+  procedimentoId String?
+  procedimentoCadastro Procedimento? @relation("OrcamentoItemProcedimento", fields: [procedimentoId], references: [id], onDelete: SetNull)
+  duracaoMinutos Int?
 
   procedimento String
   descricao    String? @db.Text
@@ -640,6 +658,44 @@ model OrcamentoPontoAplicacao {
   @@index([orcamentoId, vista])
 }
 
+// Pontos de aplicação da evolução de Harmonização (2026-12-12): produto +
+// quantidade por ponto; o total por produto alimenta a baixa automática
+// ao finalizar a evolução (somado à ficha de insumos do procedimento).
+model EvolucaoPontoAplicacao {
+  id         String         @id @default(cuid())
+  evolucaoId String
+  evolucao   EvolucaoClinica @relation(fields: [evolucaoId], references: [id], onDelete: Cascade)
+
+  numero Int
+
+  vista VistaMapaAplicacao @default(FRONTAL)
+
+  posicaoX Decimal? @db.Decimal(5, 2)
+  posicaoY Decimal? @db.Decimal(5, 2)
+
+  regiao String?
+
+  produtoId   String?
+  produto     Produto? @relation(fields: [produtoId], references: [id], onDelete: SetNull)
+  produtoNome String
+  marca       String?
+
+  quantidade Decimal @db.Decimal(14, 3)
+  unidade    String
+
+  lote       String?
+  observacao String? @db.Text
+
+  cor String @default("#B38B49")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([evolucaoId, numero])
+  @@index([evolucaoId])
+  @@index([produtoId])
+}
+
 model ContaReceber {
   areaSistema AreaSistema @default(HARMONIZACAO)
 
@@ -652,6 +708,12 @@ model ContaReceber {
 
   planoTratamentoOdontologicoItemId String?                          @unique
   planoTratamentoOdontologicoItem   PlanoTratamentoOdontologicoItem? @relation("ContaReceberItemPlanoOdontologico", fields: [planoTratamentoOdontologicoItemId], references: [id], onDelete: SetNull)
+
+  // Conta gerada pela aprovação do plano legado inteiro (leitura unificada)
+  // e forma de pagamento combinada (nome cadastrado), herdada pelo pagamento.
+  planoTratamentoOdontologicoId String?                       @unique
+  planoTratamentoOdontologico   PlanoTratamentoOdontologico? @relation("ContaReceberPlanoOdontologico", fields: [planoTratamentoOdontologicoId], references: [id], onDelete: SetNull)
+  formaPagamento                String?
 
   descricao String
 
@@ -841,6 +903,9 @@ model Agendamento {
   titulo       String
   procedimento String?
 
+  procedimentoId       String?
+  procedimentoCadastro Procedimento? @relation("AgendamentoProcedimento", fields: [procedimentoId], references: [id], onDelete: SetNull)
+
   tipo   TipoAgendamento   @default(AVALIACAO)
   status StatusAgendamento @default(AGENDADO)
   origem OrigemAgendamento @default(MANUAL)
@@ -882,6 +947,7 @@ model Agendamento {
   @@index([areaSistema])
   @@index([areaSistema, inicio])
   @@index([areaSistema, profissionalId, inicio])
+  @@index([procedimentoId])
 }
 
 model BloqueioAgenda {
@@ -1314,6 +1380,8 @@ model Procedimento {
   ativo                          Boolean                        @default(true)
 
   itensPlanosTratamentoOdontologico PlanoTratamentoOdontologicoItem[]
+  itensOrcamento                    OrcamentoItem[] @relation("OrcamentoItemProcedimento")
+  agendamentos                      Agendamento[]   @relation("AgendamentoProcedimento")
 
   producoesProfissionais                               ProducaoProfissional[]
   evolucoesClinicas                                    EvolucaoClinica[]
@@ -1366,6 +1434,7 @@ model Produto {
   construtorIaProdutoLoteProdutoId         ProdutoLote[]         @relation("ConstrutorIa_ProdutoLote_produtoId")
   construtorIaProcedimentoInsumoProdutoId  ProcedimentoInsumo[]  @relation("ConstrutorIa_ProcedimentoInsumo_produtoId")
   itensPedidoCompra                        PedidoCompraItem[]
+  pontosAplicacaoEvolucao                  EvolucaoPontoAplicacao[]
 
   @@index([categoriaId])
   @@index([marcaId])
@@ -2229,6 +2298,7 @@ model PlanoTratamentoOdontologico {
   assinaturaPadrao      String?
 
   itens PlanoTratamentoOdontologicoItem[]
+  contaReceberUnificada ContaReceber? @relation("ContaReceberPlanoOdontologico")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

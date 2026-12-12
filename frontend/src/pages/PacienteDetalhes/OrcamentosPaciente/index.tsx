@@ -33,6 +33,25 @@ import {
 } from "./gerar-pdf-orcamento";
 
 import MapaFacial from "./MapaFacial";
+import { useSearchParams } from "react-router-dom";
+import SeletorProcedimento from "../../../components/FluxoModulos/SeletorProcedimento";
+import AprovacaoOrcamentoModal, {
+  type OrcamentoParaAprovar,
+} from "../../../components/FluxoModulos/AprovacaoOrcamentoModal";
+import ProximoPasso from "../../../components/FluxoModulos/ProximoPasso";
+import {
+  buscarProcedimentosArea,
+  listarFormasPagamentoCadastradas,
+  listarProfissionaisReais,
+  type FormaPagamentoCadastrada,
+  type ProcedimentoBusca,
+  type ProfissionalReal,
+} from "../../../services/fluxo-modulos";
+import {
+  lerContextoFluxo,
+  urlFinanceiroPaciente,
+  urlReceberGestao,
+} from "../../../utils/contexto-fluxo";
 
 import "./Orcamentos-formulario.css";
 
@@ -49,10 +68,13 @@ type CampoGeralOrcamento =
   | "acrescimo"
   | "formaPagamento"
   | "parcelas"
+  | "primeiroVencimento"
+  | "profissionalId"
   | "observacoes";
 
 type CampoItemOrcamento =
   | "procedimento"
+  | "procedimentoId"
   | "descricao"
   | "quantidade"
   | "valorUnitario";
@@ -247,10 +269,11 @@ function criarFormularioOrcamento(): OrcamentoFormData {
     desconto: "0",
     acrescimo: "0",
 
-    formaPagamento:
-      "Cartão de crédito",
+    formaPagamento: "",
 
     parcelas: "1",
+    primeiroVencimento: dataAtual,
+    profissionalId: "",
 
     observacoes:
       "Planejamento sujeito à avaliação clínica no dia do procedimento.",
@@ -410,6 +433,83 @@ function OrcamentosPaciente({
     setErro,
   ] = useState("");
 
+  const [parametrosBusca] = useSearchParams();
+  const contextoFluxo = lerContextoFluxo(parametrosBusca);
+  const [formasPagamento, setFormasPagamento] =
+    useState<FormaPagamentoCadastrada[]>([]);
+  const [profissionais, setProfissionais] = useState<ProfissionalReal[]>([]);
+  const [orcamentoParaAprovar, setOrcamentoParaAprovar] =
+    useState<OrcamentoParaAprovar | null>(null);
+  const [ultimoAprovado, setUltimoAprovado] = useState<{
+    orcamentoId: string;
+    contaId?: string;
+  } | null>(null);
+  const [procedimentosItens, setProcedimentosItens] = useState<
+    Record<string, ProcedimentoBusca | null>
+  >({});
+
+  useEffect(() => {
+    listarFormasPagamentoCadastradas()
+      .then((itens) => {
+        setFormasPagamento(itens);
+        setFormulario((atual) =>
+          atual.formaPagamento
+            ? atual
+            : { ...atual, formaPagamento: itens[0]?.nome || "" },
+        );
+      })
+      .catch(() => setFormasPagamento([]));
+    listarProfissionaisReais()
+      .then(({ itens, profissionalPadraoId }) => {
+        setProfissionais(itens);
+        setFormulario((atual) =>
+          atual.profissionalId
+            ? atual
+            : {
+                ...atual,
+                profissionalId:
+                  contextoFluxo.profissionalId ||
+                  profissionalPadraoId ||
+                  "",
+              },
+        );
+      })
+      .catch(() => setProfissionais([]));
+    // Contexto do próximo passo: item pré-preenchido da evolução.
+    if (contextoFluxo.procedimentoId) {
+      buscarProcedimentosArea(contextoFluxo.procedimentoNome || "")
+        .then((itens) => {
+          const encontrado = itens.find(
+            (item) => item.id === contextoFluxo.procedimentoId,
+          );
+          if (!encontrado) return;
+          setFormulario((atual) => {
+            const primeiro = atual.itens[0];
+            if (primeiro?.procedimentoId) return atual;
+            const itemPreenchido: OrcamentoItemFormData = {
+              ...(primeiro ?? criarItem(1)),
+              procedimento: encontrado.nome,
+              procedimentoId: encontrado.id,
+              duracaoMinutos: encontrado.duracaoMinutos,
+              valorUnitario:
+                contextoFluxo.valor || String(encontrado.valorPadrao),
+            };
+            setProcedimentosItens((mapa) => ({
+              ...mapa,
+              [itemPreenchido.localId]: encontrado,
+            }));
+            return {
+              ...atual,
+              data: contextoFluxo.data || atual.data,
+              itens: [itemPreenchido, ...atual.itens.slice(1)],
+            };
+          });
+        })
+        .catch(() => undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paciente.id]);
+
   const formularioRef =
     useRef<HTMLDivElement | null>(
       null,
@@ -513,9 +613,23 @@ function OrcamentosPaciente({
           `/pacientes/${paciente.id}/orcamentos`,
         );
 
-      setOrcamentos(
-        response.data,
-      );
+      let itens = response.data;
+      try {
+        const unificados = await api.get<{ itens: Orcamento[] }>(
+          "/orcamentos/unificados",
+          { params: { busca: paciente.nome || "", limite: 100 } },
+        );
+        const legados = (unificados.data.itens ?? []).filter(
+          (item) =>
+            item.pacienteId === paciente.id &&
+            item.origem === "PLANO_ODONTOLOGICO_LEGADO" &&
+            !itens.some((existente) => existente.id === item.id),
+        );
+        itens = [...itens, ...legados];
+      } catch {
+        // Leitura unificada é complementar; a lista principal vale.
+      }
+      setOrcamentos(itens);
     } catch (error) {
       console.error(error);
 
@@ -852,6 +966,12 @@ function OrcamentosPaciente({
         orcamento.parcelas,
       ),
 
+      primeiroVencimento:
+        orcamento.primeiroVencimento?.slice(0, 10) ||
+        obterDataLocalAtual(),
+
+      profissionalId: orcamento.profissionalId || "",
+
       observacoes:
         orcamento.observacoes ??
         "",
@@ -869,6 +989,9 @@ function OrcamentosPaciente({
 
           procedimento:
             item.procedimento,
+
+          procedimentoId: item.procedimentoId || "",
+          duracaoMinutos: item.duracaoMinutos ?? null,
 
           descricao:
             item.descricao ?? "",
@@ -928,6 +1051,25 @@ function OrcamentosPaciente({
         ),
     });
 
+    setProcedimentosItens(
+      Object.fromEntries(
+        orcamento.itens
+          .filter((item) => item.procedimentoId)
+          .map((item) => [
+            item.id,
+            {
+              id: item.procedimentoId as string,
+              nome: item.procedimento,
+              categoria: null,
+              descricao: item.descricao,
+              valorPadrao: item.valorUnitario,
+              duracaoMinutos: item.duracaoMinutos || 0,
+              areaSistema: "",
+              controlaEstoque: true,
+            } satisfies ProcedimentoBusca,
+          ]),
+      ),
+    );
     setPontoSelecionadoId(null);
     setVistaAtiva("FRONTAL");
 
@@ -1045,14 +1187,9 @@ function OrcamentosPaciente({
           formulario.titulo.trim() ||
           null,
 
-        data: formulario.data
-          ? `${formulario.data}T12:00:00`
-          : undefined,
+        data: formulario.data || undefined,
 
-        validade:
-          formulario.validade
-            ? `${formulario.validade}T12:00:00`
-            : null,
+        validade: formulario.validade || null,
 
         status: formulario.status,
 
@@ -1076,6 +1213,9 @@ function OrcamentosPaciente({
 
         parcelas,
 
+        primeiroVencimento: formulario.primeiroVencimento || undefined,
+        profissionalId: formulario.profissionalId || undefined,
+
         observacoes:
           formulario.observacoes.trim() ||
           null,
@@ -1089,6 +1229,10 @@ function OrcamentosPaciente({
 
             procedimento:
               item.procedimento.trim(),
+
+            ...(item.procedimentoId
+              ? { procedimentoId: item.procedimentoId }
+              : {}),
 
             descricao:
               item.descricao.trim() ||
@@ -1156,24 +1300,38 @@ function OrcamentosPaciente({
           ),
       };
 
-      if (orcamentoEmEdicaoId) {
-        await api.put(
-          `/orcamentos/${orcamentoEmEdicaoId}`,
-          dados,
-        );
+      const salvo = orcamentoEmEdicaoId
+        ? (
+            await api.put<Orcamento>(
+              `/orcamentos/${orcamentoEmEdicaoId}`,
+              dados,
+            )
+          ).data
+        : (
+            await api.post<Orcamento>(
+              `/pacientes/${paciente.id}/orcamentos`,
+              dados,
+            )
+          ).data;
 
-        setMensagem(
-          "Orçamento atualizado com sucesso.",
-        );
-      } else {
-        await api.post(
-          `/pacientes/${paciente.id}/orcamentos`,
-          dados,
-        );
-
-        setMensagem(
-          "Orçamento criado com sucesso.",
-        );
+      setMensagem(
+        orcamentoEmEdicaoId
+          ? "Orçamento atualizado com sucesso."
+          : "Orçamento criado com sucesso.",
+      );
+      if (salvo?.id && salvo.status !== "APROVADO") {
+        setOrcamentoParaAprovar({
+          id: salvo.id,
+          titulo: salvo.titulo,
+          total: salvo.total,
+          parcelas: salvo.parcelas,
+          formaPagamento: salvo.formaPagamento,
+          primeiroVencimento: salvo.primeiroVencimento,
+          origem: salvo.origem,
+          pacienteId: paciente.id,
+          pacienteNome: paciente.nome,
+          contaReceber: salvo.contaReceber,
+        });
       }
 
       setFormulario(
@@ -1274,6 +1432,21 @@ function OrcamentosPaciente({
     orcamento: Orcamento,
     status: StatusOrcamento,
   ) {
+    if (status === "APROVADO") {
+      setOrcamentoParaAprovar({
+        id: orcamento.id,
+        titulo: orcamento.titulo,
+        total: orcamento.total,
+        parcelas: orcamento.parcelas,
+        formaPagamento: orcamento.formaPagamento,
+        primeiroVencimento: orcamento.primeiroVencimento,
+        origem: orcamento.origem,
+        pacienteId: paciente.id,
+        pacienteNome: paciente.nome,
+        contaReceber: orcamento.contaReceber,
+      });
+      return;
+    }
     try {
       limparAvisos();
 
@@ -1609,26 +1782,54 @@ function OrcamentosPaciente({
                       </div>
 
                       <div className="budget-item-grid">
-                        <label className="profile-field budget-procedure-field">
-                          <span>
-                            Procedimento *
-                          </span>
-
-                          <input
-                            required
-                            value={
-                              item.procedimento
+                        <div className="profile-field budget-procedure-field">
+                          <SeletorProcedimento
+                            rotulo="Procedimento *"
+                            procedimentoSelecionado={
+                              procedimentosItens[item.localId] ??
+                              (item.procedimentoId
+                                ? {
+                                    id: item.procedimentoId,
+                                    nome: item.procedimento,
+                                    categoria: null,
+                                    descricao: null,
+                                    valorPadrao:
+                                      converterNumero(item.valorUnitario),
+                                    duracaoMinutos: item.duracaoMinutos || 0,
+                                    areaSistema: "",
+                                    controlaEstoque: true,
+                                  }
+                                : null)
                             }
-                            onChange={(event) =>
-                              alterarItem(
-                                item.localId,
-                                "procedimento",
-                                event.target.value,
-                              )
-                            }
-                            placeholder="Ex.: Toxina botulínica"
+                            nomeInicial={item.procedimento}
+                            onSelecionar={(procedimento) => {
+                              setProcedimentosItens((mapa) => ({
+                                ...mapa,
+                                [item.localId]: procedimento,
+                              }));
+                              setFormulario((atual) => ({
+                                ...atual,
+                                itens: atual.itens.map((linha) =>
+                                  linha.localId === item.localId
+                                    ? {
+                                        ...linha,
+                                        procedimento: procedimento?.nome || "",
+                                        procedimentoId: procedimento?.id || "",
+                                        duracaoMinutos:
+                                          procedimento?.duracaoMinutos ?? null,
+                                        valorUnitario: procedimento
+                                          ? String(procedimento.valorPadrao)
+                                          : linha.valorUnitario,
+                                      }
+                                    : linha,
+                                ),
+                              }));
+                            }}
                           />
-                        </label>
+                          {item.duracaoMinutos ? (
+                            <small>Duração: {item.duracaoMinutos} min</small>
+                          ) : null}
+                        </div>
 
                         <label className="profile-field">
                           <span>
@@ -1772,69 +1973,80 @@ function OrcamentosPaciente({
               </label>
 
               <label className="profile-field">
-                <span>
-                  Forma de pagamento
-                </span>
-
+                <span>Forma de pagamento</span>
                 <select
-                  value={
-                    formulario.formaPagamento
-                  }
+                  value={formulario.formaPagamento}
                   onChange={(event) =>
-                    alterarCampoGeral(
-                      "formaPagamento",
-                      event.target.value,
-                    )
+                    alterarCampoGeral("formaPagamento", event.target.value)
                   }
                 >
-                  <option value="">
-                    Não informada
-                  </option>
-
-                  <option value="Dinheiro">
-                    Dinheiro
-                  </option>
-
-                  <option value="PIX">
-                    PIX
-                  </option>
-
-                  <option value="Cartão de débito">
-                    Cartão de débito
-                  </option>
-
-                  <option value="Cartão de crédito">
-                    Cartão de crédito
-                  </option>
-
-                  <option value="Boleto">
-                    Boleto
-                  </option>
-
-                  <option value="Misto">
-                    Pagamento misto
-                  </option>
+                  <option value="">Selecione a forma cadastrada</option>
+                  {formasPagamento.map((forma) => (
+                    <option key={forma.id} value={forma.nome}>
+                      {forma.nome}
+                    </option>
+                  ))}
+                  {formulario.formaPagamento &&
+                  !formasPagamento.some(
+                    (forma) => forma.nome === formulario.formaPagamento,
+                  ) ? (
+                    <option value={formulario.formaPagamento}>
+                      {formulario.formaPagamento}
+                    </option>
+                  ) : null}
                 </select>
+                {formasPagamento.length === 0 ? (
+                  <small>
+                    Nenhuma forma cadastrada ativa; cadastre em Formas de
+                    Pagamento.
+                  </small>
+                ) : null}
               </label>
 
               <label className="profile-field">
                 <span>Parcelas</span>
-
                 <input
                   type="number"
                   min="1"
                   max="24"
                   step="1"
-                  value={
-                    formulario.parcelas
+                  value={formulario.parcelas}
+                  onChange={(event) =>
+                    alterarCampoGeral("parcelas", event.target.value)
                   }
+                />
+              </label>
+
+              <label className="profile-field">
+                <span>Primeiro vencimento</span>
+                <input
+                  type="date"
+                  value={formulario.primeiroVencimento || ""}
                   onChange={(event) =>
                     alterarCampoGeral(
-                      "parcelas",
+                      "primeiroVencimento",
                       event.target.value,
                     )
                   }
                 />
+              </label>
+
+              <label className="profile-field">
+                <span>Profissional responsável</span>
+                <select
+                  value={formulario.profissionalId || ""}
+                  onChange={(event) =>
+                    alterarCampoGeral("profissionalId", event.target.value)
+                  }
+                >
+                  <option value="">Usuário logado (padrão)</option>
+                  {profissionais.map((profissional) => (
+                    <option key={profissional.id} value={profissional.id}>
+                      {profissional.nome}
+                      {profissional.usuarioLogado ? " (você)" : ""}
+                    </option>
+                  ))}
+                </select>
               </label>
             </div>
 
@@ -2491,7 +2703,64 @@ function OrcamentosPaciente({
                     </select>
                   </label>
 
+                  {orcamento.origem === "PLANO_ODONTOLOGICO_LEGADO" && (
+                    <div className="budget-history-payment">
+                      <span>Plano de tratamento anterior (dados preservados)</span>
+                    </div>
+                  )}
+                  {orcamento.profissionalNome && (
+                    <div className="budget-history-payment">
+                      <span>Profissional: {orcamento.profissionalNome}</span>
+                    </div>
+                  )}
+                  {orcamento.contaReceber && (
+                    <div className="budget-history-payment">
+                      <span>
+                        Conta gerada: {formatarMoeda(orcamento.contaReceber.valorTotal)}{" "}
+                        em {orcamento.contaReceber.numeroParcelas}x —{" "}
+                        {orcamento.contaReceber.status}
+                      </span>
+                    </div>
+                  )}
+
                   <div className="budget-history-actions">
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() =>
+                        setOrcamentoParaAprovar({
+                          id: orcamento.id,
+                          titulo: orcamento.titulo,
+                          total: orcamento.total,
+                          parcelas: orcamento.parcelas,
+                          formaPagamento: orcamento.formaPagamento,
+                          primeiroVencimento: orcamento.primeiroVencimento,
+                          origem: orcamento.origem,
+                          pacienteId: paciente.id,
+                          pacienteNome: paciente.nome,
+                          contaReceber: orcamento.contaReceber,
+                        })
+                      }
+                    >
+                      {orcamento.contaReceber
+                        ? "Aprovar e sincronizar conta"
+                        : "Aprovar e gerar conta"}
+                    </button>
+
+                    {orcamento.contaReceber && (
+                      <a
+                        className="fluxo-botao"
+                        href={urlReceberGestao({
+                          pacienteId: paciente.id,
+                          pacienteNome: paciente.nome || undefined,
+                          contaId: orcamento.contaReceber.id,
+                          orcamentoId: orcamento.id,
+                        })}
+                      >
+                        Ver conta / Receber
+                      </a>
+                    )}
+
                     <button
                       type="button"
                       onClick={() =>
@@ -2503,16 +2772,18 @@ function OrcamentosPaciente({
                       Visualizar
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        editarOrcamento(
-                          orcamento,
-                        )
-                      }
-                    >
-                      Editar
-                    </button>
+                    {orcamento.origem !== "PLANO_ODONTOLOGICO_LEGADO" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          editarOrcamento(
+                            orcamento,
+                          )
+                        }
+                      >
+                        Editar
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -2533,17 +2804,19 @@ function OrcamentosPaciente({
                         : "Gerar PDF"}
                     </button>
 
-                    <button
-                      type="button"
-                      className="danger"
-                      onClick={() =>
-                        void excluirOrcamento(
-                          orcamento,
-                        )
-                      }
-                    >
-                      Excluir
-                    </button>
+                    {orcamento.origem !== "PLANO_ODONTOLOGICO_LEGADO" && (
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={() =>
+                          void excluirOrcamento(
+                            orcamento,
+                          )
+                        }
+                      >
+                        Excluir
+                      </button>
+                    )}
                   </div>
                 </article>
               ),
@@ -2551,6 +2824,45 @@ function OrcamentosPaciente({
           </div>
         )}
       </section>
+
+      {ultimoAprovado && (
+        <ProximoPasso
+          titulo="Próximo passo"
+          descricao="Orçamento aprovado e conta gerada. Acompanhe o recebimento na Gestão Financeira ou no financeiro do paciente."
+          acoes={[
+            {
+              rotulo: "Ir para Receber",
+              principal: true,
+              href: urlReceberGestao({
+                pacienteId: paciente.id,
+                pacienteNome: paciente.nome || undefined,
+                contaId: ultimoAprovado.contaId,
+                orcamentoId: ultimoAprovado.orcamentoId,
+              }),
+            },
+            {
+              rotulo: "Ver conta do paciente",
+              href: urlFinanceiroPaciente(paciente.id, {
+                contaId: ultimoAprovado.contaId,
+                orcamentoId: ultimoAprovado.orcamentoId,
+              }),
+            },
+          ]}
+        />
+      )}
+
+      <AprovacaoOrcamentoModal
+        orcamento={orcamentoParaAprovar}
+        onFechar={() => setOrcamentoParaAprovar(null)}
+        onAprovado={(resultado) => {
+          setUltimoAprovado({
+            orcamentoId: orcamentoParaAprovar?.id || "",
+            contaId: resultado.contaReceberGerada?.id,
+          });
+          setMensagem("Orçamento aprovado e conta sincronizada.");
+          void carregarOrcamentos(false);
+        }}
+      />
 
       {orcamentoVisualizado && (
         <div

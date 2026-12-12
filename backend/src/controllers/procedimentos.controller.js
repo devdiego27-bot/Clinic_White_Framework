@@ -1,3 +1,5 @@
+import prisma from "../lib/prisma-multiarea.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
   ErroCrudGenerico,
   atualizarProcedimento,
@@ -213,5 +215,49 @@ export async function excluir(
       response,
       next,
     );
+  }
+}
+// GET /api/procedimentos/busca?busca=&limite= — procedimentos ativos da
+// área ativa (nome + valor + duração) para evolução, orçamento e agenda.
+export async function buscarProcedimentosArea(request, response, next) {
+  try {
+    const busca = String(request.query.busca || "").trim();
+    const limite = Math.min(100, Math.max(1, Number(request.query.limite) || 50));
+    const areaSistema = obterAreaAtivaContexto();
+    const procedimentos = await prisma.procedimento.findMany({
+      where: {
+        ...(areaSistema ? { areaSistema } : {}),
+        ativo: true,
+        deletedAt: null,
+        ...(busca
+          ? {
+              OR: [
+                { nome: { contains: busca, mode: "insensitive" } },
+                { categoria: { contains: busca, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        nome: true,
+        categoria: true,
+        descricao: true,
+        valorPadrao: true,
+        duracaoMinutos: true,
+        areaSistema: true,
+        controlaEstoque: true,
+      },
+      orderBy: [{ categoria: "asc" }, { nome: "asc" }],
+      take: limite,
+    });
+    return response.status(200).json({
+      itens: procedimentos.map((procedimento) => ({
+        ...procedimento,
+        valorPadrao: Number(procedimento.valorPadrao),
+      })),
+    });
+  } catch (error) {
+    return responderErroConhecido(error, response, next);
   }
 }

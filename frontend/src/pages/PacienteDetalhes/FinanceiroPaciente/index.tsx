@@ -52,6 +52,8 @@ import type {
 
 import FechamentoProcedimentosFinanceiro from "./FechamentoProcedimentos";
 
+import ProximoPasso from "../../../components/FluxoModulos/ProximoPasso";
+import { urlReceberGestao } from "../../../utils/contexto-fluxo";
 import "./financeiro-paciente.css";
 
 interface FinanceiroPacienteProps {
@@ -328,8 +330,14 @@ function FinanceiroPaciente({
   /* MODO_FINANCEIRO_PROFISSIONAL */
   const {
     usuario,
+    areaAtiva,
   } =
     useAuth();
+
+  const rotuloAreaFinanceiro =
+    areaAtiva === "ODONTOLOGIA"
+      ? "Odontologia"
+      : "Harmonização";
 
   const modoProfissional =
     usuario?.perfil ===
@@ -673,6 +681,16 @@ function FinanceiroPaciente({
   useEffect(() => {
     void carregarDados();
   }, [pacienteId]);
+
+  // Erro/sucesso (ex.: emitir recibo) rola para a vista: o alerta fica
+  // no topo da aba e o clique parecia não fazer nada.
+  useEffect(() => {
+    if (erro || mensagem) {
+      document
+        .querySelector(".finance-area-header")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [erro, mensagem]);
 
   useEffect(
     () => {
@@ -1635,6 +1653,13 @@ function FinanceiroPaciente({
 
   return (
     <>
+      <header className="finance-area-header">
+        <span className="finance-section-label">
+          FINANCEIRO DO PACIENTE — {rotuloAreaFinanceiro.toUpperCase()}
+        </span>
+        <h2>Financeiro — {rotuloAreaFinanceiro}</h2>
+      </header>
+
       {mensagem && (
         <div className="profile-alert success">
           {mensagem}
@@ -1646,6 +1671,18 @@ function FinanceiroPaciente({
           {erro}
         </div>
       )}
+
+      <ProximoPasso
+        titulo="Receber na Gestão Financeira"
+        descricao="Os mesmos dados desta aba estão na Gestão Financeira, aba Receber, com filtro por paciente, vencimento e status."
+        acoes={[
+          {
+            rotulo: "Ir para Receber",
+            principal: true,
+            href: urlReceberGestao({ pacienteId }),
+          },
+        ]}
+      />
 
       <FechamentoProcedimentosFinanceiro
         pacienteId={

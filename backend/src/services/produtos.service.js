@@ -29,6 +29,12 @@ export class ErroCrudGenerico extends Error {
 }
 
 const includeProduto = {
+  // Saldo operacional por área: é ele que as movimentações alimentam.
+  construtorIaProdutoEstoqueProdutoId: {
+    where: { deletedAt: null },
+    select: { areaSistema: true, saldoAtual: true },
+  },
+
   categoriaCadastro: {
     select: {
       id: true,
@@ -326,8 +332,24 @@ function serializarProduto(
     return produto;
   }
 
+  const saldosPorArea = Array.isArray(produto.construtorIaProdutoEstoqueProdutoId)
+    ? produto.construtorIaProdutoEstoqueProdutoId.map((estoque) => ({
+        areaSistema: estoque.areaSistema,
+        saldoAtual: Number(estoque.saldoAtual),
+      }))
+    : [];
+  // O campo legado `estoqueAtual` não acompanha entradas/saídas: quem
+  // manda é o saldo operacional (ProdutoEstoque). Mostrar o legado fazia
+  // a tela de Produtos divergir do histórico de movimentações. Sem
+  // saldo operacional (produto antigo nunca movimentado), mantém o legado.
+  const saldoOperacional = saldosPorArea.length
+    ? saldosPorArea.reduce((total, estoque) => total + estoque.saldoAtual, 0)
+    : null;
+
   return {
     ...produto,
+
+    saldosPorArea,
 
     custoUnitario:
       Number(
@@ -335,6 +357,7 @@ function serializarProduto(
       ),
 
     estoqueAtual:
+      saldoOperacional ??
       Number(
         produto.estoqueAtual,
       ),

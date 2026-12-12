@@ -50,6 +50,14 @@ export interface Agendamento {
 
   titulo: string;
   procedimento: string | null;
+  procedimentoId?: string | null;
+  procedimentoCadastro?: {
+    id: string;
+    nome: string;
+    valorPadrao: number;
+    duracaoMinutos: number;
+    areaSistema: string;
+  } | null;
 
   tipo: TipoAgendamento;
   status: StatusAgendamento;

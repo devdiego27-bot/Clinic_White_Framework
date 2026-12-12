@@ -4,6 +4,12 @@ import {
 
 import prisma from "../lib/prisma.js";
 import prismaMultiarea from "../lib/prisma-multiarea.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import {
+  formatarDataHoraSaoPaulo,
+  formatarHoraSaoPaulo,
+  rotuloArea,
+} from "../utils/data-calendario.js";
 
 const tiposPermitidos =
   new Set([
@@ -63,6 +69,16 @@ const includeAgendamento = {
       perfil: true,
     },
   },
+
+  procedimentoCadastro: {
+    select: {
+      id: true,
+      nome: true,
+      valorPadrao: true,
+      duracaoMinutos: true,
+      areaSistema: true,
+    },
+  },
 };
 
 const includeBloqueio = {
@@ -79,6 +95,8 @@ const includeBloqueio = {
 function criarErroValidacao(
   mensagem,
   statusCode = 400,
+  codigo = null,
+  detalhes = null,
 ) {
   const error =
     new Error(
@@ -87,6 +105,8 @@ function criarErroValidacao(
 
   error.statusCode =
     statusCode;
+  error.codigo = codigo;
+  error.detalhes = detalhes;
 
   return error;
 }
@@ -446,6 +466,7 @@ async function verificarDisponibilidadeAgendamento({
   fim,
   profissionalId,
   sala,
+  pacienteId = null,
   ignorarAgendamentoId = null,
 }) {
   const filtrosConflito = [];
@@ -455,6 +476,17 @@ async function verificarDisponibilidadeAgendamento({
   ) {
     filtrosConflito.push({
       profissionalId,
+    });
+    // Agendamento sem profissional definido ocupa a clínica naquele
+    // horário: não pode ser atravessado em silêncio por outro.
+    filtrosConflito.push({
+      profissionalId: null,
+    });
+  }
+
+  if (pacienteId) {
+    filtrosConflito.push({
+      pacienteId,
     });
   }
 
@@ -584,9 +616,18 @@ async function verificarDisponibilidadeAgendamento({
       "paciente não informado";
 
     throw criarErroValidacao(
-      `Existe conflito com o agendamento de ${paciente}, iniciado em ${agendamentoConflitante.inicio.toLocaleString(
-        "pt-BR",
-      )}.`,
+      `Existe conflito com o agendamento de ${paciente} (${rotuloArea(agendamentoConflitante.areaSistema)}), das ${formatarDataHoraSaoPaulo(agendamentoConflitante.inicio)} às ${formatarHoraSaoPaulo(agendamentoConflitante.fim)} (horário de Brasília).`,
+      409,
+      "CONFLITO_AGENDA",
+      {
+        agendamentoId: agendamentoConflitante.id,
+        paciente,
+        areaSistema: agendamentoConflitante.areaSistema,
+        inicio: agendamentoConflitante.inicio,
+        fim: agendamentoConflitante.fim,
+        inicioLocal: formatarDataHoraSaoPaulo(agendamentoConflitante.inicio),
+        fimLocal: formatarDataHoraSaoPaulo(agendamentoConflitante.fim),
+      },
     );
   }
 
@@ -594,7 +635,9 @@ async function verificarDisponibilidadeAgendamento({
     bloqueioConflitante
   ) {
     throw criarErroValidacao(
-      `O horário está bloqueado: ${bloqueioConflitante.titulo}.`,
+      `O horário está bloqueado: ${bloqueioConflitante.titulo} (das ${formatarDataHoraSaoPaulo(bloqueioConflitante.inicio)} às ${formatarHoraSaoPaulo(bloqueioConflitante.fim)}, horário de Brasília).`,
+      409,
+      "CONFLITO_BLOQUEIO_AGENDA",
     );
   }
 }
@@ -754,9 +797,21 @@ function prepararDadosAgendamento(
       : registroAtual
           ?.titulo;
 
-  if (!titulo) {
+  const procedimentoId =
+    propriedadeExiste(
+      body,
+      "procedimentoId",
+    )
+      ? textoOuNull(
+          body.procedimentoId,
+        )
+      : registroAtual
+          ?.procedimentoId ||
+        null;
+
+  if (!titulo && !procedimentoId) {
     throw criarErroValidacao(
-      "Informe o título do agendamento.",
+      "Informe o título do agendamento ou selecione um procedimento.",
     );
   }
 
@@ -784,11 +839,23 @@ function prepararDadosAgendamento(
       : registroAtual
           ?.fim;
 
-  validarIntervalo(
-    inicio,
-    fim,
-    "agendamento",
-  );
+  if (!inicio) {
+    throw criarErroValidacao(
+      "Informe o início do agendamento.",
+    );
+  }
+
+  if (fim) {
+    validarIntervalo(
+      inicio,
+      fim,
+      "agendamento",
+    );
+  } else if (!procedimentoId) {
+    throw criarErroValidacao(
+      "Informe o fim do agendamento ou selecione um procedimento para derivar a duração.",
+    );
+  }
 
   const tipo =
     normalizarEnum(
@@ -897,6 +964,7 @@ function prepararDadosAgendamento(
     profissionalId,
     titulo,
     procedimento,
+    procedimentoId,
     tipo,
     status,
     origem,
@@ -907,6 +975,38 @@ function prepararDadosAgendamento(
     cor,
     googleCalendarEventId,
   };
+}
+
+
+// Procedimento cadastrado da área ativa: título e texto do procedimento
+// derivam do cadastro quando não informados, e o fim deriva da duração.
+async function resolverProcedimentoAgendamento(dados) {
+  if (!dados.procedimentoId) return dados;
+  const areaSistema = obterAreaAtivaContexto();
+  const procedimento = await prismaMultiarea.procedimento.findFirst({
+    where: {
+      id: dados.procedimentoId,
+      ...(areaSistema ? { areaSistema } : {}),
+      ativo: true,
+      deletedAt: null,
+    },
+    select: { id: true, nome: true, duracaoMinutos: true, areaSistema: true },
+  });
+  if (!procedimento) {
+    throw criarErroValidacao(
+      "O procedimento informado não existe, está inativo ou não pertence à área ativa.",
+      422,
+      "PROCEDIMENTO_INVALIDO_PARA_AREA",
+    );
+  }
+  const resolvidos = {
+    ...dados,
+    titulo: dados.titulo || procedimento.nome,
+    procedimento: dados.procedimento || procedimento.nome,
+    fim: dados.fim || new Date(dados.inicio.getTime() + procedimento.duracaoMinutos * 60_000),
+  };
+  validarIntervalo(resolvidos.inicio, resolvidos.fim, "agendamento");
+  return resolvidos;
 }
 
 function prepararDadosBloqueio(
@@ -1037,6 +1137,8 @@ function tratarErro(
       .json({
         erro:
           error.message,
+        codigo: error.codigo || "ERRO_AGENDA",
+        detalhes: error.detalhes || undefined,
       });
   }
 
@@ -1459,8 +1561,10 @@ export async function criarAgendamento(
 ) {
   try {
     const dados =
-      prepararDadosAgendamento(
-        request.body,
+      await resolverProcedimentoAgendamento(
+        prepararDadosAgendamento(
+          request.body,
+        ),
       );
 
     await Promise.all([
@@ -1490,6 +1594,9 @@ export async function criarAgendamento(
 
         sala:
           dados.sala,
+
+        pacienteId:
+          dados.pacienteId,
       });
     }
 
@@ -1545,9 +1652,11 @@ export async function atualizarAgendamento(
     }
 
     const dados =
-      prepararDadosAgendamento(
-        request.body,
-        registroAtual,
+      await resolverProcedimentoAgendamento(
+        prepararDadosAgendamento(
+          request.body,
+          registroAtual,
+        ),
       );
 
     await Promise.all([
@@ -1577,6 +1686,9 @@ export async function atualizarAgendamento(
 
         sala:
           dados.sala,
+
+        pacienteId:
+          dados.pacienteId,
 
         ignorarAgendamentoId:
           registroAtual.id,
@@ -1730,6 +1842,10 @@ export async function atualizarStatusAgendamento(
         sala:
           agendamentoAtual
             .sala,
+
+        pacienteId:
+          agendamentoAtual
+            .pacienteId,
 
         ignorarAgendamentoId:
           agendamentoAtual

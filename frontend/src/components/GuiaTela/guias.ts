@@ -28,8 +28,8 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
       {
         titulo: "O resumo da clínica",
         texto:
-          "Aqui você bate o olho no movimento: quanto foi contratado, quanto entrou e quanto ainda está a receber no período.",
-        seletor: "h1",
+          "Aqui você bate o olho no movimento: quanto foi contratado, quanto entrou e quanto ainda está a receber no período. Próximo clique: Avançar para ver como trocar o período.",
+        seletor: "main section, main article, .dashboard-grid, main",
       },
       {
         titulo: "Período",
@@ -55,13 +55,13 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
       {
         titulo: "A lista de pacientes",
         texto:
-          "Todos os pacientes deste ambiente ficam aqui. Busque pelo nome para abrir a ficha de quem você procura.",
-        seletor: "h1",
+          "Todos os pacientes deste ambiente ficam aqui. Próximo clique: digite o nome na busca destacada e clique no paciente para abrir a ficha.",
+        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
       },
       {
         titulo: "Cadastrar paciente",
         texto:
-          "Paciente novo entra pelo botão de cadastro. Nome e telefone já bastam para começar; o resto pode completar depois.",
+          "Paciente novo entra pelo cadastro rápido: nome, telefone (copia para o WhatsApp), CPF e nascimento. O cadastro completo continua acessível e o complemento pode vir depois. Ao salvar, o próximo passo já oferece Agendar.",
         seletor: ".patients-create-plus",
       },
       {
@@ -83,13 +83,13 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
       {
         titulo: "A semana da clínica",
         texto:
-          "Os compromissos aparecem na grade por dia e horário, com o paciente e o profissional de cada um.",
-        seletor: "h1",
+          "Os compromissos aparecem na grade por dia e horário. Próximo clique: Avançar para ver onde criar um agendamento.",
+        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
       },
       {
         titulo: "Novo agendamento",
         texto:
-          "Use o botão de novo agendamento, escolha o paciente e o procedimento: o horário final já segue a duração cadastrada.",
+          "Use o botão de novo agendamento, escolha o paciente e busque o procedimento no cadastro: título, duração e término vêm dele, e o término recalcula ao mudar o início. Concluiu o atendimento, o próximo passo registra a evolução pré-preenchida.",
         seletor: ".agenda-button.primary",
       },
       {
@@ -100,7 +100,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
       {
         titulo: "Conflito de horário",
         texto:
-          "Se o profissional já tiver compromisso no horário, o sistema avisa e não deixa marcar por cima.",
+          "Se houver compromisso no horário, o sistema mostra o conflito em horário de Brasília, com paciente e área, e não deixa marcar por cima.",
       },
     ],
   },
@@ -112,7 +112,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Quem precisa confirmar",
         texto:
           "Esta tela junta os agendamentos que ainda esperam confirmação do paciente, para a recepção não caçar um por um na agenda.",
-        seletor: "h1",
+        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
       },
       {
         titulo: "Chamar no WhatsApp",
@@ -134,17 +134,17 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Propostas da clínica",
         texto:
           "Todos os orçamentos ficam aqui, com paciente, valor e situação: rascunho, aprovado ou recusado.",
-        seletor: "h1",
+        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
       },
       {
         titulo: "Montar o orçamento",
         texto:
-          "Escolha o paciente e os procedimentos cadastrados: o valor vem da tabela e você ajusta desconto e parcelas antes de apresentar.",
+          "Crie pelo botão Novo orçamento nas duas áreas: escolha o paciente e busque os procedimentos cadastrados (nome, valor e duração). O profissional padrão é você, e a forma de pagamento vem da lista cadastrada.",
       },
       {
         titulo: "Aprovar gera a conta",
         texto:
-          "Quando o paciente aprova, a conta a receber nasce amarrada ao orçamento, já com valor, parcelas e vencimento.",
+          "Ao aprovar, confira valor, parcelas, forma e primeiro vencimento editáveis: a conta a receber nasce amarrada ao orçamento e reaprovar sincroniza sem duplicar. Depois é só ir para Receber.",
       },
       {
         titulo: "Acompanhar",
@@ -161,12 +161,12 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Contas a receber e a pagar",
         texto:
           "Aqui mora o dinheiro da clínica: o que os pacientes devem, o que a clínica deve e o que já foi baixado.",
-        seletor: "h1",
+        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
       },
       {
         titulo: "Registrar recebimento",
         texto:
-          "Ao receber, baixe a parcela informando valor e forma de pagamento. Pagamento parcial mantém o saldo em aberto, sem bagunça.",
+          "Na aba Receber, filtre por paciente, vencimento e status e baixe a parcela informando valor e forma de pagamento. São os mesmos dados do financeiro do paciente, e a parcela baixada sai de Atrasada na hora.",
       },
       {
         titulo: "Nova conta",
@@ -210,13 +210,13 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "O cadastro do estoque",
         texto:
           "Resina, luva, toxina, gaze: cada material tem seu cadastro com unidade e estoque mínimo.",
-        seletor: "h1",
+        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
       },
       {
         titulo: "Cadastrar com estoque inicial",
         texto:
           "O formulário de cadastro fica nesta tela. Informando a quantidade inicial, o saldo já nasce certo e a entrada fica registrada nas movimentações.",
-        seletor: "h1",
+        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
       },
       {
         titulo: "Estoque mínimo",
@@ -270,7 +270,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Pedidos ao protético",
         texto:
           "Cada coroa, prótese ou placa enviada ao laboratório vira um pedido aqui, com paciente, prazo e custo.",
-        seletor: "h1",
+        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
       },
       {
         titulo: "Novo pedido",
@@ -298,7 +298,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Tratamentos em andamento",
         texto:
           "Aparelho fixo ou alinhadores: cada paciente ortodôntico tem seu tratamento aqui, com início e previsão de alta.",
-        seletor: "h1",
+        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
       },
       {
         titulo: "Novo tratamento",
@@ -326,7 +326,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Mensagens da clínica",
         texto:
           "Confirmações, lembretes e retornos saem daqui com a mensagem pronta para o paciente certo.",
-        seletor: "h1",
+        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
       },
       {
         titulo: "Envio manual, sem custo",
@@ -389,6 +389,51 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
       },
     ],
   },
+  "/configuracoes/aparencia": {
+    chave: "aparencia",
+    titulo: "Aparência",
+    passos: [
+      {
+        titulo: "Cor do sistema",
+        texto:
+          "Clique numa cor para ver a prévia na hora. Nada é salvo ainda: próximo clique é Salvar aparência para valer, ou Cancelar para voltar à cor anterior.",
+        seletor: ".appearance-presets",
+      },
+      {
+        titulo: "Cor personalizada",
+        texto:
+          "Quer a cor da sua clínica? Informe o código hexadecimal (ex.: #C6A96B) e confira a prévia antes de salvar.",
+        seletor: ".appearance-custom",
+      },
+      {
+        titulo: "Só para você",
+        texto:
+          "A aparência é preferência do seu usuário: cada pessoa da equipe pode ter a sua sem mudar a dos outros.",
+      },
+    ],
+  },
+  "/convenios": {
+    chave: "convenios",
+    titulo: "Convênios",
+    passos: [
+      {
+        titulo: "Convênios atendidos",
+        texto:
+          "Cadastre aqui os convênios que a clínica atende, com as condições comerciais de cada um. Próximo clique: o botão de novo convênio, no topo da tela.",
+        seletor: "main button, main section",
+      },
+      {
+        titulo: "Usar no paciente",
+        texto:
+          "Com o convênio cadastrado, ele fica disponível para vincular ao paciente e aos tratamentos dele.",
+      },
+      {
+        titulo: "Manter atualizado",
+        texto:
+          "Mudou a tabela ou o prazo de pagamento do convênio? Edite aqui uma vez e vale para os próximos lançamentos.",
+      },
+    ],
+  },
 };
 
 export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
@@ -399,7 +444,7 @@ export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
       titulo: "Tudo do paciente num lugar",
       texto:
         "A ficha reúne cadastro, anamnese, prontuário, plano de tratamento, documentos e financeiro deste paciente.",
-      seletor: "h1",
+      seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
     },
     {
       titulo: "Evolução de cada sessão",
@@ -422,7 +467,7 @@ export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
       titulo: "Tudo do paciente num lugar",
       texto:
         "A ficha reúne cadastro, anamnese, evolução das sessões, fotos, documentos e financeiro deste paciente.",
-      seletor: "h1",
+      seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
     },
     {
       titulo: "Evolução de cada sessão",

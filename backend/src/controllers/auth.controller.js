@@ -383,7 +383,8 @@ export async function realizarLogin(
 
     if (
       !usuario ||
-      !usuario.ativo
+      !usuario.ativo ||
+      usuario.acessoSistema === false
     ) {
       throw criarErro(
         "E-mail ou senha incorretos.",

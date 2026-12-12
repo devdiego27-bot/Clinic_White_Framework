@@ -3,7 +3,9 @@
 
 .guia-tela-botao-ver {
   position: fixed;
-  right: 18px;
+  /* Fora da área de ação (botões principais costumam ficar no canto
+     inferior direito): fica à esquerda, depois da barra lateral. */
+  left: 258px;
   bottom: 18px;
   z-index: 900;
   display: inline-flex;
@@ -158,7 +160,7 @@
   }
 
   .guia-tela-botao-ver {
-    right: 12px;
-    bottom: 12px;
+    left: 12px;
+    bottom: 76px;
   }
 }

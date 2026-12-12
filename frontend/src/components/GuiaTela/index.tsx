@@ -140,21 +140,41 @@ function GuiaTela() {
       return;
     }
 
-    const elemento =
-      document.querySelector<HTMLElement>(seletor);
+    // Primeiro alvo VISÍVEL da lista de seletores (passo sem alvo
+    // visível não destaca título nem elemento escondido), com nova
+    // tentativa curta para telas que ainda estão carregando.
+    let cancelado = false;
+    let tentativas = 0;
 
-    if (!elemento) {
-      return;
-    }
+    const destacar = () => {
+      if (cancelado) return;
+      const candidatos =
+        document.querySelectorAll<HTMLElement>(seletor);
+      const elemento = Array.from(candidatos).find((item) => {
+        const caixa = item.getBoundingClientRect();
+        return caixa.width > 0 && caixa.height > 0;
+      });
+      if (!elemento) {
+        if (tentativas < 5) {
+          tentativas += 1;
+          window.setTimeout(destacar, 300);
+        }
+        return;
+      }
+      elemento.classList.add("guia-tela-destaque");
+      elementoDestacado.current = elemento;
+      elemento.scrollIntoView({
+        block: "center",
+        behavior: "smooth",
+      });
+    };
 
-    elemento.classList.add("guia-tela-destaque");
-    elementoDestacado.current = elemento;
-    elemento.scrollIntoView({
-      block: "center",
-      behavior: "smooth",
-    });
+    destacar();
 
-    return limparDestaque;
+    return () => {
+      cancelado = true;
+      limparDestaque();
+    };
   }, [aberto, passoAtual, passos, limparDestaque]);
 
   if (!guia || !usuario || passos.length === 0) {

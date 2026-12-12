@@ -3,6 +3,15 @@ import {
 } from "@prisma/client";
 
 import prisma from "../lib/prisma-multiarea.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import { converterDataCalendario } from "../utils/data-calendario.js";
+import {
+  aprovarOrcamentoUnificado,
+  aprovarPlanoLegadoUnificado,
+  mapearPlanoLegado,
+  validarFormaPagamentoCadastrada,
+  validarProfissionalOrcamento,
+} from "../services/orcamento-unificado.service.js";
 
 const statusPermitidos = new Set([
   "RASCUNHO",
@@ -61,19 +70,13 @@ function converterData(
     return valorPadrao;
   }
 
-  const data = new Date(valor);
-
-  if (
-    Number.isNaN(
-      data.getTime(),
-    )
-  ) {
+  try {
+    return converterDataCalendario(valor);
+  } catch {
     throw criarErroValidacao(
       `${nomeCampo} inválida.`,
     );
   }
-
-  return data;
 }
 
 function converterNumero(
@@ -217,7 +220,7 @@ function prepararItens(itens) {
           item.procedimento,
         );
 
-      if (!procedimento) {
+      if (!procedimento && !textoOuNull(item.procedimentoId)) {
         throw criarErroValidacao(
           `Informe o procedimento do item ${index + 1}.`,
         );
@@ -231,7 +234,17 @@ function prepararItens(itens) {
             index + 1,
           ),
 
-        procedimento,
+        procedimento: procedimento || "",
+
+        procedimentoId: textoOuNull(item.procedimentoId),
+
+        duracaoMinutos:
+          item.duracaoMinutos === undefined || item.duracaoMinutos === null || item.duracaoMinutos === ""
+            ? null
+            : converterInteiroPositivo(item.duracaoMinutos, `Duração do item ${index + 1}`, 1),
+
+        valorUnitarioInformado:
+          item.valorUnitario !== undefined && item.valorUnitario !== null && item.valorUnitario !== "",
 
         descricao:
           textoOuNull(
@@ -462,6 +475,14 @@ function prepararDados(body) {
         body.observacoes,
       ),
 
+    profissionalId: textoOuNull(body.profissionalId ?? body.profissionalResponsavelId),
+
+    primeiroVencimento: converterData(
+      body.primeiroVencimento ?? body.vencimento,
+      "Primeiro vencimento",
+      null,
+    ),
+
     itens:
       prepararItens(
         body.itens,
@@ -554,6 +575,16 @@ function serializarOrcamento(
   return {
     ...orcamento,
 
+    origem: "ORCAMENTO_UNIFICADO",
+    tipoDocumento: orcamento.areaSistema === "ODONTOLOGIA" ? "PLANO_TRATAMENTO" : "ORCAMENTO",
+    profissionalNome: orcamento.profissionalNome || orcamento.profissional?.nome || null,
+    contaReceber: orcamento.contaReceber
+      ? {
+          ...orcamento.contaReceber,
+          valorTotal: Number(orcamento.contaReceber.valorTotal),
+        }
+      : null,
+
     desconto,
     acrescimo,
     subtotal,
@@ -578,6 +609,7 @@ function tratarErro(
       )
       .json({
         erro: error.message,
+        codigo: error.codigo || "ERRO_ORCAMENTO",
       });
   }
 
@@ -621,6 +653,71 @@ function tratarErro(
         error.message ||
         "Erro interno do servidor.",
     });
+}
+
+
+const includeOrcamentoCompleto = {
+  paciente: {
+    select: { id: true, nome: true, cpf: true, rg: true, telefone: true, whatsapp: true, email: true, dataNascimento: true },
+  },
+  profissional: { select: { id: true, nome: true, perfil: true } },
+  contaReceber: {
+    select: {
+      id: true, descricao: true, valorTotal: true, numeroParcelas: true,
+      status: true, formaPagamento: true, dataCompetencia: true,
+    },
+  },
+  itens: { orderBy: [{ ordem: "asc" }, { createdAt: "asc" }] },
+  pontosAplicacao: { orderBy: { numero: "asc" } },
+};
+
+// Itens vinculados ao procedimento cadastrado da área: snapshot de nome,
+// valor (quando não editado) e duração. Procedimento de outra área ou
+// inativo é recusado com erro claro.
+async function resolverItensOrcamento(cliente, itens, areaSistema) {
+  const resolvidos = [];
+  for (const item of itens) {
+    const { valorUnitarioInformado, ...dadosItem } = item;
+    if (item.procedimentoId) {
+      const procedimento = await cliente.procedimento.findFirst({
+        where: { id: item.procedimentoId, areaSistema, ativo: true, deletedAt: null },
+        select: { id: true, nome: true, valorPadrao: true, duracaoMinutos: true },
+      });
+      if (!procedimento) {
+        const erro = criarErroValidacao(
+          "O procedimento informado em um dos itens não existe, está inativo ou não pertence à área ativa.",
+        );
+        erro.codigo = "PROCEDIMENTO_INVALIDO_PARA_AREA";
+        throw erro;
+      }
+      dadosItem.procedimento = procedimento.nome;
+      dadosItem.duracaoMinutos = item.duracaoMinutos ?? procedimento.duracaoMinutos;
+      if (!valorUnitarioInformado) {
+        dadosItem.valorUnitario = new Prisma.Decimal(procedimento.valorPadrao).toDecimalPlaces(2);
+      }
+    }
+    resolvidos.push(dadosItem);
+  }
+  return resolvidos;
+}
+
+// Valida forma de pagamento cadastrada e profissional (padrão: logado).
+async function resolverDadosOrcamento(cliente, dados, request, atual = null) {
+  const areaSistema = atual?.areaSistema || obterAreaAtivaContexto() || "HARMONIZACAO";
+  const forma = await validarFormaPagamentoCadastrada(cliente, dados.formaPagamento);
+  const profissional = await validarProfissionalOrcamento(
+    cliente,
+    dados.profissionalId ?? atual?.profissionalId,
+    { areaSistema, usuarioLogado: request.usuario },
+  );
+  const itens = await resolverItensOrcamento(cliente, dados.itens, areaSistema);
+  return {
+    ...dados,
+    formaPagamento: forma?.nome || null,
+    profissionalId: profissional?.id || null,
+    profissionalNome: profissional?.nome || null,
+    itens,
+  };
 }
 
 export async function listarOrcamentosPaciente(
@@ -886,231 +983,278 @@ export async function buscarOrcamento(
   }
 }
 
-export async function criarOrcamento(
-  request,
-  response,
-) {
+export async function criarOrcamento(request, response) {
   try {
-    const pacienteId =
-      request.params
-        .pacienteId;
-
-    const paciente =
-      await prisma.paciente.findUnique({
-        where: {
-          id: pacienteId,
-        },
-
-        select: {
-          id: true,
-        },
-      });
-
+    const pacienteId = request.params.pacienteId;
+    const paciente = await prisma.paciente.findUnique({
+      where: { id: pacienteId },
+      select: { id: true },
+    });
     if (!paciente) {
-      return response
-        .status(404)
-        .json({
-          erro:
-            "Paciente não encontrado.",
-        });
+      return response.status(404).json({ erro: "Paciente não encontrado." });
     }
+    const dadosBrutos = prepararDados(request.body);
 
-    const dados =
-      prepararDados(
-        request.body,
-      );
-
-    const {
-      itens,
-      pontosAplicacao,
-      ...dadosOrcamento
-    } = dados;
-
-    const orcamento =
-      await prisma.orcamento.create({
+    const resultado = await prisma.$transaction(async (cliente) => {
+      const dados = await resolverDadosOrcamento(cliente, dadosBrutos, request);
+      const { itens, pontosAplicacao, ...dadosOrcamento } = dados;
+      const orcamento = await cliente.orcamento.create({
         data: {
           pacienteId,
-
           ...dadosOrcamento,
-
-          itens: {
-            create: itens,
-          },
-
-          pontosAplicacao: {
-            create:
-              pontosAplicacao,
-          },
+          itens: { create: itens },
+          pontosAplicacao: { create: pontosAplicacao },
         },
-
-        include: {
-          itens: {
-            orderBy: [
-              {
-                ordem: "asc",
-              },
-              {
-                createdAt: "asc",
-              },
-            ],
-          },
-
-          pontosAplicacao: {
-            orderBy: {
-              numero: "asc",
-            },
-          },
-        },
+        include: includeOrcamentoCompleto,
       });
+      if (orcamento.status === "APROVADO") {
+        const aprovacao = await aprovarOrcamentoUnificado({
+          cliente,
+          orcamentoId: orcamento.id,
+          usuario: request.usuario,
+          dados: request.body,
+        });
+        const completo = await cliente.orcamento.findUnique({
+          where: { id: orcamento.id },
+          include: includeOrcamentoCompleto,
+        });
+        return {
+          ...serializarOrcamento(completo),
+          contaReceberGerada: serializarContaAprovacao(aprovacao),
+        };
+      }
+      return serializarOrcamento(orcamento);
+    }, { timeout: 60_000 });
 
-    return response
-      .status(201)
-      .json(
-        serializarOrcamento(
-          orcamento,
-        ),
-      );
+    return response.status(201).json(resultado);
   } catch (error) {
-    return tratarErro(
-      error,
-      response,
-    );
+    return tratarErro(error, response);
   }
 }
 
-export async function atualizarOrcamento(
-  request,
-  response,
-) {
+export async function atualizarOrcamento(request, response) {
   try {
-    const dados =
-      prepararDados(
-        request.body,
-      );
-
-    const {
-      itens,
-      pontosAplicacao,
-      ...dadosOrcamento
-    } = dados;
-
-    const orcamento =
-      await prisma.orcamento.update({
-        where: {
-          id:
-            request.params.id,
-        },
-
+    const dadosBrutos = prepararDados(request.body);
+    const resultado = await prisma.$transaction(async (cliente) => {
+      const atual = await cliente.orcamento.findUnique({ where: { id: request.params.id } });
+      if (!atual) {
+        const erro = criarErroValidacao("Orçamento não encontrado.");
+        erro.statusCode = 404;
+        throw erro;
+      }
+      const dados = await resolverDadosOrcamento(cliente, dadosBrutos, request, atual);
+      const { itens, pontosAplicacao, ...dadosOrcamento } = dados;
+      const orcamento = await cliente.orcamento.update({
+        where: { id: request.params.id },
         data: {
           ...dadosOrcamento,
-
-          itens: {
-            deleteMany: {},
-            create: itens,
-          },
-
-          pontosAplicacao: {
-            deleteMany: {},
-            create:
-              pontosAplicacao,
-          },
+          itens: { deleteMany: {}, create: itens },
+          pontosAplicacao: { deleteMany: {}, create: pontosAplicacao },
         },
-
-        include: {
-          itens: {
-            orderBy: [
-              {
-                ordem: "asc",
-              },
-              {
-                createdAt: "asc",
-              },
-            ],
-          },
-
-          pontosAplicacao: {
-            orderBy: {
-              numero: "asc",
-            },
-          },
-        },
+        include: includeOrcamentoCompleto,
       });
-
-    return response.json(
-      serializarOrcamento(
-        orcamento,
-      ),
-    );
+      if (orcamento.status === "APROVADO") {
+        const aprovacao = await aprovarOrcamentoUnificado({
+          cliente,
+          orcamentoId: orcamento.id,
+          usuario: request.usuario,
+          dados: request.body,
+        });
+        const completo = await cliente.orcamento.findUnique({
+          where: { id: orcamento.id },
+          include: includeOrcamentoCompleto,
+        });
+        return {
+          ...serializarOrcamento(completo),
+          contaReceberGerada: serializarContaAprovacao(aprovacao),
+        };
+      }
+      return serializarOrcamento(orcamento);
+    }, { timeout: 60_000 });
+    return response.json(resultado);
   } catch (error) {
-    return tratarErro(
-      error,
-      response,
-    );
+    return tratarErro(error, response);
   }
 }
 
-export async function atualizarStatusOrcamento(
-  request,
-  response,
-) {
+export async function atualizarStatusOrcamento(request, response) {
   try {
-    if (
-      !propriedadeExiste(
-        request.body,
-        "status",
-      )
-    ) {
-      throw criarErroValidacao(
-        "Informe o novo status do orçamento.",
-      );
+    if (!propriedadeExiste(request.body, "status")) {
+      throw criarErroValidacao("Informe o novo status do orçamento.");
+    }
+    const status = normalizarStatus(request.body.status);
+
+    // Aprovar gera/sincroniza a conta a receber (sem duplicar), com
+    // edição manual opcional no corpo: valorTotal, numeroParcelas,
+    // primeiroVencimento e formaPagamento.
+    if (status === "APROVADO") {
+      const resultado = await prisma.$transaction(async (cliente) => {
+        const aprovacao = await aprovarOrcamentoUnificado({
+          cliente,
+          orcamentoId: request.params.id,
+          usuario: request.usuario,
+          dados: request.body,
+        });
+        const completo = await cliente.orcamento.findUnique({
+          where: { id: request.params.id },
+          include: includeOrcamentoCompleto,
+        });
+        return {
+          ...serializarOrcamento(completo),
+          contaReceberGerada: serializarContaAprovacao(aprovacao),
+        };
+      }, { timeout: 60_000 });
+      return response.json(resultado);
     }
 
-    const status =
-      normalizarStatus(
-        request.body.status,
-      );
+    const orcamento = await prisma.orcamento.update({
+      where: { id: request.params.id },
+      data: { status },
+      include: includeOrcamentoCompleto,
+    });
+    return response.json(serializarOrcamento(orcamento));
+  } catch (error) {
+    return tratarErro(error, response);
+  }
+}
 
-    const orcamento =
-      await prisma.orcamento.update({
+function serializarContaAprovacao(aprovacao) {
+  const conta = aprovacao.conta;
+  return {
+    id: conta.id,
+    descricao: conta.descricao,
+    valorTotal: Number(conta.valorTotal),
+    numeroParcelas: conta.numeroParcelas,
+    status: conta.status,
+    formaPagamento: conta.formaPagamento,
+    criada: aprovacao.contaCriada,
+    sincronizada: aprovacao.contaSincronizada,
+    idempotente: aprovacao.idempotente,
+    parcelas: (conta.parcelas || []).map((parcela) => ({
+      id: parcela.id,
+      numero: parcela.numero,
+      vencimento: parcela.vencimento,
+      valor: Number(parcela.valor),
+      valorPago: Number(parcela.valorPago),
+      status: parcela.status,
+    })),
+  };
+}
+
+// POST /orcamentos/:id/aprovar — aprovação explícita do orçamento
+// unificado (mesma operação do PATCH status=APROVADO).
+export async function aprovarOrcamento(request, response) {
+  try {
+    const resultado = await prisma.$transaction(async (cliente) => {
+      const aprovacao = await aprovarOrcamentoUnificado({
+        cliente,
+        orcamentoId: request.params.id,
+        usuario: request.usuario,
+        dados: request.body || {},
+      });
+      const completo = await cliente.orcamento.findUnique({
+        where: { id: request.params.id },
+        include: includeOrcamentoCompleto,
+      });
+      return {
+        ...serializarOrcamento(completo),
+        contaReceberGerada: serializarContaAprovacao(aprovacao),
+      };
+    }, { timeout: 60_000 });
+    return response.json(resultado);
+  } catch (error) {
+    return tratarErro(error, response);
+  }
+}
+
+// GET /orcamentos/unificados — leitura unificada: orçamentos (objeto
+// novo, as duas áreas conforme ambiente ativo) + planos de tratamento
+// odontológicos legados mapeados, sem migrar nem apagar dados.
+export async function listarOrcamentosUnificados(request, response) {
+  try {
+    const statusFiltro = String(request.query.status || "").trim().toUpperCase();
+    const busca = String(request.query.busca || "").trim();
+    const pagina = Math.max(1, Number(request.query.pagina) || 1);
+    const limite = Math.min(100, Math.max(1, Number(request.query.limite) || 20));
+    const areaSistema = obterAreaAtivaContexto();
+
+    const whereOrcamento = {};
+    if (statusFiltro) whereOrcamento.status = statusFiltro;
+    if (busca) whereOrcamento.paciente = { nome: { contains: busca, mode: "insensitive" } };
+
+    const orcamentos = await prisma.orcamento.findMany({
+      where: whereOrcamento,
+      include: includeOrcamentoCompleto,
+      orderBy: [{ data: "desc" }, { createdAt: "desc" }],
+    });
+
+    let planosLegados = [];
+    if (areaSistema === "ODONTOLOGIA") {
+      const planos = await prisma.planoTratamentoOdontologico.findMany({
         where: {
-          id:
-            request.params.id,
+          ...(statusFiltro ? { status: statusFiltro } : {}),
+          ...(busca
+            ? { prontuario: { paciente: { nome: { contains: busca, mode: "insensitive" } } } }
+            : {}),
         },
-
-        data: {
-          status,
-        },
-
         include: {
           itens: {
-            orderBy: [
-              {
-                ordem: "asc",
-              },
-              {
-                createdAt: "asc",
-              },
-            ],
+            orderBy: { ordem: "asc" },
+            include: { procedimento: { select: { duracaoMinutos: true } } },
           },
-
-          pontosAplicacao: {
-            orderBy: {
-              numero: "asc",
-            },
+          prontuario: {
+            select: { pacienteId: true, paciente: { select: { id: true, nome: true, telefone: true, whatsapp: true } } },
+          },
+          profissionalResponsavel: { select: { id: true, nome: true } },
+          contaReceberUnificada: {
+            select: { id: true, descricao: true, valorTotal: true, numeroParcelas: true, status: true, formaPagamento: true },
           },
         },
+        orderBy: [{ dataPlano: "desc" }, { createdAt: "desc" }],
       });
+      planosLegados = planos.map((plano) => {
+        const mapeado = mapearPlanoLegado(plano);
+        if (mapeado.contaReceber) {
+          mapeado.contaReceber = { ...mapeado.contaReceber, valorTotal: Number(mapeado.contaReceber.valorTotal) };
+        }
+        return mapeado;
+      });
+    }
 
-    return response.json(
-      serializarOrcamento(
-        orcamento,
-      ),
-    );
+    const todos = [
+      ...orcamentos.map(serializarOrcamento),
+      ...planosLegados,
+    ].sort((a, b) => new Date(b.data) - new Date(a.data));
+    const total = todos.length;
+    const itens = todos.slice((pagina - 1) * limite, pagina * limite);
+    return response.json({
+      itens,
+      paginacao: { pagina, limite, total, totalPaginas: Math.max(1, Math.ceil(total / limite)) },
+    });
   } catch (error) {
-    return tratarErro(
-      error,
-      response,
-    );
+    return tratarErro(error, response);
+  }
+}
+
+// POST /orcamentos/unificados/plano-legado/:id/aprovar — aprova o plano
+// legado gerando/sincronizando a conta vinculada ao plano.
+export async function aprovarPlanoLegado(request, response) {
+  try {
+    const resultado = await prisma.$transaction(async (cliente) => {
+      const aprovacao = await aprovarPlanoLegadoUnificado({
+        cliente,
+        planoId: request.params.id,
+        usuario: request.usuario,
+        dados: request.body || {},
+      });
+      return {
+        ...aprovacao.orcamento,
+        contaReceberGerada: serializarContaAprovacao(aprovacao),
+      };
+    }, { timeout: 60_000 });
+    return response.json(resultado);
+  } catch (error) {
+    return tratarErro(error, response);
   }
 }
 

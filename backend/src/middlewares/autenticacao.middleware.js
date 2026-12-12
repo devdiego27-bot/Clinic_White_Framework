@@ -186,6 +186,7 @@ export async function autenticarUsuario(
             areasPermitidas: true,
             modulosPermitidos: true,
             ativo: true,
+            acessoSistema: true,
             exigirTrocaSenha: true,
           },
         }),
@@ -202,7 +203,8 @@ export async function autenticarUsuario(
 
     if (
       !usuario ||
-      !usuario.ativo
+      !usuario.ativo ||
+      usuario.acessoSistema === false
     ) {
       return responderNaoAutorizado(
         response,

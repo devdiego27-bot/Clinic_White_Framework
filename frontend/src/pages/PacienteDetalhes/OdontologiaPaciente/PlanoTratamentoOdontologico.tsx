@@ -442,6 +442,7 @@ function formatarData(
 
   return valor.toLocaleDateString(
     "pt-BR",
+    { timeZone: "UTC" },
   );
 }
 
@@ -676,13 +677,6 @@ function PlanoTratamentoOdontologicoView({
       PlanoTratamentoOpcoes |
       null,
   ) {
-    if (
-      usuario?.perfil !==
-      "PROFISSIONAL"
-    ) {
-      return "";
-    }
-
     const profissionalLogado =
       opcoesDisponiveis
         ?.profissionais
@@ -691,7 +685,7 @@ function PlanoTratamentoOdontologicoView({
             profissional,
           ) =>
             profissional.id ===
-            usuario.id,
+            usuario?.id,
         );
 
     return (
@@ -1854,11 +1848,15 @@ function PlanoTratamentoOdontologicoView({
       "",
     );
 
-    if (
-      !profissionalAtualValido
-    ) {
+    const profissionalConclusao = profissionalAtualValido
+      ? (plano.profissionalResponsavelId as string)
+      : opcoes?.profissionais.find(
+          (profissional) => profissional.id === usuario?.id,
+        )?.id || opcoes?.profissionais[0]?.id || "";
+
+    if (!profissionalConclusao) {
       setErro(
-        "Defina o profissional responsável no Plano de Tratamento antes de concluir.",
+        "Nenhum profissional real encontrado para concluir. Cadastre um profissional da clínica.",
       );
 
       return;
@@ -1866,7 +1864,7 @@ function PlanoTratamentoOdontologicoView({
 
     iniciarFluxoFinanceiroConclusao(
       plano,
-      plano.profissionalResponsavelId as string,
+      profissionalConclusao,
     );
   }
 

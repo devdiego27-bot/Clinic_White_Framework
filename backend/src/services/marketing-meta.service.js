@@ -61,6 +61,34 @@ function configurado() {
   );
 }
 
+// O que falta no servidor para o OAuth (só os NOMES das variáveis,
+// nunca valores): é isso que desabilitava o botão "Conectar Meta"
+// sem explicação nenhuma na tela.
+function requisitosMeta() {
+  const c = config();
+  const faltantes = [];
+  if (!c.appId) faltantes.push("META_APP_ID");
+  if (!c.appSecret) faltantes.push("META_APP_SECRET");
+  if (!c.loginConfigId) faltantes.push("META_LOGIN_CONFIG_ID");
+  if (!c.encryptionKey) faltantes.push("META_TOKEN_ENCRYPTION_KEY");
+  if (!c.stateSecret) faltantes.push("META_OAUTH_STATE_SECRET");
+  if (!c.redirectUri) faltantes.push("META_OAUTH_REDIRECT_URI");
+  return {
+    oauthConfigurado: faltantes.length === 0,
+    faltantes,
+    // Conexão por token de usuário de sistema só precisa da chave de
+    // criptografia: o token é colado na tela da clínica e guardado
+    // criptografado no banco dela.
+    tokenSistemaDisponivel: Boolean(c.encryptionKey),
+  };
+}
+
+function baseGraph() {
+  return String(process.env.META_GRAPH_BASE_URL || "https://graph.facebook.com")
+    .trim()
+    .replace(/\/$/, "");
+}
+
 function chaveCriptografia() {
   const segredo =
     config().encryptionKey;
@@ -310,6 +338,18 @@ async function respostaJson(response) {
       dados?.error?.message ||
       dados?.error_description ||
       "Erro na comunicacao com a Meta.";
+    const codigo = dados?.error?.code;
+
+    if (codigo === 190) {
+      throw new Error(
+        "Token da Meta expirado ou inválido. Gere um novo token de usuário de sistema na Meta e reconecte a conta de anúncios.",
+      );
+    }
+    if (codigo === 200 || codigo === 10 || codigo === 294) {
+      throw new Error(
+        "Sem permissão na conta de anúncios da Meta. Confira se o usuário de sistema tem acesso à conta e às permissões ads_read e leads_retrieval.",
+      );
+    }
 
     throw new Error(
       `META_HTTP_${response.status}: ${mensagem}`,
@@ -328,7 +368,7 @@ async function graphGet(
 
   const url =
     new URL(
-      `https://graph.facebook.com/${c.version}/${caminho}`,
+      `${baseGraph()}/${c.version}/${caminho}`,
     );
 
   for (
@@ -396,6 +436,9 @@ export async function obterStatusMeta() {
   return {
     configurado:
       configurado(),
+
+    requisitos:
+      requisitosMeta(),
 
     conectado:
       Boolean(
@@ -1008,6 +1051,64 @@ export async function selecionarContaMeta(
       });
 
   return atualizada;
+}
+
+// Conexão por token de usuário de sistema (caminho sem OAuth/review):
+// a clínica cola na tela o ID da conta de anúncios e o token gerado no
+// Gerenciador de Negócios da Meta. Validamos na Graph API, guardamos o
+// token CRIPTOGRAFADO (AES-256-GCM, mesma chave do WhatsApp) no banco
+// da clínica e nunca devolvemos o token em resposta/log.
+export async function conectarMetaComToken({ adAccountId, token } = {}) {
+  const requisitos = requisitosMeta();
+  if (!requisitos.tokenSistemaDisponivel) {
+    throw new Error(
+      "META_TOKEN_ENCRYPTION_KEY não configurada no servidor: sem ela o token da Meta não pode ser guardado com segurança.",
+    );
+  }
+  const contaId = String(adAccountId || "").trim().replace(/^act_/, "");
+  const tokenLimpo = String(token || "").trim();
+  if (!/^\d+$/.test(contaId)) {
+    throw new Error(
+      "Informe o ID numérico da conta de anúncios da Meta (ex.: 123456789012345).",
+    );
+  }
+  if (tokenLimpo.length < 20) {
+    throw new Error(
+      "Informe o token de usuário de sistema gerado na Meta.",
+    );
+  }
+
+  const conta = await graphGet(`act_${contaId}`, tokenLimpo, {
+    fields: "id,name,currency,timezone_name,account_status",
+  });
+
+  const dados = {
+    adAccountId: conta.id || `act_${contaId}`,
+    nomeConta: conta.name || null,
+    moeda: conta.currency || null,
+    timezone: conta.timezone_name || null,
+    status: "CONECTADO",
+    scopes: ["ads_read", "leads_retrieval"],
+    tokenCriptografado: criptografarToken(tokenLimpo),
+    tokenExpiraEm: null,
+    ultimoErro: null,
+  };
+
+  const integracao = await prisma.marketingMetaIntegracao.upsert({
+    where: { id: "principal" },
+    update: dados,
+    create: { id: "principal", ...dados },
+    select: {
+      adAccountId: true,
+      nomeConta: true,
+      moeda: true,
+      timezone: true,
+      status: true,
+      scopes: true,
+    },
+  });
+
+  return { integracao };
 }
 
 export async function desconectarMeta() {

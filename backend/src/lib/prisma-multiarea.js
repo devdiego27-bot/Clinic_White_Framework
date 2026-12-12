@@ -1,6 +1,7 @@
 import prismaBase from "./prisma.js";
 
 import {
+  acessoEntreAreasAtivo,
   obterAreaAtivaContexto,
 } from "./contexto-area-requisicao.js";
 
@@ -1085,8 +1086,11 @@ function criarProxyDelegate({
           const areaSistema =
             obterAreaAtivaContexto();
 
+          // Transferência de estoque entre áreas (interno): a área de
+          // cada operação vem explícita na consulta, sem filtro forçado.
           if (
-            !areaSistema
+            !areaSistema ||
+            acessoEntreAreasAtivo()
           ) {
             return Reflect.apply(
               valor,

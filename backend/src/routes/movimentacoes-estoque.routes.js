@@ -27,7 +27,7 @@ router.use(
 router.get(
   "/",
   autorizarPerfis(
-    "ADMIN", "RECEPCAO", "FINANCEIRO"
+    "ADMIN", "RECEPCAO", "PROFISSIONAL", "FINANCEIRO"
   ),
   listar,
 );
@@ -35,7 +35,7 @@ router.get(
 router.get(
   "/relacoes/:campo/opcoes",
   autorizarPerfis(
-    "ADMIN", "RECEPCAO", "FINANCEIRO"
+    "ADMIN", "RECEPCAO", "PROFISSIONAL", "FINANCEIRO"
   ),
   opcoesRelacao,
 );
@@ -67,7 +67,7 @@ router.post(
 router.get(
   "/:id",
   autorizarPerfis(
-    "ADMIN", "RECEPCAO", "FINANCEIRO"
+    "ADMIN", "RECEPCAO", "PROFISSIONAL", "FINANCEIRO"
   ),
   buscarPorId,
 );

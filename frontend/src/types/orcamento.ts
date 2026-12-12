@@ -18,6 +18,8 @@ export interface OrcamentoItem {
   ordem: number;
 
   procedimento: string;
+  procedimentoId?: string | null;
+  duracaoMinutos?: number | null;
   descricao: string | null;
 
   quantidade: number;
@@ -90,6 +92,21 @@ export interface Orcamento {
   total: number;
   valorParcela: number;
 
+  origem?: string;
+  tipoDocumento?: string;
+  profissionalId?: string | null;
+  profissionalNome?: string | null;
+  aprovadoEm?: string | null;
+  primeiroVencimento?: string | null;
+  contaReceber?: {
+    id: string;
+    descricao: string;
+    valorTotal: number;
+    numeroParcelas: number;
+    status: string;
+    formaPagamento: string | null;
+  } | null;
+
   itens: OrcamentoItem[];
   pontosAplicacao: OrcamentoPontoAplicacao[];
 
@@ -103,6 +120,8 @@ export interface OrcamentoItemFormData {
   ordem: number;
 
   procedimento: string;
+  procedimentoId?: string;
+  duracaoMinutos?: number | null;
   descricao: string;
 
   quantidade: string;
@@ -145,6 +164,8 @@ export interface OrcamentoFormData {
 
   formaPagamento: string;
   parcelas: string;
+  primeiroVencimento?: string;
+  profissionalId?: string;
 
   observacoes: string;
 

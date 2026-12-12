@@ -1439,3 +1439,8 @@ tbody tr:hover {
     justify-content: center;
   }
 }
+
+/* Cadastro rápido: só os campos essenciais; completo continua acessível. */
+.cadastro-rapido-ativo .patient-form-section:not(.cadastro-rapido-campos) {
+  display: none;
+}

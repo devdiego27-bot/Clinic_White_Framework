@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useState,
 } from "react";
 
@@ -24,6 +25,8 @@ import DocumentosPaciente
 import FinanceiroPaciente from "../FinanceiroPaciente";
 import RecibosPaciente from "../RecibosPaciente";
 import ProntuarioPaciente from "../ProntuarioPaciente";
+import OrcamentosPaciente from "../OrcamentosPaciente";
+import { useSearchParams } from "react-router-dom";
 
 import AnamneseOdontologicaPaciente
   from "./AnamneseOdontologica";
@@ -49,6 +52,7 @@ type AbaOdontologia =
   | "odontograma"
   | "evolucao"
   | "anamnese"
+  | "orcamentos"
   | "plano-tratamento"
   | "documentos"
   | "financeiro"
@@ -263,13 +267,32 @@ function OdontologiaPaciente({
     pacienteNomeRecebido ||
     null;
 
+  const [parametrosBuscaOdonto] = useSearchParams();
+  const abaInicialOdonto: AbaOdontologia = (() => {
+    const aba = parametrosBuscaOdonto.get("aba");
+    if (aba === "orcamentos") return "orcamentos";
+    if (aba === "prontuario" || aba === "evolucao") return "evolucao";
+    if (aba === "financeiro") return "financeiro";
+    if (aba === "plano-tratamento") return "plano-tratamento";
+    return "odontograma";
+  })();
+
   const [
     abaSelecionada,
     setAbaSelecionada,
   ] =
     useState<AbaOdontologia>(
-      "odontograma",
+      abaInicialOdonto,
     );
+
+  // Próximo passo dentro da mesma ficha: ?aba= muda a aba sem remontar.
+  const abaParamOdonto = parametrosBuscaOdonto.get("aba");
+  useEffect(() => {
+    if (abaParamOdonto === "orcamentos") setAbaSelecionada("orcamentos");
+    else if (abaParamOdonto === "prontuario" || abaParamOdonto === "evolucao")
+      setAbaSelecionada("evolucao");
+    else if (abaParamOdonto === "financeiro") setAbaSelecionada("financeiro");
+  }, [abaParamOdonto]);
 
   const [
     abaReceituarioDocumentos,
@@ -648,6 +671,33 @@ function OdontologiaPaciente({
           </small>
         </button>
 
+        <button
+          type="button"
+          className={
+            abaSelecionada ===
+            "orcamentos"
+              ? "odontologia-navegacao-botao odontologia-navegacao-botao--ativo"
+              : "odontologia-navegacao-botao"
+          }
+          aria-pressed={
+            abaSelecionada ===
+            "orcamentos"
+          }
+          onClick={() =>
+            setAbaSelecionada(
+              "orcamentos",
+            )
+          }
+        >
+          <span>
+            Orçamentos
+          </span>
+
+          <small>
+            Orçamento unificado, aprovação e conta a receber
+          </small>
+        </button>
+
         {/* ABA_FINANCEIRO_ODONTOLOGIA */}
         <button
           type="button"
@@ -739,6 +789,15 @@ function OdontologiaPaciente({
           <ProntuarioPaciente
             paciente={paciente}
           />
+        ) : (
+          <div className="odontologia-integracao-aviso">
+            Não foi possível carregar os dados completos do paciente.
+          </div>
+        )
+      ) : abaSelecionada ===
+      "orcamentos" ? (
+        paciente ? (
+          <OrcamentosPaciente paciente={paciente} />
         ) : (
           <div className="odontologia-integracao-aviso">
             Não foi possível carregar os dados completos do paciente.

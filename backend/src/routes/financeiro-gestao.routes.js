@@ -41,6 +41,12 @@ import {
   autorizarPerfis,
 } from "../middlewares/autenticacao.middleware.js";
 
+import {
+  buscarContaReceber,
+  listarContasReceberGestao,
+  registrarPagamento,
+} from "../controllers/financeiro.controller.js";
+
 const financeiroGestaoRoutes =
   Router();
 
@@ -182,6 +188,25 @@ financeiroGestaoRoutes.patch(
  * Dados reais de contas a receber/pagar e movimentações
  * do período consultado.
  */
+/*
+ * Contas a receber (Gestão Financeira): listagem com filtros e baixa
+ * de pagamento — mesmos dados da aba Financeiro do paciente.
+ */
+financeiroGestaoRoutes.get(
+  "/contas-receber",
+  listarContasReceberGestao,
+);
+
+financeiroGestaoRoutes.get(
+  "/contas-receber/:id",
+  buscarContaReceber,
+);
+
+financeiroGestaoRoutes.post(
+  "/parcelas-receber/:parcelaId/pagamentos",
+  registrarPagamento,
+);
+
 financeiroGestaoRoutes.get(
   "/fluxo-caixa",
   obterFluxoCaixa,

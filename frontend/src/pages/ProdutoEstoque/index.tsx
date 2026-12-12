@@ -6,7 +6,7 @@ import type {
 
 const configuracao = {
   "titulo": "Estoque por Área",
-  "descricao": "Saldo operacional dos produtos separado por área do sistema.",
+  "descricao": "Saldo operacional dos produtos na área ativa (Odontologia ou Harmonização). Troque o ambiente no topo para ver a outra área; os saldos não se misturam.",
   "rota": "produto-estoque",
   "secao": "GESTAO",
   "campos": [
@@ -26,6 +26,21 @@ const configuracao = {
         "campoRotulo": "nome",
         "rota": "produtos"
       }
+    },
+    {
+      "nome": "areaSistema",
+      "rotulo": "Área",
+      "tipo": "selecao",
+      "obrigatorio": false,
+      "unico": false,
+      "exibirNaListagem": true,
+      "permitirFiltro": false,
+      "permitirPesquisa": false,
+      "somenteLeitura": true,
+      "opcoes": [
+        { "valor": "ODONTOLOGIA", "rotulo": "Odontologia" },
+        { "valor": "HARMONIZACAO", "rotulo": "Harmonização" }
+      ]
     },
     {
       "nome": "saldoAtual",

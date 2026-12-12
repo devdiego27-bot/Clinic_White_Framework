@@ -5,7 +5,20 @@ import {
 } from "react";
 
 import axios from "axios";
-import api from "../../../services/api";
+import { useSearchParams } from "react-router-dom";
+import SeletorProcedimento from "../../../components/FluxoModulos/SeletorProcedimento";
+import MapaPontosEvolucao from "../../../components/FluxoModulos/MapaPontosEvolucao";
+import ProximoPasso from "../../../components/FluxoModulos/ProximoPasso";
+import {
+  buscarProcedimentosArea,
+  listarInsumosProcedimento,
+  type ProcedimentoBusca,
+} from "../../../services/fluxo-modulos";
+import { obterAreaAtivaArmazenada } from "../../../services/auth-storage";
+import {
+  lerContextoFluxo,
+  urlOrcamentoPaciente,
+} from "../../../utils/contexto-fluxo";
 
 import {
   FiAlertCircle,
@@ -33,8 +46,10 @@ import {
 } from "../../../services/evolucoes";
 
 import type {
+  BaixaEstoqueEvolucao,
   EvolucaoClinica,
   EvolucaoFormData,
+  PontoAplicacaoFormData,
   StatusEvolucaoClinica,
   TipoEvolucaoClinica,
 } from "../../../types/evolucao";
@@ -127,7 +142,17 @@ function criarFormularioVazio():
 
     proximoRetorno:
       "",
+
+    pontosAplicacao: [],
   };
+}
+
+interface ItemConferenciaBaixa {
+  produtoId: string;
+  produtoNome: string;
+  unidade: string;
+  origem: string;
+  quantidade: string;
 }
 
 function formatarData(
@@ -247,76 +272,58 @@ function ProntuarioPaciente({
       criarFormularioVazio(),
     );
 
-  const [procedimentos, setProcedimentos] = useState<Array<{ id: string; nome: string }>>([]);
-  const [buscaProcedimento, setBuscaProcedimento] = useState("");
+  const [parametrosBusca] = useSearchParams();
+  const contextoFluxo = lerContextoFluxo(parametrosBusca);
+  const areaAtiva = obterAreaAtivaArmazenada();
+  const ehHarmonizacao = areaAtiva === "HARMONIZACAO";
 
+  const [procedimentoSelecionado, setProcedimentoSelecionado] =
+    useState<ProcedimentoBusca | null>(null);
+  const [tituloEditadoManualmente, setTituloEditadoManualmente] =
+    useState(false);
+  const [conferenciaBaixa, setConferenciaBaixa] = useState<
+    ItemConferenciaBaixa[] | null
+  >(null);
+  const [conferenciaModo, setConferenciaModo] = useState<
+    "SALVAR_FINALIZAR" | "FINALIZAR_EXISTENTE"
+  >("SALVAR_FINALIZAR");
+  const [evolucaoConferenciaId, setEvolucaoConferenciaId] =
+    useState<string | null>(null);
+  const [resultadoBaixa, setResultadoBaixa] =
+    useState<BaixaEstoqueEvolucao | null>(null);
+  const [proximoPasso, setProximoPasso] = useState<{
+    procedimentoId?: string;
+    procedimentoNome?: string;
+    valor?: string;
+  } | null>(null);
+
+  // Contexto vindo da agenda (próximo passo): data herdada do
+  // agendamento, procedimento pré-selecionado e título gerado.
   useEffect(() => {
-    if (
-      formulario.tipo !== "PROCEDIMENTO"
-    ) {
-      setProcedimentos([]);
-      return;
-    }
-
-    const abortController =
-      new AbortController();
-    const temporizador = window.setTimeout(
-      () => {
-        void api.get(
-          "/procedimentos",
-          {
-            params: {
-              pagina: 1,
-              limite: 20,
-              ...(buscaProcedimento.trim()
-                ? { busca: buscaProcedimento.trim() }
-                : {}),
-            },
-            signal: abortController.signal,
-          },
-        ).then((resposta) => {
-          setProcedimentos(
-            resposta.data.itens || resposta.data,
+    if (!contextoFluxo.procedimentoId && !contextoFluxo.data) return;
+    setFormulario((atual) => ({
+      ...atual,
+      tipo: contextoFluxo.procedimentoId ? "PROCEDIMENTO" : atual.tipo,
+      procedimentoId: contextoFluxo.procedimentoId || atual.procedimentoId,
+      data: contextoFluxo.data || atual.data,
+      titulo:
+        atual.titulo ||
+        (contextoFluxo.procedimentoNome
+          ? `${contextoFluxo.procedimentoNome} — ${paciente.nome || "paciente"}`
+          : atual.titulo),
+    }));
+    if (contextoFluxo.procedimentoId) {
+      buscarProcedimentosArea(contextoFluxo.procedimentoNome || "")
+        .then((itens) => {
+          const encontrado = itens.find(
+            (item) => item.id === contextoFluxo.procedimentoId,
           );
-        }).catch((erroBusca) => {
-          if (!axios.isCancel(erroBusca)) {
-            console.error(erroBusca);
-            setProcedimentos([]);
-          }
-        });
-      },
-      300,
-    );
-
-    return () => {
-      window.clearTimeout(temporizador);
-      abortController.abort();
-    };
-  }, [buscaProcedimento, formulario.tipo]);
-
-  useEffect(() => {
-    if (formulario.tipo !== "PROCEDIMENTO") {
-      return;
+          if (encontrado) setProcedimentoSelecionado(encontrado);
+        })
+        .catch(() => undefined);
     }
-
-    const procedimentoSelecionado =
-      procedimentos.find(
-        (item) =>
-          item.nome === buscaProcedimento,
-      );
-
-    setFormulario((atual) => {
-      const procedimentoId =
-        procedimentoSelecionado?.id || "";
-
-      return atual.procedimentoId === procedimentoId
-        ? atual
-        : {
-            ...atual,
-            procedimentoId,
-          };
-    });
-  }, [buscaProcedimento, formulario.tipo, procedimentos]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contextoFluxo.procedimentoId, contextoFluxo.data]);
 
   const [
     evolucaoEmEdicao,
@@ -429,9 +436,19 @@ function ProntuarioPaciente({
 
   useEffect(
     () => {
-      setFormulario(
-        criarFormularioVazio(),
-      );
+      setFormulario({
+        ...criarFormularioVazio(),
+        ...(contextoFluxo.procedimentoId
+          ? {
+              tipo: "PROCEDIMENTO" as TipoEvolucaoClinica,
+              procedimentoId: contextoFluxo.procedimentoId,
+              titulo: contextoFluxo.procedimentoNome
+                ? `${contextoFluxo.procedimentoNome} — ${paciente.nome || "paciente"}`
+                : "",
+            }
+          : {}),
+        ...(contextoFluxo.data ? { data: contextoFluxo.data } : {}),
+      });
 
       setEvolucaoEmEdicao(
         null,
@@ -455,7 +472,9 @@ function ProntuarioPaciente({
   }
 
   function limparFormulario() {
-    setBuscaProcedimento("");
+    setProcedimentoSelecionado(null);
+    setTituloEditadoManualmente(false);
+    setConferenciaBaixa(null);
     setFormulario(
       criarFormularioVazio(),
     );
@@ -486,10 +505,21 @@ function ProntuarioPaciente({
   }
 
   async function salvarEvolucao(
-    evento:
-      FormEvent,
+    evento: FormEvent,
+    finalizar = false,
+    ajustesBaixa: Array<{ produtoId: string; quantidade: number }> = [],
   ) {
     evento.preventDefault();
+
+    if (
+      formulario.tipo === "PROCEDIMENTO" &&
+      !formulario.procedimentoId
+    ) {
+      setErro(
+        "Selecione o procedimento realizado na lista de procedimentos cadastrados da área.",
+      );
+      return;
+    }
 
     if (
       formulario
@@ -512,32 +542,45 @@ function ProntuarioPaciente({
 
       limparAvisos();
 
-      if (
-        evolucaoEmEdicao
-      ) {
-        await atualizarEvolucaoPaciente(
-          evolucaoEmEdicao,
-          formulario,
-        );
+      const opcoes = { finalizar, ajustesBaixa };
+      const salva = evolucaoEmEdicao
+        ? await atualizarEvolucaoPaciente(
+            evolucaoEmEdicao,
+            formulario,
+            opcoes,
+          )
+        : await criarEvolucaoPaciente(paciente.id, formulario, opcoes);
 
-        setMensagem(
-          "Rascunho atualizado com sucesso.",
-        );
+      if (salva.baixaEstoque) {
+        setResultadoBaixa(salva.baixaEstoque);
       }
-      else {
-        await criarEvolucaoPaciente(
-          paciente.id,
-          formulario,
-        );
-
-        setMensagem(
-          "Evolução salva como rascunho.",
-        );
-      }
+      setProximoPasso({
+        procedimentoId: salva.procedimentoId || undefined,
+        procedimentoNome:
+          salva.procedimento?.nome ||
+          procedimentoSelecionado?.nome ||
+          undefined,
+        valor:
+          salva.procedimento?.valorPadrao != null
+            ? String(salva.procedimento.valorPadrao)
+            : procedimentoSelecionado
+              ? String(procedimentoSelecionado.valorPadrao)
+              : undefined,
+      });
+      setMensagem(
+        finalizar
+          ? "Evolução salva e finalizada."
+          : evolucaoEmEdicao
+            ? "Rascunho atualizado com sucesso."
+            : "Evolução salva como rascunho.",
+      );
+      setConferenciaBaixa(null);
 
       setFormulario(
         criarFormularioVazio(),
       );
+      setProcedimentoSelecionado(null);
+      setTituloEditadoManualmente(false);
 
       setEvolucaoEmEdicao(
         null,
@@ -587,9 +630,21 @@ function ProntuarioPaciente({
       evolucao.id,
     );
 
-    setBuscaProcedimento(
-      procedimentos.find((item) => item.id === evolucao.procedimentoId)?.nome || "",
+    setProcedimentoSelecionado(
+      evolucao.procedimento
+        ? {
+            id: evolucao.procedimento.id,
+            nome: evolucao.procedimento.nome,
+            categoria: null,
+            descricao: null,
+            valorPadrao: evolucao.procedimento.valorPadrao,
+            duracaoMinutos: evolucao.procedimento.duracaoMinutos,
+            areaSistema: evolucao.procedimento.areaSistema,
+            controlaEstoque: true,
+          }
+        : null,
     );
+    setTituloEditadoManualmente(Boolean(evolucao.titulo));
 
     setFormulario({
       data:
@@ -633,6 +688,25 @@ function ProntuarioPaciente({
             10,
           ) ||
         "",
+
+      pontosAplicacao: (evolucao.pontosAplicacao ?? []).map(
+        (ponto): PontoAplicacaoFormData => ({
+          localId: ponto.id || `${ponto.numero}-${ponto.posicaoX}-${ponto.posicaoY}`,
+          numero: ponto.numero,
+          regiao: ponto.regiao || "",
+          produtoId: ponto.produtoId || "",
+          produtoNome: ponto.produtoNome || "",
+          quantidade: String(ponto.quantidade),
+          unidade: ponto.unidade || "U",
+          vista: ponto.vista,
+          posicaoX: ponto.posicaoX,
+          posicaoY: ponto.posicaoY,
+          marca: ponto.marca || "",
+          lote: ponto.lote || "",
+          observacao: ponto.observacao || "",
+          cor: ponto.cor || "#B38B49",
+        }),
+      ),
     });
 
     window.scrollTo({
@@ -725,6 +799,92 @@ function ProntuarioPaciente({
     }
   }
 
+  async function montarConferenciaBaixa(
+    procedimentoId: string,
+    quantidadeRealizada: number,
+    pontos: PontoAplicacaoFormData[],
+  ): Promise<ItemConferenciaBaixa[]> {
+    const itens = new Map<string, ItemConferenciaBaixa>();
+    try {
+      const insumos = await listarInsumosProcedimento(procedimentoId);
+      for (const insumo of insumos) {
+        const quantidade =
+          Number(insumo.quantidadePrevista) * quantidadeRealizada;
+        itens.set(insumo.produtoId, {
+          produtoId: insumo.produtoId,
+          produtoNome: insumo.produto.nome,
+          unidade: insumo.produto.unidadeMedida || "un",
+          origem: "Ficha de insumos",
+          quantidade: String(Math.round(quantidade * 1000) / 1000),
+        });
+      }
+    } catch {
+      // Sem ficha legível, a conferência mostra só os pontos; a
+      // baixa do backend continua valendo e o resultado é exibido.
+    }
+    if (ehHarmonizacao) {
+      for (const ponto of pontos) {
+        if (!ponto.produtoId) continue;
+        const quantidade =
+          Number(String(ponto.quantidade).replace(",", ".")) || 0;
+        const atual = itens.get(ponto.produtoId);
+        if (atual) {
+          atual.quantidade = String(
+            Math.round((Number(atual.quantidade) + quantidade) * 1000) / 1000,
+          );
+          atual.origem = "Ficha de insumos + pontos";
+        } else {
+          itens.set(ponto.produtoId, {
+            produtoId: ponto.produtoId,
+            produtoNome: ponto.produtoNome,
+            unidade: ponto.unidade,
+            origem: "Pontos de aplicação",
+            quantidade: String(quantidade),
+          });
+        }
+      }
+    }
+    return [...itens.values()];
+  }
+
+  async function pedirSalvarEFinalizar(evento: FormEvent) {
+    evento.preventDefault();
+    if (formulario.tipo !== "PROCEDIMENTO" || !formulario.procedimentoId) {
+      await salvarEvolucao(evento, true);
+      return;
+    }
+    const itens = await montarConferenciaBaixa(
+      formulario.procedimentoId,
+      Number(formulario.quantidadeRealizada) || 1,
+      formulario.pontosAplicacao ?? [],
+    );
+    if (itens.length === 0) {
+      await salvarEvolucao(evento, true);
+      return;
+    }
+    setConferenciaModo("SALVAR_FINALIZAR");
+    setEvolucaoConferenciaId(null);
+    setConferenciaBaixa(itens);
+  }
+
+  async function confirmarConferenciaBaixa(evento: FormEvent) {
+    const ajustes = (conferenciaBaixa ?? []).map((item) => ({
+      produtoId: item.produtoId,
+      quantidade: Number(String(item.quantidade).replace(",", ".")) || 0,
+    }));
+    if (conferenciaModo === "SALVAR_FINALIZAR") {
+      await salvarEvolucao(evento, true, ajustes);
+      return;
+    }
+    const evolucao = evolucoes.find(
+      (item) => item.id === evolucaoConferenciaId,
+    );
+    if (evolucao) {
+      await executarFinalizacao(evolucao, ajustes);
+    }
+    setConferenciaBaixa(null);
+  }
+
   async function finalizarEvolucao(
     evolucao:
       EvolucaoClinica,
@@ -740,21 +900,43 @@ function ProntuarioPaciente({
       return;
     }
 
-    const confirmou =
-      window.confirm(
-        [
-          "Finalizar esta evolução clínica?",
-          "",
-          "Após a finalização, ela não poderá mais ser editada ou excluída.",
-        ].join(
-          "\n",
-        ),
+    if (evolucao.tipo === "PROCEDIMENTO" && evolucao.procedimentoId) {
+      const itens = await montarConferenciaBaixa(
+        evolucao.procedimentoId,
+        Number(evolucao.quantidadeRealizada) || 1,
+        (evolucao.pontosAplicacao ?? []).map((ponto) => ({
+          localId: ponto.id || String(ponto.numero),
+          numero: ponto.numero,
+          regiao: ponto.regiao || "",
+          produtoId: ponto.produtoId || "",
+          produtoNome: ponto.produtoNome,
+          quantidade: String(ponto.quantidade),
+          unidade: ponto.unidade,
+          vista: ponto.vista,
+          posicaoX: ponto.posicaoX,
+          posicaoY: ponto.posicaoY,
+          marca: ponto.marca || "",
+          lote: ponto.lote || "",
+          observacao: ponto.observacao || "",
+          cor: ponto.cor,
+        })),
       );
-
-    if (!confirmou) {
-      return;
+      if (itens.length > 0) {
+        setConferenciaModo("FINALIZAR_EXISTENTE");
+        setEvolucaoConferenciaId(evolucao.id);
+        setConferenciaBaixa(itens);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
     }
 
+    await executarFinalizacao(evolucao, []);
+  }
+
+  async function executarFinalizacao(
+    evolucao: EvolucaoClinica,
+    ajustesBaixa: Array<{ produtoId: string; quantidade: number }>,
+  ) {
     try {
       setProcessandoId(
         evolucao.id,
@@ -762,9 +944,21 @@ function ProntuarioPaciente({
 
       limparAvisos();
 
-      await finalizarEvolucaoPaciente(
+      const finalizada = await finalizarEvolucaoPaciente(
         evolucao.id,
+        ajustesBaixa,
       );
+      if (finalizada.baixaEstoque) {
+        setResultadoBaixa(finalizada.baixaEstoque);
+      }
+      setProximoPasso({
+        procedimentoId: finalizada.procedimentoId || undefined,
+        procedimentoNome: finalizada.procedimento?.nome || undefined,
+        valor:
+          finalizada.procedimento?.valorPadrao != null
+            ? String(finalizada.procedimento.valorPadrao)
+            : undefined,
+      });
 
       if (
         evolucaoEmEdicao ===
@@ -1034,23 +1228,22 @@ function ProntuarioPaciente({
               </label>
 
               {formulario.tipo === "PROCEDIMENTO" && <>
-                <label>
-                  <span>Procedimento realizado *</span>
-                  <input
-                    required
-                    list="evolucao-procedimentos-opcoes"
-                    value={buscaProcedimento}
-                    placeholder="Digite para buscar o procedimento"
-                    onChange={(evento) => {
-                      const nome = evento.target.value;
-                      setBuscaProcedimento(nome);
-                      alterarCampo("procedimentoId", procedimentos.find((item) => item.nome === nome)?.id || "");
-                    }}
-                  />
-                  <datalist id="evolucao-procedimentos-opcoes">
-                    {procedimentos.map((procedimento) => <option key={procedimento.id} value={procedimento.nome} />)}
-                  </datalist>
-                </label>
+                <SeletorProcedimento
+                  rotulo="Procedimento realizado *"
+                  procedimentoSelecionado={procedimentoSelecionado}
+                  nomeInicial={contextoFluxo.procedimentoNome || ""}
+                  onSelecionar={(procedimento) => {
+                    setProcedimentoSelecionado(procedimento);
+                    setFormulario((atual) => ({
+                      ...atual,
+                      procedimentoId: procedimento?.id || "",
+                      titulo:
+                        procedimento && !tituloEditadoManualmente
+                          ? `${procedimento.nome} — ${paciente.nome || "paciente"}`
+                          : atual.titulo,
+                    }));
+                  }}
+                />
                 <label>
                   <span>Quantidade realizada *</span>
                   <input type="number" required min="0.001" step="0.001" value={formulario.quantidadeRealizada} onChange={(evento) => alterarCampo("quantidadeRealizada", evento.target.value)} />
@@ -1105,13 +1298,14 @@ function ProntuarioPaciente({
                   value={
                     formulario.titulo
                   }
-                  onChange={(evento) =>
+                  onChange={(evento) => {
+                    setTituloEditadoManualmente(true);
                     alterarCampo(
                       "titulo",
                       evento.target.value,
-                    )
-                  }
-                  placeholder="Ex.: Avaliação inicial"
+                    );
+                  }}
+                  placeholder="Gerado do procedimento — editável"
                 />
               </label>
 
@@ -1217,6 +1411,15 @@ function ProntuarioPaciente({
               />
             </label>
 
+            {ehHarmonizacao && formulario.tipo === "PROCEDIMENTO" && (
+              <MapaPontosEvolucao
+                pontos={formulario.pontosAplicacao ?? []}
+                onChange={(pontos) =>
+                  alterarCampo("pontosAplicacao", pontos)
+                }
+              />
+            )}
+
             <div className="evolucao-v2__seguranca">
               <FiShield />
 
@@ -1254,8 +1457,155 @@ function ProntuarioPaciente({
                     ? "Atualizar rascunho"
                     : "Salvar rascunho"}
               </button>
+
+              <button
+                type="button"
+                className="evolucao-v2__botao evolucao-v2__botao--principal"
+                disabled={salvando}
+                onClick={(evento) =>
+                  void pedirSalvarEFinalizar(
+                    evento as unknown as FormEvent,
+                  )
+                }
+              >
+                <FiLock />
+                Salvar e finalizar
+              </button>
             </div>
           </form>
+
+          {conferenciaBaixa && (
+            <section
+              className="fluxo-conferencia"
+              aria-label="Conferência da baixa de estoque"
+            >
+              <h4>Conferência da baixa de estoque</h4>
+              <p>
+                Confira o que será baixado ao finalizar (ficha de insumos
+                {ehHarmonizacao ? " + pontos de aplicação" : ""}). Ajuste as
+                quantidades se necessário — zero significa não baixar o item.
+              </p>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Produto</th>
+                    <th>Origem</th>
+                    <th>Quantidade a baixar</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {conferenciaBaixa.map((item) => (
+                    <tr key={item.produtoId}>
+                      <td>{item.produtoNome}</td>
+                      <td>{item.origem}</td>
+                      <td>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.001"
+                          aria-label={`Quantidade de ${item.produtoNome}`}
+                          value={item.quantidade}
+                          onChange={(evento) =>
+                            setConferenciaBaixa((atual) =>
+                              (atual ?? []).map((linha) =>
+                                linha.produtoId === item.produtoId
+                                  ? { ...linha, quantidade: evento.target.value }
+                                  : linha,
+                              ),
+                            )
+                          }
+                        />{" "}
+                        {item.unidade}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="evolucao-v2__acoes-formulario">
+                <button
+                  type="button"
+                  className="evolucao-v2__botao evolucao-v2__botao--secundario"
+                  onClick={() => setConferenciaBaixa(null)}
+                  disabled={salvando}
+                >
+                  Voltar e revisar
+                </button>
+                <button
+                  type="button"
+                  className="evolucao-v2__botao evolucao-v2__botao--principal"
+                  disabled={salvando || Boolean(processandoId)}
+                  onClick={(evento) =>
+                    void confirmarConferenciaBaixa(
+                      evento as unknown as FormEvent,
+                    )
+                  }
+                >
+                  Confirmar baixa e finalizar
+                </button>
+              </div>
+            </section>
+          )}
+
+          {resultadoBaixa && (
+            <section
+              className={`fluxo-resultado-baixa${resultadoBaixa.pendencias.length ? " fluxo-resultado-baixa--pendencia" : ""}`}
+              aria-label="Resultado da baixa de estoque"
+            >
+              <strong>
+                {resultadoBaixa.idempotente
+                  ? "Baixa já registrada anteriormente (sem baixar de novo)."
+                  : resultadoBaixa.movimentacoes > 0
+                    ? `Baixa de estoque realizada (${resultadoBaixa.movimentacoes} movimentação${resultadoBaixa.movimentacoes > 1 ? "ões" : ""}).`
+                    : "Finalizada sem movimentação de estoque."}
+              </strong>
+              {resultadoBaixa.transferencias.length > 0 && (
+                <ul>
+                  {resultadoBaixa.transferencias.map((transferencia, indice) => (
+                    <li key={indice}>
+                      Transferência entre áreas registrada:{" "}
+                      {transferencia.produtoNome} — {transferencia.quantidade}{" "}
+                      de {transferencia.areaOrigem === "ODONTOLOGIA" ? "Odontologia" : "Harmonização"} para{" "}
+                      {transferencia.areaDestino === "ODONTOLOGIA" ? "Odontologia" : "Harmonização"}.
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {resultadoBaixa.pendencias.length > 0 && (
+                <>
+                  <div>Pendências de estoque (baixa parcial ou não realizada):</div>
+                  <ul>
+                    {resultadoBaixa.pendencias.map((pendencia, indice) => (
+                      <li key={indice}>
+                        {pendencia.produtoNome}: faltam{" "}
+                        {pendencia.quantidadeFaltante} de{" "}
+                        {pendencia.quantidadeNecessaria} — {pendencia.motivo}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
+
+          {proximoPasso && (
+            <ProximoPasso
+              titulo="Próximo passo"
+              descricao="Evolução registrada. Monte o orçamento já pré-preenchido com o procedimento realizado."
+              acoes={[
+                {
+                  rotulo: "Criar orçamento",
+                  principal: true,
+                  href: urlOrcamentoPaciente(paciente.id, {
+                    pacienteNome: paciente.nome || undefined,
+                    procedimentoId: proximoPasso.procedimentoId,
+                    procedimentoNome: proximoPasso.procedimentoNome,
+                    valor: proximoPasso.valor,
+                    data: formulario.data || undefined,
+                  }),
+                },
+              ]}
+            />
+          )}
         </section>
 
         <aside className="evolucao-v2__cartao">
@@ -1398,6 +1748,27 @@ function ProntuarioPaciente({
                       <p className="evolucao-v2__descricao">
                         {evolucao.descricao}
                       </p>
+
+                      {evolucao.procedimento && (
+                        <div className="evolucao-v2__detalhe">
+                          <span>Procedimento realizado</span>
+                          <strong>{evolucao.procedimento.nome}</strong>
+                        </div>
+                      )}
+
+                      {(evolucao.totalPontosPorProduto?.length ?? 0) > 0 && (
+                        <div className="evolucao-v2__detalhe">
+                          <span>Pontos de aplicação (total)</span>
+                          <strong>
+                            {evolucao.totalPontosPorProduto
+                              ?.map(
+                                (total) =>
+                                  `${total.produtoNome}: ${total.quantidadeTotal} ${total.unidade}`,
+                              )
+                              .join(" • ")}
+                          </strong>
+                        </div>
+                      )}
 
                       {evolucao.produtosUtilizados && (
                         <div className="evolucao-v2__detalhe">

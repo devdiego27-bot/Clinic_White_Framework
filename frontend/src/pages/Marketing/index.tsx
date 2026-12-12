@@ -323,6 +323,11 @@ interface StatusMeta {
   configurado: boolean;
   conectado: boolean;
   autorizado?: boolean;
+  requisitos?: {
+    oauthConfigurado: boolean;
+    faltantes: string[];
+    tokenSistemaDisponivel: boolean;
+  };
 
   integracao?: {
     adAccountId?: string | null;
@@ -1022,6 +1027,10 @@ function Marketing() {
   ] =
     useState(false);
 
+  const [contaAnunciosId, setContaAnunciosId] = useState("");
+  const [tokenSistema, setTokenSistema] = useState("");
+  const [conectandoToken, setConectandoToken] = useState(false);
+
   const [
     erro,
     setErro,
@@ -1483,6 +1492,30 @@ function Marketing() {
     }
   }
 
+  async function conectarComToken() {
+    try {
+      setConectandoToken(true);
+      setErro("");
+      setSucesso("");
+      const resposta = await api.post("/marketing/meta/conectar-token", {
+        adAccountId: contaAnunciosId.trim(),
+        token: tokenSistema.trim(),
+      });
+      setTokenSistema("");
+      setSucesso(
+        `Conta de anúncios ${resposta.data?.integracao?.nomeConta || contaAnunciosId} conectada. Agora clique em Sincronizar Meta para trazer campanhas, investimento e leads.`,
+      );
+      await Promise.all([carregarStatus(), carregarDashboard()]);
+    } catch (error: any) {
+      setErro(
+        error?.response?.data?.erro ||
+          "Não foi possível conectar a conta de anúncios da Meta.",
+      );
+    } finally {
+      setConectandoToken(false);
+    }
+  }
+
   async function sincronizar() {
     try {
       setSincronizando(
@@ -1752,6 +1785,96 @@ function Marketing() {
         <div className="marketing-success">
           {sucesso}
         </div>
+      )}
+
+      {administrador && statusMeta && !statusMeta.conectado && (
+        <section className="marketing-account-panel">
+          <div className="marketing-account-panel-header">
+            <div>
+              <span className="marketing-eyebrow">Meta Ads</span>
+              <h2>Conectar a conta de anúncios da clínica</h2>
+              <p>
+                O Marketing lê campanhas, investimento, resultados e leads
+                direto da Meta — é por ela que o tráfego pago é controlado.
+                Cada clínica conecta a própria conta; o token fica guardado
+                criptografado no banco da clínica e nunca aparece na tela.
+              </p>
+              {!statusMeta.configurado && (
+                <p role="alert">
+                  O botão “Conectar Meta” (login OAuth) está desabilitado
+                  porque faltam configurações no servidor:{" "}
+                  {(statusMeta.requisitos?.faltantes || []).join(", ") ||
+                    "configuração do app da Meta"}
+                  . Enquanto isso, conecte pelo token de usuário de sistema
+                  abaixo, que não depende do OAuth.
+                </p>
+              )}
+              <ol>
+                <li>
+                  No Gerenciador de Negócios da Meta (business.facebook.com),
+                  em Configurações do negócio → Usuários de sistema, crie ou
+                  abra o usuário de sistema e atribua a conta de anúncios da
+                  clínica com acesso de leitura.
+                </li>
+                <li>
+                  Gere um token para esse usuário com as permissões
+                  ads_read e leads_retrieval (sem expiração, se disponível).
+                </li>
+                <li>
+                  Cole abaixo o ID da conta de anúncios (só números, ex.:
+                  123456789012345) e o token, e clique em Conectar conta.
+                  Não envie o token por chat ou e-mail.
+                </li>
+                <li>
+                  Depois clique em Sincronizar Meta: campanhas, investimento,
+                  resultados/leads e status aparecem nesta tela.
+                </li>
+              </ol>
+            </div>
+          </div>
+          <div style={{ display: "grid", gap: 12, maxWidth: 560 }}>
+            <label>
+              ID da conta de anúncios
+              <input
+                value={contaAnunciosId}
+                onChange={(evento) => setContaAnunciosId(evento.target.value)}
+                placeholder="123456789012345"
+                inputMode="numeric"
+                autoComplete="off"
+              />
+            </label>
+            <label>
+              Token de usuário de sistema da Meta
+              <input
+                type="password"
+                value={tokenSistema}
+                onChange={(evento) => setTokenSistema(evento.target.value)}
+                placeholder="Cole o token gerado na Meta"
+                autoComplete="off"
+              />
+            </label>
+            <button
+              type="button"
+              className="marketing-primary-button"
+              disabled={
+                conectandoToken ||
+                !contaAnunciosId.trim() ||
+                !tokenSistema.trim() ||
+                statusMeta.requisitos?.tokenSistemaDisponivel === false
+              }
+              onClick={() => void conectarComToken()}
+            >
+              {conectandoToken ? "Conectando..." : "Conectar conta de anúncios"}
+            </button>
+            {statusMeta.requisitos?.tokenSistemaDisponivel === false && (
+              <p role="alert">
+                Falta META_TOKEN_ENCRYPTION_KEY no servidor: sem ela o token
+                não pode ser guardado com segurança. Configure na VPS e
+                recarregue esta tela.
+              </p>
+            )}
+          </div>
+        </section>
       )}
 
       {/* SELECAO_CONTA_META_V1 */}

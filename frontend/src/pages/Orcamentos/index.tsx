@@ -22,6 +22,11 @@ import {
 import {
   listarOrcamentosGeral,
 } from "../../services/orcamentos";
+import NovoOrcamentoModal from "../../components/FluxoModulos/NovoOrcamentoModal";
+import AprovacaoOrcamentoModal, {
+  type OrcamentoParaAprovar,
+} from "../../components/FluxoModulos/AprovacaoOrcamentoModal";
+import { formatarDataCalendario } from "../../services/fluxo-modulos";
 
 import type {
   Orcamento,
@@ -115,9 +120,7 @@ function formatarData(
     return "—";
   }
 
-  return data.toLocaleDateString(
-    "pt-BR",
-  );
+  return formatarDataCalendario(valor);
 }
 
 function obterMensagemErro(
@@ -175,6 +178,11 @@ function Orcamentos() {
   ] = useState<
     StatusOrcamento | ""
   >("");
+
+  const [novoOrcamentoAberto, setNovoOrcamentoAberto] = useState(false);
+  const [orcamentoParaAprovar, setOrcamentoParaAprovar] =
+    useState<OrcamentoParaAprovar | null>(null);
+  const [mensagem, setMensagem] = useState("");
 
   const [
     filtrosAplicados,
@@ -329,6 +337,13 @@ function Orcamentos() {
             Selecione um orçamento para abrir
             o prontuário do paciente.
           </p>
+          <button
+            type="button"
+            className="fluxo-botao fluxo-botao--principal"
+            onClick={() => setNovoOrcamentoAberto(true)}
+          >
+            + Novo orçamento
+          </button>
         </div>
 
         <div className="orcamentos-header-badge">
@@ -423,6 +438,12 @@ function Orcamentos() {
           </button>
         )}
       </form>
+
+      {mensagem && (
+        <div className="orcamentos-empty" role="status">
+          <strong>{mensagem}</strong>
+        </div>
+      )}
 
       {erro && (
         <div
@@ -604,6 +625,30 @@ function Orcamentos() {
                           className="orcamentos-open-button"
                           onClick={(event) => {
                             event.stopPropagation();
+                            setOrcamentoParaAprovar({
+                              id: orcamento.id,
+                              titulo: orcamento.titulo,
+                              total: orcamento.total,
+                              parcelas: orcamento.parcelas,
+                              formaPagamento: orcamento.formaPagamento,
+                              primeiroVencimento:
+                                orcamento.primeiroVencimento,
+                              origem: orcamento.origem,
+                              pacienteId: orcamento.pacienteId,
+                              pacienteNome: orcamento.paciente?.nome,
+                              contaReceber: orcamento.contaReceber,
+                            });
+                          }}
+                        >
+                          {orcamento.contaReceber
+                            ? "Sincronizar conta"
+                            : "Aprovar e gerar conta"}
+                        </button>{" "}
+                        <button
+                          type="button"
+                          className="orcamentos-open-button"
+                          onClick={(event) => {
+                            event.stopPropagation();
                             abrirOrcamento(
                               orcamento,
                             );
@@ -611,6 +656,13 @@ function Orcamentos() {
                         >
                           Abrir
                         </button>
+                        {orcamento.origem ===
+                          "PLANO_ODONTOLOGICO_LEGADO" && (
+                          <small>Plano anterior</small>
+                        )}
+                        {orcamento.profissionalNome && (
+                          <small>{orcamento.profissionalNome}</small>
+                        )}
                       </td>
                     </tr>
                   ),
@@ -661,6 +713,34 @@ function Orcamentos() {
           </div>
         </>
       )}
+      <NovoOrcamentoModal
+        aberto={novoOrcamentoAberto}
+        onFechar={() => setNovoOrcamentoAberto(false)}
+        onCriado={(orcamento) => {
+          setMensagem("Orçamento criado com sucesso.");
+          void carregarOrcamentos(1);
+          setOrcamentoParaAprovar({
+            id: orcamento.id,
+            titulo: orcamento.titulo,
+            total: orcamento.total,
+            parcelas: orcamento.parcelas,
+            formaPagamento: orcamento.formaPagamento,
+            primeiroVencimento: orcamento.primeiroVencimento,
+            origem: orcamento.origem,
+            pacienteId: orcamento.pacienteId,
+            pacienteNome: orcamento.paciente?.nome,
+            contaReceber: orcamento.contaReceber,
+          });
+        }}
+      />
+      <AprovacaoOrcamentoModal
+        orcamento={orcamentoParaAprovar}
+        onFechar={() => setOrcamentoParaAprovar(null)}
+        onAprovado={() => {
+          setMensagem("Orçamento aprovado e conta sincronizada.");
+          void carregarOrcamentos(paginacao.pagina);
+        }}
+      />
     </main>
   );
 }

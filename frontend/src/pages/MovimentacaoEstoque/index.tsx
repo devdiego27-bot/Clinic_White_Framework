@@ -62,7 +62,9 @@ const configuracao = {
         { "valor": "CONSUMO", "rotulo": "Consumo" },
         { "valor": "AJUSTE_POSITIVO", "rotulo": "Ajuste positivo" },
         { "valor": "AJUSTE_NEGATIVO", "rotulo": "Ajuste negativo" },
-        { "valor": "ESTORNO", "rotulo": "Estorno" }
+        { "valor": "ESTORNO", "rotulo": "Estorno" },
+        { "valor": "TRANSFERENCIA_SAIDA", "rotulo": "Transferência (saída)" },
+        { "valor": "TRANSFERENCIA_ENTRADA", "rotulo": "Transferência (entrada)" }
       ]
     },
     {
@@ -167,7 +169,12 @@ const configuracao = {
         { "valor": "INVENTARIO", "rotulo": "Inventário" },
         { "valor": "PROCEDIMENTO", "rotulo": "Procedimento" },
         { "valor": "ESTORNO", "rotulo": "Estorno" },
-        { "valor": "SALDO_INICIAL", "rotulo": "Saldo inicial" }
+        { "valor": "TRANSFERENCIA_SAIDA", "rotulo": "Transferência (saída)" },
+        { "valor": "TRANSFERENCIA_ENTRADA", "rotulo": "Transferência (entrada)" },
+        { "valor": "SALDO_INICIAL", "rotulo": "Saldo inicial" },
+        { "valor": "TRANSFERENCIA_AREA", "rotulo": "Transferência entre áreas" },
+        { "valor": "COMPRA", "rotulo": "Compra" },
+        { "valor": "AJUSTE", "rotulo": "Ajuste" }
       ]
     },
     {
@@ -220,7 +227,8 @@ const configuracao = {
     "visualizar": [
       "ADMIN",
       "RECEPCAO",
-      "FINANCEIRO"
+      "FINANCEIRO",
+      "PROFISSIONAL"
     ],
     "criar": [
       "ADMIN"

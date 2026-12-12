@@ -486,7 +486,11 @@ function montarDadosFornecedor(
   };
 }
 
-function Fornecedores() {
+function Fornecedores({
+  aoAlterar,
+}: {
+  aoAlterar?: () => void | Promise<void>;
+} = {}) {
   const [
     fornecedores,
     setFornecedores,
@@ -785,6 +789,7 @@ function Fornecedores() {
       await carregarFornecedores(
         filtrosAplicados,
       );
+      if (aoAlterar) await aoAlterar();
     } catch (
       erroSalvamento
     ) {
@@ -853,6 +858,7 @@ function Fornecedores() {
       await carregarFornecedores(
         filtrosAplicados,
       );
+      if (aoAlterar) await aoAlterar();
     } catch (
       erroStatus
     ) {
@@ -924,6 +930,7 @@ function Fornecedores() {
       await carregarFornecedores(
         filtrosAplicados,
       );
+      if (aoAlterar) await aoAlterar();
     } catch (
       erroExclusao
     ) {

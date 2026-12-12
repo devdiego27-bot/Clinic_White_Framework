@@ -115,6 +115,7 @@ interface FormularioUsuario {
     string[];
 
   ativo: boolean;
+  semAcesso: boolean;
 }
 
 interface ErroApi {
@@ -532,6 +533,9 @@ function criarFormularioInicial():
 
     ativo:
       true,
+
+    semAcesso:
+      false,
   };
 }
 
@@ -896,6 +900,9 @@ function Usuarios() {
 
       ativo:
         usuario.ativo,
+
+      semAcesso:
+        usuario.acessoSistema === false,
     });
 
     setModalAberto(
@@ -1181,6 +1188,7 @@ function Usuarios() {
     }
 
     if (
+      !formulario.semAcesso &&
       !formulario
         .email
         .trim()
@@ -1242,6 +1250,7 @@ function Usuarios() {
     }
 
     if (
+      !formulario.semAcesso &&
       formulario.perfil ===
         "PROFISSIONAL" &&
       modulosValidos.length ===
@@ -1262,6 +1271,7 @@ function Usuarios() {
     }
 
     if (
+      !formulario.semAcesso &&
       formulario.perfil ===
       "PROFISSIONAL"
     ) {
@@ -1302,7 +1312,8 @@ function Usuarios() {
     }
 
     if (
-      !usuarioEmEdicao
+      !usuarioEmEdicao &&
+      !formulario.semAcesso
     ) {
       if (
         !formulario.senha
@@ -1341,7 +1352,7 @@ function Usuarios() {
       }
     }
 
-    if (!usuarioEmEdicao) {
+    if (!usuarioEmEdicao && !formulario.semAcesso) {
       const erroSenha =
         validarSenhaCadastro(
           formulario.senha,
@@ -1458,6 +1469,10 @@ function Usuarios() {
             senha:
               formulario
                 .senha,
+
+            semAcesso:
+              formulario
+                .semAcesso,
 
             perfil:
               formulario
@@ -2669,6 +2684,31 @@ function Usuarios() {
                 </label>
 
                 {!usuarioEmEdicao && (
+                  <label>
+                    <span>
+                      Acesso ao sistema
+                    </span>
+                    <span style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+                      <input
+                        type="checkbox"
+                        checked={formulario.semAcesso}
+                        onChange={(event) =>
+                          setFormulario((atual) => ({
+                            ...atual,
+                            semAcesso: event.target.checked,
+                          }))
+                        }
+                      />
+                      <small>
+                        Profissional sem acesso ao sistema (não faz login):
+                        aparece na agenda, nos orçamentos e na produção/repasse,
+                        sem precisar de e-mail nem senha.
+                      </small>
+                    </span>
+                  </label>
+                )}
+
+                {!usuarioEmEdicao && !formulario.semAcesso && (
                   <>
                     <label>
                       <span>

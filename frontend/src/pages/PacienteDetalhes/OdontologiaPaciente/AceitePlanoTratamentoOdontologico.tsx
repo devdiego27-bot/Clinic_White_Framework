@@ -188,6 +188,18 @@ function AceitePlanoTratamentoOdontologico({
       false,
     );
 
+  // Feedback LOCAL, ao lado do botão: o erro do pai aparece no topo da
+  // tela do plano, longe daqui, e o clique parecia não fazer nada.
+  const [
+    erroLocal,
+    setErroLocal,
+  ] = useState("");
+
+  const [
+    sucessoLocal,
+    setSucessoLocal,
+  ] = useState("");
+
   const aceiteRegistrado =
     Boolean(
       plano.aceitePacienteEm,
@@ -320,6 +332,9 @@ function AceitePlanoTratamentoOdontologico({
       nome.trim();
 
     if (!nomeNormalizado) {
+      setErroLocal(
+        "Informe o nome do paciente responsável pelo aceite.",
+      );
       onErro(
         "Informe o nome do paciente responsável pelo aceite.",
       );
@@ -331,6 +346,9 @@ function AceitePlanoTratamentoOdontologico({
       plano.itens.length ===
         0
     ) {
+      setErroLocal(
+        "Adicione pelo menos um procedimento antes de registrar o aceite.",
+      );
       onErro(
         "Adicione pelo menos um procedimento antes de registrar o aceite.",
       );
@@ -339,6 +357,9 @@ function AceitePlanoTratamentoOdontologico({
     }
 
     if (!confirmado) {
+      setErroLocal(
+        "Marque a confirmação de leitura e concordância do paciente para liberar o registro do aceite.",
+      );
       onErro(
         "Marque a confirmação de leitura e concordância do paciente.",
       );
@@ -360,6 +381,8 @@ function AceitePlanoTratamentoOdontologico({
         true,
       );
 
+      setErroLocal("");
+      setSucessoLocal("");
       onErro(
         "",
       );
@@ -395,6 +418,9 @@ function AceitePlanoTratamentoOdontologico({
         planoAtualizado,
       );
 
+      setSucessoLocal(
+        "Aceite do paciente registrado. O plano foi aprovado e sua composição está protegida.",
+      );
       onSucesso(
         "Aceite do paciente registrado. O plano foi aprovado e sua composição está protegida.",
       );
@@ -406,6 +432,11 @@ function AceitePlanoTratamentoOdontologico({
         error,
       );
 
+      setErroLocal(
+        obterMensagemErro(
+          error,
+        ),
+      );
       onErro(
         obterMensagemErro(
           error,
@@ -609,14 +640,31 @@ function AceitePlanoTratamentoOdontologico({
         </span>
       </label>
 
+      {!confirmado && (
+        <p className="plano-tratamento-aceite-dica">
+          Para registrar, marque acima a confirmação de leitura e concordância do paciente.
+        </p>
+      )}
+
+      {erroLocal && (
+        <div className="plano-tratamento-aceite-feedback plano-tratamento-aceite-feedback--erro" role="alert">
+          {erroLocal}
+        </div>
+      )}
+
+      {sucessoLocal && (
+        <div className="plano-tratamento-aceite-feedback plano-tratamento-aceite-feedback--sucesso" role="status">
+          {sucessoLocal}
+        </div>
+      )}
+
       <footer className="plano-tratamento-aceite-acoes">
         <button
           type="submit"
           className="plano-tratamento-aceite-botao"
           disabled={
             bloqueado ||
-            salvando ||
-            !confirmado
+            salvando
           }
         >
           {salvando ? (
