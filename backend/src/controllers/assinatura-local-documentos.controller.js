@@ -15,6 +15,11 @@ import {
 
 import prisma from "../lib/prisma-multiarea.js";
 
+import {
+  gravarArquivoClinicaAtual,
+  resolverArquivoClinicaAtual,
+} from "../lib/arquivos-clinica.js";
+
 const PASTA_BACKEND =
   fileURLToPath(
     new URL(
@@ -39,12 +44,8 @@ const ARQUIVO_TOKEN =
     "token.txt",
   );
 
-const PASTA_PDFS =
-  path.join(
-    PASTA_BACKEND,
-    "storage",
-    "documentos-assinados",
-  );
+// Arquivos em storage/<slug-da-clinica>/documentos-assinados/ (lib/arquivos-clinica.js).
+const SUBPASTA_PDFS = "documentos-assinados";
 
 const assinaturasEmAndamento =
   new Set();
@@ -808,28 +809,12 @@ export async function registrarAssinaturaLocal(
       ) +
       ".pdf";
 
-    await fs.mkdir(
-      PASTA_PDFS,
-      {
-        recursive:
-          true,
-      },
-    );
-
     caminhoCriado =
-      path.join(
-        PASTA_PDFS,
+      await gravarArquivoClinicaAtual(
+        SUBPASTA_PDFS,
         nomeInterno,
+        pdfAssinado.buffer,
       );
-
-    await fs.writeFile(
-      caminhoCriado,
-      pdfAssinado.buffer,
-      {
-        flag:
-          "wx",
-      },
-    );
 
     const snapshot =
       objetoSeguro(
@@ -1104,14 +1089,22 @@ export async function baixarPdfAssinadoLocal(
     }
 
     const caminho =
-      path.join(
-        PASTA_PDFS,
-        nomeInterno,
+      await resolverArquivoClinicaAtual(
+        SUBPASTA_PDFS,
+        path.basename(
+          nomeInterno,
+        ),
       );
 
-    await fs.access(
-      caminho,
-    );
+    if (!caminho) {
+      const erroArquivo =
+        new Error(
+          "Arquivo assinado nao encontrado.",
+        );
+      erroArquivo.code =
+        "ENOENT";
+      throw erroArquivo;
+    }
 
     response.setHeader(
       "Cache-Control",

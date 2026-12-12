@@ -34,6 +34,10 @@ import {
   provisionarClinica,
   validarSlug,
 } from "../services/provisionamento.service.js";
+import {
+  obterUltimoBackup,
+  restaurarUltimoBackup,
+} from "../services/restauracao-backup.service.js";
 import { compararSenha } from "../utils/senha.js";
 import { assinarTokenPainel } from "../middlewares/autenticacao-painel.middleware.js";
 
@@ -690,6 +694,78 @@ export async function executarMigrations(request, response) {
 
     return response.status(500).json({
       erro: error.message || "Não foi possível executar as migrations.",
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Backup da clínica no Google Drive (pasta individual por clínica,
+// gerada pelo script diário da VPS). Só o dono consulta e restaura;
+// a clínica não vê esta opção.
+// ---------------------------------------------------------------------------
+
+export async function obterBackupTenant(request, response) {
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenant = await buscarTenantRegistro(registro, request.params.id);
+
+  if (!tenant) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  try {
+    const ultimoBackup = await obterUltimoBackup(tenant);
+    return response.json({ ultimoBackup });
+  } catch (error) {
+    if (error.codigo === "BACKUP_NAO_ENCONTRADO") {
+      return response.json({ ultimoBackup: null });
+    }
+    return response.status(error.statusCode || 500).json({
+      erro: error.message || "Não foi possível consultar o backup no Drive.",
+    });
+  }
+}
+
+const esquemaRestaurarBackup = z.object({
+  confirmacaoNome: z.string().min(1, "Digite o nome da clínica para confirmar."),
+});
+
+export async function restaurarBackupTenant(request, response) {
+  const validacao = esquemaRestaurarBackup.safeParse(request.body);
+
+  if (!validacao.success) {
+    return responderErroValidacao(response, validacao.error);
+  }
+
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenant = await buscarTenantRegistro(registro, request.params.id);
+
+  if (!tenant) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  try {
+    const resultado = await restaurarUltimoBackup(tenant, {
+      confirmacaoNome: validacao.data.confirmacaoNome,
+      usuarioEmail: request.usuarioPainel?.email,
+    });
+    return response.json(resultado);
+  } catch (error) {
+    return response.status(error.statusCode || 500).json({
+      erro: error.message || "Não foi possível restaurar o backup.",
     });
   }
 }

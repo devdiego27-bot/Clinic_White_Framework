@@ -24,6 +24,7 @@ import {
   validarHost,
 } from "../lib/registro.js";
 import { obterClientePrisma } from "../lib/prisma-tenant.js";
+import { garantirPastaClinica } from "../lib/arquivos-clinica.js";
 import { garantirEstruturaReceituario } from "./seed-documentos-prescritor.js";
 import { criarHashSenha } from "../utils/senha.js";
 import {
@@ -126,7 +127,8 @@ async function apagarBanco(nomeBanco) {
   }
 }
 
-async function executarMigrationsBanco(databaseUrl) {
+// Exportado para a restauração de backup (migrations por cima do dump).
+export async function executarMigrationsBanco(databaseUrl) {
   const { stdout, stderr } = await executarArquivo(
     process.execPath,
     [
@@ -313,6 +315,10 @@ export async function provisionarClinica({
         data: { status: "ATIVO" },
       }),
     ]);
+
+    // Pasta de arquivos da clínica (storage/<slug>/): nasce com a
+    // clínica; uploads também criam subpastas sob demanda.
+    await garantirPastaClinica(slug);
 
     await registrarLog(registro, tenant.id, "provisionamento", "ok", "Clínica provisionada");
 

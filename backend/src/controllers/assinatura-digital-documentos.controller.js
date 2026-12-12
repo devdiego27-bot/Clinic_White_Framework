@@ -29,6 +29,12 @@ import {
   storageClinicoDisponivel,
 } from "../lib/storage-clinico.js";
 
+import {
+  gravarArquivoClinicaAtual,
+  prefixoObjetoStorageClinicaAtual,
+  resolverArquivoClinicaAtual,
+} from "../lib/arquivos-clinica.js";
+
 const PASTA_BACKEND =
   fileURLToPath(
     new URL(
@@ -50,12 +56,9 @@ const ARQUIVO_MOTOR =
         "open-pdf-sign.jar",
       );
 
-const PASTA_DOCUMENTOS_ASSINADOS =
-  path.join(
-    PASTA_BACKEND,
-    "storage",
-    "documentos-assinados",
-  );
+// Arquivos em storage/<slug-da-clinica>/documentos-assinados/.
+const SUBPASTA_DOCUMENTOS_ASSINADOS =
+  "documentos-assinados";
 
 const TAMANHO_MAXIMO_CERTIFICADO =
   8 * 1024 * 1024;
@@ -1356,6 +1359,7 @@ export async function assinarDocumentoA1(
 
       const caminhoStorage =
         [
+          prefixoObjetoStorageClinicaAtual(),
           area,
           "documentos-assinados",
           documento.id,
@@ -1383,28 +1387,12 @@ export async function assinarDocumentoA1(
         true;
     }
     else {
-      await fs.mkdir(
-        PASTA_DOCUMENTOS_ASSINADOS,
-        {
-          recursive:
-            true,
-        },
-      );
-
       arquivoDefinitivo =
-        path.join(
-          PASTA_DOCUMENTOS_ASSINADOS,
+        await gravarArquivoClinicaAtual(
+          SUBPASTA_DOCUMENTOS_ASSINADOS,
           nomeInterno,
+          pdfAssinado,
         );
-
-      await fs.writeFile(
-        arquivoDefinitivo,
-        pdfAssinado,
-        {
-          flag:
-            "wx",
-        },
-      );
     }
 
     const snapshotAtual =
@@ -1799,17 +1787,14 @@ export async function baixarPdfAssinado(
      * desta pasta local.
      */
     const caminho =
-      path.join(
-        PASTA_DOCUMENTOS_ASSINADOS,
-        nomeInterno,
+      await resolverArquivoClinicaAtual(
+        SUBPASTA_DOCUMENTOS_ASSINADOS,
+        path.basename(
+          nomeInterno,
+        ),
       );
 
-    try {
-      await fs.access(
-        caminho,
-      );
-    }
-    catch {
+    if (!caminho) {
       throw criarErro(
         "O arquivo do PDF assinado não foi encontrado.",
         404,

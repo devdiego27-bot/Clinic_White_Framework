@@ -17,9 +17,11 @@ import {
   listarLogsTenant,
   listarTenants,
   loginPainel,
+  obterBackupTenant,
   obterConfiguracaoTenant,
   obterTenant,
   removerDominio,
+  restaurarBackupTenant,
 } from "../controllers/painel-dono.controller.js";
 
 import { autenticarPainel } from "../middlewares/autenticacao-painel.middleware.js";
@@ -43,5 +45,7 @@ router.put("/tenants/:id/configuracao", atualizarConfiguracaoTenant);
 router.put("/tenants/:id/acesso", atualizarAcessoTenant);
 router.post("/tenants/:id/dominios", adicionarDominio);
 router.delete("/tenants/:id/dominios/:dominioId", removerDominio);
+router.get("/tenants/:id/backup", obterBackupTenant);
+router.post("/tenants/:id/backup/restaurar", restaurarBackupTenant);
 
 export default router;

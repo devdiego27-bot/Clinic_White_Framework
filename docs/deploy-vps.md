@@ -209,6 +209,35 @@ Restaurar:
 docker compose exec -T postgres psql -U framework -d marcella_registro < backup-registro-AAAA-MM-DD.sql
 ```
 
+### Restaurar pelo painel do dono
+
+No detalhe de cada clínica do painel do dono há a seção **Backup**, com
+o botão **Restaurar último backup**: o sistema lê a pasta da clínica no
+Google Drive (`backups-framework/<Nome da clínica>/<data_hora>/`,
+gerada pelo script de backup diário), guarda uma cópia de segurança do
+estado atual em `backend/backups-seguranca/<slug>/`, suspende a clínica
+durante o processo e restaura banco e arquivos dela.
+
+Para isso, o container do backend precisa enxergar a config do rclone
+já autorizada na VPS (a mesma do script de backup). No `.env` da VPS:
+
+```bash
+RCLONE_CONFIG_HOST=/root/.config/rclone
+```
+
+O `docker-compose.yml` monta essa pasta somente leitura em
+`/root/.config/rclone` dentro do backend, que já traz `rclone` e o
+cliente Postgres 16 na imagem. Depois de ajustar o `.env`, recrie o
+backend (`up -d --build`) e confira no painel: a seção Backup mostra a
+data e o tamanho do último backup da clínica. Sem essa configuração,
+só o botão fica indisponível (erro claro na seção) — o restante do
+sistema não é afetado.
+
+Observação: com a config somente leitura, o rclone não grava o token
+de acesso renovado de volta no arquivo; ele renova em memória a cada
+uso a partir do refresh token, o que é suficiente. O script de backup
+diário (fora do container) continua gravando a config normalmente.
+
 ## 9. WhatsApp Business (envio automático) — por clínica
 
 O envio automático usa a Cloud API oficial da Meta. Cada clínica

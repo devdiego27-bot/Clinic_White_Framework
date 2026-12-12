@@ -8,6 +8,11 @@ import {
 
 import prisma from "../lib/prisma-multiarea.js";
 
+import {
+  gravarArquivoClinicaAtual,
+  resolverArquivoClinicaAtual,
+} from "../lib/arquivos-clinica.js";
+
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
 
@@ -27,12 +32,8 @@ const PASTA_BACKEND =
     "../..",
   );
 
-const PASTA_PDFS =
-  path.join(
-    PASTA_BACKEND,
-    "storage",
-    "anamneses-odontologicas-assinadas",
-  );
+// Arquivos em storage/<slug-da-clinica>/anamneses-odontologicas-assinadas/ (lib/arquivos-clinica.js).
+const SUBPASTA_PDFS = "anamneses-odontologicas-assinadas";
 
 const assinaturasEmAndamento =
   new Set();
@@ -738,28 +739,12 @@ export async function registrarAssinaturaLocalAnamneseOdontologica(
       ) +
       ".pdf";
 
-    await fs.mkdir(
-      PASTA_PDFS,
-      {
-        recursive:
-          true,
-      },
-    );
-
     caminhoCriado =
-      path.join(
-        PASTA_PDFS,
+      await gravarArquivoClinicaAtual(
+        SUBPASTA_PDFS,
         nomeInterno,
+        pdfAssinado.buffer,
       );
-
-    await fs.writeFile(
-      caminhoCriado,
-      pdfAssinado.buffer,
-      {
-        flag:
-          "wx",
-      },
-    );
 
     const snapshot =
       objetoSeguro(
@@ -1084,16 +1069,22 @@ export async function baixarPdfAssinadoAnamneseOdontologica(
     }
 
     const caminho =
-      path.join(
-        PASTA_PDFS,
+      await resolverArquivoClinicaAtual(
+        SUBPASTA_PDFS,
         path.basename(
           nomeInterno,
         ),
       );
 
-    await fs.access(
-      caminho,
-    );
+    if (!caminho) {
+      const erroArquivo =
+        new Error(
+          "Arquivo assinado nao encontrado.",
+        );
+      erroArquivo.code =
+        "ENOENT";
+      throw erroArquivo;
+    }
 
     response.setHeader(
       "Cache-Control",

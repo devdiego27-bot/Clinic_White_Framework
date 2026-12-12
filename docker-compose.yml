@@ -46,6 +46,15 @@ services:
       - "127.0.0.1:3333:3333"
     volumes:
       - ./backend/storage:/app/storage
+      # Backups de segurança gerados antes de cada restauração pelo
+      # painel do dono (estado anterior da clínica, fora do container).
+      - ./backend/backups-seguranca:/app/backups-seguranca
+      # Config do rclone (acesso ao Google Drive dos backups), somente
+      # leitura. Na VPS, RCLONE_CONFIG_HOST=/root/.config/rclone no .env
+      # reaproveita a config já autorizada do script de backup. Sem ela,
+      # o botão de restaurar mostra erro de configuração — o restante
+      # do sistema não é afetado.
+      - ${RCLONE_CONFIG_HOST:-./rclone-config}:/root/.config/rclone:ro
     depends_on:
       postgres:
         condition: service_healthy

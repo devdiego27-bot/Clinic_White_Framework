@@ -3,11 +3,25 @@ FROM node:24-bookworm-slim
 ENV NODE_ENV=production
 ENV OPEN_PDF_SIGN_JAR=/app/open-pdf-sign/open-pdf-sign.jar
 
+# rclone + cliente Postgres 16: usados pelo botão "Restaurar último
+# backup" do painel do dono (baixar o backup da clínica do Google Drive
+# e restaurar banco/arquivos). O cliente precisa ser da mesma versão
+# maior do servidor (postgres:16); o do Debian bookworm é o 15, por
+# isso o repositório oficial do PostgreSQL (PGDG).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         openjdk-17-jre-headless \
         ca-certificates \
         curl \
+        rclone \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl --fail --location \
+        --output /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+        https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-16 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

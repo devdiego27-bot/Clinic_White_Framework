@@ -21,6 +21,9 @@ backend/storage/anamneses-odontologicas-assinadas/
 # Fotos clinicas enviadas em tempo de execucao
 /backend/uploads/
 
+# Arquivos por clinica (storage/<slug>/...): nunca versionar
+/backend/storage/*/
+
 # Credenciais locais do ambiente isolado de homologacao
 /backend/.env.homologacao
 /backend/.env.production
@@ -28,3 +31,7 @@ backend/storage/anamneses-odontologicas-assinadas/
 
 # Client gerado do REGISTRO (gerado no build; ver backend/Dockerfile)
 backend/src/generated/
+
+# Backups de segurança pré-restauração e config local do rclone
+/backend/backups-seguranca/
+/rclone-config/

@@ -15,6 +15,13 @@ import {
   storageClinicoDisponivel,
 } from "../lib/storage-clinico.js";
 
+import {
+  PASTA_BACKEND,
+  gravarArquivoClinicaAtual,
+  prefixoObjetoStorageClinicaAtual,
+  resolverArquivoClinicaAtual,
+} from "../lib/arquivos-clinica.js";
+
 const tiposPermitidos =
   new Set([
     "ANTES",
@@ -192,7 +199,10 @@ function serializarFoto(
   };
 }
 
-function montarCaminhoSeguroFotoLocal(
+// Fotos locais vivem em storage/<slug>/uploads/pacientes/<pacienteId>/.
+// Leitura com fallback para a pasta legada compartilhada
+// (backend/uploads/pacientes/<pacienteId>/ e storage/uploads/...).
+async function resolverCaminhoFotoLocal(
   foto,
 ) {
   const pacienteId =
@@ -207,15 +217,14 @@ function montarCaminhoSeguroFotoLocal(
       "",
     );
 
-  const nomeBase =
+  if (
+    !/^[A-Za-z0-9_-]+$/.test(
+      pacienteId,
+    ) ||
+    !arquivoNome ||
     path.basename(
       arquivoNome,
-    );
-
-  if (
-    !pacienteId ||
-    !arquivoNome ||
-    nomeBase !==
+    ) !==
       arquivoNome
   ) {
     const erro =
@@ -229,46 +238,21 @@ function montarCaminhoSeguroFotoLocal(
     throw erro;
   }
 
-  const pastaPaciente =
-    path.resolve(
-      "uploads",
-      "pacientes",
+  return resolverArquivoClinicaAtual(
+    "uploads/pacientes/" +
       pacienteId,
-    );
-
-  const caminho =
-    path.resolve(
-      pastaPaciente,
-      nomeBase,
-    );
-
-  const prefixo =
-    pastaPaciente.endsWith(
-      path.sep,
-    )
-      ? pastaPaciente
-      : pastaPaciente +
-        path.sep;
-
-  if (
-    caminho !==
-      pastaPaciente &&
-    !caminho.startsWith(
-      prefixo,
-    )
-  ) {
-    const erro =
-      new Error(
-        "Referencia de arquivo invalida.",
-      );
-
-    erro.code =
-      "ARQUIVO_FOTO_INVALIDO";
-
-    throw erro;
-  }
-
-  return caminho;
+    arquivoNome,
+    {
+      pastasLegadasExtras: [
+        path.join(
+          PASTA_BACKEND,
+          "uploads",
+          "pacientes",
+          pacienteId,
+        ),
+      ],
+    },
+  );
 }
 
 function textoOuNull(
@@ -349,30 +333,6 @@ function montarUrlArquivoLocal(
   );
 }
 
-function montarCaminhoFisicoLocal(
-  arquivoUrl,
-) {
-  const caminhoRelativo =
-    String(
-      arquivoUrl ||
-      "",
-    )
-      .replace(
-        /^\/+/,
-        "",
-      )
-      .split(
-        "/",
-      )
-      .join(
-        path.sep,
-      );
-
-  return path.resolve(
-    caminhoRelativo,
-  );
-}
-
 async function persistirFoto({
   request,
   arquivo,
@@ -391,6 +351,7 @@ async function persistirFoto({
 
     const caminhoStorage =
       [
+        prefixoObjetoStorageClinicaAtual(),
         area.toLowerCase(),
         "pacientes",
         pacienteId,
@@ -421,34 +382,11 @@ async function persistirFoto({
     };
   }
 
-  const pasta =
-    path.resolve(
-      "uploads",
-      "pacientes",
+  await gravarArquivoClinicaAtual(
+    "uploads/pacientes/" +
       pacienteId,
-    );
-
-  await fs.mkdir(
-    pasta,
-    {
-      recursive:
-        true,
-    },
-  );
-
-  const caminho =
-    path.join(
-      pasta,
-      arquivoNome,
-    );
-
-  await fs.writeFile(
-    caminho,
+    arquivoNome,
     arquivo.buffer,
-    {
-      flag:
-        "wx",
-    },
   );
 
   return {
@@ -483,11 +421,32 @@ async function apagarArquivoSilenciosamente(
       return;
     }
 
-    await fs.unlink(
-      montarCaminhoFisicoLocal(
-        referencia,
-      ),
-    );
+    const partesReferencia =
+      /^\/uploads\/pacientes\/([^/]+)\/([^/]+)$/.exec(
+        String(
+          referencia,
+        ),
+      );
+
+    if (!partesReferencia) {
+      return;
+    }
+
+    const caminho =
+      await resolverCaminhoFotoLocal(
+        {
+          pacienteId:
+            partesReferencia[1],
+          arquivoNome:
+            partesReferencia[2],
+        },
+      );
+
+    if (caminho) {
+      await fs.unlink(
+        caminho,
+      );
+    }
   }
   catch (error) {
     if (
@@ -770,11 +729,21 @@ export async function baixarArquivoFotoPaciente(
     }
     else {
       const caminho =
-        montarCaminhoSeguroFotoLocal(
+        await resolverCaminhoFotoLocal(
           foto,
         );
 
       try {
+        if (!caminho) {
+          const erroArquivo =
+            new Error(
+              "Arquivo da foto nao encontrado.",
+            );
+          erroArquivo.code =
+            "ENOENT";
+          throw erroArquivo;
+        }
+
         conteudo =
           await fs.readFile(
             caminho,

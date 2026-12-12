@@ -20,6 +20,8 @@
 //   PUT    /painel-dono/tenants/:id/acesso
 //   POST   /painel-dono/tenants/:id/dominios
 //   DELETE /painel-dono/tenants/:id/dominios/:dominioId
+//   GET    /painel-dono/tenants/:id/backup
+//   POST   /painel-dono/tenants/:id/backup/restaurar
 //   POST   /painel-dono/migrations/executar
 
 import {
@@ -83,10 +85,12 @@ import {
   loginPainel,
   modulosHabilitados,
   normalizarHost,
+  obterBackupTenant,
   obterConfiguracaoTenant,
   obterTenant,
   obterUsuarioPainel,
   removerDominio,
+  restaurarBackupTenant,
   rotuloEstadoAcesso,
   rotuloModulo,
 } from "../../services/painel-dono";
@@ -100,6 +104,7 @@ import type {
   StatusTenant,
   TenantPainel,
   TipoDominio,
+  UltimoBackupPainel,
   UsuarioPainel,
 } from "../../services/painel-dono";
 
@@ -133,6 +138,25 @@ function formatarDataHora(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function formatarTamanho(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const unidades = ["B", "KB", "MB", "GB"];
+  const indice = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(1024)),
+    unidades.length - 1,
+  );
+  const valor = bytes / 1024 ** indice;
+  return `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${unidades[indice]}`;
+}
+
+// "2026-12-12 10:41" (como gravado na pasta do Drive) -> "12/12/2026 às 10:41"
+function formatarDataHoraBackup(dataHora: string): string {
+  const [data, hora] = dataHora.split(" ");
+  const [ano, mes, dia] = (data || "").split("-");
+  if (!ano || !mes || !dia || !hora) return dataHora;
+  return `${dia}/${mes}/${ano} às ${hora}`;
 }
 
 const ROTULOS_STATUS: Record<StatusTenant, string> = {
@@ -1057,6 +1081,30 @@ function DetalheTenant({ id }: { id: string }) {
   const [assinaturaFim, setAssinaturaFim] = useState("");
   const [salvandoAcesso, setSalvandoAcesso] = useState(false);
 
+  // Backup no Google Drive (consulta separada: erro no Drive não pode
+  // travar o restante do detalhe da clínica).
+  const [ultimoBackup, setUltimoBackup] =
+    useState<UltimoBackupPainel | null>(null);
+  const [carregandoBackup, setCarregandoBackup] = useState(true);
+  const [erroBackup, setErroBackup] = useState("");
+  const [restaurandoBackup, setRestaurandoBackup] = useState(false);
+
+  const carregarBackup = useCallback(async () => {
+    setCarregandoBackup(true);
+    setErroBackup("");
+    try {
+      setUltimoBackup(await obterBackupTenant(id));
+    } catch (error) {
+      setErroBackup(extrairErroPainel(error));
+    } finally {
+      setCarregandoBackup(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void carregarBackup();
+  }, [carregarBackup]);
+
   const carregar = useCallback(async () => {
     setCarregando(true);
     setErro("");
@@ -1287,6 +1335,64 @@ function DetalheTenant({ id }: { id: string }) {
     } finally {
       setSalvandoModelo(false);
     }
+  }
+
+  async function restaurarBackup() {
+    if (!tenant || !ultimoBackup) return;
+
+    const confirmacao = await Swal.fire({
+      icon: "warning",
+      title: "Restaurar o último backup?",
+      html:
+        `A clínica <strong>${tenant.nome}</strong> volta ao estado do backup de ` +
+        `<strong>${formatarDataHoraBackup(ultimoBackup.dataHora)}</strong>.<br><br>` +
+        "Tudo que foi lançado depois desse backup será perdido. " +
+        "Antes de restaurar, o sistema guarda automaticamente uma cópia " +
+        "do estado atual no servidor, e a clínica fica suspensa durante " +
+        "o processo.<br><br>" +
+        `Para confirmar, digite o nome exato da clínica: <strong>${tenant.nome}</strong>`,
+      input: "text",
+      inputPlaceholder: tenant.nome,
+      showCancelButton: true,
+      confirmButtonText: "Restaurar backup",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#b42318",
+      showLoaderOnConfirm: true,
+      allowOutsideClick: () => !Swal.isLoading(),
+      inputValidator: (valor) =>
+        valor === tenant.nome
+          ? null
+          : "Digite o nome exato da clínica para confirmar.",
+      preConfirm: async (valor: string) => {
+        setRestaurandoBackup(true);
+        try {
+          return await restaurarBackupTenant(tenant.id, valor);
+        } catch (error) {
+          Swal.showValidationMessage(extrairErroPainel(error));
+          return false;
+        } finally {
+          setRestaurandoBackup(false);
+        }
+      },
+    });
+
+    if (!confirmacao.isConfirmed || !confirmacao.value) return;
+
+    const resultado = confirmacao.value;
+    setSucesso(resultado.mensagem);
+    await Swal.fire({
+      icon: "success",
+      title: "Backup restaurado",
+      html:
+        `${resultado.mensagem}<br><br>` +
+        (resultado.arquivosRestaurados
+          ? "Banco de dados e arquivos da clínica foram restaurados."
+          : "Banco de dados restaurado. Este backup não incluía os arquivos, que foram mantidos como estavam."),
+      confirmButtonText: "Entendi",
+      confirmButtonColor: "#c6a96b",
+    });
+    await carregar();
+    await carregarBackup();
   }
 
   async function salvarAcesso(event: FormEvent<HTMLFormElement>) {
@@ -1757,6 +1863,69 @@ function DetalheTenant({ id }: { id: string }) {
               {salvandoAcesso ? "Salvando..." : "Salvar acesso"}
             </button>
           </form>
+        </section>
+
+        <section className="painel-dono-card">
+          <div className="painel-dono-section-header">
+            <div>
+              <h2>Backup</h2>
+              <p className="painel-dono-muted">
+                Backup diário desta clínica no Google Drive (banco de dados
+                e arquivos, em pasta separada por clínica). Restaurar volta
+                a clínica ao estado do último backup.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              className="painel-dono-btn ghost"
+              onClick={() => void carregarBackup()}
+              disabled={carregandoBackup || restaurandoBackup}
+            >
+              <FiRefreshCw />
+              Atualizar
+            </button>
+          </div>
+
+          {carregandoBackup ? (
+            <p className="painel-dono-muted">
+              Consultando o último backup no Drive...
+            </p>
+          ) : erroBackup ? (
+            <div className="painel-dono-alert erro" role="alert">
+              <FiAlertTriangle />
+              <span>{erroBackup}</span>
+            </div>
+          ) : !ultimoBackup ? (
+            <p className="painel-dono-muted">
+              Nenhum backup encontrado para esta clínica no Drive.
+            </p>
+          ) : (
+            <>
+              <p className="painel-dono-muted">
+                Último backup:{" "}
+                <strong>
+                  {formatarDataHoraBackup(ultimoBackup.dataHora)}
+                </strong>{" "}
+                — {formatarTamanho(ultimoBackup.tamanhoBytes)}
+                {ultimoBackup.arquivosIncluidos
+                  ? ", com banco de dados e arquivos."
+                  : ", só com o banco de dados (sem os arquivos)."}
+              </p>
+
+              <button
+                type="button"
+                className="painel-dono-btn secondary"
+                onClick={() => void restaurarBackup()}
+                disabled={restaurandoBackup}
+              >
+                <FiDatabase />
+                {restaurandoBackup
+                  ? "Restaurando backup..."
+                  : "Restaurar último backup"}
+              </button>
+            </>
+          )}
         </section>
 
         <section className="painel-dono-card">

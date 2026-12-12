@@ -593,3 +593,44 @@ export async function executarMigrations(): Promise<RelatorioMigration[]> {
 
   return response.data.relatorio;
 }
+
+// Backup da clínica no Google Drive (pasta individual por clínica).
+export interface UltimoBackupPainel {
+  backup: string;
+  dataHora: string;
+  tamanhoBytes: number;
+  arquivosIncluidos: boolean;
+}
+
+export interface ResultadoRestauracaoPainel {
+  mensagem: string;
+  backup: string;
+  dataHora: string;
+  arquivosRestaurados: boolean;
+  backupSeguranca: string;
+}
+
+export async function obterBackupTenant(
+  id: string,
+): Promise<UltimoBackupPainel | null> {
+  const response = await apiPainel.get<{
+    ultimoBackup: UltimoBackupPainel | null;
+  }>(`/tenants/${id}/backup`);
+
+  return response.data.ultimoBackup;
+}
+
+export async function restaurarBackupTenant(
+  id: string,
+  confirmacaoNome: string,
+): Promise<ResultadoRestauracaoPainel> {
+  const response = await apiPainel.post<ResultadoRestauracaoPainel>(
+    `/tenants/${id}/backup/restaurar`,
+    { confirmacaoNome },
+    // Restauração baixa o backup, guarda o estado atual e recarrega o
+    // banco: pode passar do timeout padrão do painel.
+    { timeout: 15 * 60 * 1000 },
+  );
+
+  return response.data;
+}
