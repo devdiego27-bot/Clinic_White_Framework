@@ -22,7 +22,9 @@
 //   DELETE /painel-dono/tenants/:id/dominios/:dominioId
 //   GET    /painel-dono/tenants/:id/backup
 //   POST   /painel-dono/tenants/:id/backup/restaurar
-//   POST   /painel-dono/migrations/executar
+//   GET    /painel-dono/tenants/:id/atualizacao-base
+//   POST   /painel-dono/tenants/:id/atualizacao-base/atualizar
+//   POST   /painel-dono/atualizacao-base/atualizar-todas
 
 import {
   useCallback,
@@ -72,12 +74,13 @@ import {
   adicionarDominio,
   alterarStatusTenant,
   atualizarAcessoTenant,
+  atualizarBaseTenant,
+  atualizarTodasBases,
   atualizarModeloClinica,
   atualizarModulosTenant,
   atualizarTemaTenant,
   criarTenant,
   estaAutenticadoPainel,
-  executarMigrations,
   extrairErroPainel,
   listarLogsTenant,
   listarTenants,
@@ -86,6 +89,7 @@ import {
   modulosHabilitados,
   normalizarHost,
   obterBackupTenant,
+  obterEstadoBaseTenant,
   obterConfiguracaoTenant,
   obterTenant,
   obterUsuarioPainel,
@@ -100,7 +104,8 @@ import type {
   ConfiguracaoTenantPainel,
   ModeloAcesso,
   ProvisionamentoLog,
-  RelatorioMigration,
+  EstadoBasePainel,
+  ResultadoAtualizacaoTodasPainel,
   StatusTenant,
   TenantPainel,
   TipoDominio,
@@ -418,9 +423,9 @@ function ListaTenants({
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
-  const [executandoMigrations, setExecutandoMigrations] = useState(false);
-  const [relatorioMigrations, setRelatorioMigrations] =
-    useState<RelatorioMigration[] | null>(null);
+  const [atualizandoTodasBases, setAtualizandoTodasBases] = useState(false);
+  const [resultadoTodasBases, setResultadoTodasBases] =
+    useState<ResultadoAtualizacaoTodasPainel[] | null>(null);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -455,41 +460,45 @@ function ListaTenants({
     );
   }, [tenants, busca]);
 
-  async function rodarMigrations() {
+  async function atualizarTodas() {
     const confirmacao = await Swal.fire({
-      title: "Executar migrations em todas as clínicas?",
-      text: "As migrations pendentes serão aplicadas no banco de cada clínica ativa. Isso pode levar alguns segundos.",
+      title: "Atualizar a base de todas as clínicas?",
+      text:
+        "As atualizações pendentes serão aplicadas no banco de cada " +
+        "clínica, uma por vez. Antes de atualizar cada uma, o sistema " +
+        "guarda um backup de segurança e suspende a clínica por alguns " +
+        "instantes.",
       icon: "question",
       showCancelButton: true,
-      confirmButtonText: "Executar",
+      confirmButtonText: "Atualizar todas",
       cancelButtonText: "Cancelar",
     });
 
     if (!confirmacao.isConfirmed) return;
 
-    setExecutandoMigrations(true);
+    setAtualizandoTodasBases(true);
     setErro("");
     setSucesso("");
-    setRelatorioMigrations(null);
+    setResultadoTodasBases(null);
 
     try {
-      const relatorio = await executarMigrations();
+      const resultados = await atualizarTodasBases();
 
-      setRelatorioMigrations(relatorio);
+      setResultadoTodasBases(resultados);
 
-      const falhas = relatorio.filter(
+      const falhas = resultados.filter(
         (item) => item.resultado === "falhou",
       ).length;
 
       setSucesso(
         falhas > 0
-          ? `Migrations executadas com ${falhas} falha(s). Veja o relatório abaixo.`
-          : "Migrations executadas em todas as clínicas ativas.",
+          ? `Bases atualizadas com ${falhas} falha(s). Veja o resultado por clínica abaixo.`
+          : "Todas as bases estão em dia.",
       );
     } catch (error) {
       setErro(extrairErroPainel(error));
     } finally {
-      setExecutandoMigrations(false);
+      setAtualizandoTodasBases(false);
     }
   }
 
@@ -548,13 +557,13 @@ function ListaTenants({
           <button
             type="button"
             className="painel-dono-btn secondary"
-            onClick={() => void rodarMigrations()}
-            disabled={executandoMigrations}
+            onClick={() => void atualizarTodas()}
+            disabled={atualizandoTodasBases}
           >
             <FiDatabase />
-            {executandoMigrations
-              ? "Executando..."
-              : "Executar migrations em todas"}
+            {atualizandoTodasBases
+              ? "Atualizando bases..."
+              : "Atualizar todas as bases"}
           </button>
 
           <button
@@ -567,25 +576,31 @@ function ListaTenants({
           </button>
         </div>
 
-        {relatorioMigrations && (
+        {resultadoTodasBases && (
           <section className="painel-dono-card">
-            <h2>Relatório das migrations</h2>
+            <h2>Atualização das bases</h2>
             <p className="painel-dono-muted">
-              Resultado por clínica ativa (bancos atualizados, sem novidades
-              ou com falha).
+              Resultado por clínica (base atualizada, já em dia ou com
+              falha). A falha de uma clínica não impede as outras.
             </p>
 
             <ul className="painel-dono-migration-report">
-              {relatorioMigrations.map((item) => (
+              {resultadoTodasBases.map((item) => (
                 <li key={item.tenantId}>
-                  <strong>{item.slug}</strong>
+                  <strong>{item.nome}</strong>
                   <span
-                    className={`painel-dono-badge resultado-${item.resultado}`}
+                    className={`painel-dono-badge resultado-${
+                      item.resultado === "atualizado"
+                        ? "ok"
+                        : item.resultado === "ja-em-dia"
+                          ? "pulou"
+                          : "falhou"
+                    }`}
                   >
-                    {item.resultado === "ok"
-                      ? "Atualizado"
-                      : item.resultado === "pulou"
-                        ? "Já estava atualizado"
+                    {item.resultado === "atualizado"
+                      ? `Atualizada (${item.aplicadasAgora.length})`
+                      : item.resultado === "ja-em-dia"
+                        ? "Já estava em dia"
                         : "Falhou"}
                   </span>
                   <span className="painel-dono-muted">{item.detalhe}</span>
@@ -593,9 +608,9 @@ function ListaTenants({
               ))}
             </ul>
 
-            {relatorioMigrations.length === 0 && (
+            {resultadoTodasBases.length === 0 && (
               <p className="painel-dono-muted">
-                Nenhuma clínica ativa encontrada.
+                Nenhuma clínica encontrada para atualizar.
               </p>
             )}
           </section>
@@ -1089,6 +1104,30 @@ function DetalheTenant({ id }: { id: string }) {
   const [erroBackup, setErroBackup] = useState("");
   const [restaurandoBackup, setRestaurandoBackup] = useState(false);
 
+  // Atualização da base (migrations pendentes no banco da clínica;
+  // consulta separada, com erro próprio).
+  const [estadoBase, setEstadoBase] = useState<EstadoBasePainel | null>(null);
+  const [carregandoBase, setCarregandoBase] = useState(true);
+  const [erroBase, setErroBase] = useState("");
+  const [atualizandoBase, setAtualizandoBase] = useState(false);
+  const [resultadoBase, setResultadoBase] = useState("");
+
+  const carregarEstadoBase = useCallback(async () => {
+    setCarregandoBase(true);
+    setErroBase("");
+    try {
+      setEstadoBase(await obterEstadoBaseTenant(id));
+    } catch (error) {
+      setErroBase(extrairErroPainel(error));
+    } finally {
+      setCarregandoBase(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void carregarEstadoBase();
+  }, [carregarEstadoBase]);
+
   const carregarBackup = useCallback(async () => {
     setCarregandoBackup(true);
     setErroBackup("");
@@ -1335,6 +1374,51 @@ function DetalheTenant({ id }: { id: string }) {
     } finally {
       setSalvandoModelo(false);
     }
+  }
+
+  async function atualizarBase() {
+    if (!tenant || !estadoBase) return;
+
+    const pendentes = estadoBase.pendentes.length;
+    const confirmacao = await Swal.fire({
+      icon: "question",
+      title: "Atualizar a base desta clínica?",
+      html:
+        `Serão aplicadas <strong>${pendentes} atualização(ões) pendente(s)</strong> ` +
+        `no banco da clínica <strong>${tenant.nome}</strong>.<br><br>` +
+        "Antes de atualizar, o sistema guarda automaticamente um backup " +
+        "de segurança do estado atual no servidor, e a clínica fica " +
+        "suspensa por alguns instantes durante o processo.",
+      showCancelButton: true,
+      confirmButtonText: "Atualizar base",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#c6a96b",
+      showLoaderOnConfirm: true,
+      allowOutsideClick: () => !Swal.isLoading(),
+      preConfirm: async () => {
+        setAtualizandoBase(true);
+        try {
+          return await atualizarBaseTenant(tenant.id);
+        } catch (error) {
+          Swal.showValidationMessage(extrairErroPainel(error));
+          return false;
+        } finally {
+          setAtualizandoBase(false);
+        }
+      },
+    });
+
+    if (!confirmacao.isConfirmed || !confirmacao.value) return;
+
+    const resultado = confirmacao.value;
+    setEstadoBase(resultado.estado);
+    setResultadoBase(
+      resultado.aplicadasAgora.length > 0
+        ? `${resultado.mensagem} Aplicadas: ${resultado.aplicadasAgora.join(", ")}.`
+        : resultado.mensagem,
+    );
+    setSucesso(resultado.mensagem);
+    await carregar();
   }
 
   async function restaurarBackup() {
@@ -1863,6 +1947,78 @@ function DetalheTenant({ id }: { id: string }) {
               {salvandoAcesso ? "Salvando..." : "Salvar acesso"}
             </button>
           </form>
+        </section>
+
+        <section className="painel-dono-card">
+          <div className="painel-dono-section-header">
+            <div>
+              <h2>Atualização da base</h2>
+              <p className="painel-dono-muted">
+                Estrutura do banco de dados desta clínica. Quando o sistema
+                ganha tabelas ou campos novos, eles são aplicados aqui, só
+                na base desta clínica.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              className="painel-dono-btn ghost"
+              onClick={() => void carregarEstadoBase()}
+              disabled={carregandoBase || atualizandoBase}
+            >
+              <FiRefreshCw />
+              Atualizar
+            </button>
+          </div>
+
+          {carregandoBase ? (
+            <p className="painel-dono-muted">
+              Consultando o estado da base...
+            </p>
+          ) : erroBase ? (
+            <div className="painel-dono-alert erro" role="alert">
+              <FiAlertTriangle />
+              <span>{erroBase}</span>
+            </div>
+          ) : !estadoBase ? null : estadoBase.falhadas.length > 0 ? (
+            <div className="painel-dono-alert erro" role="alert">
+              <FiAlertTriangle />
+              <span>
+                Uma atualização anterior falhou no meio (
+                {estadoBase.falhadas.join(", ")}). Ela precisa ser resolvida
+                manualmente antes de atualizar a base de novo.
+              </span>
+            </div>
+          ) : estadoBase.emDia ? (
+            <p className="painel-dono-muted">
+              <FiCheckCircle /> Base em dia — todas as{" "}
+              {estadoBase.totalDisponiveis} atualizações do sistema já estão
+              aplicadas nesta clínica.
+            </p>
+          ) : (
+            <>
+              <p className="painel-dono-muted">
+                <strong>
+                  {estadoBase.pendentes.length} atualização(ões) pendente(s)
+                </strong>{" "}
+                para esta clínica: {estadoBase.pendentes.join(", ")}.
+              </p>
+
+              <button
+                type="button"
+                className="painel-dono-btn secondary"
+                onClick={() => void atualizarBase()}
+                disabled={atualizandoBase}
+              >
+                <FiDatabase />
+                {atualizandoBase ? "Atualizando base..." : "Atualizar base"}
+              </button>
+            </>
+          )}
+
+          {resultadoBase && (
+            <p className="painel-dono-muted">{resultadoBase}</p>
+          )}
         </section>
 
         <section className="painel-dono-card">

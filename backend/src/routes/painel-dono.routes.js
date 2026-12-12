@@ -9,6 +9,8 @@ import {
   adicionarDominio,
   alterarStatusTenant,
   atualizarAcessoTenant,
+  atualizarBaseTenant,
+  atualizarTodasBasesPainel,
   atualizarConfiguracaoTenant,
   atualizarModulosTenant,
   atualizarTemaTenant,
@@ -18,6 +20,7 @@ import {
   listarTenants,
   loginPainel,
   obterBackupTenant,
+  obterEstadoBaseTenant,
   obterConfiguracaoTenant,
   obterTenant,
   removerDominio,
@@ -47,5 +50,8 @@ router.post("/tenants/:id/dominios", adicionarDominio);
 router.delete("/tenants/:id/dominios/:dominioId", removerDominio);
 router.get("/tenants/:id/backup", obterBackupTenant);
 router.post("/tenants/:id/backup/restaurar", restaurarBackupTenant);
+router.get("/tenants/:id/atualizacao-base", obterEstadoBaseTenant);
+router.post("/tenants/:id/atualizacao-base/atualizar", atualizarBaseTenant);
+router.post("/atualizacao-base/atualizar-todas", atualizarTodasBasesPainel);
 
 export default router;

@@ -378,6 +378,46 @@ function carimboAgora() {
   return `${agora.getFullYear()}-${p(agora.getMonth() + 1)}-${p(agora.getDate())}_${p(agora.getHours())}${p(agora.getMinutes())}${p(agora.getSeconds())}`;
 }
 
+// Backup de segurança do estado atual da clínica (banco + arquivos +
+// info.json) em backups-seguranca/<slug>/<data_hora>/. Reaproveitado
+// pela restauração de backup e pela atualização da base (migrations):
+// antes de qualquer operação que mexe no banco da clínica, o estado
+// atual fica guardado localmente para poder voltar atrás.
+export async function criarBackupSegurancaClinica(
+  tenant,
+  { motivo, usuarioEmail, detalhes = {} } = {},
+) {
+  const slug = validarSlugArquivo(tenant.slug);
+  const nomeBanco = nomeBancoClinica(slug);
+  const { pastaSeguranca: raizSeguranca } = configBackup();
+  const pastaSeguranca = path.join(raizSeguranca, slug, carimboAgora());
+  await fs.mkdir(pastaSeguranca, { recursive: true });
+  await dumpBancoGzip(
+    tenant.databaseUrl,
+    path.join(pastaSeguranca, `${nomeBanco}.sql.gz`),
+  );
+  await empacotarArquivosClinica(
+    slug,
+    path.join(pastaSeguranca, "arquivos.tar.gz"),
+  );
+  await fs.writeFile(
+    path.join(pastaSeguranca, "info.json"),
+    JSON.stringify(
+      {
+        clinica: tenant.nome,
+        slug,
+        motivo: motivo || null,
+        ...detalhes,
+        usuario: usuarioEmail || null,
+        criadoEm: new Date().toISOString(),
+      },
+      null,
+      2,
+    ),
+  );
+  return pastaSeguranca;
+}
+
 // --- Restauração completa --------------------------------------------------
 
 // tenant: linha do REGISTRO (com dominios). confirmacaoNome: texto
@@ -457,21 +497,11 @@ export async function restaurarUltimoBackup(tenant, { confirmacaoNome, usuarioEm
     }
 
     // 2. Backup de segurança do estado atual (banco + arquivos).
-    const { pastaSeguranca: raizSeguranca } = configBackup();
-    pastaSeguranca = path.join(raizSeguranca, slug, carimboAgora());
-    await fs.mkdir(pastaSeguranca, { recursive: true });
-    await dumpBancoGzip(tenant.databaseUrl, path.join(pastaSeguranca, `${nomeBanco}.sql.gz`));
-    await empacotarArquivosClinica(slug, path.join(pastaSeguranca, "arquivos.tar.gz"));
-    await fs.writeFile(
-      path.join(pastaSeguranca, "info.json"),
-      JSON.stringify({
-        clinica: tenant.nome,
-        slug,
-        backupRestaurado: backup.backup,
-        usuario: usuarioEmail || null,
-        criadoEm: new Date().toISOString(),
-      }, null, 2),
-    );
+    pastaSeguranca = await criarBackupSegurancaClinica(tenant, {
+      motivo: "restauracao-backup",
+      usuarioEmail,
+      detalhes: { backupRestaurado: backup.backup },
+    });
 
     // 3. Suspende a clínica durante a restauração.
     if (statusAnterior === "ATIVO") {

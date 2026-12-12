@@ -38,6 +38,11 @@ import {
   obterUltimoBackup,
   restaurarUltimoBackup,
 } from "../services/restauracao-backup.service.js";
+import {
+  atualizarBaseClinica,
+  atualizarTodasBases,
+  estadoAtualizacaoBase,
+} from "../services/atualizacao-base.service.js";
 import { compararSenha } from "../utils/senha.js";
 import { assinarTokenPainel } from "../middlewares/autenticacao-painel.middleware.js";
 
@@ -766,6 +771,78 @@ export async function restaurarBackupTenant(request, response) {
   } catch (error) {
     return response.status(error.statusCode || 500).json({
       erro: error.message || "Não foi possível restaurar o backup.",
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Atualização da base da clínica (migrations pendentes no banco dela).
+// O código é um só para todas; o que é por base é a estrutura do banco.
+// Só o dono consulta e atualiza; a clínica não vê esta opção.
+// ---------------------------------------------------------------------------
+
+export async function obterEstadoBaseTenant(request, response) {
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenant = await buscarTenantRegistro(registro, request.params.id);
+
+  if (!tenant) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  try {
+    const estado = await estadoAtualizacaoBase(tenant);
+    return response.json({ estado });
+  } catch (error) {
+    return response.status(error.statusCode || 500).json({
+      erro: error.message || "Não foi possível consultar o estado da base.",
+    });
+  }
+}
+
+export async function atualizarBaseTenant(request, response) {
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenant = await buscarTenantRegistro(registro, request.params.id);
+
+  if (!tenant) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  try {
+    const resultado = await atualizarBaseClinica(tenant, {
+      usuarioEmail: request.usuarioPainel?.email,
+    });
+    return response.json(resultado);
+  } catch (error) {
+    return response.status(error.statusCode || 500).json({
+      erro: error.message || "Não foi possível atualizar a base.",
+      backupSeguranca: error.backupSeguranca || null,
+    });
+  }
+}
+
+export async function atualizarTodasBasesPainel(request, response) {
+  try {
+    const resultados = await atualizarTodasBases({
+      usuarioEmail: request.usuarioPainel?.email,
+    });
+    return response.json({ resultados });
+  } catch (error) {
+    return response.status(error.statusCode || 500).json({
+      erro: error.message || "Não foi possível atualizar as bases.",
     });
   }
 }

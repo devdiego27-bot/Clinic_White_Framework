@@ -267,11 +267,32 @@ export interface ProvisionamentoLog {
   createdAt: string;
 }
 
-export interface RelatorioMigration {
+// Atualização da base da clínica (migrations pendentes no banco dela).
+export interface EstadoBasePainel {
+  emDia: boolean;
+  totalDisponiveis: number;
+  aplicadas: { nome: string; aplicadaEm: string }[];
+  pendentes: string[];
+  falhadas: string[];
+}
+
+export interface ResultadoAtualizacaoBasePainel {
+  resultado: "atualizado" | "ja-em-dia";
+  aplicadasAgora: string[];
+  estado: EstadoBasePainel;
+  backupSeguranca: string | null;
+  mensagem: string;
+}
+
+export interface ResultadoAtualizacaoTodasPainel {
   tenantId: string;
+  nome: string;
   slug: string;
-  resultado: "ok" | "falhou" | "pulou";
+  resultado: "atualizado" | "ja-em-dia" | "falhou";
+  aplicadasAgora: string[];
+  pendentesRestantes: number | null;
   detalhe: string;
+  backupSeguranca: string | null;
 }
 
 export interface CriarTenantPayload {
@@ -585,13 +606,42 @@ export async function listarLogsTenant(
   return response.data;
 }
 
-export async function executarMigrations(): Promise<RelatorioMigration[]> {
-  const response = await apiPainel.post<{ relatorio: RelatorioMigration[] }>(
-    "/migrations/executar",
-    {},
+export async function obterEstadoBaseTenant(
+  id: string,
+): Promise<EstadoBasePainel> {
+  const response = await apiPainel.get<{ estado: EstadoBasePainel }>(
+    `/tenants/${id}/atualizacao-base`,
   );
 
-  return response.data.relatorio;
+  return response.data.estado;
+}
+
+export async function atualizarBaseTenant(
+  id: string,
+): Promise<ResultadoAtualizacaoBasePainel> {
+  const response = await apiPainel.post<ResultadoAtualizacaoBasePainel>(
+    `/tenants/${id}/atualizacao-base/atualizar`,
+    {},
+    // Backup de segurança + migrations: pode passar do timeout padrão.
+    { timeout: 15 * 60 * 1000 },
+  );
+
+  return response.data;
+}
+
+export async function atualizarTodasBases(): Promise<
+  ResultadoAtualizacaoTodasPainel[]
+> {
+  const response = await apiPainel.post<{
+    resultados: ResultadoAtualizacaoTodasPainel[];
+  }>(
+    "/atualizacao-base/atualizar-todas",
+    {},
+    // Uma clínica por vez, com backup de segurança de cada uma.
+    { timeout: 30 * 60 * 1000 },
+  );
+
+  return response.data.resultados;
 }
 
 // Backup da clínica no Google Drive (pasta individual por clínica).
