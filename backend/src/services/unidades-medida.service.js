@@ -2,6 +2,98 @@ import {
   ErroCrudGenerico,
   criarCrudGenerico,
 } from "../modules/construtor-ia/runtime/crud-generico.js";
+import prisma from "../lib/prisma.js";
+import { encontrarNomeDuplicado } from "../utils/normalizacao-texto.js";
+
+// Duplicidade de nome/sigla com comparação normalizada (trim, caixa e
+// acentos): o @unique do banco é exato, então "Unidade"/"unidade" e
+// "UN"/"un" coexistiam. A checagem é prévia à gravação (a constraint
+// exata continua como trava final) e ignora registros excluídos
+// logicamente, para não quebrar a restauração automática do CRUD
+// genérico.
+async function garantirUnidadeDisponivel(
+  entrada,
+  ignorarId = null,
+) {
+  const nome =
+    entrada?.nome;
+
+  const sigla =
+    entrada?.sigla;
+
+  if (
+    !String(nome ?? "").trim() &&
+    !String(sigla ?? "").trim()
+  ) {
+    return;
+  }
+
+  const existentes =
+    await prisma.unidadeMedida.findMany({
+      where: {
+        deletedAt:
+          null,
+      },
+
+      select: {
+        id:
+          true,
+
+        nome:
+          true,
+
+        sigla:
+          true,
+      },
+    });
+
+  const nomeDuplicado =
+    encontrarNomeDuplicado(
+      nome,
+      existentes,
+      {
+        ignorarId,
+      },
+    );
+
+  if (nomeDuplicado) {
+    throw new ErroCrudGenerico(
+      `Já existe uma unidade de medida chamada "${nomeDuplicado.nome}". Use um nome diferente ou edite a unidade existente.`,
+      {
+        status:
+          409,
+
+        codigo:
+          "unidade_medida_duplicada",
+      },
+    );
+  }
+
+  const siglaDuplicada =
+    encontrarNomeDuplicado(
+      sigla,
+      existentes,
+      {
+        ignorarId,
+
+        campo:
+          "sigla",
+      },
+    );
+
+  if (siglaDuplicada) {
+    throw new ErroCrudGenerico(
+      `Já existe uma unidade de medida com a sigla "${siglaDuplicada.sigla}". Use uma sigla diferente ou edite a unidade existente.`,
+      {
+        status:
+          409,
+
+        codigo:
+          "unidade_medida_sigla_duplicada",
+      },
+    );
+  }
+}
 
 const crud =
   criarCrudGenerico(
@@ -110,18 +202,27 @@ export function buscarUnidadeMedidaPorId(
   );
 }
 
-export function criarUnidadeMedida(
+export async function criarUnidadeMedida(
   entrada,
 ) {
+  await garantirUnidadeDisponivel(
+    entrada,
+  );
+
   return crud.criar(
     entrada,
   );
 }
 
-export function atualizarUnidadeMedida(
+export async function atualizarUnidadeMedida(
   id,
   entrada,
 ) {
+  await garantirUnidadeDisponivel(
+    entrada,
+    id,
+  );
+
   return crud.atualizar(
     id,
     entrada,

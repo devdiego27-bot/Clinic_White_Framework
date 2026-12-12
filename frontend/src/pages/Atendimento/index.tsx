@@ -6,7 +6,9 @@ import {
 } from "react";
 
 import type {
+  FocusEvent as EventoFoco,
   FormEvent,
+  KeyboardEvent as EventoTeclado,
   ReactNode,
 } from "react";
 
@@ -120,6 +122,7 @@ import type {
 
 import type {
   Orcamento,
+  StatusOrcamento,
 } from "../../types/orcamento";
 
 import type {
@@ -352,8 +355,8 @@ function criarPacienteFormInicial(
     motivoPerda: "",
     observacoes: "",
     /*
-     * O formulario ja nasce com a area efetiva marcada, para o cadastro
-     * nascer valido. Sem area inicial, o backend usa o ambiente atual.
+     * O formulário já nasce com a área efetiva marcada, para o cadastro
+     * nascer válido. Sem área inicial, o backend usa o ambiente atual.
      */
     areasAtendimento:
       areaInicial
@@ -362,9 +365,11 @@ function criarPacienteFormInicial(
   };
 }
 
-function criarAgendamentoFormInicial() {
+function criarAgendamentoFormInicial(
+  profissionalId = "",
+) {
   return {
-    profissionalId: "",
+    profissionalId,
     titulo: "Avaliação",
     procedimento: "",
     tipo: "AVALIACAO" as TipoAgendamento,
@@ -375,9 +380,11 @@ function criarAgendamentoFormInicial() {
   };
 }
 
-function criarEvolucaoFormInicial(): EvolucaoFormData {
+function criarEvolucaoFormInicial(
+  dataBase = obterDataLocalAtual(),
+): EvolucaoFormData {
   return {
-    data: obterDataLocalAtual(),
+    data: dataBase,
     tipo: "AVALIACAO",
     procedimentoId: "",
     quantidadeRealizada: "1.000",
@@ -534,25 +541,30 @@ function criarItemOrcamento(
   };
 }
 
-function criarOrcamentoFormInicial() {
-  const dataAtual =
-    obterDataLocalAtual();
-
-  const validade =
-    new Date(
-      `${dataAtual}T12:00:00`,
-    );
-
-  validade.setDate(
-    validade.getDate() + 15,
+function somarDiasData(
+  data: string,
+  dias: number,
+) {
+  const resultado = new Date(
+    `${data.slice(0, 10)}T12:00:00`,
   );
 
+  resultado.setDate(
+    resultado.getDate() + dias,
+  );
+
+  return resultado
+    .toISOString()
+    .slice(0, 10);
+}
+
+function criarOrcamentoFormInicial(
+  dataBase = obterDataLocalAtual(),
+) {
   return {
     titulo: "Planejamento de tratamento",
-    data: dataAtual,
-    validade: validade
-      .toISOString()
-      .slice(0, 10),
+    data: dataBase,
+    validade: somarDiasData(dataBase, 15),
     desconto: "0",
     acrescimo: "0",
     formaPagamento: "Cartão de crédito",
@@ -563,31 +575,36 @@ function criarOrcamentoFormInicial() {
   };
 }
 
-function criarContaFormInicial() {
-  const dataAtual =
-    obterDataLocalAtual();
-
+function criarContaFormInicial(
+  dataBase = obterDataLocalAtual(),
+) {
   return {
     orcamentoId: "",
     descricao: "",
-    dataCompetencia: dataAtual,
+    dataCompetencia: dataBase,
     valorTotal: "",
     numeroParcelas: "1",
-    primeiroVencimento: dataAtual,
+    primeiroVencimento: dataBase,
+    // A conta a receber não tem campo de forma de pagamento no
+    // backend: a forma prevista fica no formulário e pré-preenche
+    // o registro de pagamento da parcela.
+    formaPagamento: "PIX" as FormaPagamentoFinanceiro,
     observacoes: "",
   };
 }
 
 function criarPagamentoFormInicial(
   saldo: number,
+  formaPagamento: FormaPagamentoFinanceiro = "PIX",
+  dataPagamento = obterDataLocalAtual(),
 ) {
   return {
     valor:
       saldo > 0
         ? saldo.toFixed(2)
         : "",
-    formaPagamento: "PIX" as FormaPagamentoFinanceiro,
-    dataPagamento: obterDataLocalAtual(),
+    formaPagamento,
+    dataPagamento,
     numeroDocumento: "",
     observacoes: "",
   };
@@ -630,6 +647,310 @@ const nomesFormaPagamentoFinanceiro: Record<FormaPagamentoFinanceiro, string> = 
   MISTO: "Misto",
   OUTRO: "Outro",
 };
+
+const nomesStatusOrcamento: Record<StatusOrcamento, string> = {
+  RASCUNHO: "Rascunho",
+  ENVIADO: "Enviado",
+  APROVADO: "Aprovado",
+  RECUSADO: "Recusado",
+  CANCELADO: "Cancelado",
+  CONCLUIDO: "Concluído",
+};
+
+// Rótulo do orçamento no resumo: status real e, quando a conta
+// vinculada está quitada, o indicativo de pago.
+function rotuloStatusOrcamento(
+  orcamento: Orcamento,
+  conta: ContaReceber | null,
+) {
+  const rotulo =
+    nomesStatusOrcamento[orcamento.status] ??
+    orcamento.status;
+
+  const quitado =
+    conta !== null &&
+    conta.orcamentoId === orcamento.id &&
+    conta.saldo <= 0;
+
+  return quitado ? `${rotulo} · Pago` : rotulo;
+}
+
+// Busca sem acento e sem diferenciar maiúsculas (autocomplete).
+function normalizarTextoBusca(texto: string) {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+// A forma de pagamento do orçamento é texto livre ("Cartão de
+// crédito"); aqui ela vira a forma financeira da conta/pagamento.
+function mapearFormaPagamentoFinanceiro(
+  texto: string | null,
+): FormaPagamentoFinanceiro | null {
+  if (!texto) {
+    return null;
+  }
+
+  const normalizado = normalizarTextoBusca(texto);
+
+  if (normalizado.includes("pix")) return "PIX";
+  if (normalizado.includes("credito")) return "CARTAO_CREDITO";
+  if (normalizado.includes("debito")) return "CARTAO_DEBITO";
+  if (
+    normalizado.includes("dinheiro") ||
+    normalizado.includes("especie")
+  ) {
+    return "DINHEIRO";
+  }
+  if (normalizado.includes("boleto")) return "BOLETO";
+  if (
+    normalizado.includes("transferencia") ||
+    normalizado.includes("ted") ||
+    normalizado.includes("doc")
+  ) {
+    return "TRANSFERENCIA";
+  }
+  if (normalizado.includes("cheque")) return "CHEQUE";
+  if (normalizado.includes("misto")) return "MISTO";
+
+  return null;
+}
+
+// Data local (aaaa-mm-dd) de um instante ISO, sem deslocar o dia
+// pelo fuso: é a data do agendamento que as etapas herdam.
+function dataLocalDeIso(valor: string) {
+  const data = new Date(valor);
+
+  if (Number.isNaN(data.getTime())) {
+    return valor.slice(0, 10);
+  }
+
+  const mes = String(data.getMonth() + 1).padStart(2, "0");
+  const dia = String(data.getDate()).padStart(2, "0");
+
+  return `${data.getFullYear()}-${mes}-${dia}`;
+}
+
+// Fim do agendamento = início + duração cadastrada do procedimento,
+// no formato do campo datetime-local.
+function somarMinutosInputLocal(
+  inicioLocal: string,
+  minutos: number,
+) {
+  const inicio = new Date(inicioLocal);
+
+  if (Number.isNaN(inicio.getTime())) {
+    return inicioLocal;
+  }
+
+  const fim = new Date(
+    inicio.getTime() + minutos * 60 * 1000,
+  );
+
+  const local = new Date(
+    fim.getTime() -
+      fim.getTimezoneOffset() * 60 * 1000,
+  );
+
+  return local.toISOString().slice(0, 16);
+}
+
+// Ao focar um campo numérico, o conteúdo fica selecionado: digitar
+// substitui o valor (o "1" das parcelas não vira "13").
+function selecionarConteudoAoFocar(
+  event: EventoFoco<HTMLInputElement>,
+) {
+  event.currentTarget.select();
+}
+
+function rotuloProcedimento(procedimento: Procedimento) {
+  return `${procedimento.nome} — ${formatarMoeda(
+    procedimento.valorPadrao,
+  )}`;
+}
+
+/*
+ * Seleção de procedimento com busca: digitar filtra por nome ou
+ * categoria (sem acento), cada opção mostra nome e valor formatado
+ * e a escolha é explícita (clique ou Enter na opção destacada) —
+ * nada muda só de navegar com as setas, ao contrário da lista
+ * nativa que trocava o procedimento e gerava orçamento errado.
+ * Focar limpa o texto para buscar; sair sem escolher volta ao
+ * procedimento que já estava selecionado.
+ */
+function SeletorProcedimento({
+  procedimentos,
+  selecionado,
+  aoSelecionar,
+  aoLimpar,
+  placeholder,
+}: {
+  procedimentos: Procedimento[];
+  selecionado: Procedimento | null;
+  aoSelecionar: (procedimento: Procedimento) => void;
+  aoLimpar?: () => void;
+  placeholder: string;
+}) {
+  const [texto, setTexto] = useState<string | null>(null);
+  const [aberto, setAberto] = useState(false);
+  const [destaque, setDestaque] = useState(0);
+
+  const filtrados = useMemo(() => {
+    const termo = normalizarTextoBusca(texto ?? "");
+
+    if (!termo) {
+      return procedimentos;
+    }
+
+    return procedimentos.filter(
+      (procedimento) =>
+        normalizarTextoBusca(procedimento.nome).includes(
+          termo,
+        ) ||
+        normalizarTextoBusca(
+          procedimento.categoria ?? "",
+        ).includes(termo),
+    );
+  }, [procedimentos, texto]);
+
+  function escolher(procedimento: Procedimento) {
+    aoSelecionar(procedimento);
+    setTexto(null);
+    setAberto(false);
+  }
+
+  function aoTeclar(
+    event: EventoTeclado<HTMLInputElement>,
+  ) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setAberto(true);
+      setDestaque((atual) =>
+        filtrados.length === 0
+          ? 0
+          : (atual + 1) % filtrados.length,
+      );
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setAberto(true);
+      setDestaque((atual) =>
+        filtrados.length === 0
+          ? 0
+          : (atual - 1 + filtrados.length) %
+            filtrados.length,
+      );
+    } else if (event.key === "Enter") {
+      if (aberto && filtrados[destaque]) {
+        event.preventDefault();
+        escolher(filtrados[destaque]);
+      }
+    } else if (event.key === "Escape") {
+      setAberto(false);
+      setTexto(null);
+    }
+  }
+
+  return (
+    <div className="atendimento-autocomplete">
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded={aberto}
+        aria-label="Buscar procedimento pelo nome"
+        autoComplete="off"
+        value={
+          texto ??
+          (selecionado
+            ? rotuloProcedimento(selecionado)
+            : "")
+        }
+        placeholder={
+          selecionado
+            ? rotuloProcedimento(selecionado)
+            : placeholder
+        }
+        onFocus={() => {
+          setTexto("");
+          setDestaque(0);
+          setAberto(true);
+        }}
+        onChange={(event) => {
+          setTexto(event.target.value);
+          setDestaque(0);
+          setAberto(true);
+        }}
+        onKeyDown={aoTeclar}
+        onBlur={() => {
+          setAberto(false);
+          setTexto(null);
+        }}
+      />
+
+      {selecionado && aoLimpar && (
+        <button
+          type="button"
+          className="atendimento-autocomplete-limpar"
+          aria-label="Limpar procedimento selecionado"
+          onMouseDown={(event) => {
+            event.preventDefault();
+            aoLimpar();
+            setTexto(null);
+            setAberto(false);
+          }}
+        >
+          <FiX />
+        </button>
+      )}
+
+      {aberto && (
+        <ul
+          className="atendimento-autocomplete-lista"
+          role="listbox"
+        >
+          {filtrados.length === 0 ? (
+            <li className="atendimento-autocomplete-vazio">
+              Nenhum procedimento encontrado para essa busca.
+            </li>
+          ) : (
+            filtrados.slice(0, 50).map((procedimento, indice) => (
+              <li key={procedimento.id}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={indice === destaque}
+                  className={
+                    indice === destaque
+                      ? "atendimento-autocomplete-opcao atendimento-autocomplete-opcao--destaque"
+                      : "atendimento-autocomplete-opcao"
+                  }
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    escolher(procedimento);
+                  }}
+                  onMouseEnter={() => setDestaque(indice)}
+                >
+                  <span>{procedimento.nome}</span>
+                  <strong>
+                    {formatarMoeda(
+                      procedimento.valorPadrao,
+                    )}
+                  </strong>
+                  {procedimento.duracaoMinutos > 0 && (
+                    <small>
+                      {procedimento.duracaoMinutos} min
+                    </small>
+                  )}
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 interface PassoFluxo {
   id: number;
@@ -727,6 +1048,7 @@ function SecaoAtendimento({
   opcional,
   concluido,
   sugerido,
+  estadoTexto,
   children,
 }: {
   id: number;
@@ -736,6 +1058,7 @@ function SecaoAtendimento({
   opcional: boolean;
   concluido: boolean;
   sugerido: boolean;
+  estadoTexto?: string;
   children: ReactNode;
 }) {
   return (
@@ -778,11 +1101,12 @@ function SecaoAtendimento({
             .join(" ")
             .trim()}
         >
-          {concluido
-            ? "Concluído"
-            : sugerido
-              ? "Sugerido"
-              : "Falta fazer"}
+          {estadoTexto ??
+            (concluido
+              ? "Concluído"
+              : sugerido
+                ? "Sugerido"
+                : "Falta fazer")}
         </span>
       </header>
 
@@ -1472,11 +1796,6 @@ function Atendimento() {
     setContaSelecionada,
   ] = useState<ContaReceber | null>(null);
 
-  const [
-    pagamentoRegistrado,
-    setPagamentoRegistrado,
-  ] = useState(false);
-
   // ---- Cadastros de apoio ----
   const [
     profissionais,
@@ -1654,9 +1973,167 @@ function Atendimento() {
     criarPagamentoFormInicial(0),
   );
 
+  // Títulos e descrição são gerados automaticamente a partir do
+  // paciente/procedimento, mas só até o usuário editar o campo à
+  // mão: depois disso o texto dele não é sobrescrito.
+  const [
+    tituloAgendamentoManual,
+    setTituloAgendamentoManual,
+  ] = useState(false);
+
+  const [
+    tituloOrcamentoManual,
+    setTituloOrcamentoManual,
+  ] = useState(false);
+
+  const [
+    descricaoContaManual,
+    setDescricaoContaManual,
+  ] = useState(false);
+
+  const [
+    fimAgendamentoManual,
+    setFimAgendamentoManual,
+  ] = useState(false);
+
+  // Assinatura da última sincronização da conta com o orçamento,
+  // para recarregar a lista não sobrescrever edições do formulário.
+  const ultimaSincronizacaoContaRef =
+    useRef<string | null>(null);
+
   function limparAvisos() {
     setMensagem("");
     setErro("");
+  }
+
+  // Data que as etapas herdam: a do agendamento selecionado (ou
+  // hoje, quando ainda não há agendamento). Sempre editável.
+  function dataBaseAtendimento() {
+    return agendamento
+      ? dataLocalDeIso(agendamento.inicio)
+      : obterDataLocalAtual();
+  }
+
+  function tituloAgendamentoAutomatico(
+    procedimentoNome: string,
+  ) {
+    const base = procedimentoNome || "Avaliação";
+
+    return paciente?.nome
+      ? `${base} — ${paciente.nome}`
+      : base;
+  }
+
+  function tituloOrcamentoAutomatico(
+    itens: ItemOrcamentoLocal[],
+  ) {
+    const nomes = itens
+      .map((item) => item.procedimento.trim())
+      .filter(Boolean);
+
+    const base =
+      nomes.length === 0
+        ? "Planejamento de tratamento"
+        : nomes.length === 1
+          ? nomes[0]
+          : `${nomes[0]} e outros procedimentos`;
+
+    return paciente?.nome
+      ? `${base} — ${paciente.nome}`
+      : base;
+  }
+
+  function descricaoContaAutomatica(orcamento: Orcamento) {
+    const nomes = Array.from(
+      new Set(
+        (orcamento.itens ?? [])
+          .map((item) => item.procedimento.trim())
+          .filter(Boolean),
+      ),
+    );
+
+    const base =
+      nomes.length > 0
+        ? nomes.join(", ")
+        : orcamento.titulo?.trim() || "Tratamento";
+
+    return paciente?.nome
+      ? `${base} — ${paciente.nome}`
+      : base;
+  }
+
+  // Ao escolher/criar o agendamento, evolução, anamnese, orçamento,
+  // competência/vencimento da conta e pagamento já abrem na data
+  // dele (editável em cada formulário).
+  function aplicarDataDoAgendamento(
+    agendamentoEscolhido: Agendamento,
+  ) {
+    const dataAgendamento = dataLocalDeIso(
+      agendamentoEscolhido.inicio,
+    );
+
+    setFormEvolucao((atual) => ({
+      ...atual,
+      data: dataAgendamento,
+    }));
+
+    setFormAnamneseHarmonizacao((atual) => ({
+      ...atual,
+      dataPreenchimento: dataAgendamento,
+    }));
+
+    setFormOrcamento((atual) => ({
+      ...atual,
+      data: dataAgendamento,
+      validade: somarDiasData(dataAgendamento, 15),
+    }));
+
+    setFormConta((atual) => ({
+      ...atual,
+      dataCompetencia: dataAgendamento,
+      primeiroVencimento: orcamentoSelecionado
+        ? atual.primeiroVencimento
+        : dataAgendamento,
+    }));
+
+    setFormPagamento((atual) => ({
+      ...atual,
+      dataPagamento: dataAgendamento,
+    }));
+  }
+
+  // A nova conta nasce sincronizada com o orçamento selecionado:
+  // valor, descrição, parcelas, forma de pagamento e vencimento
+  // vêm dele (o parcelamento definido no orçamento flui para a
+  // conta). Só a descrição editada à mão é preservada.
+  function sincronizarContaComOrcamento(
+    orcamento: Orcamento,
+  ) {
+    const forma =
+      mapearFormaPagamentoFinanceiro(
+        orcamento.formaPagamento,
+      );
+
+    setFormConta((atual) => ({
+      ...atual,
+      orcamentoId: orcamento.id,
+      descricao: descricaoContaManual
+        ? atual.descricao
+        : descricaoContaAutomatica(orcamento),
+      valorTotal: String(orcamento.total),
+      numeroParcelas: String(
+        Math.max(1, orcamento.parcelas || 1),
+      ),
+      formaPagamento: forma ?? atual.formaPagamento,
+      dataCompetencia: agendamento
+        ? dataLocalDeIso(agendamento.inicio)
+        : orcamento.data.slice(0, 10),
+      primeiroVencimento: orcamento.data.slice(0, 10),
+    }));
+
+    if (!descricaoContaManual) {
+      setDescricaoContaManual(false);
+    }
   }
 
   async function carregarCadastros() {
@@ -1722,6 +2199,64 @@ function Atendimento() {
     void carregarCadastros();
   }, []);
 
+  // Profissional padrão = usuário logado (editável no formulário).
+  // Só preenche se ele estiver na lista de profissionais da agenda
+  // e o campo ainda estiver vazio.
+  useEffect(() => {
+    if (!usuario) {
+      return;
+    }
+
+    setFormNovoPaciente((atual) =>
+      atual.responsavelAtendimentoId
+        ? atual
+        : {
+            ...atual,
+            responsavelAtendimentoId: usuario.id,
+          },
+    );
+
+    if (
+      profissionais.some(
+        (profissional) => profissional.id === usuario.id,
+      )
+    ) {
+      setFormAgendamento((atual) =>
+        atual.profissionalId
+          ? atual
+          : { ...atual, profissionalId: usuario.id },
+      );
+    }
+  }, [profissionais, usuario]);
+
+  // Título do agendamento e do orçamento já nascem com o paciente
+  // (e o procedimento, quando escolhido), sem sobrescrever edição
+  // manual.
+  useEffect(() => {
+    if (!paciente?.nome) {
+      return;
+    }
+
+    if (!tituloAgendamentoManual) {
+      setFormAgendamento((atual) => ({
+        ...atual,
+        titulo: tituloAgendamentoAutomatico(
+          atual.procedimento,
+        ),
+      }));
+    }
+
+    if (!tituloOrcamentoManual) {
+      setFormOrcamento((atual) => ({
+        ...atual,
+        titulo: tituloOrcamentoAutomatico(atual.itens),
+      }));
+    }
+    // Só quando o paciente muda: os demais valores são lidos do
+    // estado atual nesse momento.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paciente]);
+
   // ---- Conclusão de cada passo (derivada dos dados reais) ----
   const passosConcluidos = useMemo(() => {
     const concluidos = new Set<number>();
@@ -1759,10 +2294,11 @@ function Atendimento() {
       concluidos.add(5);
     }
 
+    // Pagamento parcial ou parcelado mantém a etapa em aberto:
+    // ela só conclui com o saldo zerado.
     if (
       contaSelecionada &&
-      (pagamentoRegistrado ||
-        contaSelecionada.saldo <= 0)
+      contaSelecionada.saldo <= 0
     ) {
       concluidos.add(6);
     }
@@ -1778,8 +2314,50 @@ function Atendimento() {
     anamnesesHarmonizacao,
     orcamentoSelecionado,
     contaSelecionada,
-    pagamentoRegistrado,
   ]);
+
+  // Sessão futura ainda não atendida impede o "Atendimento
+  // completo", mesmo com todas as etapas atuais feitas.
+  const sessaoFuturaNaoAtendida = useMemo(() => {
+    const agora = Date.now();
+    const candidatos = agendamento
+      ? [
+          agendamento,
+          ...agendamentosPaciente.filter(
+            (item) => item.id !== agendamento.id,
+          ),
+        ]
+      : agendamentosPaciente;
+
+    return candidatos.some(
+      (item) =>
+        new Date(item.inicio).getTime() > agora &&
+        (item.status === "AGENDADO" ||
+          item.status === "CONFIRMADO" ||
+          item.status === "EM_ATENDIMENTO"),
+    );
+  }, [agendamento, agendamentosPaciente]);
+
+  // Conta quitada vinculada ao orçamento (mesmo que não seja a
+  // selecionada) para o resumo mostrar "Pago".
+  function contaParaRotuloOrcamento(
+    orcamento: Orcamento,
+  ) {
+    return (
+      contas.find(
+        (conta) =>
+          conta.orcamentoId === orcamento.id &&
+          conta.saldo <= 0,
+      ) ?? contaSelecionada
+    );
+  }
+
+  const estadoEtapaPagamento =
+    contaSelecionada && contaSelecionada.saldo > 0
+      ? `Em aberto — saldo de ${formatarMoeda(
+          contaSelecionada.saldo,
+        )}`
+      : undefined;
 
   // ---- Sugestão de próximo passo (nunca bloqueia) ----
   // O próximo passo sugerido é a primeira seção incompleta na ordem
@@ -1914,14 +2492,28 @@ function Atendimento() {
     setAgendamento(null);
     setOrcamentoSelecionado(null);
     setContaSelecionada(null);
-    setPagamentoRegistrado(false);
     setResultadosBusca([]);
     setBuscaPaciente("");
     setBuscaFeita(false);
     setMostrarFormNovoPaciente(false);
     setFormNovoPaciente(criarPacienteFormInicial(areaEfetiva));
     setAgendamentosPaciente([]);
-    setFormAgendamento(criarAgendamentoFormInicial());
+    ultimaSincronizacaoContaRef.current = null;
+    setTituloAgendamentoManual(false);
+    setTituloOrcamentoManual(false);
+    setDescricaoContaManual(false);
+    setFimAgendamentoManual(false);
+    setFormAgendamento(
+      criarAgendamentoFormInicial(
+        usuario &&
+          profissionais.some(
+            (profissional) =>
+              profissional.id === usuario.id,
+          )
+          ? usuario.id
+          : "",
+      ),
+    );
     setEvolucoes([]);
     setAnamnesesOdonto([]);
     setAnamnesesHarmonizacao([]);
@@ -2031,9 +2623,17 @@ function Atendimento() {
     setAgendamento(null);
     setOrcamentoSelecionado(null);
     setContaSelecionada(null);
-    setPagamentoRegistrado(false);
     setOrcamentos([]);
     setContas([]);
+    setParcelaSelecionada(null);
+    ultimaSincronizacaoContaRef.current = null;
+    setTituloAgendamentoManual(false);
+    setTituloOrcamentoManual(false);
+    setDescricaoContaManual(false);
+    setFimAgendamentoManual(false);
+    setFormEvolucao(criarEvolucaoFormInicial());
+    setFormOrcamento(criarOrcamentoFormInicial());
+    setFormConta(criarContaFormInicial());
     setMostrarFormNovoPaciente(false);
     limparAvisos();
 
@@ -2067,7 +2667,7 @@ function Atendimento() {
 
         /*
          * Um paciente nunca pode
-         * ficar sem area.
+         * ficar sem área.
          */
         if (
           existe &&
@@ -2208,6 +2808,13 @@ function Atendimento() {
 
       if (criado?.id) {
         setAgendamento(criado);
+        setAgendamentosPaciente((atual) => [
+          criado,
+          ...atual.filter(
+            (item) => item.id !== criado.id,
+          ),
+        ]);
+        aplicarDataDoAgendamento(criado);
       } else {
         await carregarAgendamentosPaciente(paciente.id);
       }
@@ -2231,10 +2838,63 @@ function Atendimento() {
     }
   }
 
+  function escolherProcedimentoAgendamento(
+    procedimento: Procedimento,
+  ) {
+    setFimAgendamentoManual(false);
+    setFormAgendamento((atual) => ({
+      ...atual,
+      procedimento: procedimento.nome,
+      titulo: tituloAgendamentoManual
+        ? atual.titulo
+        : tituloAgendamentoAutomatico(procedimento.nome),
+      // Fim = início + duração cadastrada (editável depois).
+      fim: somarMinutosInputLocal(
+        atual.inicio,
+        procedimento.duracaoMinutos > 0
+          ? procedimento.duracaoMinutos
+          : 30,
+      ),
+    }));
+  }
+
+  function limparProcedimentoAgendamento() {
+    setFormAgendamento((atual) => ({
+      ...atual,
+      procedimento: "",
+      titulo: tituloAgendamentoManual
+        ? atual.titulo
+        : tituloAgendamentoAutomatico(""),
+    }));
+  }
+
+  function alterarInicioAgendamento(inicio: string) {
+    setFormAgendamento((atual) => {
+      const procedimento = procedimentos.find(
+        (item) => item.nome === atual.procedimento,
+      );
+
+      return {
+        ...atual,
+        inicio,
+        fim:
+          !fimAgendamentoManual && procedimento
+            ? somarMinutosInputLocal(
+                inicio,
+                procedimento.duracaoMinutos > 0
+                  ? procedimento.duracaoMinutos
+                  : 30,
+              )
+            : atual.fim,
+      };
+    });
+  }
+
   function selecionarAgendamentoExistente(
     agendamentoExistente: Agendamento,
   ) {
     setAgendamento(agendamentoExistente);
+    aplicarDataDoAgendamento(agendamentoExistente);
     limparAvisos();
 
     setMensagem(
@@ -2505,7 +3165,12 @@ function Atendimento() {
     event: FormEvent,
   ) {
     event.preventDefault();
+    await processarSalvarEvolucao(false);
+  }
 
+  async function processarSalvarEvolucao(
+    finalizarAposSalvar: boolean,
+  ) {
     if (!paciente) {
       return;
     }
@@ -2521,14 +3186,29 @@ function Atendimento() {
       setSalvando(true);
       limparAvisos();
 
-      await criarEvolucaoPaciente(
+      const criada = await criarEvolucaoPaciente(
         paciente.id,
         formEvolucao,
       );
 
-      setMensagem("Evolução salva como rascunho.");
+      if (finalizarAposSalvar && criada?.id) {
+        try {
+          await finalizarEvolucaoPaciente(criada.id);
+          setMensagem("Evolução salva e finalizada.");
+        } catch (errorFinalizar) {
+          console.error(errorFinalizar);
+          setErro(
+            "A evolução foi salva como rascunho, mas não foi possível finalizá-la. Use o botão Finalizar na lista de evoluções.",
+          );
+        }
+      } else {
+        setMensagem("Evolução salva como rascunho.");
+      }
+
       setEvolucaoCriada(true);
-      setFormEvolucao(criarEvolucaoFormInicial());
+      setFormEvolucao(
+        criarEvolucaoFormInicial(dataBaseAtendimento()),
+      );
 
       await carregarProntuario();
     } catch (error) {
@@ -2635,6 +3315,17 @@ function Atendimento() {
         );
 
       setOrcamentos(response.data);
+
+      // O resumo do topo mostra o status real: o orçamento
+      // selecionado é atualizado a partir da lista recarregada
+      // (não fica preso em Rascunho após aprovar/pagar).
+      setOrcamentoSelecionado((atual) =>
+        atual
+          ? (response.data.find(
+              (orcamento) => orcamento.id === atual.id,
+            ) ?? atual)
+          : atual,
+      );
     } catch (error) {
       console.error(error);
 
@@ -2725,9 +3416,8 @@ function Atendimento() {
       return;
     }
 
-    setFormOrcamento((atual) => ({
-      ...atual,
-      itens: atual.itens.map((item) =>
+    setFormOrcamento((atual) => {
+      const itens = atual.itens.map((item) =>
         item.localId === localId
           ? {
               ...item,
@@ -2737,8 +3427,16 @@ function Atendimento() {
               ),
             }
           : item,
-      ),
-    }));
+      );
+
+      return {
+        ...atual,
+        itens,
+        titulo: tituloOrcamentoManual
+          ? atual.titulo
+          : tituloOrcamentoAutomatico(itens),
+      };
+    });
   }
 
   function adicionarItemOrcamento() {
@@ -2760,15 +3458,22 @@ function Atendimento() {
   function removerItemOrcamento(
     localId: string,
   ) {
-    setFormOrcamento((atual) => ({
-      ...atual,
-      itens:
+    setFormOrcamento((atual) => {
+      const itens =
         atual.itens.length > 1
           ? atual.itens.filter(
               (item) => item.localId !== localId,
             )
-          : atual.itens,
-    }));
+          : atual.itens;
+
+      return {
+        ...atual,
+        itens,
+        titulo: tituloOrcamentoManual
+          ? atual.titulo
+          : tituloOrcamentoAutomatico(itens),
+      };
+    });
   }
 
   async function salvarOrcamento(
@@ -2835,7 +3540,10 @@ function Atendimento() {
       const criado = response.data;
 
       setMensagem("Orçamento criado com sucesso.");
-      setFormOrcamento(criarOrcamentoFormInicial());
+      setTituloOrcamentoManual(false);
+      setFormOrcamento(
+        criarOrcamentoFormInicial(dataBaseAtendimento()),
+      );
 
       await carregarOrcamentos();
 
@@ -2860,19 +3568,30 @@ function Atendimento() {
 
   async function aprovarOrcamento(
     orcamento: Orcamento,
-  ) {
+  ): Promise<Orcamento | null> {
     try {
       setSalvando(true);
       limparAvisos();
 
-      await api.patch(
+      const response = await api.patch<Orcamento>(
         `/orcamentos/${orcamento.id}/status`,
         { status: "APROVADO" },
+      );
+
+      const aprovado =
+        response.data?.id === orcamento.id
+          ? response.data
+          : { ...orcamento, status: "APROVADO" as const };
+
+      setOrcamentoSelecionado((atual) =>
+        atual?.id === orcamento.id ? aprovado : atual,
       );
 
       setMensagem("Orçamento aprovado com sucesso.");
 
       await carregarOrcamentos();
+
+      return aprovado;
     } catch (error) {
       console.error(error);
 
@@ -2882,8 +3601,89 @@ function Atendimento() {
           "Não foi possível aprovar o orçamento.",
         ),
       );
+
+      return null;
     } finally {
       setSalvando(false);
+    }
+  }
+
+  // Ação fundida: aprova (quando ainda é rascunho/enviado),
+  // seleciona o orçamento e já gera a conta a receber sincronizada
+  // com ele — sem duplicar se já houver conta vinculada ativa.
+  async function aprovarEGerarConta(
+    orcamento: Orcamento,
+  ) {
+    if (!paciente) {
+      return;
+    }
+
+    let aprovado = orcamento;
+
+    if (
+      orcamento.status === "RASCUNHO" ||
+      orcamento.status === "ENVIADO"
+    ) {
+      const resultado = await aprovarOrcamento(orcamento);
+
+      if (!resultado) {
+        return;
+      }
+
+      aprovado = resultado;
+    }
+
+    setOrcamentoSelecionado(aprovado);
+    sincronizarContaComOrcamento(aprovado);
+
+    const contaExistente = contas.find(
+      (conta) =>
+        conta.orcamentoId === aprovado.id &&
+        conta.status !== "CANCELADA",
+    );
+
+    if (contaExistente) {
+      setContaSelecionada(contaExistente);
+      setMensagem(
+        "Orçamento aprovado. Já existe uma conta a receber vinculada a ele, então nenhuma conta nova foi gerada.",
+      );
+      rolarParaSecao(6);
+      return;
+    }
+
+    const forma =
+      mapearFormaPagamentoFinanceiro(
+        aprovado.formaPagamento,
+      ) ?? formConta.formaPagamento;
+
+    const criada = await criarContaComDados(
+      {
+        orcamentoId: aprovado.id,
+        descricao: descricaoContaManual
+          ? formConta.descricao.trim() ||
+            descricaoContaAutomatica(aprovado)
+          : descricaoContaAutomatica(aprovado),
+        dataCompetencia: agendamento
+          ? dataLocalDeIso(agendamento.inicio)
+          : aprovado.data.slice(0, 10),
+        valorTotal: aprovado.total,
+        numeroParcelas: Math.max(
+          1,
+          aprovado.parcelas || 1,
+        ),
+        primeiroVencimento: aprovado.data.slice(0, 10),
+        observacoes: null,
+      },
+      forma,
+    );
+
+    if (criada) {
+      setMensagem(
+        `Orçamento aprovado e conta a receber gerada: ${formatarMoeda(
+          aprovado.total,
+        )} em ${Math.max(1, aprovado.parcelas || 1)} parcela(s).`,
+      );
+      rolarParaSecao(6);
     }
   }
 
@@ -2931,27 +3731,40 @@ function Atendimento() {
   useEffect(() => {
     if (paciente) {
       void carregarContas();
-
-      if (orcamentoSelecionado) {
-        setFormConta((atual) => ({
-          ...atual,
-          orcamentoId: orcamentoSelecionado.id,
-          descricao:
-            atual.descricao ||
-            `Orçamento ${orcamentoSelecionado.titulo || `#${orcamentoSelecionado.id.slice(-8)}`}`,
-          valorTotal:
-            atual.valorTotal ||
-            String(orcamentoSelecionado.total),
-          numeroParcelas:
-            atual.numeroParcelas ||
-            String(orcamentoSelecionado.parcelas),
-        }));
-      }
     }
-    // Carrega as contas quando há um paciente selecionado; quando um
-    // orçamento é escolhido, a nova conta já nasce preenchida com ele.
+    // Carrega as contas quando há um paciente selecionado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paciente, orcamentoSelecionado]);
+  }, [paciente]);
+
+  // Trocar o orçamento selecionado sincroniza a nova conta com ele
+  // (valor, descrição, parcelas, forma e vencimento), mesmo que o
+  // formulário já tivesse valores de outro orçamento.
+  useEffect(() => {
+    if (!orcamentoSelecionado) {
+      return;
+    }
+
+    const assinatura = [
+      orcamentoSelecionado.id,
+      orcamentoSelecionado.status,
+      orcamentoSelecionado.total,
+      orcamentoSelecionado.parcelas,
+      orcamentoSelecionado.formaPagamento ?? "",
+      orcamentoSelecionado.data,
+    ].join("|");
+
+    if (
+      ultimaSincronizacaoContaRef.current === assinatura
+    ) {
+      return;
+    }
+
+    ultimaSincronizacaoContaRef.current = assinatura;
+    sincronizarContaComOrcamento(orcamentoSelecionado);
+    // A sincronização lê o estado atual (agendamento, descrição
+    // manual) no momento em que o orçamento muda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orcamentoSelecionado]);
 
   async function criarContaReceber(
     event: FormEvent,
@@ -2978,6 +3791,40 @@ function Atendimento() {
       return;
     }
 
+    const criada = await criarContaComDados(
+      {
+        orcamentoId: formConta.orcamentoId || null,
+        descricao: formConta.descricao.trim(),
+        dataCompetencia: formConta.dataCompetencia,
+        valorTotal,
+        numeroParcelas,
+        primeiroVencimento: formConta.primeiroVencimento,
+        observacoes: formConta.observacoes.trim() || null,
+      },
+      formConta.formaPagamento,
+    );
+
+    if (criada) {
+      setMensagem("Conta a receber criada com sucesso.");
+    }
+  }
+
+  async function criarContaComDados(
+    dados: {
+      orcamentoId: string | null;
+      descricao: string;
+      dataCompetencia: string;
+      valorTotal: number;
+      numeroParcelas: number;
+      primeiroVencimento: string;
+      observacoes: string | null;
+    },
+    formaPrevista: FormaPagamentoFinanceiro,
+  ): Promise<ContaReceber | null> {
+    if (!paciente) {
+      return null;
+    }
+
     try {
       setSalvando(true);
       limparAvisos();
@@ -2989,21 +3836,16 @@ function Atendimento() {
       const response =
         await api.post<ContaReceber>(
           `/pacientes/${paciente.id}/contas-receber`,
-          {
-            orcamentoId: formConta.orcamentoId || null,
-            descricao: formConta.descricao.trim(),
-            dataCompetencia: formConta.dataCompetencia,
-            valorTotal,
-            numeroParcelas,
-            primeiroVencimento: formConta.primeiroVencimento,
-            observacoes: formConta.observacoes.trim() || null,
-          },
+          dados,
         );
 
       const criada = response.data;
 
-      setMensagem("Conta a receber criada com sucesso.");
-      setFormConta(criarContaFormInicial());
+      setDescricaoContaManual(false);
+      setFormConta({
+        ...criarContaFormInicial(dataBaseAtendimento()),
+        formaPagamento: formaPrevista,
+      });
 
       const listaResponse =
         await api.get<ContaReceber[]>(
@@ -3012,21 +3854,20 @@ function Atendimento() {
 
       setContas(listaResponse.data);
 
-      if (criada?.id) {
-        setContaSelecionada(
-          listaResponse.data.find(
+      const selecionada = criada?.id
+        ? (listaResponse.data.find(
             (conta) => conta.id === criada.id,
-          ) ?? criada,
-        );
-      } else {
-        const nova = listaResponse.data.find(
-          (conta) => !idsAnteriores.has(conta.id),
-        );
+          ) ?? criada)
+        : listaResponse.data.find(
+            (conta) => !idsAnteriores.has(conta.id),
+          );
 
-        if (nova) {
-          setContaSelecionada(nova);
-        }
+      if (selecionada) {
+        setContaSelecionada(selecionada);
+        return selecionada;
       }
+
+      return criada ?? null;
     } catch (error) {
       console.error(error);
 
@@ -3036,6 +3877,8 @@ function Atendimento() {
           "Não foi possível criar a conta a receber.",
         ),
       );
+
+      return null;
     } finally {
       setSalvando(false);
     }
@@ -3046,7 +3889,13 @@ function Atendimento() {
   ) {
     setParcelaSelecionada(parcela);
     setFormPagamento(
-      criarPagamentoFormInicial(parcela.saldo),
+      criarPagamentoFormInicial(
+        parcela.saldo,
+        mapearFormaPagamentoFinanceiro(
+          orcamentoSelecionado?.formaPagamento ?? null,
+        ) ?? formConta.formaPagamento,
+        dataBaseAtendimento(),
+      ),
     );
   }
 
@@ -3093,11 +3942,17 @@ function Atendimento() {
       );
 
       setMensagem("Pagamento registrado com sucesso.");
-      setPagamentoRegistrado(true);
       setParcelaSelecionada(null);
-      setFormPagamento(criarPagamentoFormInicial(0));
+      setFormPagamento(
+        criarPagamentoFormInicial(
+          0,
+          formPagamento.formaPagamento,
+          dataBaseAtendimento(),
+        ),
+      );
 
       await carregarContas();
+      await carregarOrcamentos();
     } catch (error) {
       console.error(error);
 
@@ -3204,7 +4059,12 @@ function Atendimento() {
             {orcamentoSelecionado && (
               <small>
                 {orcamentoSelecionado.titulo || "Orçamento"} ·{" "}
-                {orcamentoSelecionado.status}
+                {rotuloStatusOrcamento(
+                  orcamentoSelecionado,
+                  contaParaRotuloOrcamento(
+                    orcamentoSelecionado,
+                  ),
+                )}
               </small>
             )}
           </div>
@@ -3218,8 +4078,10 @@ function Atendimento() {
             </strong>
             {contaSelecionada && (
               <small>
-                Saldo em aberto ·{" "}
-                {contaSelecionada.numeroParcelas} parcela(s)
+                {contaSelecionada.saldo > 0
+                  ? "Saldo em aberto"
+                  : "Conta quitada"}{" "}
+                · {contaSelecionada.numeroParcelas} parcela(s)
               </small>
             )}
           </div>
@@ -3273,11 +4135,13 @@ function Atendimento() {
                 </span>
 
                 <span className="atendimento-step-estado">
-                  {concluido
-                    ? "Concluído"
-                    : sugerido
-                      ? "Sugerido — próximo passo"
-                      : "Falta fazer"}
+                  {passo.id === 6 && estadoEtapaPagamento
+                    ? estadoEtapaPagamento
+                    : concluido
+                      ? "Concluído"
+                      : sugerido
+                        ? "Sugerido — próximo passo"
+                        : "Falta fazer"}
                 </span>
               </span>
             </button>
@@ -3309,21 +4173,44 @@ function Atendimento() {
         </div>
       )}
 
-      {secaoSugerida === null && paciente && (
-        <div
-          className="atendimento-sugestao atendimento-sugestao--concluido"
-          role="status"
-        >
-          <div>
-            <strong>Atendimento completo</strong>
+      {secaoSugerida === null &&
+        paciente &&
+        !sessaoFuturaNaoAtendida && (
+          <div
+            className="atendimento-sugestao atendimento-sugestao--concluido"
+            role="status"
+          >
+            <div>
+              <strong>Atendimento completo</strong>
 
-            <span>
-              Todas as etapas foram feitas. Você pode revisar qualquer
-              seção acima ou iniciar um novo atendimento.
-            </span>
+              <span>
+                Todas as etapas foram feitas. Você pode revisar
+                qualquer seção acima ou iniciar um novo atendimento.
+              </span>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+
+      {secaoSugerida === null &&
+        paciente &&
+        sessaoFuturaNaoAtendida && (
+          <div
+            className="atendimento-sugestao"
+            role="status"
+          >
+            <div>
+              <strong>
+                Etapas atuais concluídas — há sessão futura
+              </strong>
+
+              <span>
+                Este paciente tem uma sessão futura ainda não
+                atendida, então o atendimento não está completo.
+                Ela continua na agenda para o próximo retorno.
+              </span>
+            </div>
+          </div>
+        )}
 
       {erro && (
         <div
@@ -3380,7 +4267,6 @@ function Atendimento() {
                   setAgendamento(null);
                   setOrcamentoSelecionado(null);
                   setContaSelecionada(null);
-                  setPagamentoRegistrado(false);
                   limparAvisos();
                 }}
               >
@@ -3762,40 +4648,34 @@ function Atendimento() {
                 <input
                   type="text"
                   value={formAgendamento.titulo}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    setTituloAgendamentoManual(true);
                     setFormAgendamento((atual) => ({
                       ...atual,
                       titulo: event.target.value,
-                    }))
-                  }
+                    }));
+                  }}
                   required
                 />
               </label>
 
               <label className="atendimento-field">
                 <span>Procedimento</span>
-                <select
-                  value={formAgendamento.procedimento}
-                  onChange={(event) =>
-                    setFormAgendamento((atual) => ({
-                      ...atual,
-                      procedimento: event.target.value,
-                    }))
+                <SeletorProcedimento
+                  procedimentos={procedimentos}
+                  selecionado={
+                    procedimentos.find(
+                      (procedimento) =>
+                        procedimento.nome ===
+                        formAgendamento.procedimento,
+                    ) ?? null
                   }
-                >
-                  <option value="">
-                    Sem procedimento definido
-                  </option>
-                  {procedimentos.map((procedimento) => (
-                    <option
-                      key={procedimento.id}
-                      value={procedimento.nome}
-                    >
-                      {procedimento.nome}
-                      {` — ${formatarMoeda(procedimento.valorPadrao)}`}
-                    </option>
-                  ))}
-                </select>
+                  aoSelecionar={
+                    escolherProcedimentoAgendamento
+                  }
+                  aoLimpar={limparProcedimentoAgendamento}
+                  placeholder="Buscar procedimento pelo nome"
+                />
               </label>
 
               <label className="atendimento-field">
@@ -3804,10 +4684,9 @@ function Atendimento() {
                   type="datetime-local"
                   value={formAgendamento.inicio}
                   onChange={(event) =>
-                    setFormAgendamento((atual) => ({
-                      ...atual,
-                      inicio: event.target.value,
-                    }))
+                    alterarInicioAgendamento(
+                      event.target.value,
+                    )
                   }
                   required
                 />
@@ -3818,12 +4697,13 @@ function Atendimento() {
                 <input
                   type="datetime-local"
                   value={formAgendamento.fim}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    setFimAgendamentoManual(true);
                     setFormAgendamento((atual) => ({
                       ...atual,
                       fim: event.target.value,
-                    }))
-                  }
+                    }));
+                  }}
                   required
                 />
               </label>
@@ -4153,28 +5033,29 @@ function Atendimento() {
                   {formEvolucao.tipo === "PROCEDIMENTO" && (
                     <label className="atendimento-field">
                       <span>Procedimento realizado</span>
-                      <select
-                        value={formEvolucao.procedimentoId || ""}
-                        onChange={(event) =>
+                      <SeletorProcedimento
+                        procedimentos={procedimentos}
+                        selecionado={
+                          procedimentos.find(
+                            (procedimento) =>
+                              procedimento.id ===
+                              formEvolucao.procedimentoId,
+                          ) ?? null
+                        }
+                        aoSelecionar={(procedimento) =>
                           setFormEvolucao((atual) => ({
                             ...atual,
-                            procedimentoId:
-                              event.target.value,
+                            procedimentoId: procedimento.id,
                           }))
                         }
-                      >
-                        <option value="">
-                          Selecione o procedimento
-                        </option>
-                        {procedimentos.map((procedimento) => (
-                          <option
-                            key={procedimento.id}
-                            value={procedimento.id}
-                          >
-                            {procedimento.nome}
-                          </option>
-                        ))}
-                      </select>
+                        aoLimpar={() =>
+                          setFormEvolucao((atual) => ({
+                            ...atual,
+                            procedimentoId: "",
+                          }))
+                        }
+                        placeholder="Buscar procedimento pelo nome"
+                      />
                     </label>
                   )}
 
@@ -4253,16 +5134,30 @@ function Atendimento() {
                   </label>
                 </div>
 
-                <button
-                  type="submit"
-                  className="atendimento-button atendimento-button-primary"
-                  disabled={salvando}
-                >
-                  <FiClipboard />
-                  {salvando
-                    ? "Salvando..."
-                    : "Salvar evolução"}
-                </button>
+                <div className="atendimento-acoes">
+                  <button
+                    type="submit"
+                    className="atendimento-button atendimento-button-primary"
+                    disabled={salvando}
+                  >
+                    <FiClipboard />
+                    {salvando
+                      ? "Salvando..."
+                      : "Salvar evolução"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="atendimento-button atendimento-button-secondary"
+                    disabled={salvando}
+                    onClick={() =>
+                      void processarSalvarEvolucao(true)
+                    }
+                  >
+                    <FiCheck />
+                    Salvar e finalizar evolução
+                  </button>
+                </div>
               </form>
 
               <form
@@ -4621,22 +5516,59 @@ function Atendimento() {
                         </strong>
                         <span>
                           {formatarData(orcamento.data)}
-                          {` · ${orcamento.status}`}
+                          {` · ${rotuloStatusOrcamento(
+                            orcamento,
+                            contaParaRotuloOrcamento(
+                              orcamento,
+                            ),
+                          )}`}
                           {` · ${orcamento.parcelas} parcela(s)`}
                         </span>
                       </button>
 
                       {orcamento.status === "RASCUNHO" ||
                       orcamento.status === "ENVIADO" ? (
+                        <>
+                          <button
+                            type="button"
+                            className="atendimento-button atendimento-button-secondary"
+                            onClick={() =>
+                              void aprovarOrcamento(orcamento)
+                            }
+                            disabled={salvando}
+                          >
+                            Aprovar
+                          </button>
+
+                          <button
+                            type="button"
+                            className="atendimento-button atendimento-button-primary"
+                            onClick={() =>
+                              void aprovarEGerarConta(
+                                orcamento,
+                              )
+                            }
+                            disabled={salvando}
+                          >
+                            Aprovar e gerar conta
+                          </button>
+                        </>
+                      ) : orcamento.status === "APROVADO" &&
+                        !contas.some(
+                          (conta) =>
+                            conta.orcamentoId ===
+                              orcamento.id &&
+                            conta.status !== "CANCELADA",
+                        ) ? (
                         <button
                           type="button"
-                          className="atendimento-button atendimento-button-secondary"
+                          className="atendimento-button atendimento-button-primary"
                           onClick={() =>
-                            void aprovarOrcamento(orcamento)
+                            void aprovarEGerarConta(orcamento)
                           }
                           disabled={salvando}
                         >
-                          Aprovar
+                          Gerar conta
                         </button>
                       ) : null}
                     </li>
@@ -4645,6 +5577,76 @@ function Atendimento() {
               </div>
             )
           )}
+
+          {paciente &&
+            ehOdontologia &&
+            orcamentoSelecionado &&
+            (orcamentoSelecionado.status === "APROVADO" ||
+              orcamentoSelecionado.status === "CONCLUIDO") &&
+            (moduloTenantHabilitado(
+              modulosTenant,
+              "LABORATORIO_PROTESE",
+            ) ||
+              moduloTenantHabilitado(
+                modulosTenant,
+                "ORTODONTIA",
+              )) && (
+              <div className="atendimento-bloco">
+                <h3>Próximos passos deste tratamento</h3>
+
+                <p className="atendimento-explicacao">
+                  Com o orçamento aprovado, você já pode enviar o
+                  caso ao laboratório de prótese ou criar o
+                  tratamento ortodôntico, com o paciente
+                  pré-preenchido.
+                </p>
+
+                <div className="atendimento-acoes">
+                  {moduloTenantHabilitado(
+                    modulosTenant,
+                    "LABORATORIO_PROTESE",
+                  ) && (
+                    <Link
+                      className="atendimento-button atendimento-button-secondary"
+                      to={`/laboratorio-protese?novo=1&pacienteId=${encodeURIComponent(
+                        paciente.id,
+                      )}&pacienteNome=${encodeURIComponent(
+                        paciente.nome ?? "",
+                      )}&procedimento=${encodeURIComponent(
+                        orcamentoSelecionado.itens?.[0]
+                          ?.procedimento ||
+                          agendamento?.procedimento ||
+                          "",
+                      )}&valor=${encodeURIComponent(
+                        String(
+                          orcamentoSelecionado.itens?.[0]
+                            ?.valorUnitario ??
+                            orcamentoSelecionado.total,
+                        ),
+                      )}`}
+                    >
+                      Enviar ao laboratório de prótese
+                    </Link>
+                  )}
+
+                  {moduloTenantHabilitado(
+                    modulosTenant,
+                    "ORTODONTIA",
+                  ) && (
+                    <Link
+                      className="atendimento-button atendimento-button-secondary"
+                      to={`/ortodontia?novo=1&pacienteId=${encodeURIComponent(
+                        paciente.id,
+                      )}&pacienteNome=${encodeURIComponent(
+                        paciente.nome ?? "",
+                      )}`}
+                    >
+                      Criar tratamento ortodôntico
+                    </Link>
+                  )}
+                </div>
+              </div>
+            )}
 
           <form
             className="atendimento-form"
@@ -4658,12 +5660,13 @@ function Atendimento() {
                 <input
                   type="text"
                   value={formOrcamento.titulo}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    setTituloOrcamentoManual(true);
                     setFormOrcamento((atual) => ({
                       ...atual,
                       titulo: event.target.value,
-                    }))
-                  }
+                    }));
+                  }}
                 />
               </label>
 
@@ -4726,6 +5729,7 @@ function Atendimento() {
                   min={1}
                   step={1}
                   value={formOrcamento.parcelas}
+                  onFocus={selecionarConteudoAoFocar}
                   onChange={(event) =>
                     setFormOrcamento((atual) => ({
                       ...atual,
@@ -4777,34 +5781,23 @@ function Atendimento() {
               >
                 <label className="atendimento-field">
                   <span>Procedimento *</span>
-                  <select
-                    value={
+                  <SeletorProcedimento
+                    procedimentos={procedimentos}
+                    selecionado={
                       procedimentos.find(
                         (procedimento) =>
                           procedimento.nome ===
                           item.procedimento,
-                      )?.id ?? ""
+                      ) ?? null
                     }
-                    onChange={(event) =>
+                    aoSelecionar={(procedimento) =>
                       escolherProcedimentoItem(
                         item.localId,
-                        event.target.value,
+                        procedimento.id,
                       )
                     }
-                  >
-                    <option value="">
-                      Selecione o procedimento
-                    </option>
-                    {procedimentos.map((procedimento) => (
-                      <option
-                        key={procedimento.id}
-                        value={procedimento.id}
-                      >
-                        {procedimento.nome}
-                        {` — ${formatarMoeda(procedimento.valorPadrao)}`}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Buscar procedimento pelo nome"
+                  />
                 </label>
 
                 <label className="atendimento-field">
@@ -4814,6 +5807,7 @@ function Atendimento() {
                     min={1}
                     step="1"
                     value={item.quantidade}
+                    onFocus={selecionarConteudoAoFocar}
                     onChange={(event) =>
                       alterarItemOrcamento(
                         item.localId,
@@ -4831,6 +5825,7 @@ function Atendimento() {
                     min={0}
                     step="0.01"
                     value={item.valorUnitario}
+                    onFocus={selecionarConteudoAoFocar}
                     onChange={(event) =>
                       alterarItemOrcamento(
                         item.localId,
@@ -4942,6 +5937,7 @@ function Atendimento() {
           opcional={metaPasso(6).podePular}
           concluido={passosConcluidos.has(6)}
           sugerido={secaoSugerida === 6}
+          estadoTexto={estadoEtapaPagamento}
         >
           {!paciente ? (
           <SecaoVazia
@@ -5045,6 +6041,7 @@ function Atendimento() {
                         min={0.01}
                         step="0.01"
                         value={formPagamento.valor}
+                        onFocus={selecionarConteudoAoFocar}
                         onChange={(event) =>
                           setFormPagamento((atual) => ({
                             ...atual,
@@ -5166,7 +6163,7 @@ function Atendimento() {
 
             <p className="atendimento-explicacao">
               {orcamentoSelecionado
-                ? `Vinculada ao orçamento selecionado de ${formatarMoeda(orcamentoSelecionado.total)}.`
+                ? `Vinculada ao orçamento selecionado de ${formatarMoeda(orcamentoSelecionado.total)}: valor, descrição, parcelas, forma de pagamento e vencimento foram sincronizados com ele e podem ser ajustados.`
                 : "Sem orçamento vinculado — a conta será avulsa. Para vincular, selecione um orçamento na seção Orçamento acima."}
             </p>
 
@@ -5176,12 +6173,13 @@ function Atendimento() {
                 <input
                   type="text"
                   value={formConta.descricao}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    setDescricaoContaManual(true);
                     setFormConta((atual) => ({
                       ...atual,
                       descricao: event.target.value,
-                    }))
-                  }
+                    }));
+                  }}
                   required
                 />
               </label>
@@ -5193,6 +6191,7 @@ function Atendimento() {
                   min={0.01}
                   step="0.01"
                   value={formConta.valorTotal}
+                  onFocus={selecionarConteudoAoFocar}
                   onChange={(event) =>
                     setFormConta((atual) => ({
                       ...atual,
@@ -5210,6 +6209,7 @@ function Atendimento() {
                   min={1}
                   step={1}
                   value={formConta.numeroParcelas}
+                  onFocus={selecionarConteudoAoFocar}
                   onChange={(event) =>
                     setFormConta((atual) => ({
                       ...atual,
@@ -5250,6 +6250,31 @@ function Atendimento() {
                 />
               </label>
 
+              <label className="atendimento-field">
+                <span>Forma de pagamento prevista</span>
+                <select
+                  value={formConta.formaPagamento}
+                  onChange={(event) =>
+                    setFormConta((atual) => ({
+                      ...atual,
+                      formaPagamento:
+                        event.target
+                          .value as FormaPagamentoFinanceiro,
+                    }))
+                  }
+                >
+                  {(
+                    Object.keys(
+                      nomesFormaPagamentoFinanceiro,
+                    ) as FormaPagamentoFinanceiro[]
+                  ).map((forma) => (
+                    <option key={forma} value={forma}>
+                      {nomesFormaPagamentoFinanceiro[forma]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <label className="atendimento-field atendimento-field--largo">
                 <span>Observações</span>
                 <input
@@ -5280,9 +6305,9 @@ function Atendimento() {
           {contaSelecionada &&
             contaSelecionada.saldo <= 0 && (
               <div className="atendimento-alert atendimento-alert-success">
-                Conta quitada. Atendimento concluído — você pode
-                iniciar um novo atendimento ou selecionar outro paciente
-                na seção Recepção.
+                {sessaoFuturaNaoAtendida
+                  ? "Conta quitada. Há uma sessão futura ainda não atendida para este paciente na agenda."
+                  : "Conta quitada. Atendimento concluído — você pode iniciar um novo atendimento ou selecionar outro paciente na seção Recepção."}
               </div>
             )}
         </div>

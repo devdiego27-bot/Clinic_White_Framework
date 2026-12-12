@@ -10,6 +10,7 @@ import {
 
 import {
   Outlet,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 
@@ -24,7 +25,12 @@ import {
 } from "../services/tenant-contexto";
 
 import {
+  obterRecursoPorRota,
+} from "../utils/permissoes";
+
+import {
   obterRotaInicialUsuario,
+  usuarioPodeAcessarIndividual,
 } from "../utils/permissoes-usuario";
 
 import type {
@@ -45,9 +51,20 @@ const nomesArea:
       "Odontologia",
   };
 
+// Rotas que existem nos dois ambientes mas não têm recurso no mapa
+// de permissões (perfil já autorizado para estar nelas).
+const rotasAmbosAmbientes = [
+  "/atendimento",
+  "/orcamentos",
+  "/configuracoes/aparencia",
+];
+
 function AppLayout() {
   const navigate =
     useNavigate();
+
+  const location =
+    useLocation();
 
   const {
     usuario,
@@ -99,12 +116,68 @@ function AppLayout() {
       novaArea,
     );
 
+    // Regra da troca de ambiente (Odontologia <-> Harmonização):
+    // - se o módulo atual existe e é acessível no outro ambiente,
+    //   permanece nele (só o pathname; parâmetros da URL são
+    //   descartados para não reabrir formulário pré-preenchido
+    //   com dados da área anterior);
+    // - detalhe de paciente (/pacientes/:id) volta para a lista
+    //   de pacientes do novo ambiente, pois o registro é da
+    //   área anterior;
+    // - módulo exclusivo de um ambiente (ex.: Laboratório de
+    //   Prótese e Ortodontia, só Odontologia) ou rota sem módulo
+    //   conhecido vai para a rota inicial do novo ambiente
+    //   (Dashboard ou equivalente do perfil).
+    // O <Outlet key={areaEfetiva}> abaixo remonta a página na
+    // troca, para recarregar os dados já no novo ambiente.
+    const caminhoAtual =
+      location.pathname;
+
+    let destino:
+      string | null =
+      null;
+
+    if (
+      caminhoAtual.startsWith(
+        "/pacientes/",
+      )
+    ) {
+      destino =
+        "/pacientes";
+    } else if (
+      rotasAmbosAmbientes.includes(
+        caminhoAtual,
+      )
+    ) {
+      destino =
+        caminhoAtual;
+    } else {
+      const recurso =
+        obterRecursoPorRota(
+          caminhoAtual,
+        );
+
+      if (
+        recurso &&
+        usuarioPodeAcessarIndividual(
+          usuario.perfil,
+          recurso,
+          novaArea,
+          usuario.modulosPermitidos,
+        )
+      ) {
+        destino =
+          caminhoAtual;
+      }
+    }
+
     navigate(
-      obterRotaInicialUsuario(
-      usuario.perfil,
-      novaArea,
-      usuario.modulosPermitidos,
-    ),
+      destino ||
+        obterRotaInicialUsuario(
+          usuario.perfil,
+          novaArea,
+          usuario.modulosPermitidos,
+        ),
       {
         replace:
           true,
@@ -290,7 +363,11 @@ function AppLayout() {
           )}
         </header>
 
-        <Outlet />
+        <Outlet
+          key={
+            areaEfetiva
+          }
+        />
       </div>
     </div>
   );

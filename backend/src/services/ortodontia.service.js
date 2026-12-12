@@ -173,6 +173,48 @@ export function montarDadosRetorno({
   };
 }
 
+// Converte uma data de calendário ("2027-12-12", como os campos
+// type="date" do frontend enviam: dataInicio, previsaoAlta, manutenção e
+// troca de alinhador) para Date sem deslocamento de fuso: meio-dia UTC.
+// Antes era `new Date("2027-12-12")` = meia-noite UTC, que no horário de
+// Brasília ainda é 11/12 às 21h — o tratamento "de hoje" aparecia desde
+// ontem e a previsão 12/12/2027 gravava/exibia 11/12/2027. Valores com
+// hora (ISO completo, ex.: retorno) são interpretados como instante, sem
+// mudança. Data de calendário inexistente (30/02) é recusada em vez de
+// rolar para o mês seguinte.
+export function converterDataCalendario(valor, mensagem = "Data inválida.") {
+  if (valor === null || valor === undefined || valor === "") {
+    return null;
+  }
+
+  const texto = String(valor).trim();
+  const calendario = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto);
+
+  if (calendario) {
+    const [, ano, mes, dia] = calendario;
+    const data = new Date(`${texto}T12:00:00.000Z`);
+
+    if (
+      Number.isNaN(data.getTime()) ||
+      data.getUTCFullYear() !== Number(ano) ||
+      data.getUTCMonth() + 1 !== Number(mes) ||
+      data.getUTCDate() !== Number(dia)
+    ) {
+      throw criarErroServico(mensagem);
+    }
+
+    return data;
+  }
+
+  const data = new Date(texto);
+
+  if (Number.isNaN(data.getTime())) {
+    throw criarErroServico(mensagem);
+  }
+
+  return data;
+}
+
 // Título do agendamento de retorno, com o nome do paciente.
 export function montarTituloRetorno(nomePaciente) {
   return `Retorno ortodôntico — ${String(nomePaciente || "paciente").trim()}`;

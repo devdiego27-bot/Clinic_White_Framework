@@ -76,6 +76,12 @@ export interface CampoModuloCrud {
 
   exibirQuando?:
     RegraVisibilidadeCampoModuloCrud;
+
+  // Formatação só de exibição na listagem (ex.: esconder o ID
+  // interno do responsável). Não altera o valor salvo nem o
+  // enviado à API.
+  formatarValorListagem?:
+    (valor: unknown) => string;
 }
 
 export interface CampoAcaoModuloCrud {
@@ -410,17 +416,70 @@ function obterMensagemErro(
       error,
     )
   ) {
-    const mensagem =
+    const dadosErro =
       error.response
-        ?.data
-        ?.erro;
+        ?.data as
+        | {
+            erro?: unknown;
+            mensagem?: unknown;
+            message?: unknown;
+            detalhes?: unknown;
+          }
+        | undefined;
+
+    // A mensagem do backend (ex.: duplicidade de categoria ou de
+    // unidade) precisa chegar clara ao usuário, qualquer que seja
+    // o campo em que a API a devolveu.
+    for (
+      const candidata of [
+        dadosErro?.erro,
+        dadosErro?.mensagem,
+        dadosErro?.message,
+        dadosErro?.detalhes,
+      ]
+    ) {
+      if (
+        typeof candidata ===
+          "string" &&
+        candidata.trim()
+      ) {
+        return candidata;
+      }
+
+      if (
+        Array.isArray(
+          candidata,
+        )
+      ) {
+        const textos =
+          candidata.filter(
+            (
+              item,
+            ): item is string =>
+              typeof item ===
+                "string" &&
+              Boolean(
+                item.trim(),
+              ),
+          );
+
+        if (
+          textos.length >
+          0
+        ) {
+          return textos.join(
+            " ",
+          );
+        }
+      }
+    }
 
     if (
-      typeof mensagem ===
-        "string" &&
-      mensagem.trim()
+      error.response
+        ?.status ===
+      409
     ) {
-      return mensagem;
+      return "Já existe um registro com esses dados. Verifique se não é uma duplicidade (por exemplo, categoria ou unidade já cadastrada) e tente novamente.";
     }
 
     if (
@@ -565,7 +624,7 @@ function formatarNumero(
   if (
     moeda
   ) {
-    return numero.toLocaleString(
+    return new Intl.NumberFormat(
       "pt-BR",
       {
         style:
@@ -574,6 +633,8 @@ function formatarNumero(
         currency:
           "BRL",
       },
+    ).format(
+      numero,
     );
   }
 
@@ -592,6 +653,9 @@ function formatarValorListagem(
   valor:
     unknown,
 ) {
+  if (campo.formatarValorListagem) {
+    return campo.formatarValorListagem(valor);
+  }
   if (campo.tipo === "relacao" && valor && typeof valor === "object") {
     const rotulo = (valor as Record<string, unknown>)[campo.relacao?.campoRotulo ?? "nome"];
     return rotulo === null || rotulo === undefined || rotulo === "" ? "Não informado" : String(rotulo);
@@ -2208,6 +2272,11 @@ function ModuloCrudGenerico({
               <div><h2 id="modulo-crud-action-title">{acaoAberta.rotulo}</h2><p>Preencha os dados necessários para executar esta ação.</p></div>
               <button type="button" className="modulo-crud-button modulo-crud-button--secondary" disabled={executandoAcao} onClick={fecharAcao}>Fechar</button>
             </div>
+            {erro && (
+              <div className="modulo-crud-alert modulo-crud-alert--error" role="alert">
+                {erro}
+              </div>
+            )}
             <form onSubmit={executarAcaoModulo}>
               <div className="modulo-crud-form-grid">
                 {acaoAberta.campos.map((campo) => (
@@ -2320,6 +2389,15 @@ function ModuloCrudGenerico({
                 ),
               )}
             </div>
+
+            {erro && (
+              <div
+                className="modulo-crud-alert modulo-crud-alert--error"
+                role="alert"
+              >
+                {erro}
+              </div>
+            )}
 
             <div className="modulo-crud-form-actions">
               <button

@@ -40,6 +40,14 @@ import {
 
 import api from "../../services/api";
 
+import {
+  useAuth,
+} from "../../contexts/AuthContext";
+
+import {
+  obterProfissionalPadraoId,
+} from "../../utils/profissional-padrao";
+
 import WhatsAppAgendaActions from "../../components/WhatsAppAgendaActions";
 
 import type {
@@ -301,6 +309,7 @@ function converterInputParaIso(
 function criarFormularioAgendamento(
   inicioInformado?: Date,
   fimInformado?: Date,
+  profissionalPadraoId = "",
 ): FormularioAgendamento {
   const inicio =
     inicioInformado ||
@@ -317,7 +326,7 @@ function criarFormularioAgendamento(
 
   return {
     pacienteId: "",
-    profissionalId: "",
+    profissionalId: profissionalPadraoId,
 
     titulo: "Avaliação",
     procedimento: "",
@@ -349,6 +358,7 @@ function criarFormularioAgendamento(
 function criarFormularioBloqueio(
   inicioInformado?: Date,
   fimInformado?: Date,
+  profissionalPadraoId = "",
 ): FormularioBloqueio {
   const inicio =
     inicioInformado ||
@@ -364,7 +374,7 @@ function criarFormularioBloqueio(
     );
 
   return {
-    profissionalId: "",
+    profissionalId: profissionalPadraoId,
     titulo: "Horário bloqueado",
 
     inicio:
@@ -497,6 +507,11 @@ function extrairPacientes(
 }
 
 function Agenda() {
+  const {
+    usuario,
+  } =
+    useAuth();
+
   const [
     agenda,
     setAgenda,
@@ -917,6 +932,55 @@ function Agenda() {
       ],
     );
 
+  // Recorte exibido no calendário (semana/mês/dia visível): os
+  // "próximos atendimentos" só consideram esse período e os
+  // filtros atuais — a tela precisa deixar isso claro.
+  const rotuloPeriodoExibido =
+    useMemo(
+      () => {
+        if (
+          !periodoAtual
+        ) {
+          return "";
+        }
+
+        const formatar =
+          (
+            valor: Date,
+          ) =>
+            new Intl.DateTimeFormat(
+              "pt-BR",
+              {
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+              },
+            ).format(
+              valor,
+            );
+
+        const inicio =
+          new Date(
+            periodoAtual.inicio,
+          );
+
+        // O fim do FullCalendar é exclusivo (meia-noite do dia
+        // seguinte ao último dia visível).
+        const fimVisivel =
+          new Date(
+            new Date(
+              periodoAtual.fim,
+            ).getTime() -
+              1,
+          );
+
+        return `${formatar(inicio)} a ${formatar(fimVisivel)}`;
+      },
+      [
+        periodoAtual,
+      ],
+    );
+
   const proximosAgendamentos =
     useMemo(
       () => {
@@ -997,6 +1061,13 @@ function Agenda() {
     );
   }
 
+  // Profissional padrão = usuário logado (editável no formulário).
+  const profissionalPadraoId =
+    obterProfissionalPadraoId(
+      profissionais,
+      usuario?.id,
+    );
+
   function abrirNovoAgendamento(
     inicio?: Date,
     fim?: Date,
@@ -1015,6 +1086,7 @@ function Agenda() {
       criarFormularioAgendamento(
         inicio,
         fim,
+        profissionalPadraoId,
       ),
     );
 
@@ -1041,6 +1113,7 @@ function Agenda() {
       criarFormularioBloqueio(
         inicio,
         fim,
+        profissionalPadraoId,
       ),
     );
 
@@ -2437,6 +2510,15 @@ function Agenda() {
               <h2>
                 Próximos atendimentos
               </h2>
+
+              {rotuloPeriodoExibido && (
+                <small>
+                  No período exibido no calendário:{" "}
+                  {
+                    rotuloPeriodoExibido
+                  }
+                </small>
+              )}
             </div>
 
             <strong>
@@ -2453,11 +2535,18 @@ function Agenda() {
               <FiCalendar />
 
               <strong>
-                Nenhum horário próximo
+                Nenhum horário próximo neste recorte
               </strong>
 
               <p>
-                Não existem agendamentos futuros neste período.
+                Não há agendamentos futuros no período exibido no
+                calendário
+                {rotuloPeriodoExibido
+                  ? ` (${rotuloPeriodoExibido})`
+                  : ""}
+                , com os filtros atuais. Agendamentos fora desse
+                período não aparecem aqui — navegue para outra
+                semana ou mês para vê-los.
               </p>
             </div>
           ) : (

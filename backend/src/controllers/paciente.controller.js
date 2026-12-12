@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { filtroNomePorTermos } from "../utils/normalizacao-texto.js";
 
 const statusPermitidos = new Set([
   "ATIVO",
@@ -667,13 +668,12 @@ export async function listarPacientes(
     };
 
     if (pesquisa) {
+      // Nome completo: cada termo precisa estar no nome (AND de
+      // contains), para "Mariana Costa Lima" encontrar a paciente mesmo
+      // com espaços extras ou sobrenomes em outra ordem. Os demais
+      // campos continuam casando a pesquisa inteira.
       where.OR = [
-        {
-          nome: {
-            contains: pesquisa,
-            mode: "insensitive",
-          },
-        },
+        filtroNomePorTermos(pesquisa),
         {
           cpf: {
             contains: pesquisa,

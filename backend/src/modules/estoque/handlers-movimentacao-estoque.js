@@ -225,7 +225,7 @@ async function selecionarLotesSaida(prisma, { produtoId, areaSistema, numeroLote
 
 export async function registrarEntradaEstoqueComMetadados(
   contexto,
-  { origem = "MANUAL", observacaoPrefixo = null } = {},
+  { origem = "MANUAL", observacaoPrefixo = null, tipoMovimentacao = "ENTRADA" } = {},
 ) {
   validarContexto(contexto);
   const { prisma, areaSistema, usuario, entrada = {} } = contexto;
@@ -280,7 +280,7 @@ export async function registrarEntradaEstoqueComMetadados(
   const movimentacao = await criarMovimentacao(prisma, {
     produtoId,
     areaSistema,
-    tipoMovimentacao: "ENTRADA",
+    tipoMovimentacao,
     quantidade,
     saldoAnterior,
     saldoPosterior,
@@ -330,7 +330,7 @@ async function registrarSaidaEstoqueComMetadados(
   const produto = await buscarProdutoAtivo(prisma, produtoId);
   const controles = controlesLote(produto);
   const estoque = await buscarSaldo(prisma, produtoId, areaSistema);
-  if (!estoque) throw erroEstoque("produto_estoque_nao_encontrado", "Nao existe saldo operacional para este produto na area ativa.", 404);
+  if (!estoque) throw erroEstoque("produto_estoque_nao_encontrado", "Não existe saldo operacional para este produto na área ativa.", 404);
 
   const saldoAnterior = decimal(estoque.saldoAtual, "saldoAtual");
   const numeroLote = textoOpcional(entrada.numeroLote);
@@ -425,7 +425,7 @@ export async function ajustarInventarioEstoque(contexto) {
   await bloquearProdutoArea(prisma, produtoId, areaSistema);
   await buscarProdutoAtivo(prisma, produtoId);
   const estoque = await buscarSaldo(prisma, produtoId, areaSistema);
-  if (!estoque) throw erroEstoque("produto_estoque_nao_encontrado", "Nao existe saldo operacional para este produto na area ativa.", 404);
+  if (!estoque) throw erroEstoque("produto_estoque_nao_encontrado", "Não existe saldo operacional para este produto na área ativa.", 404);
 
   const saldoAnterior = decimal(estoque.saldoAtual, "saldoAtual");
   if (saldoAnterior.equals(quantidadeFisica)) {
@@ -474,7 +474,7 @@ function saldoAposEstorno(tipo, saldoAtual, quantidade) {
 
 function custoMedioAposEstorno(original, estoque, saldoPosterior) {
   const custoAtual = decimal(estoque.custoMedio, "custoMedio").toDecimalPlaces(ESCALA_CUSTO);
-  if (original.tipoMovimentacao !== "ENTRADA") return custoAtual;
+  if (!["ENTRADA", "SALDO_INICIAL"].includes(original.tipoMovimentacao)) return custoAtual;
   if (saldoPosterior.equals(0)) return decimal(0, "custoMedio");
 
   const saldoAtual = decimal(estoque.saldoAtual, "saldoAtual");
@@ -528,7 +528,7 @@ async function estornarMovimentacaoEstoqueComPolitica(
     throw erroEstoque("estorno_apenas_ultima_movimentacao", "Por seguranca, somente a movimentacao operacional mais recente do produto pode ser estornada.", 409);
   }
 
-  if (!estoque) throw erroEstoque("produto_estoque_nao_encontrado", "Nao existe saldo operacional para a movimentacao.", 404);
+  if (!estoque) throw erroEstoque("produto_estoque_nao_encontrado", "Não existe saldo operacional para a movimentação.", 404);
   const saldoAnterior = decimal(estoque.saldoAtual, "saldoAtual");
   const quantidade = decimalComEscala(original.quantidade, "quantidade", ESCALA_QUANTIDADE, { positivo: true });
   const saldoPosterior = saldoAposEstorno(original.tipoMovimentacao, saldoAnterior, quantidade);

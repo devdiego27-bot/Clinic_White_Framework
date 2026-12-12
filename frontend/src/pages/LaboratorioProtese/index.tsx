@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -29,7 +30,16 @@ import {
 
 import {
   Link,
+  useSearchParams,
 } from "react-router-dom";
+
+import {
+  useAuth,
+} from "../../contexts/AuthContext";
+
+import {
+  obterProfissionalPadraoId,
+} from "../../utils/profissional-padrao";
 
 import api from "../../services/api";
 
@@ -171,7 +181,67 @@ function extrairMensagemErro(error: unknown, mensagemPadrao: string) {
   return mensagemPadrao;
 }
 
+function normalizarTexto(valor: string) {
+  return valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+// Tipo de trabalho sugerido a partir do nome do procedimento do
+// atendimento (editável no formulário antes de salvar).
+function inferirTipoTrabalho(
+  procedimento: string,
+): TipoTrabalhoProtese {
+  const texto = normalizarTexto(procedimento);
+
+  if (texto.includes("implante")) return "PROTESE_SOBRE_IMPLANTE";
+  if (texto.includes("faceta") || texto.includes("lente")) {
+    return "FACETA_LENTE";
+  }
+  if (texto.includes("ponte")) return "PONTE_FIXA";
+  if (
+    texto.includes("protese total") ||
+    texto.includes("dentadura")
+  ) {
+    return "PROTESE_TOTAL";
+  }
+  if (
+    texto.includes("parcial") ||
+    texto.includes("removivel") ||
+    texto.includes("ppr")
+  ) {
+    return "PROTESE_PARCIAL_REMOVIVEL";
+  }
+  if (texto.includes("coroa")) return "COROA";
+  if (texto.includes("aparelho") || texto.includes("ortodont")) {
+    return "APARELHO";
+  }
+
+  return "OUTRO";
+}
+
+// Aceita "900", "900.00", "900,00" e "1.234,56".
+function interpretarValor(valor: string | null) {
+  if (!valor) return null;
+
+  const texto = valor.trim().replace(/^R\$\s*/, "");
+
+  if (!texto) return null;
+
+  const normalizado = texto.includes(",")
+    ? texto.replace(/\./g, "").replace(",", ".")
+    : texto;
+  const numero = Number(normalizado);
+
+  return Number.isFinite(numero) && numero > 0 ? numero : null;
+}
+
 function PaginaLaboratorioProtese() {
+  const { usuario } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const atalhoConsumidoRef = useRef(false);
+  const profissionalPadraoAplicadoRef = useRef(false);
   const [pedidos, setPedidos] = useState<PedidoProtese[]>([]);
   const [contadores, setContadores] =
     useState<ContadoresPedidosProtese | null>(null);
@@ -299,6 +369,103 @@ function PaginaLaboratorioProtese() {
     void carregarApoio();
   }, [carregarApoio]);
 
+  // Profissional padrão = usuário logado (editável). Aplicado uma
+  // vez, quando a lista de profissionais chega; se a pessoa trocar
+  // para "Sem profissional definido", a escolha é respeitada.
+  const profissionalPadraoId = obterProfissionalPadraoId(
+    profissionais,
+    usuario?.id,
+  );
+
+  useEffect(() => {
+    if (profissionalPadraoAplicadoRef.current || !profissionalPadraoId) {
+      return;
+    }
+
+    profissionalPadraoAplicadoRef.current = true;
+    setNovoProfissionalId((atual) => atual || profissionalPadraoId);
+  }, [profissionalPadraoId]);
+
+  // Atalho do Atendimento:
+  // /laboratorio-protese?novo=1&pacienteId=<id>&pacienteNome=<nome>
+  //   &procedimento=<nome>&valor=<valor>
+  // Abre o novo pedido pré-preenchido (paciente selecionado de
+  // verdade, buscado pelo id; tipo e descrição a partir do
+  // procedimento), tudo editável, e limpa os parâmetros da URL
+  // para atualizar a página não reabrir o formulário.
+  // Atenção: "valor" é o valor do procedimento cobrado do
+  // paciente, NÃO o custo do laboratório — por isso vai para as
+  // observações e não para o campo de custo (que gera conta a
+  // pagar).
+  useEffect(() => {
+    if (searchParams.get("novo") !== "1") {
+      atalhoConsumidoRef.current = false;
+      return;
+    }
+
+    if (atalhoConsumidoRef.current) {
+      return;
+    }
+
+    atalhoConsumidoRef.current = true;
+
+    const pacienteId = searchParams.get("pacienteId")?.trim() || "";
+    const pacienteNome = searchParams.get("pacienteNome")?.trim() || "";
+    const procedimento = searchParams.get("procedimento")?.trim() || "";
+    const valor = interpretarValor(searchParams.get("valor"));
+
+    const restantes = new URLSearchParams(searchParams);
+    restantes.delete("novo");
+    restantes.delete("pacienteId");
+    restantes.delete("pacienteNome");
+    restantes.delete("procedimento");
+    restantes.delete("valor");
+    setSearchParams(restantes, { replace: true });
+
+    setDetalhe(null);
+    setEditando(false);
+    setFormularioAberto(true);
+
+    if (procedimento) {
+      setNovoTipo(inferirTipoTrabalho(procedimento));
+      setNovaDescricao(procedimento);
+    }
+
+    if (valor !== null) {
+      setNovasObservacoes(
+        `Valor do procedimento no atendimento: ${formatarMoeda(valor)}. Conferir o custo do laboratório antes de salvar.`,
+      );
+    }
+
+    if (pacienteId) {
+      void (async () => {
+        try {
+          const resposta = await api.get<Paciente>(
+            `/pacientes/${encodeURIComponent(pacienteId)}`,
+          );
+
+          setPacienteSelecionado(resposta.data);
+          setBuscaPaciente("");
+          setPacientesEncontrados([]);
+        } catch (error) {
+          console.error(error);
+
+          if (pacienteNome) {
+            setBuscaPaciente(pacienteNome);
+          }
+
+          setAviso({
+            tipo: "info",
+            texto:
+              "Não foi possível carregar o paciente do atalho automaticamente. Busque e selecione o paciente para continuar.",
+          });
+        }
+      })();
+    } else if (pacienteNome) {
+      setBuscaPaciente(pacienteNome);
+    }
+  }, [searchParams, setSearchParams]);
+
   // Busca de pacientes com debounce, só quando há termo digitado.
   useEffect(() => {
     const termo = buscaPaciente.trim();
@@ -395,7 +562,7 @@ function PaginaLaboratorioProtese() {
     setNovaDescricao("");
     setNovosDentes("");
     setNovoLaboratorio("");
-    setNovoProfissionalId("");
+    setNovoProfissionalId(profissionalPadraoId);
     setNovoStatus("AGUARDANDO_ENVIO");
     setNovaDataEnvio(hojeISO());
     setNovoPrazo("");

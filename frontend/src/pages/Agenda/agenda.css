@@ -470,6 +470,14 @@
   font-size: 18px;
 }
 
+.agenda-upcoming-header small {
+  display: block;
+  margin-top: 4px;
+  color: #7b746a;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .agenda-upcoming-header > strong {
   display: flex;
   width: 40px;

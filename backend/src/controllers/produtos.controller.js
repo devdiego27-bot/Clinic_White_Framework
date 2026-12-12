@@ -121,6 +121,13 @@ export async function criar(
     const item =
       await criarProduto(
         request.body,
+        {
+          areaSistema:
+            request.areaAtiva,
+
+          usuario:
+            request.usuario,
+        },
       );
 
     return response

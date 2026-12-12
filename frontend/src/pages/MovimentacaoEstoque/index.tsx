@@ -4,6 +4,24 @@ import type {
   ConfiguracaoModuloCrud,
 } from "../../components/ModuloCrudGenerico";
 
+// O backend grava o responsável como "Nome (id-interno)"; na tela
+// aparece só o nome, sem o ID.
+function formatarResponsavel(valor: unknown) {
+  if (valor === null || valor === undefined || valor === "") {
+    return "Não informado";
+  }
+
+  const texto = String(valor).trim();
+  const semId = texto
+    .replace(
+      /\s*\((?:[0-9a-f]{8}-[0-9a-f-]{27,}|[A-Za-z0-9_-]{16,})\)\s*$/i,
+      "",
+    )
+    .trim();
+
+  return semId || "Não informado";
+}
+
 const configuracao = {
   "titulo": "Movimentações de Estoque",
   "descricao": "Histórico imutável das movimentações de estoque separado por área do sistema.",
@@ -38,13 +56,13 @@ const configuracao = {
       "permitirPesquisa": false,
       "somenteLeitura": true,
       "opcoes": [
-        "SALDO_INICIAL",
-        "ENTRADA",
-        "SAIDA",
-        "CONSUMO",
-        "AJUSTE_POSITIVO",
-        "AJUSTE_NEGATIVO",
-        "ESTORNO"
+        { "valor": "SALDO_INICIAL", "rotulo": "Saldo inicial" },
+        { "valor": "ENTRADA", "rotulo": "Entrada" },
+        { "valor": "SAIDA", "rotulo": "Saída" },
+        { "valor": "CONSUMO", "rotulo": "Consumo" },
+        { "valor": "AJUSTE_POSITIVO", "rotulo": "Ajuste positivo" },
+        { "valor": "AJUSTE_NEGATIVO", "rotulo": "Ajuste negativo" },
+        { "valor": "ESTORNO", "rotulo": "Estorno" }
       ]
     },
     {
@@ -89,7 +107,7 @@ const configuracao = {
     {
       "nome": "custoUnitario",
       "rotulo": "Custo unitário",
-      "tipo": "decimal",
+      "tipo": "moeda",
       "obrigatorio": false,
       "unico": false,
       "exibirNaListagem": true,
@@ -102,7 +120,7 @@ const configuracao = {
     {
       "nome": "custoTotal",
       "rotulo": "Custo total",
-      "tipo": "decimal",
+      "tipo": "moeda",
       "obrigatorio": false,
       "unico": false,
       "exibirNaListagem": true,
@@ -145,11 +163,11 @@ const configuracao = {
       "permitirPesquisa": false,
       "somenteLeitura": true,
       "opcoes": [
-        "MANUAL",
-        "INVENTARIO",
-        "PROCEDIMENTO",
-        "ESTORNO",
-        "SALDO_INICIAL"
+        { "valor": "MANUAL", "rotulo": "Manual" },
+        { "valor": "INVENTARIO", "rotulo": "Inventário" },
+        { "valor": "PROCEDIMENTO", "rotulo": "Procedimento" },
+        { "valor": "ESTORNO", "rotulo": "Estorno" },
+        { "valor": "SALDO_INICIAL", "rotulo": "Saldo inicial" }
       ]
     },
     {
@@ -161,7 +179,8 @@ const configuracao = {
       "exibirNaListagem": true,
       "permitirFiltro": false,
       "permitirPesquisa": true,
-      "somenteLeitura": true
+      "somenteLeitura": true,
+      "formatarValorListagem": formatarResponsavel
     },
     {
       "nome": "observacao",

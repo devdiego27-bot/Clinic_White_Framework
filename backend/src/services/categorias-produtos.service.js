@@ -2,6 +2,60 @@ import {
   ErroCrudGenerico,
   criarCrudGenerico,
 } from "../modules/construtor-ia/runtime/crud-generico.js";
+import prisma from "../lib/prisma.js";
+import { encontrarNomeDuplicado } from "../utils/normalizacao-texto.js";
+
+// Duplicidade de nome com comparação normalizada (trim, caixa e acentos):
+// o @unique do banco é exato, então "Resina", "resina " e "Résina"
+// coexistiam. A checagem é prévia à gravação (a constraint exata continua
+// como trava final) e ignora registros excluídos logicamente, para não
+// quebrar a restauração automática do CRUD genérico.
+async function garantirNomeCategoriaDisponivel(
+  nome,
+  ignorarId = null,
+) {
+  if (!String(nome ?? "").trim()) {
+    return;
+  }
+
+  const existentes =
+    await prisma.categoriaProduto.findMany({
+      where: {
+        deletedAt:
+          null,
+      },
+
+      select: {
+        id:
+          true,
+
+        nome:
+          true,
+      },
+    });
+
+  const duplicada =
+    encontrarNomeDuplicado(
+      nome,
+      existentes,
+      {
+        ignorarId,
+      },
+    );
+
+  if (duplicada) {
+    throw new ErroCrudGenerico(
+      `Já existe uma categoria de produto chamada "${duplicada.nome}". Use um nome diferente ou edite a categoria existente.`,
+      {
+        status:
+          409,
+
+        codigo:
+          "categoria_produto_duplicada",
+      },
+    );
+  }
+}
 
 const crud =
   criarCrudGenerico(
@@ -121,18 +175,35 @@ export function buscarCategoriaProdutoPorId(
   );
 }
 
-export function criarCategoriaProduto(
+export async function criarCategoriaProduto(
   entrada,
 ) {
+  await garantirNomeCategoriaDisponivel(
+    entrada?.nome,
+  );
+
   return crud.criar(
     entrada,
   );
 }
 
-export function atualizarCategoriaProduto(
+export async function atualizarCategoriaProduto(
   id,
   entrada,
 ) {
+  if (
+    entrada &&
+    Object.prototype.hasOwnProperty.call(
+      entrada,
+      "nome",
+    )
+  ) {
+    await garantirNomeCategoriaDisponivel(
+      entrada.nome,
+      id,
+    );
+  }
+
   return crud.atualizar(
     id,
     entrada,

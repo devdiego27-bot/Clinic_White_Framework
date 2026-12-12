@@ -28,6 +28,7 @@ import {
   resumirContaLaboratorio,
   sincronizarContaPagarPedidoProtese,
 } from "../services/laboratorio-protese-financeiro.service.js";
+import { filtroNomePorTermos } from "../utils/normalizacao-texto.js";
 
 function criarErro(mensagem, statusCode = 400) {
   const error = new Error(mensagem);
@@ -336,12 +337,10 @@ export async function listarPedidos(request, response) {
     }
 
     if (request.query.busca) {
-      where.paciente = {
-        nome: {
-          contains: String(request.query.busca).trim(),
-          mode: "insensitive",
-        },
-      };
+      // Busca por nome completo do paciente: todos os termos precisam
+      // estar no nome, não a frase inteira de uma vez.
+      where.paciente =
+        filtroNomePorTermos(request.query.busca) || {};
     }
 
     const prazo = {};

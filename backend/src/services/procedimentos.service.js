@@ -3,6 +3,37 @@ import {
   criarCrudGenerico,
 } from "../modules/construtor-ia/runtime/crud-generico.js";
 
+// Categorias aceitas no cadastro de procedimento. Precisa cobrir TODAS as
+// opções que o frontend exibe (categoriasHarmonizacao +
+// categoriasOdontologia em frontend/src/pages/Procedimentos/index.tsx):
+// faltavam Periodontia, Prótese dentária, Implantodontia, Ortodontia,
+// Odontopediatria, Radiologia odontológica e Urgência odontológica, que
+// apareciam na tela mas eram recusadas ao salvar. O campo `categoria` é
+// String no Prisma, então basta esta lista — sem migration.
+export const CATEGORIAS_PROCEDIMENTO = [
+  "Harmonização facial",
+  "Toxina botulínica",
+  "Preenchimento",
+  "Bioestimulador",
+  "Fios de PDO",
+  "Microagulhamento",
+  "Peeling",
+  "Clareamento",
+  "Dentística",
+  "Endodontia",
+  "Cirurgia",
+  "Limpeza e prevenção",
+  "Avaliação",
+  "Periodontia",
+  "Prótese dentária",
+  "Implantodontia",
+  "Ortodontia",
+  "Odontopediatria",
+  "Radiologia odontológica",
+  "Urgência odontológica",
+  "Outro",
+];
+
 const TIPOS_REPASSE =
   new Set([
     "NENHUM",
@@ -290,22 +321,8 @@ const crud =
             true,
           unico:
             false,
-          opcoes: [
-            "Harmonização facial",
-            "Toxina botulínica",
-            "Preenchimento",
-            "Bioestimulador",
-            "Fios de PDO",
-            "Microagulhamento",
-            "Peeling",
-            "Clareamento",
-            "Dentística",
-            "Endodontia",
-            "Cirurgia",
-            "Limpeza e prevenção",
-            "Avaliação",
-            "Outro",
-          ],
+          opcoes:
+            CATEGORIAS_PROCEDIMENTO,
         },
 
         {

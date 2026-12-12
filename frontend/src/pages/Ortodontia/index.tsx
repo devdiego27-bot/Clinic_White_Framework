@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -33,7 +34,16 @@ import {
 
 import {
   Link,
+  useSearchParams,
 } from "react-router-dom";
+
+import {
+  useAuth,
+} from "../../contexts/AuthContext";
+
+import {
+  obterProfissionalPadraoId,
+} from "../../utils/profissional-padrao";
 
 import api from "../../services/api";
 
@@ -95,8 +105,14 @@ const ROTULOS_STATUS_MANUTENCAO: Record<StatusManutencaoOrtodontia, string> = {
 function formatarData(valor: string | null | undefined) {
   if (!valor) return "—";
 
+  // Datas do tratamento são date-only (data de início, previsão de
+  // alta, manutenção, troca): o front envia "AAAA-MM-DD" puro e o
+  // backend devolve meia-noite UTC. Formatar no fuso local
+  // (UTC-3) mostrava o dia anterior (-1 dia); por isso UTC aqui,
+  // igual ao Laboratório de Prótese.
   return new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",
+    timeZone: "UTC",
   }).format(new Date(valor));
 }
 
@@ -140,6 +156,11 @@ function extrairMensagemErro(error: unknown, mensagemPadrao: string) {
 }
 
 function PaginaOrtodontia() {
+  const { usuario } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const atalhoConsumidoRef = useRef(false);
+  const profissionalPadraoAplicadoRef = useRef(false);
+
   const [tratamentos, setTratamentos] = useState<TratamentoOrtodontico[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [processando, setProcessando] = useState("");
@@ -250,6 +271,85 @@ function PaginaOrtodontia() {
     void carregarProfissionais();
   }, [carregarProfissionais]);
 
+  // Profissional padrão = usuário logado (editável). Aplicado uma
+  // vez, quando a lista de profissionais chega; se a pessoa trocar
+  // para "Sem profissional definido", a escolha é respeitada.
+  const profissionalPadraoId = obterProfissionalPadraoId(
+    profissionais,
+    usuario?.id,
+  );
+
+  useEffect(() => {
+    if (profissionalPadraoAplicadoRef.current || !profissionalPadraoId) {
+      return;
+    }
+
+    profissionalPadraoAplicadoRef.current = true;
+    setNovoProfissionalId((atual) => atual || profissionalPadraoId);
+    setNovaManutencaoProfissionalId(
+      (atual) => atual || profissionalPadraoId,
+    );
+    setRetornoProfissionalId((atual) => atual || profissionalPadraoId);
+  }, [profissionalPadraoId]);
+
+  // Atalho do Atendimento:
+  // /ortodontia?novo=1&pacienteId=<id>&pacienteNome=<nome>
+  // Abre o novo tratamento com o paciente selecionado de verdade
+  // (buscado pelo id) e limpa os parâmetros da URL, para atualizar
+  // a página não reabrir o formulário.
+  useEffect(() => {
+    if (searchParams.get("novo") !== "1") {
+      atalhoConsumidoRef.current = false;
+      return;
+    }
+
+    if (atalhoConsumidoRef.current) {
+      return;
+    }
+
+    atalhoConsumidoRef.current = true;
+
+    const pacienteId = searchParams.get("pacienteId")?.trim() || "";
+    const pacienteNome = searchParams.get("pacienteNome")?.trim() || "";
+
+    const restantes = new URLSearchParams(searchParams);
+    restantes.delete("novo");
+    restantes.delete("pacienteId");
+    restantes.delete("pacienteNome");
+    setSearchParams(restantes, { replace: true });
+
+    setDetalhe(null);
+    setFormularioAberto(true);
+
+    if (pacienteId) {
+      void (async () => {
+        try {
+          const resposta = await api.get<Paciente>(
+            `/pacientes/${encodeURIComponent(pacienteId)}`,
+          );
+
+          setPacienteSelecionado(resposta.data);
+          setBuscaPaciente("");
+          setPacientesEncontrados([]);
+        } catch (error) {
+          console.error(error);
+
+          if (pacienteNome) {
+            setBuscaPaciente(pacienteNome);
+          }
+
+          setAviso({
+            tipo: "info",
+            texto:
+              "Não foi possível carregar o paciente do atalho automaticamente. Busque e selecione o paciente para continuar.",
+          });
+        }
+      })();
+    } else if (pacienteNome) {
+      setBuscaPaciente(pacienteNome);
+    }
+  }, [searchParams, setSearchParams]);
+
   // Busca de pacientes com debounce, só quando há termo digitado.
   useEffect(() => {
     const termo = buscaPaciente.trim();
@@ -325,7 +425,7 @@ function PaginaOrtodontia() {
     setPacientesEncontrados([]);
     setNovoTipo("APARELHO_FIXO");
     setNovaDataInicio(hojeISO());
-    setNovoProfissionalId("");
+    setNovoProfissionalId(profissionalPadraoId);
     setNovaPrevisaoAlta("");
     setNovasObservacoes("");
   }
@@ -509,7 +609,7 @@ function PaginaOrtodontia() {
 
       setNovaManutencaoData(hojeISO());
       setNovaManutencaoProcedimento("");
-      setNovaManutencaoProfissionalId("");
+      setNovaManutencaoProfissionalId(profissionalPadraoId);
       setNovaManutencaoObservacoes("");
       await recarregarDetalhe(detalhe.id);
       await carregarLista();
@@ -718,7 +818,7 @@ function PaginaOrtodontia() {
 
       setRetornoDataHora("");
       setRetornoDuracao("30");
-      setRetornoProfissionalId("");
+      setRetornoProfissionalId(profissionalPadraoId);
       setRetornoObservacoes("");
       await recarregarDetalhe(detalhe.id);
       await carregarLista();

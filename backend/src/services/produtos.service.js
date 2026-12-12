@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { registrarEntradaEstoqueComMetadados } from "../modules/estoque/handlers-movimentacao-estoque.js";
 
 export class ErroCrudGenerico extends Error {
   constructor(
@@ -394,12 +395,15 @@ function normalizarErroPrisma(
   return error;
 }
 
-async function buscarRelacionamentos({
-  categoriaId,
-  marcaId,
-  fornecedorId,
-  unidadeMedidaId,
-}) {
+async function buscarRelacionamentos(
+  cliente,
+  {
+    categoriaId,
+    marcaId,
+    fornecedorId,
+    unidadeMedidaId,
+  },
+) {
   const [
     categoria,
     marca,
@@ -408,7 +412,7 @@ async function buscarRelacionamentos({
   ] =
     await Promise.all([
       categoriaId
-        ? prisma.categoriaProduto.findFirst({
+        ? cliente.categoriaProduto.findFirst({
             where: {
               id:
                 categoriaId,
@@ -422,7 +426,7 @@ async function buscarRelacionamentos({
           ),
 
       marcaId
-        ? prisma.marcaProduto.findFirst({
+        ? cliente.marcaProduto.findFirst({
             where: {
               id:
                 marcaId,
@@ -436,7 +440,7 @@ async function buscarRelacionamentos({
           ),
 
       fornecedorId
-        ? prisma.fornecedor.findUnique({
+        ? cliente.fornecedor.findUnique({
             where: {
               id:
                 fornecedorId,
@@ -447,7 +451,7 @@ async function buscarRelacionamentos({
           ),
 
       unidadeMedidaId
-        ? prisma.unidadeMedida.findFirst({
+        ? cliente.unidadeMedida.findFirst({
             where: {
               id:
                 unidadeMedidaId,
@@ -586,6 +590,7 @@ async function buscarRelacionamentos({
 }
 
 async function prepararDados(
+  cliente,
   entrada,
   produtoAtual = null,
 ) {
@@ -654,12 +659,15 @@ async function prepararDados(
   }
 
   const relacionamentos =
-    await buscarRelacionamentos({
-      categoriaId,
-      marcaId,
-      fornecedorId,
-      unidadeMedidaId,
-    });
+    await buscarRelacionamentos(
+      cliente,
+      {
+        categoriaId,
+        marcaId,
+        fornecedorId,
+        unidadeMedidaId,
+      },
+    );
 
   const nome =
     propriedadeExiste(
@@ -1106,23 +1114,213 @@ export async function buscarProdutoPorId(
   );
 }
 
+// Cadastro de produto. Quando o "estoque atual" informado é maior que
+// zero, o saldo inicial entra de verdade no estoque operacional: na
+// mesma transação, gera a movimentação SALDO_INICIAL e o saldo por área
+// (ProdutoEstoque) na área ativa da requisição — o mesmo caminho da
+// entrada manual. Antes, o valor ficava só no campo legado
+// `produto.estoqueAtual` e a primeira saída falhava com "Não existe
+// saldo operacional para este produto na área ativa.".
+//
+// Escolha documentada: o saldo automático é gerado SOMENTE na criação.
+// Editar o produto depois não gera movimentação (nem por delta), porque
+// o campo legado não acompanha entradas/saídas manuais e um delta sobre
+// ele duplicaria ou desfaria movimentações reais; ajuste de saldo é
+// papel da entrada/saída/ajuste de inventário do módulo de estoque.
+//
+// `contexto` = { areaSistema, usuario } da requisição (área ativa e
+// usuário autenticado), obrigatório quando há estoque inicial.
+// `cliente` é injetável para testes; em produção é o Prisma do tenant.
 export async function criarProduto(
   entrada,
+  contexto = {},
+  cliente = prisma,
 ) {
   try {
     const dados =
       await prepararDados(
+        cliente,
         entrada,
       );
 
-    const produto =
-      await prisma.produto.create({
-        data:
-          dados,
+    const estoqueInicial =
+      Number(
+        dados.estoqueAtual,
+      );
 
-        include:
-          includeProduto,
+    if (
+      !(
+        estoqueInicial >
+        0
+      )
+    ) {
+      const produto =
+        await cliente.produto.create({
+          data:
+            dados,
+
+          include:
+            includeProduto,
+        });
+
+      return serializarProduto(
+        produto,
+      );
+    }
+
+    const {
+      areaSistema,
+      usuario,
+    } =
+      contexto || {};
+
+    if (
+      !areaSistema ||
+      !usuario?.id
+    ) {
+      throw new ErroCrudGenerico(
+        "Para cadastrar o produto já com estoque, é preciso estar em um ambiente (área) ativo e autenticado. Informe o estoque como zero ou entre novamente e tente de novo.",
+        {
+          status:
+            422,
+
+          codigo:
+            "estoque_inicial_sem_contexto",
+        },
+      );
+    }
+
+    if (!dados.ativo) {
+      throw new ErroCrudGenerico(
+        "Produto inativo não pode nascer com estoque. Ative o produto ou informe o estoque atual como zero.",
+        {
+          status:
+            422,
+
+          codigo:
+            "estoque_inicial_produto_inativo",
+        },
+      );
+    }
+
+    const categoria =
+      await cliente.categoriaProduto.findFirst({
+        where: {
+          id:
+            dados.categoriaId,
+
+          deletedAt:
+            null,
+        },
+
+        select: {
+          controlaLote:
+            true,
+
+          controlaValidade:
+            true,
+        },
       });
+
+    const controlaValidade =
+      Boolean(
+        dados.controlaValidade ||
+        categoria?.controlaValidade,
+      );
+
+    const controlaLote =
+      Boolean(
+        categoria?.controlaLote ||
+        controlaValidade,
+      );
+
+    if (
+      controlaLote &&
+      !dados.lote
+    ) {
+      throw new ErroCrudGenerico(
+        "Informe o lote atual para cadastrar o produto já com estoque: a categoria controla lote/validade e o saldo inicial precisa entrar em um lote.",
+        {
+          status:
+            422,
+
+          codigo:
+            "estoque_inicial_sem_lote",
+        },
+      );
+    }
+
+    if (
+      controlaValidade &&
+      !dados.dataValidade
+    ) {
+      throw new ErroCrudGenerico(
+        "Informe a data de validade para cadastrar o produto já com estoque: a categoria controla validade e o saldo inicial precisa entrar com validade.",
+        {
+          status:
+            422,
+
+          codigo:
+            "estoque_inicial_sem_validade",
+        },
+      );
+    }
+
+    const produto =
+      await cliente.$transaction(
+        async (
+          tx,
+        ) => {
+          const criado =
+            await tx.produto.create({
+              data:
+                dados,
+
+              include:
+                includeProduto,
+            });
+
+          await registrarEntradaEstoqueComMetadados(
+            {
+              prisma:
+                tx,
+
+              areaSistema,
+
+              usuario,
+
+              entrada: {
+                produtoId:
+                  criado.id,
+
+                quantidade:
+                  estoqueInicial,
+
+                custoUnitario:
+                  dados.custoUnitario,
+
+                numeroLote:
+                  dados.lote,
+
+                dataValidade:
+                  dados.dataValidade,
+
+                observacao:
+                  "Saldo inicial informado no cadastro do produto.",
+              },
+            },
+            {
+              origem:
+                "SALDO_INICIAL",
+
+              tipoMovimentacao:
+                "SALDO_INICIAL",
+            },
+          );
+
+          return criado;
+        },
+      );
 
     return serializarProduto(
       produto,
@@ -1166,6 +1364,7 @@ export async function atualizarProduto(
 
     const dados =
       await prepararDados(
+        prisma,
         entrada,
         produtoAtual,
       );

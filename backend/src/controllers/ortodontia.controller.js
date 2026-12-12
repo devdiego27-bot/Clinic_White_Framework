@@ -18,6 +18,7 @@ import {
   STATUS_TRATAMENTO_ORTODONTICO,
   TIPOS_TRATAMENTO_ORTODONTICO,
   calcularProximoRetorno,
+  converterDataCalendario,
   montarDadosRetorno,
   montarTituloRetorno,
   resolverFinalizadoEm,
@@ -150,10 +151,11 @@ function normalizarTexto(valor) {
   return texto || null;
 }
 
-function normalizarData(valor) {
-  if (valor === null || valor === undefined) return null;
-
-  return new Date(valor);
+// Datas de calendário (início, previsão de alta, manutenção, troca) são
+// gravadas ao meio-dia UTC para não voltarem um dia no fuso de Brasília;
+// ver converterDataCalendario no service.
+function normalizarData(valor, mensagem) {
+  return converterDataCalendario(valor, mensagem);
 }
 
 function tratarErro(error, response) {
@@ -437,9 +439,15 @@ export async function criarTratamento(request, response) {
       data: {
         pacienteId: paciente.id,
         tipo: dados.tipo,
-        dataInicio: new Date(dados.dataInicio),
+        dataInicio: normalizarData(
+          dados.dataInicio,
+          "Informe uma data de início válida.",
+        ),
         profissionalId: dados.profissionalId || null,
-        previsaoAlta: normalizarData(dados.previsaoAlta),
+        previsaoAlta: normalizarData(
+          dados.previsaoAlta,
+          "Informe uma previsão de alta válida.",
+        ),
         observacoes: normalizarTexto(dados.observacoes),
       },
       include: incluirTratamentoLista,
@@ -487,13 +495,19 @@ export async function atualizarTratamento(request, response) {
 
     if (dados.tipo !== undefined) dadosAtualizacao.tipo = dados.tipo;
     if (dados.dataInicio !== undefined) {
-      dadosAtualizacao.dataInicio = new Date(dados.dataInicio);
+      dadosAtualizacao.dataInicio = normalizarData(
+        dados.dataInicio,
+        "Informe uma data de início válida.",
+      );
     }
     if (dados.profissionalId !== undefined) {
       dadosAtualizacao.profissionalId = dados.profissionalId || null;
     }
     if (dados.previsaoAlta !== undefined) {
-      dadosAtualizacao.previsaoAlta = normalizarData(dados.previsaoAlta);
+      dadosAtualizacao.previsaoAlta = normalizarData(
+        dados.previsaoAlta,
+        "Informe uma previsão de alta válida.",
+      );
     }
     if (dados.observacoes !== undefined) {
       dadosAtualizacao.observacoes = normalizarTexto(dados.observacoes);
@@ -566,7 +580,10 @@ export async function criarManutencao(request, response) {
     const manutencao = await prisma.manutencaoOrtodontica.create({
       data: {
         tratamentoId: tratamento.id,
-        data: new Date(dados.data),
+        data: normalizarData(
+          dados.data,
+          "Informe uma data válida para a manutenção.",
+        ),
         procedimento: dados.procedimento.trim(),
         profissionalId: dados.profissionalId || null,
         status: dados.status || "AGENDADA",
@@ -613,7 +630,10 @@ export async function atualizarManutencao(request, response) {
     const dadosAtualizacao = {};
 
     if (dados.data !== undefined) {
-      dadosAtualizacao.data = new Date(dados.data);
+      dadosAtualizacao.data = normalizarData(
+        dados.data,
+        "Informe uma data válida para a manutenção.",
+      );
     }
     if (dados.procedimento !== undefined) {
       dadosAtualizacao.procedimento = dados.procedimento.trim();
@@ -696,7 +716,10 @@ export async function criarTrocaAlinhador(request, response) {
       data: {
         tratamentoId: tratamento.id,
         numero: dados.numero,
-        dataTroca: new Date(dados.dataTroca),
+        dataTroca: normalizarData(
+          dados.dataTroca,
+          "Informe uma data válida para a troca.",
+        ),
         observacoes: normalizarTexto(dados.observacoes),
       },
     });

@@ -84,6 +84,12 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
   </section>;
 }
 
+// Categorias exibidas na tela = categorias aceitas pelo backend.
+// As duas listas abaixo são a forma canônica (com acentuação); a
+// validação do backend precisa aceitar exatamente estes valores,
+// incluindo Periodontia, Prótese dentária, Implantodontia,
+// Ortodontia, Odontopediatria, Radiologia odontológica e
+// Urgência odontológica. Ao alterar uma lista, alterar a outra.
 const categoriasHarmonizacao = [
   "Harmonização facial",
   "Toxina botulínica",
