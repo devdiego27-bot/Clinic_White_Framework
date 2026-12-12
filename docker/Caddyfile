@@ -28,6 +28,13 @@
 	reverse_proxy frontend:80
 }
 
+# Landing page pública do Dm Clinic (página estática em landing-dmclinic/).
+clinic.{$DOMINIO_BASE} {
+	root * /srv/dmclinic
+	file_server
+	encode gzip
+}
+
 # Subdomínios das clínicas (<slug>.DOMINIO_BASE) e domínios
 # personalizados (www.clinica.com.br, com DNS apontado para a VPS):
 # qualquer host que o REGISTRO reconhecer ganha certificado individual

@@ -20,6 +20,7 @@ services:
       DOMINIO_BASE: "${DOMINIO_BASE:?defina DOMINIO_BASE no .env}"
     volumes:
       - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./landing-dmclinic:/srv/dmclinic:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
