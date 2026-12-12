@@ -684,3 +684,33 @@ export async function restaurarBackupTenant(
 
   return response.data;
 }
+
+// Exclusão definitiva da clínica (banco + arquivos + registro), com
+// backup de segurança automático no servidor antes de apagar.
+export interface ResultadoExclusaoClinicaPainel {
+  mensagem: string;
+  nome: string;
+  slug: string;
+  backupSeguranca: string;
+  removido: {
+    banco: boolean;
+    arquivos: boolean;
+    registro: boolean;
+  };
+  auditoriaRegistrada: boolean;
+}
+
+export async function excluirTenant(
+  id: string,
+  confirmacaoNome: string,
+): Promise<ResultadoExclusaoClinicaPainel> {
+  const response = await apiPainel.post<ResultadoExclusaoClinicaPainel>(
+    `/tenants/${id}/excluir`,
+    { confirmacaoNome },
+    // Backup de segurança + remoção do banco/arquivos: pode passar do
+    // timeout padrão do painel.
+    { timeout: 15 * 60 * 1000 },
+  );
+
+  return response.data;
+}

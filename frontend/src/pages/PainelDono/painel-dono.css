@@ -1009,3 +1009,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Área de perigo (excluir clínica) */
+
+.painel-dono-card.perigo {
+  border-color: #e7bcbc;
+  background: #fffafa;
+}
+
+.painel-dono-card.perigo h2 {
+  color: #a13d3d;
+}

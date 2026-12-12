@@ -25,6 +25,7 @@
 //   GET    /painel-dono/tenants/:id/atualizacao-base
 //   POST   /painel-dono/tenants/:id/atualizacao-base/atualizar
 //   POST   /painel-dono/atualizacao-base/atualizar-todas
+//   POST   /painel-dono/tenants/:id/excluir
 
 import {
   useCallback,
@@ -81,6 +82,7 @@ import {
   atualizarTemaTenant,
   criarTenant,
   estaAutenticadoPainel,
+  excluirTenant,
   extrairErroPainel,
   listarLogsTenant,
   listarTenants,
@@ -1113,6 +1115,9 @@ function DetalheTenant({ id }: { id: string }) {
   const [atualizandoBase, setAtualizandoBase] = useState(false);
   const [resultadoBase, setResultadoBase] = useState("");
 
+  // Exclusão definitiva da clínica (área de perigo).
+  const [excluindoClinica, setExcluindoClinica] = useState(false);
+
   const carregarEstadoBase = useCallback(async () => {
     setCarregandoBase(true);
     setErroBase("");
@@ -1478,6 +1483,62 @@ function DetalheTenant({ id }: { id: string }) {
     });
     await carregar();
     await carregarBackup();
+  }
+
+  async function excluirClinica() {
+    if (!tenant) return;
+
+    const confirmacao = await Swal.fire({
+      icon: "warning",
+      title: "Excluir esta clínica definitivamente?",
+      html:
+        `A clínica <strong>${tenant.nome}</strong> será apagada por ` +
+        "completo: o <strong>banco de dados</strong> dela (pacientes, " +
+        "agenda, prontuários, financeiro), os <strong>arquivos</strong> " +
+        "e o <strong>acesso</strong> pelo endereço dela deixam de " +
+        "existir. Nenhuma outra clínica é afetada.<br><br>" +
+        "Antes de apagar, o sistema guarda automaticamente um backup " +
+        "de segurança do estado atual no servidor. Mesmo assim, trate " +
+        "como definitivo: não há botão de desfazer.<br><br>" +
+        `Para confirmar, digite o nome exato da clínica: <strong>${tenant.nome}</strong>`,
+      input: "text",
+      inputPlaceholder: tenant.nome,
+      showCancelButton: true,
+      confirmButtonText: "Excluir clínica",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#b42318",
+      showLoaderOnConfirm: true,
+      allowOutsideClick: () => !Swal.isLoading(),
+      inputValidator: (valor) =>
+        valor === tenant.nome
+          ? null
+          : "Digite o nome exato da clínica para confirmar.",
+      preConfirm: async (valor: string) => {
+        setExcluindoClinica(true);
+        try {
+          return await excluirTenant(tenant.id, valor);
+        } catch (error) {
+          Swal.showValidationMessage(extrairErroPainel(error));
+          return false;
+        } finally {
+          setExcluindoClinica(false);
+        }
+      },
+    });
+
+    if (!confirmacao.isConfirmed || !confirmacao.value) return;
+
+    await Swal.fire({
+      icon: "success",
+      title: "Clínica excluída",
+      html:
+        `${confirmacao.value.mensagem}<br><br>` +
+        "Banco de dados, arquivos e acesso foram apagados. O backup " +
+        "de segurança do estado anterior ficou guardado no servidor.",
+      confirmButtonText: "Entendi",
+      confirmButtonColor: "#c6a96b",
+    });
+    navigate("/painel-dono");
   }
 
   async function salvarAcesso(event: FormEvent<HTMLFormElement>) {
@@ -2447,6 +2508,26 @@ function DetalheTenant({ id }: { id: string }) {
           <p className="painel-dono-muted">
             Pode colar com porta ou com http:// — só o endereço é guardado.
           </p>
+        </section>
+
+        <section className="painel-dono-card perigo">
+          <h2>Área de perigo</h2>
+          <p className="painel-dono-muted">
+            Excluir apaga esta clínica por completo: banco de dados,
+            arquivos e acesso pelo endereço dela. Antes de apagar, o
+            sistema guarda um backup de segurança do estado atual no
+            servidor. Nenhuma outra clínica é afetada.
+          </p>
+
+          <button
+            type="button"
+            className="painel-dono-btn danger"
+            onClick={() => void excluirClinica()}
+            disabled={excluindoClinica}
+          >
+            <FiTrash2 />
+            {excluindoClinica ? "Excluindo clínica..." : "Excluir clínica"}
+          </button>
         </section>
 
         <section className="painel-dono-card">

@@ -412,17 +412,22 @@ function carimboAgora() {
 // atual fica guardado localmente para poder voltar atrás.
 export async function criarBackupSegurancaClinica(
   tenant,
-  { motivo, usuarioEmail, detalhes = {} } = {},
+  { motivo, usuarioEmail, detalhes = {}, bancoInexistente = false } = {},
 ) {
   const slug = validarSlugArquivo(tenant.slug);
   const nomeBanco = nomeBancoClinica(slug);
   const { pastaSeguranca: raizSeguranca } = configBackup();
   const pastaSeguranca = path.join(raizSeguranca, slug, carimboAgora());
   await fs.mkdir(pastaSeguranca, { recursive: true });
-  await dumpBancoGzip(
-    tenant.databaseUrl,
-    path.join(pastaSeguranca, `${nomeBanco}.sql.gz`),
-  );
+  // bancoInexistente: exclusão de clínica cujo banco já não existe —
+  // guarda arquivos + info.json (registrando a ausência) em vez de
+  // falhar no pg_dump e travar a operação.
+  if (!bancoInexistente) {
+    await dumpBancoGzip(
+      tenant.databaseUrl,
+      path.join(pastaSeguranca, `${nomeBanco}.sql.gz`),
+    );
+  }
   await empacotarArquivosClinica(
     slug,
     path.join(pastaSeguranca, "arquivos.tar.gz"),

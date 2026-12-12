@@ -16,6 +16,7 @@ import {
   atualizarTemaTenant,
   criarTenant,
   executarMigrations,
+  excluirTenant,
   listarLogsTenant,
   listarTenants,
   loginPainel,
@@ -53,5 +54,6 @@ router.post("/tenants/:id/backup/restaurar", restaurarBackupTenant);
 router.get("/tenants/:id/atualizacao-base", obterEstadoBaseTenant);
 router.post("/tenants/:id/atualizacao-base/atualizar", atualizarBaseTenant);
 router.post("/atualizacao-base/atualizar-todas", atualizarTodasBasesPainel);
+router.post("/tenants/:id/excluir", excluirTenant);
 
 export default router;

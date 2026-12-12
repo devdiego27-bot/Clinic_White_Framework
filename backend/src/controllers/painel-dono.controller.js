@@ -43,6 +43,7 @@ import {
   atualizarTodasBases,
   estadoAtualizacaoBase,
 } from "../services/atualizacao-base.service.js";
+import { excluirClinica } from "../services/exclusao-clinica.service.js";
 import { compararSenha } from "../utils/senha.js";
 import { assinarTokenPainel } from "../middlewares/autenticacao-painel.middleware.js";
 
@@ -843,6 +844,52 @@ export async function atualizarTodasBasesPainel(request, response) {
   } catch (error) {
     return response.status(error.statusCode || 500).json({
       erro: error.message || "Não foi possível atualizar as bases.",
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Exclusão definitiva da clínica (banco + arquivos + registro), com
+// backup de segurança automático antes e confirmação pelo nome exato.
+// Só o dono exclui; a clínica não vê esta opção.
+// ---------------------------------------------------------------------------
+
+const esquemaExcluirClinica = z.object({
+  confirmacaoNome: z.string().min(1, "Digite o nome da clínica para confirmar."),
+});
+
+export async function excluirTenant(request, response) {
+  const validacao = esquemaExcluirClinica.safeParse(request.body);
+
+  if (!validacao.success) {
+    return responderErroValidacao(response, validacao.error);
+  }
+
+  const registro = await obterClienteRegistro();
+
+  if (!registro) {
+    return response.status(500).json({
+      erro: "REGISTRO não configurado (REGISTRO_DATABASE_URL).",
+    });
+  }
+
+  const tenant = await buscarTenantRegistro(registro, request.params.id);
+
+  if (!tenant) {
+    return response.status(404).json({ erro: "Clínica não encontrada." });
+  }
+
+  try {
+    const resultado = await excluirClinica(tenant, {
+      confirmacaoNome: validacao.data.confirmacaoNome,
+      usuarioEmail: request.usuarioPainel?.email,
+    });
+    return response.json(resultado);
+  } catch (error) {
+    return response.status(error.statusCode || 500).json({
+      erro: error.message || "Não foi possível excluir a clínica.",
+      backupSeguranca: error.backupSeguranca || null,
+      removido: error.removido || null,
     });
   }
 }
