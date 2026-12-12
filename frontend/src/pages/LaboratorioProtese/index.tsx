@@ -816,6 +816,25 @@ function PaginaLaboratorioProtese() {
                       <dt>Custo do laboratório</dt>
                       <dd>{formatarMoeda(detalhe.custoLaboratorio)}</dd>
                     </div>
+                    {detalhe.contaPagar && (
+                      <div>
+                        <dt>Conta a pagar</dt>
+                        <dd>
+                          {formatarMoeda(detalhe.contaPagar.valor)} —{" "}
+                          {detalhe.contaPagar.status === "PAGA"
+                            ? "paga"
+                            : detalhe.contaPagar.status === "PARCIAL"
+                              ? "parcialmente paga"
+                              : "pendente"}
+                          {detalhe.contaPagar.vencimento
+                            ? `, vence em ${formatarData(detalhe.contaPagar.vencimento)}`
+                            : ""}
+                          {detalhe.contaPagar.preservadaAposBaixa
+                            ? " (já tinha baixa e foi preservada sem alteração)"
+                            : ""}
+                        </dd>
+                      </div>
+                    )}
                     {detalhe.descricao && (
                       <div className="protese-detail-observacoes">
                         <dt>Descrição</dt>

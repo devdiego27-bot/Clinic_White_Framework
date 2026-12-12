@@ -93,6 +93,35 @@ export function escolherUltimoBackup(nomesPastas) {
   return validas.length ? validas[validas.length - 1] : null;
 }
 
+// O nome da pasta de backup é gravado pelo script no relógio da VPS
+// (UTC): o backup das 03:00 de Brasília nasce "AAAA-MM-DD_0600". Os
+// nomes continuam em UTC de propósito — ordenam como texto, a escolha
+// do último backup e a restauração não mudam, e backups antigos e
+// novos seguem a mesma regra, sem ambiguidade de transição. Só a
+// EXIBIÇÃO converte para America/Sao_Paulo, aqui no backend, para o
+// painel mostrar o horário que Diego reconhece.
+export function dataHoraBrasiliaDoBackup(nomePasta) {
+  const casamento = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})$/.exec(
+    String(nomePasta || ""),
+  );
+  if (!casamento) return null;
+  const [, ano, mes, dia, hora, minuto] = casamento;
+  const instante = new Date(
+    Date.UTC(Number(ano), Number(mes) - 1, Number(dia), Number(hora), Number(minuto)),
+  );
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(instante);
+  const valor = (tipo) => partes.find((p) => p.type === tipo)?.value || "";
+  return `${valor("year")}-${valor("month")}-${valor("day")} ${valor("hour")}:${valor("minute")}`;
+}
+
 // O pacote de arquivos precisa conter só a pasta da própria clínica:
 // qualquer entrada absoluta, com ".." ou de outra clínica recusa o backup.
 export function validarEntradasTar(entradas, slug) {
@@ -200,12 +229,10 @@ export async function obterUltimoBackup(tenant) {
   }
 
   const arquivos = porPasta.get(ultima);
-  const [data, hora] = ultima.split("_");
   return {
     backup: ultima,
-    // Horário do nome da pasta é o da VPS (UTC no cron); exibido como
-    // gravado, sem conversão, para bater com o que está no Drive.
-    dataHora: `${data} ${hora.slice(0, 2)}:${hora.slice(2)}`,
+    // Exibição em horário de Brasília (o nome da pasta segue em UTC).
+    dataHora: dataHoraBrasiliaDoBackup(ultima),
     tamanhoBytes: arquivos.reduce((soma, a) => soma + a.tamanho, 0),
     arquivosIncluidos: arquivos.some((a) => a.arquivo === "arquivos.tar.gz"),
   };

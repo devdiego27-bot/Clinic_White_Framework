@@ -982,6 +982,7 @@ enum OrigemContaPagar {
   FOLHA
   REPASSE_PROFISSIONAL
   COMPRA
+  LABORATORIO_PROTESE
   OUTRA
 }
 
@@ -1101,6 +1102,8 @@ model ContaPagar {
   pedidoCompra                  PedidoCompra?                  @relation(fields: [pedidoCompraId], references: [id], onDelete: Restrict)
   recebimentoCompraId           String?                        @unique
   recebimentoCompra             RecebimentoCompra?             @relation(fields: [recebimentoCompraId], references: [id], onDelete: Restrict)
+  pedidoProteseId               String?                        @unique
+  pedidoProtese                 PedidoProtese?                 @relation(fields: [pedidoProteseId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3365,6 +3368,10 @@ model PedidoProtese {
   observacoes      String?  @db.Text
 
   historico HistoricoStatusPedidoProtese[]
+
+  // Conta a pagar gerada automaticamente pelo custo do laboratório
+  // (uma por pedido; ver laboratorio-protese-financeiro.service.js).
+  contaPagar ContaPagar?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -156,7 +156,8 @@ function formatarTamanho(bytes: number): string {
   return `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${unidades[indice]}`;
 }
 
-// "2026-12-12 10:41" (como gravado na pasta do Drive) -> "12/12/2026 às 10:41"
+// "2026-12-12 09:42" (já convertido pelo backend para horário de
+// Brasília; a pasta no Drive segue nomeada em UTC) -> "12/12/2026 às 09:42"
 function formatarDataHoraBackup(dataHora: string): string {
   const [data, hora] = dataHora.split(" ");
   const [ano, mes, dia] = (data || "").split("-");
@@ -2063,6 +2064,7 @@ function DetalheTenant({ id }: { id: string }) {
                 <strong>
                   {formatarDataHoraBackup(ultimoBackup.dataHora)}
                 </strong>{" "}
+                (horário de Brasília){" "}
                 — {formatarTamanho(ultimoBackup.tamanhoBytes)}
                 {ultimoBackup.arquivosIncluidos
                   ? ", com banco de dados e arquivos."

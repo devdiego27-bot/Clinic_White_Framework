@@ -41,6 +41,14 @@ export interface PedidoProtese {
   dataInstalacao: string | null;
   custoLaboratorio: number | null;
   observacoes: string | null;
+  // Conta a pagar gerada automaticamente pelo custo do laboratório.
+  contaPagar: {
+    id: string;
+    valor: number;
+    status: string;
+    vencimento: string | null;
+    preservadaAposBaixa: boolean;
+  } | null;
   atrasado: boolean;
   createdAt: string;
   updatedAt: string;

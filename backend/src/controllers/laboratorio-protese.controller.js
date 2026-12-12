@@ -24,6 +24,10 @@ import {
   validarPedidoEditavel,
   validarTransicaoStatus,
 } from "../services/laboratorio-protese.service.js";
+import {
+  resumirContaLaboratorio,
+  sincronizarContaPagarPedidoProtese,
+} from "../services/laboratorio-protese-financeiro.service.js";
 
 function criarErro(mensagem, statusCode = 400) {
   const error = new Error(mensagem);
@@ -191,6 +195,11 @@ function serializarPedido(pedido) {
         ? null
         : Number(pedido.custoLaboratorio),
     observacoes: pedido.observacoes,
+    // Conta a pagar gerada pelo custo do laboratório (null sem custo).
+    contaPagar: resumirContaLaboratorio(
+      pedido.contaPagar || null,
+      pedido.contaPagarPreservada,
+    ),
     atrasado: pedidoEstaAtrasado(pedido),
     createdAt: pedido.createdAt,
     updatedAt: pedido.updatedAt,
@@ -217,6 +226,12 @@ const incluirProfissional = {
 const incluirPedido = {
   paciente: { select: { id: true, nome: true } },
   profissional: incluirProfissional,
+  contaPagar: {
+    include: {
+      parcelas: { orderBy: { numero: "asc" } },
+      pagamentos: { select: { id: true } },
+    },
+  },
 };
 
 const incluirPedidoDetalhe = {
@@ -487,6 +502,11 @@ export async function criarPedido(request, response) {
         },
       });
 
+      const { conta, preservada } =
+        await sincronizarContaPagarPedidoProtese(transaction, criado);
+      criado.contaPagar = conta;
+      criado.contaPagarPreservada = preservada;
+
       return criado;
     });
 
@@ -606,6 +626,13 @@ export async function atualizarPedido(request, response) {
         });
       }
 
+      // Custo/status/datas podem ter mudado: a conta a pagar acompanha
+      // (gera, atualiza ou remove; conta baixada é preservada).
+      const { conta, preservada } =
+        await sincronizarContaPagarPedidoProtese(transaction, atualizado);
+      atualizado.contaPagar = conta;
+      atualizado.contaPagarPreservada = preservada;
+
       return atualizado;
     });
 
@@ -629,8 +656,19 @@ export async function excluirPedido(request, response) {
       throw criarErro("Pedido de prótese não encontrado.", 404);
     }
 
-    await prisma.pedidoProtese.delete({
-      where: { id: request.params.id },
+    await prisma.$transaction(async (transaction) => {
+      const completo = await transaction.pedidoProtese.findUnique({
+        where: { id: atual.id },
+        include: { paciente: { select: { id: true, nome: true } } },
+      });
+      // Custo zerado na sincronização remove a conta sem baixa; conta
+      // baixada é preservada e o vínculo vira null na exclusão.
+      await sincronizarContaPagarPedidoProtese(transaction, {
+        ...completo,
+        custoLaboratorio: null,
+        status: "CANCELADO",
+      });
+      await transaction.pedidoProtese.delete({ where: { id: atual.id } });
     });
 
     return response.json({ ok: true });
