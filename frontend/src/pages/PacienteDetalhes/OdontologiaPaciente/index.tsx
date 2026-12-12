@@ -10,6 +10,14 @@ import type {
   Paciente,
 } from "../../../types/paciente";
 
+import {
+  useAuth,
+} from "../../../contexts/AuthContext";
+
+import {
+  moduloTenantHabilitado,
+} from "../../../services/tenant-contexto";
+
 import DocumentosPaciente
   from "../DocumentosPaciente";
 
@@ -271,6 +279,14 @@ function OdontologiaPaciente({
       "prescritor",
     );
 
+  const {
+    contextoTenant,
+  } =
+    useAuth();
+
+  const modulosTenant =
+    contextoTenant?.modulos ?? null;
+
   const whatsappHref =
     obterWhatsapp(
       paciente,
@@ -397,6 +413,41 @@ function OdontologiaPaciente({
               >
                 Agendar consulta
               </Link>
+
+              {/* Atalhos migrados da antiga tela de Atendimento
+                  (removida em 2026-12-12): nascem na ficha do
+                  paciente, já preenchidos com ele. */}
+              {moduloTenantHabilitado(
+                modulosTenant,
+                "LABORATORIO_PROTESE",
+              ) && (
+                <Link
+                  to={`/laboratorio-protese?novo=1&pacienteId=${encodeURIComponent(
+                    paciente.id,
+                  )}&pacienteNome=${encodeURIComponent(
+                    paciente.nome || "",
+                  )}`}
+                  className="odonto-profile-button"
+                >
+                  Enviar ao laboratório de prótese
+                </Link>
+              )}
+
+              {moduloTenantHabilitado(
+                modulosTenant,
+                "ORTODONTIA",
+              ) && (
+                <Link
+                  to={`/ortodontia?novo=1&pacienteId=${encodeURIComponent(
+                    paciente.id,
+                  )}&pacienteNome=${encodeURIComponent(
+                    paciente.nome || "",
+                  )}`}
+                  className="odonto-profile-button"
+                >
+                  Criar tratamento ortodôntico
+                </Link>
+              )}
 
               <button
                 type="button"

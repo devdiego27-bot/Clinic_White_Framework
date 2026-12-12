@@ -26,15 +26,22 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
   const [itens, setItens] = useState<Insumo[]>([]);
   const [mensagem, setMensagem] = useState("");
 
-  useEffect(() => {
-    setProcedimentoId(""); setItens([]);
+  // Recarrega as listas ao abrir o seletor: procedimento/produto
+  // recém-criado na mesma tela aparece sem precisar recarregar a página.
+  const recarregarListas = () => {
     void Promise.all([
       api.get("/procedimentos", { params: { pagina: 1, limite: 100 } }),
       api.get("/produtos", { params: { pagina: 1, limite: 100 } }),
     ]).then(([p, r]) => {
       setProcedimentos(p.data.itens || p.data);
       setProdutos(r.data.itens || r.data);
-    });
+    }).catch(() => undefined);
+  };
+
+  useEffect(() => {
+    setProcedimentoId(""); setItens([]);
+    recarregarListas();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [area]);
 
   useEffect(() => {
@@ -60,9 +67,9 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
   };
 
   return <section className="procedimento-insumos">
-    <header><div><span>INSUMOS / CONSUMO DE ESTOQUE</span><h2>Configuração de consumo automático</h2></div></header>
+    <header><div><span>INSUMOS / CONSUMO DE ESTOQUE</span><h2>Ficha de insumos — baixa automática no estoque</h2></div></header>
     <label>Procedimento
-      <select value={procedimentoId} onChange={(evento) => setProcedimentoId(evento.target.value)}>
+      <select value={procedimentoId} onFocus={recarregarListas} onChange={(evento) => setProcedimentoId(evento.target.value)}>
         <option value="">Selecione...</option>
         {procedimentos.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}
       </select>
@@ -70,7 +77,7 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
     {procedimentoId && <>
       <div className="procedimento-insumos__lista">
         {itens.map((item, indice) => <div key={`${item.produtoId}-${indice}`}>
-          <select value={item.produtoId} onChange={(evento) => alterar(indice, { produtoId: evento.target.value })}>
+          <select value={item.produtoId} onFocus={recarregarListas} onChange={(evento) => alterar(indice, { produtoId: evento.target.value })}>
             <option value="">Produto...</option>{produtos.map((produto) => <option key={produto.id} value={produto.id}>{produto.nome}</option>)}
           </select>
           <input type="number" min="0.001" step="0.001" value={item.quantidadePrevista} onChange={(evento) => alterar(indice, { quantidadePrevista: evento.target.value })} />

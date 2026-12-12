@@ -16,6 +16,8 @@ import {
 
 import Sidebar from "../components/Sidebar";
 
+import GuiaTela from "../components/GuiaTela";
+
 import {
   useAuth,
 } from "../contexts/AuthContext";
@@ -54,7 +56,6 @@ const nomesArea:
 // Rotas que existem nos dois ambientes mas não têm recurso no mapa
 // de permissões (perfil já autorizado para estar nelas).
 const rotasAmbosAmbientes = [
-  "/atendimento",
   "/orcamentos",
   "/configuracoes/aparencia",
 ];
@@ -368,6 +369,8 @@ function AppLayout() {
             areaEfetiva
           }
         />
+
+        <GuiaTela />
       </div>
     </div>
   );

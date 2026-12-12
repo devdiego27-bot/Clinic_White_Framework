@@ -24,7 +24,6 @@ import {
 } from "./modules/modulos-publicados";
 
 import Agenda from "./pages/Agenda";
-import Atendimento from "./pages/Atendimento";
 import Auditoria from "./pages/Auditoria";
 import CentralConfirmacoes from "./pages/CentralConfirmacoes";
 import ConstrutorIA from "./pages/ConstrutorIA";
@@ -235,25 +234,19 @@ function AppRoutes() {
               />
             </Route>
 
+            {/* A tela de Atendimento foi removida (decisão do Diego,
+                2026-12-12): cada módulo segue seu processo natural e
+                cada tela tem seu guia passo a passo. Links antigos
+                caem no dashboard. */}
             <Route
+              path="/atendimento"
               element={
-                <AuthorizedRoute
-                  perfisPermitidos={[
-                    "ADMIN",
-                    "RECEPCAO",
-                    "PROFISSIONAL",
-                    "FINANCEIRO",
-                  ]}
+                <Navigate
+                  to="/dashboard"
+                  replace
                 />
               }
-            >
-              <Route
-                path="/atendimento"
-                element={
-                  <Atendimento />
-                }
-              />
-            </Route>
+            />
 
             <Route
               element={

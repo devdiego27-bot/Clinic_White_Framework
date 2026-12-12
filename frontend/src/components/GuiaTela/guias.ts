@@ -1,0 +1,453 @@
+// Guias passo a passo por tela (decisão do Diego, 2026-12-12): cada tela
+// principal explica a si mesma na primeira abertura, com Avançar/Pular.
+// Textos curtos, na linguagem da clínica. `seletor` é opcional: quando o
+// elemento existe na tela, ele ganha realce; quando não existe, o cartão
+// explicativo aparece sem destacar nada (nunca quebra a tela).
+
+export interface PassoGuia {
+  titulo: string;
+  texto: string;
+  seletor?: string;
+}
+
+export interface GuiaDaTela {
+  // Chave estável da tela (entra na persistência por usuário).
+  chave: string;
+  titulo: string;
+  passos: PassoGuia[];
+  // Variação de texto por ambiente, quando o conteúdo muda.
+  passosHarmonizacao?: PassoGuia[];
+}
+
+// Rotas exatas. A ficha do paciente (/pacientes/:id) é tratada por prefixo.
+export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
+  "/dashboard": {
+    chave: "dashboard",
+    titulo: "Dashboard",
+    passos: [
+      {
+        titulo: "O resumo da clínica",
+        texto:
+          "Aqui você bate o olho no movimento: quanto foi contratado, quanto entrou e quanto ainda está a receber no período.",
+        seletor: "h1",
+      },
+      {
+        titulo: "Período",
+        texto:
+          "Troque o período para comparar semanas ou meses. Os números e o gráfico acompanham o recorte escolhido.",
+      },
+      {
+        titulo: "A receber e vencido",
+        texto:
+          "O valor vencido merece atenção primeiro: são parcelas que já passaram do prazo e pedem cobrança.",
+      },
+      {
+        titulo: "Cada coisa no seu lugar",
+        texto:
+          "O dashboard só resume. Para lançar ou corrigir, use as telas do menu: Agenda, Pacientes, Orçamentos e Gestão Financeira.",
+      },
+    ],
+  },
+  "/pacientes": {
+    chave: "pacientes",
+    titulo: "Pacientes",
+    passos: [
+      {
+        titulo: "A lista de pacientes",
+        texto:
+          "Todos os pacientes deste ambiente ficam aqui. Busque pelo nome para abrir a ficha de quem você procura.",
+        seletor: "h1",
+      },
+      {
+        titulo: "Cadastrar paciente",
+        texto:
+          "Paciente novo entra pelo botão de cadastro. Nome e telefone já bastam para começar; o resto pode completar depois.",
+        seletor: ".patients-create-plus",
+      },
+      {
+        titulo: "A ficha do paciente",
+        texto:
+          "Clicando num paciente você abre a ficha dele: anamnese, prontuário, plano de tratamento, documentos e financeiro, tudo junto.",
+      },
+      {
+        titulo: "Ambientes separados",
+        texto:
+          "Odontologia e Harmonização têm listas próprias. Confira o ambiente ativo no topo antes de cadastrar.",
+      },
+    ],
+  },
+  "/agenda": {
+    chave: "agenda",
+    titulo: "Agenda",
+    passos: [
+      {
+        titulo: "A semana da clínica",
+        texto:
+          "Os compromissos aparecem na grade por dia e horário, com o paciente e o profissional de cada um.",
+        seletor: "h1",
+      },
+      {
+        titulo: "Novo agendamento",
+        texto:
+          "Use o botão de novo agendamento, escolha o paciente e o procedimento: o horário final já segue a duração cadastrada.",
+        seletor: ".agenda-button.primary",
+      },
+      {
+        titulo: "Confirmar e atender",
+        texto:
+          "Ao confirmar a presença e depois marcar como atendido, o histórico do paciente fica certo e as confirmações se organizam sozinhas.",
+      },
+      {
+        titulo: "Conflito de horário",
+        texto:
+          "Se o profissional já tiver compromisso no horário, o sistema avisa e não deixa marcar por cima.",
+      },
+    ],
+  },
+  "/confirmacoes": {
+    chave: "confirmacoes",
+    titulo: "Confirmações",
+    passos: [
+      {
+        titulo: "Quem precisa confirmar",
+        texto:
+          "Esta tela junta os agendamentos que ainda esperam confirmação do paciente, para a recepção não caçar um por um na agenda.",
+        seletor: "h1",
+      },
+      {
+        titulo: "Chamar no WhatsApp",
+        texto:
+          "Daqui você abre a conversa com a mensagem pronta. O envio é manual, pelo seu WhatsApp, sem custo por mensagem.",
+      },
+      {
+        titulo: "Registrar a resposta",
+        texto:
+          "Confirmou, remarcou ou cancelou: registre aqui e a agenda reflete na hora.",
+      },
+    ],
+  },
+  "/orcamentos": {
+    chave: "orcamentos",
+    titulo: "Orçamentos",
+    passos: [
+      {
+        titulo: "Propostas da clínica",
+        texto:
+          "Todos os orçamentos ficam aqui, com paciente, valor e situação: rascunho, aprovado ou recusado.",
+        seletor: "h1",
+      },
+      {
+        titulo: "Montar o orçamento",
+        texto:
+          "Escolha o paciente e os procedimentos cadastrados: o valor vem da tabela e você ajusta desconto e parcelas antes de apresentar.",
+      },
+      {
+        titulo: "Aprovar gera a conta",
+        texto:
+          "Quando o paciente aprova, a conta a receber nasce amarrada ao orçamento, já com valor, parcelas e vencimento.",
+      },
+      {
+        titulo: "Acompanhar",
+        texto:
+          "Orçamento parado em rascunho é proposta esperando retorno. Vale revisar a lista toda semana.",
+      },
+    ],
+  },
+  "/financeiro": {
+    chave: "financeiro",
+    titulo: "Gestão Financeira",
+    passos: [
+      {
+        titulo: "Contas a receber e a pagar",
+        texto:
+          "Aqui mora o dinheiro da clínica: o que os pacientes devem, o que a clínica deve e o que já foi baixado.",
+        seletor: "h1",
+      },
+      {
+        titulo: "Registrar recebimento",
+        texto:
+          "Ao receber, baixe a parcela informando valor e forma de pagamento. Pagamento parcial mantém o saldo em aberto, sem bagunça.",
+      },
+      {
+        titulo: "Nova conta",
+        texto:
+          "Despesas do dia a dia entram como conta a pagar, com categoria e vencimento, para o fluxo de caixa ficar honesto.",
+        seletor: ".financial-primary-button",
+      },
+      {
+        titulo: "Vencidos",
+        texto:
+          "Filtre pelos vencidos para cobrar pacientes e não atrasar fornecedor. O dashboard resume o mesmo cenário.",
+      },
+    ],
+  },
+  "/procedimentos": {
+    chave: "procedimentos",
+    titulo: "Procedimentos",
+    passos: [
+      {
+        titulo: "A tabela da clínica",
+        texto:
+          "Procedimentos com preço e duração cadastrados aqui alimentam agenda, orçamentos e o financeiro. Cadastre uma vez, use em todo lugar.",
+      },
+      {
+        titulo: "Preço e duração",
+        texto:
+          "A duração define o tamanho do bloco na agenda; o preço é o ponto de partida do orçamento, sempre ajustável caso a caso.",
+      },
+      {
+        titulo: "Insumos por procedimento",
+        texto:
+          "Se quiser, ligue insumos ao procedimento para o estoque baixar sozinho quando ele for realizado.",
+      },
+    ],
+  },
+  "/produtos": {
+    chave: "produtos",
+    titulo: "Produtos e materiais",
+    passos: [
+      {
+        titulo: "O cadastro do estoque",
+        texto:
+          "Resina, luva, toxina, gaze: cada material tem seu cadastro com unidade e estoque mínimo.",
+        seletor: "h1",
+      },
+      {
+        titulo: "Cadastrar com estoque inicial",
+        texto:
+          "O formulário de cadastro fica nesta tela. Informando a quantidade inicial, o saldo já nasce certo e a entrada fica registrada nas movimentações.",
+        seletor: "h1",
+      },
+      {
+        titulo: "Estoque mínimo",
+        texto:
+          "Defina o mínimo dos itens críticos: quando o saldo encostar nele, é hora de comprar antes de faltar na cadeira.",
+      },
+    ],
+  },
+  "/movimentacoes-estoque": {
+    chave: "movimentacoes-estoque",
+    titulo: "Movimentações de Estoque",
+    passos: [
+      {
+        titulo: "Entradas e saídas",
+        texto:
+          "Toda entrada e saída de material fica registrada aqui, com responsável e data. É o extrato do estoque.",
+      },
+      {
+        titulo: "Registrar entrada",
+        texto:
+          "Chegou compra do fornecedor? Registre a entrada e o saldo do produto sobe na hora.",
+      },
+      {
+        titulo: "Registrar saída",
+        texto:
+          "Material usado ou vencido sai por aqui, para o saldo da prateleira bater com o do sistema.",
+      },
+    ],
+  },
+  "/produto-estoque": {
+    chave: "estoque-por-area",
+    titulo: "Estoque por Área",
+    passos: [
+      {
+        titulo: "Saldo de cada área",
+        texto:
+          "Veja quanto de cada material existe em Odontologia e em Harmonização, sem misturar os saldos.",
+      },
+      {
+        titulo: "Conferência rápida",
+        texto:
+          "Use esta tela na contagem física: o que está aqui tem que estar na prateleira.",
+      },
+    ],
+  },
+  "/laboratorio-protese": {
+    chave: "laboratorio-protese",
+    titulo: "Laboratório de Prótese",
+    passos: [
+      {
+        titulo: "Pedidos ao protético",
+        texto:
+          "Cada coroa, prótese ou placa enviada ao laboratório vira um pedido aqui, com paciente, prazo e custo.",
+        seletor: "h1",
+      },
+      {
+        titulo: "Novo pedido",
+        texto:
+          "Informe paciente, tipo de trabalho, laboratório, custo e prazo prometido. O custo já gera a conta a pagar do laboratório.",
+        seletor: ".protese-primary-button",
+      },
+      {
+        titulo: "Andamento",
+        texto:
+          "Avance o status conforme o trabalho anda: enviado, em produção, recebido, instalado. Pedido atrasado aparece em destaque.",
+      },
+      {
+        titulo: "Retrabalho",
+        texto:
+          "Voltou para refazer? Registre o retrabalho no próprio pedido, sem perder o histórico.",
+      },
+    ],
+  },
+  "/ortodontia": {
+    chave: "ortodontia",
+    titulo: "Ortodontia",
+    passos: [
+      {
+        titulo: "Tratamentos em andamento",
+        texto:
+          "Aparelho fixo ou alinhadores: cada paciente ortodôntico tem seu tratamento aqui, com início e previsão de alta.",
+        seletor: "h1",
+      },
+      {
+        titulo: "Novo tratamento",
+        texto:
+          "Comece o tratamento escolhendo o paciente e o tipo de aparelho. Da ficha do paciente também dá para criar já preenchido.",
+        seletor: ".ortodontia-primary-button",
+      },
+      {
+        titulo: "Manutenções e trocas",
+        texto:
+          "Registre cada manutenção e, nos alinhadores, cada troca de placa. O próximo retorno fica agendado e visível.",
+      },
+      {
+        titulo: "Pausar ou finalizar",
+        texto:
+          "Tratamento pausado ou concluído muda de status sem apagar o histórico do paciente.",
+      },
+    ],
+  },
+  "/whatsapp": {
+    chave: "whatsapp",
+    titulo: "WhatsApp",
+    passos: [
+      {
+        titulo: "Mensagens da clínica",
+        texto:
+          "Confirmações, lembretes e retornos saem daqui com a mensagem pronta para o paciente certo.",
+        seletor: "h1",
+      },
+      {
+        titulo: "Envio manual, sem custo",
+        texto:
+          "O botão abre a conversa no seu WhatsApp com o texto preenchido. Você confere e envia — nada é disparado sozinho nem cobrado por mensagem.",
+      },
+      {
+        titulo: "Modelos de mensagem",
+        texto:
+          "Deixe os textos mais usados salvos como modelo e adapte só o nome e o horário na hora de enviar.",
+        seletor: ".whatsapp-new-model-button",
+      },
+    ],
+  },
+  "/producao-repasse": {
+    chave: "producao-repasse",
+    titulo: "Produção e Repasses",
+    passos: [
+      {
+        titulo: "Produção de cada profissional",
+        texto:
+          "O que cada profissional produziu no período, a partir dos procedimentos realizados e pagos.",
+      },
+      {
+        titulo: "Repasse",
+        texto:
+          "Com a porcentagem de cada um definida, o valor do repasse sai calculado, sem planilha paralela.",
+      },
+    ],
+  },
+  "/relatorios": {
+    chave: "relatorios",
+    titulo: "Relatórios Gerenciais",
+    passos: [
+      {
+        titulo: "Números para decidir",
+        texto:
+          "Relatórios de faturamento, pacientes e procedimentos no período que você escolher.",
+      },
+      {
+        titulo: "Exportar",
+        texto:
+          "Quando precisar levar para o contador ou para uma reunião, exporte o relatório em arquivo.",
+      },
+    ],
+  },
+  "/usuarios": {
+    chave: "usuarios",
+    titulo: "Usuários e permissões",
+    passos: [
+      {
+        titulo: "Quem entra no sistema",
+        texto:
+          "Cada pessoa da equipe tem seu login e seu perfil: recepção, profissional, financeiro ou administrador.",
+      },
+      {
+        titulo: "Permissão por módulo",
+        texto:
+          "Libere só o que cada função precisa ver. Recepção não precisa do financeiro, e o financeiro não precisa do prontuário.",
+      },
+    ],
+  },
+};
+
+export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
+  chave: "ficha-paciente",
+  titulo: "Ficha do paciente",
+  passos: [
+    {
+      titulo: "Tudo do paciente num lugar",
+      texto:
+        "A ficha reúne cadastro, anamnese, prontuário, plano de tratamento, documentos e financeiro deste paciente.",
+      seletor: "h1",
+    },
+    {
+      titulo: "Evolução de cada sessão",
+      texto:
+        "Registre o que foi feito em cada atendimento. Evolução finalizada vira registro do prontuário, com data e profissional.",
+    },
+    {
+      titulo: "Atalhos do tratamento",
+      texto:
+        "Daqui você agenda a próxima consulta e, na Odontologia, envia trabalho ao laboratório de prótese ou cria o tratamento ortodôntico já com o paciente preenchido.",
+    },
+    {
+      titulo: "Financeiro do paciente",
+      texto:
+        "Orçamentos, parcelas e recibos dele ficam na aba financeira da ficha, sem precisar procurar no meio das contas da clínica.",
+    },
+  ],
+  passosHarmonizacao: [
+    {
+      titulo: "Tudo do paciente num lugar",
+      texto:
+        "A ficha reúne cadastro, anamnese, evolução das sessões, fotos, documentos e financeiro deste paciente.",
+      seletor: "h1",
+    },
+    {
+      titulo: "Evolução de cada sessão",
+      texto:
+        "Registre produto, quantidade e pontos aplicados em cada sessão. É esse histórico que orienta o próximo retorno.",
+    },
+    {
+      titulo: "Fotos antes e depois",
+      texto:
+        "Guarde as fotos do tratamento na ficha para comparar a evolução com o paciente na cadeira.",
+    },
+    {
+      titulo: "Financeiro do paciente",
+      texto:
+        "Orçamentos, parcelas e recibos dele ficam na aba financeira da ficha, sem precisar procurar no meio das contas da clínica.",
+    },
+  ],
+};
+
+export function obterGuiaDaRota(
+  caminho: string,
+): GuiaDaTela | null {
+  if (/^\/pacientes\/[^/]+$/.test(caminho)) {
+    return GUIA_FICHA_PACIENTE;
+  }
+
+  return GUIAS_POR_ROTA[caminho] ?? null;
+}

@@ -26,6 +26,29 @@ function quantidadePositiva(valor, campo) {
   return quantidade;
 }
 
+// Baixa automática de estoque (decisão do Diego, 2026-12-12): lançou o
+// procedimento, baixa o que foi usado — sem travar a clínica. Saldo
+// insuficiente NÃO bloqueia: baixa o que existe (parcial) e registra o
+// faltante em pendenciasEstoque do consumo, visível para reposição.
+// Idempotência por origem (unique) e, com pacienteId, dedupe entre
+// origens no mesmo dia (evolução x item do plano do mesmo procedimento
+// e paciente não baixam duas vezes).
+const CODIGOS_SEM_SALDO = [
+  "estoque_insuficiente",
+  "estoque_lote_insuficiente",
+  "produto_estoque_nao_encontrado",
+];
+
+function inicioFimDiaSaoPaulo(agora = new Date()) {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(agora);
+  const valor = (tipo) => partes.find((p) => p.type === tipo).value;
+  const inicio = new Date(`${valor("year")}-${valor("month")}-${valor("day")}T03:00:00.000Z`);
+  return { inicio, fim: new Date(inicio.getTime() + 24 * 60 * 60 * 1000) };
+}
+
 export async function consumirEstoqueDoProcedimento({
   cliente,
   areaSistema,
@@ -34,6 +57,8 @@ export async function consumirEstoqueDoProcedimento({
   quantidadeRealizada = 1,
   origemTipo,
   origemRegistroId,
+  pacienteId = null,
+  pacienteNome = null,
   registrarConsumo = registrarConsumoProdutoEstoque,
 }) {
   if (!cliente || !areaSistema || !usuario?.id) {
@@ -45,7 +70,21 @@ export async function consumirEstoqueDoProcedimento({
     where: { areaSistema, origemTipo, origemRegistroId },
     include: { construtorIaConsumoEstoqueProcedimentoMovimentacaoConsumoEstoqueProcedimentoId: true },
   });
-  if (existente) return { consumo: existente, idempotente: true, movimentacoes: [] };
+  if (existente) return { consumo: existente, idempotente: true, movimentacoes: [], pendencias: existente.pendenciasEstoque || [] };
+
+  if (pacienteId) {
+    const { inicio, fim } = inicioFimDiaSaoPaulo();
+    const mesmoDia = await cliente.consumoEstoqueProcedimento.findFirst({
+      where: {
+        areaSistema, pacienteId, procedimentoId, estornadoEm: null,
+        createdAt: { gte: inicio, lt: fim },
+        NOT: { origemTipo, origemRegistroId },
+      },
+    });
+    if (mesmoDia) {
+      return { consumo: mesmoDia, idempotente: true, duplicadoMesmoDia: true, movimentacoes: [], pendencias: mesmoDia.pendenciasEstoque || [] };
+    }
+  }
 
   const procedimento = await cliente.procedimento.findFirst({
     where: { id: procedimentoId, areaSistema, ativo: true, deletedAt: null },
@@ -69,27 +108,30 @@ export async function consumirEstoqueDoProcedimento({
       origemTipo,
       origemRegistroId,
       procedimentoId,
+      pacienteId,
       quantidadeRealizada: quantidade,
       estornadoEm: null,
     },
   });
 
   const movimentacoes = [];
+  const pendencias = [];
+  const rotuloPaciente = pacienteNome ? ` Paciente: ${pacienteNome}.` : "";
   for (const insumo of procedimento.construtorIaProcedimentoInsumoProcedimentoId) {
     const quantidadeConsumir = quantidade
       .times(insumo.quantidadePrevista)
       .toDecimalPlaces(3);
     if (quantidadeConsumir.lessThanOrEqualTo(0)) continue;
 
-    try {
+    const baixar = async (quantidadeBaixa, parcial) => {
       const resultado = await registrarConsumo({
         prisma: cliente,
         areaSistema,
         usuario,
         entrada: {
           produtoId: insumo.produtoId,
-          quantidade: quantidadeConsumir,
-          observacao: `Consumo automatico do procedimento ${procedimento.nome} (${origemTipo}:${origemRegistroId}).`,
+          quantidade: quantidadeBaixa,
+          observacao: `Baixa automática do procedimento ${procedimento.nome} (${origemTipo}:${origemRegistroId}).${rotuloPaciente}${parcial ? " Baixa parcial por saldo insuficiente." : ""}`,
         },
       });
       movimentacoes.push(resultado.movimentacao);
@@ -100,19 +142,51 @@ export async function consumirEstoqueDoProcedimento({
           areaSistema,
         },
       });
+    };
+
+    try {
+      await baixar(quantidadeConsumir, false);
     } catch (erro) {
-      if (["estoque_insuficiente", "estoque_lote_insuficiente", "produto_estoque_nao_encontrado"].includes(erro?.codigo)) {
-        throw erroConsumo(
-          erro.codigo,
-          `${insumo.produto.nome}: ${erro.message}`,
-          erro.status || erro.statusCode || 409,
-        );
+      if (!CODIGOS_SEM_SALDO.includes(erro?.codigo)) throw erro;
+      // Sem saldo para tudo: baixa o que existe e registra o faltante.
+      // Nunca bloqueia o lançamento do procedimento.
+      let saldo = new Prisma.Decimal(0);
+      try {
+        const estoque = await cliente.produtoEstoque?.findFirst({
+          where: { produtoId: insumo.produtoId, areaSistema },
+          select: { saldoAtual: true },
+        });
+        if (estoque) saldo = new Prisma.Decimal(estoque.saldoAtual).toDecimalPlaces(3);
+      } catch { /* saldo segue zero: pendência integral */ }
+
+      let baixado = new Prisma.Decimal(0);
+      if (saldo.greaterThan(0)) {
+        const parcial = Prisma.Decimal.min(saldo, quantidadeConsumir);
+        try {
+          await baixar(parcial, true);
+          baixado = parcial;
+        } catch (erroParcial) {
+          if (!CODIGOS_SEM_SALDO.includes(erroParcial?.codigo)) throw erroParcial;
+        }
       }
-      throw erro;
+      pendencias.push({
+        produtoId: insumo.produtoId,
+        produtoNome: insumo.produto.nome,
+        quantidadeNecessaria: quantidadeConsumir.toFixed(3),
+        quantidadeBaixada: baixado.toFixed(3),
+        quantidadeFaltante: quantidadeConsumir.minus(baixado).toDecimalPlaces(3).toFixed(3),
+        motivo: erro.message,
+      });
     }
   }
 
-  return { consumo, idempotente: false, movimentacoes };
+  const consumoFinal = pendencias.length
+    ? await cliente.consumoEstoqueProcedimento.update({
+        where: { id: consumo.id },
+        data: { pendenciasEstoque: pendencias },
+      })
+    : consumo;
+  return { consumo: consumoFinal, idempotente: false, movimentacoes, pendencias };
 }
 
 export async function estornarEstoqueDoProcedimento({

@@ -2751,7 +2751,9 @@ model ConsumoEstoqueProcedimento {
   origemTipo                                                                     String
   origemRegistroId                                                               String
   procedimentoId                                                                 String
+  pacienteId                                                                     String?                                  @map("paciente_id")
   quantidadeRealizada                                                            Decimal                                  @db.Decimal(14, 3)
+  pendenciasEstoque                                                              Json?                                    @map("pendencias_estoque")
   estornadoEm                                                                    DateTime?
   procedimento                                                                   Procedimento                             @relation("ConstrutorIa_ConsumoEstoqueProcedimento_procedimentoId", fields: [procedimentoId], references: [id])
   areaSistema                                                                    AreaSistema
@@ -2760,6 +2762,7 @@ model ConsumoEstoqueProcedimento {
   @@unique([areaSistema, origemTipo, origemRegistroId])
   @@index([procedimentoId])
   @@index([procedimentoId, areaSistema])
+  @@index([pacienteId, procedimentoId, areaSistema], map: "consumo_estoque_procedimento_paciente_idx")
   @@map("consumo_estoque_procedimento")
 }
 

@@ -877,31 +877,40 @@ export async function finalizarEvolucao(
       );
 
     /*
-     * EVOLUCAO_ODONTOLOGIA_SEM_DUPLICIDADE_V2
-     *
-     * Na Odontologia, a evolucao clinica documenta
-     * o atendimento. Producao, financeiro e estoque
-     * continuam sendo gerados pelo Plano de Tratamento.
+     * Baixa automática de estoque (decisão do Diego, 2026-12-12):
+     * lançou o procedimento na evolução e finalizou, baixa os insumos
+     * da ficha na área da evolução — Odontologia e Harmonização.
+     * Saldo insuficiente não bloqueia: baixa parcial + pendência
+     * registrada. Na Odontologia, o dedupe por paciente+procedimento
+     * no mesmo dia evita baixar de novo quando o item do plano de
+     * tratamento também é concluído (e vice-versa).
      */
-    if (
-      evolucao.areaSistema === "HARMONIZACAO" &&
-      evolucao.tipo === "PROCEDIMENTO"
-    ) {
-      await registrarFinanceiroEProducaoHarmonizacao({
-        cliente,
-        evolucao,
-        profissional,
-      });
+    let baixaEstoque = null;
+    if (evolucao.tipo === "PROCEDIMENTO") {
+      if (evolucao.areaSistema === "HARMONIZACAO") {
+        await registrarFinanceiroEProducaoHarmonizacao({
+          cliente,
+          evolucao,
+          profissional,
+        });
+      }
 
-      await consumirEstoqueDoProcedimento({
+      const resultadoBaixa = await consumirEstoqueDoProcedimento({
         cliente,
-        areaSistema: "HARMONIZACAO",
+        areaSistema: evolucao.areaSistema,
         usuario: request.usuario,
         procedimentoId: evolucao.procedimentoId,
         quantidadeRealizada: evolucao.quantidadeRealizada ?? 1,
-        origemTipo: "HARMONIZACAO_EVOLUCAO",
+        origemTipo: `${evolucao.areaSistema}_EVOLUCAO`,
         origemRegistroId: evolucao.id,
+        pacienteId: evolucao.pacienteId,
+        pacienteNome: evolucao.paciente?.nome || null,
       });
+      baixaEstoque = {
+        movimentacoes: resultadoBaixa.movimentacoes.length,
+        pendencias: resultadoBaixa.pendencias || [],
+        idempotente: resultadoBaixa.idempotente,
+      };
     }
 
     const resultado =
@@ -935,7 +944,8 @@ export async function finalizarEvolucao(
       );
     }
 
-    return buscarObrigatoria(evolucao.id, {}, cliente);
+    const registroFinalizado = await buscarObrigatoria(evolucao.id, {}, cliente);
+    return { ...registroFinalizado, baixaEstoque };
     }, { timeout: 60_000 });
 
     return response.json(finalizada);
@@ -989,24 +999,23 @@ export async function cancelarEvolucao(
       );
     }
 
-    if (
-      evolucao.areaSistema === "HARMONIZACAO" &&
-      evolucao.tipo === "PROCEDIMENTO"
-    ) {
+    if (evolucao.tipo === "PROCEDIMENTO") {
       await estornarEstoqueDoProcedimento({
         cliente,
-        areaSistema: "HARMONIZACAO",
+        areaSistema: evolucao.areaSistema,
         usuario: request.usuario,
-        origemTipo: "HARMONIZACAO_EVOLUCAO",
+        origemTipo: `${evolucao.areaSistema}_EVOLUCAO`,
         origemRegistroId: evolucao.id,
         observacao: motivo,
       });
 
-      await cancelarFinanceiroEProducaoHarmonizacao({
-        cliente,
-        evolucaoId: evolucao.id,
-        motivo,
-      });
+      if (evolucao.areaSistema === "HARMONIZACAO") {
+        await cancelarFinanceiroEProducaoHarmonizacao({
+          cliente,
+          evolucaoId: evolucao.id,
+          motivo,
+        });
+      }
     }
 
     const resultado =

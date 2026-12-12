@@ -2930,6 +2930,7 @@ export async function atualizarItemPlanoTratamentoOdontologico({
         quantidadeRealizada: dadosItem.quantidade,
         origemTipo: "ODONTOLOGIA_PLANO_ITEM",
         origemRegistroId: atual.id,
+        pacienteId,
       });
     }
   }
@@ -3141,6 +3142,7 @@ export async function concluirPlanoTratamentoOdontologico({
           quantidadeRealizada: item.quantidade,
           origemTipo: "ODONTOLOGIA_PLANO_ITEM",
           origemRegistroId: item.id,
+          pacienteId,
         });
       }
 

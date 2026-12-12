@@ -149,3 +149,64 @@ test("Harmonizacao gera financeiro e producao idempotentes e cancela preservando
   assert.equal(fake.estado.contas[0].status, "CANCELADA");
   assert.equal(fake.estado.parcelas[0].status, "CANCELADA");
 });
+
+test("saldo insuficiente baixa parcial, registra pendencia e nao bloqueia", async () => {
+  const fake = cenario();
+  // Resina precisa de 0.500 e só há 0.300; ácido precisa de 0.200 e há 0.
+  const saldos = { resina: "0.300", acido: "0" };
+  fake.cliente.produtoEstoque = {
+    findFirst: async ({ where }) => ({ saldoAtual: new Prisma.Decimal(saldos[where.produtoId]) }),
+  };
+  const registrarComSaldo = async (contexto) => {
+    const { produtoId, quantidade } = contexto.entrada;
+    if (quantidade.greaterThan(saldos[produtoId])) {
+      const erro = new Error("Estoque insuficiente.");
+      erro.codigo = "estoque_insuficiente";
+      erro.status = 409;
+      throw erro;
+    }
+    return fake.registrarConsumo(contexto);
+  };
+  const resultado = await consumirEstoqueDoProcedimento({
+    cliente: fake.cliente, areaSistema: "ODONTOLOGIA", usuario: { id: "u1" },
+    procedimentoId: "p1", quantidadeRealizada: "1.000",
+    origemTipo: "ODONTOLOGIA_EVOLUCAO", origemRegistroId: "ev-sem-saldo",
+    pacienteId: "pac1", pacienteNome: "Paciente Teste",
+    registrarConsumo: registrarComSaldo,
+  });
+  assert.equal(resultado.idempotente, false);
+  assert.deepEqual(fake.estado.chamadas.map((c) => [c.produtoId, c.quantidade]), [["resina", "0.300"]]);
+  assert.equal(resultado.pendencias.length, 2);
+  assert.equal(resultado.pendencias[0].quantidadeFaltante, "0.200");
+  assert.equal(resultado.pendencias[1].quantidadeBaixada, "0.000");
+  assert.equal(fake.estado.consumos[0].pendenciasEstoque.length, 2);
+});
+
+test("dedupe entre origens no mesmo dia para o mesmo paciente e procedimento", async () => {
+  const fake = cenario();
+  const base = {
+    cliente: fake.cliente, areaSistema: "ODONTOLOGIA", usuario: { id: "u1" },
+    procedimentoId: "p1", pacienteId: "pac1",
+    registrarConsumo: fake.registrarConsumo,
+  };
+  // O fake não filtra NOT/createdAt: simula a busca de mesmo dia.
+  const original = fake.cliente.consumoEstoqueProcedimento.findFirst;
+  fake.cliente.consumoEstoqueProcedimento.findFirst = async (args) => {
+    if (args.where.NOT) {
+      return fake.estado.consumos.find((c) =>
+        c.pacienteId === args.where.pacienteId && !c.estornadoEm) || null;
+    }
+    return original(args);
+  };
+  const evolucao = await consumirEstoqueDoProcedimento({
+    ...base, origemTipo: "ODONTOLOGIA_EVOLUCAO", origemRegistroId: "ev1",
+  });
+  const plano = await consumirEstoqueDoProcedimento({
+    ...base, origemTipo: "ODONTOLOGIA_PLANO_ITEM", origemRegistroId: "item1",
+  });
+  assert.equal(evolucao.idempotente, false);
+  assert.equal(plano.idempotente, true);
+  assert.equal(plano.duplicadoMesmoDia, true);
+  assert.equal(fake.estado.consumos.length, 1);
+  assert.equal(fake.estado.chamadas.length, 2);
+});
