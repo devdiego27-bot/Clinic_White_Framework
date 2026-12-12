@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -482,11 +483,20 @@ function extrairErro(
       error,
     )
   ) {
-    return (
-      error.response?.data
-        ?.erro ||
-      mensagemPadrao
-    );
+    const dados = error.response?.data;
+    const mensagem = dados?.erro || mensagemPadrao;
+    const sugestoes = dados?.detalhes?.sugestoesHorariosLivres;
+    if (
+      Array.isArray(sugestoes) &&
+      sugestoes.length > 0 &&
+      !mensagem.includes("Horários livres")
+    ) {
+      return `${mensagem} Horários livres próximos: ${sugestoes
+        .map((sugestao: { inicioLocal: string; fimLocal: string }) =>
+          `${sugestao.inicioLocal} às ${sugestao.fimLocal}`)
+        .join("; ")}.`;
+    }
+    return mensagem;
   }
 
   return mensagemPadrao;
@@ -721,10 +731,13 @@ function Agenda() {
     }
   }
 
+  const sequenciaAgendaRef = useRef(0);
+
   async function carregarAgenda(
     periodo:
       PeriodoAgenda,
   ) {
+    const sequencia = ++sequenciaAgendaRef.current;
     try {
       setCarregandoAgenda(
         true,
@@ -753,6 +766,10 @@ function Agenda() {
           },
         );
 
+      // Resposta antiga (sync de 15s ou período anterior) não
+      // sobrescreve a atual: contadores/próximos/bloqueios derivam
+      // deste estado e ficavam desatualizados após salvar.
+      if (sequencia !== sequenciaAgendaRef.current) return;
       setAgenda(
         response.data,
       );
@@ -768,9 +785,11 @@ function Agenda() {
         ),
       );
     } finally {
-      setCarregandoAgenda(
-        false,
-      );
+      if (sequencia === sequenciaAgendaRef.current) {
+        setCarregandoAgenda(
+          false,
+        );
+      }
     }
   }
 
@@ -1644,6 +1663,15 @@ function Agenda() {
       );
       const salvo = respostaAgendamento.data;
       if (salvo?.id) {
+        setAgenda((atual) => ({
+          ...atual,
+          agendamentos: [
+            ...atual.agendamentos.filter((item) => item.id !== salvo.id),
+            salvo,
+          ].sort((a, b) => a.inicio.localeCompare(b.inicio)),
+        }));
+      }
+      if (salvo?.id) {
         setProximoPassoAgenda({
           pacienteId: salvo.pacienteId,
           pacienteNome: salvo.paciente?.nome || undefined,
@@ -1756,26 +1784,32 @@ function Agenda() {
             .cor,
       };
 
-      if (
+      const respostaBloqueio = bloqueioEmEdicao
+        ? await api.put(
+            `/bloqueios-agenda/${bloqueioEmEdicao.id}`,
+            dados,
+          )
+        : await api.post(
+            "/bloqueios-agenda",
+            dados,
+          );
+
+      setMensagem(
         bloqueioEmEdicao
-      ) {
-        await api.put(
-          `/bloqueios-agenda/${bloqueioEmEdicao.id}`,
-          dados,
-        );
+          ? "Bloqueio atualizado com sucesso."
+          : "Horário bloqueado com sucesso.",
+      );
 
-        setMensagem(
-          "Bloqueio atualizado com sucesso.",
-        );
-      } else {
-        await api.post(
-          "/bloqueios-agenda",
-          dados,
-        );
-
-        setMensagem(
-          "Horário bloqueado com sucesso.",
-        );
+      const bloqueioSalvo =
+        respostaBloqueio.data?.bloqueio || respostaBloqueio.data;
+      if (bloqueioSalvo?.id) {
+        setAgenda((atual) => ({
+          ...atual,
+          bloqueios: [
+            ...atual.bloqueios.filter((item) => item.id !== bloqueioSalvo.id),
+            bloqueioSalvo,
+          ].sort((a, b) => a.inicio.localeCompare(b.inicio)),
+        }));
       }
 
       setModalAberto(

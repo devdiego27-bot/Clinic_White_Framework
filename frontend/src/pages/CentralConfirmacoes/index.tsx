@@ -699,7 +699,7 @@ function CentralConfirmacoes() {
           texto:
             tipo ===
             "CONFIRMACAO"
-              ? "WhatsApp aberto e envio da confirmação registrado."
+              ? "WhatsApp aberto e envio da mensagem de confirmação registrado. O paciente ainda não está confirmado: quando ele responder, clique em Marcar confirmado."
               : "WhatsApp aberto e envio do lembrete registrado.",
         });
       } catch (
@@ -1222,6 +1222,9 @@ function CentralConfirmacoes() {
         </div>
 
         <div className="confirmation-card-actions">
+          <span className="confirmation-actions-label">
+            1. Enviar mensagem (não confirma o paciente)
+          </span>
           <div className="confirmation-whatsapp-actions">
             <button
               type="button"
@@ -1244,7 +1247,7 @@ function CentralConfirmacoes() {
                 <FaWhatsapp />
               )}
 
-              Confirmação
+              Enviar WhatsApp — confirmação
 
               {!processandoConfirmacao && (
                 <FiExternalLink />
@@ -1272,10 +1275,13 @@ function CentralConfirmacoes() {
                 <FiSend />
               )}
 
-              Lembrete
+              Enviar WhatsApp — lembrete
             </button>
           </div>
 
+          <span className="confirmation-actions-label">
+            2. Registrar a resposta do paciente
+          </span>
           <div className="confirmation-secondary-actions">
             <button
               type="button"

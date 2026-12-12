@@ -95,7 +95,7 @@ function chaveCriptografia() {
 
   if (!segredo) {
     throw new Error(
-      "META_TOKEN_ENCRYPTION_KEY nao configurada.",
+      "META_TOKEN_ENCRYPTION_KEY não configurada no servidor.",
     );
   }
 
@@ -139,7 +139,7 @@ function criptografarToken(token) {
 function descriptografarToken(valor) {
   if (!valor) {
     throw new Error(
-      "Integracao Meta nao possui token.",
+      "A integração com a Meta ainda não tem token. Conecte a conta de anúncios.",
     );
   }
 
@@ -194,7 +194,7 @@ function criarState(usuarioId) {
 
   if (!c.stateSecret) {
     throw new Error(
-      "META_OAUTH_STATE_SECRET nao configurado.",
+      "META_OAUTH_STATE_SECRET não configurado no servidor.",
     );
   }
 
@@ -299,7 +299,7 @@ function validarState(
     usuarioId
   ) {
     throw new Error(
-      "Usuario OAuth divergente.",
+      "Usuário OAuth divergente.",
     );
   }
 
@@ -309,7 +309,7 @@ function validarState(
       Date.now()
   ) {
     throw new Error(
-      "Autorizacao Meta expirada.",
+      "Autorização da Meta expirada. Tente conectar de novo.",
     );
   }
 
@@ -337,12 +337,17 @@ async function respostaJson(response) {
     const mensagem =
       dados?.error?.message ||
       dados?.error_description ||
-      "Erro na comunicacao com a Meta.";
+      "Erro na comunicação com a Meta.";
     const codigo = dados?.error?.code;
 
     if (codigo === 190) {
       throw new Error(
         "Token da Meta expirado ou inválido. Gere um novo token de usuário de sistema na Meta e reconecte a conta de anúncios.",
+      );
+    }
+    if (codigo === 100 || codigo === 803 || codigo === 33) {
+      throw new Error(
+        "A Meta não encontrou essa conta de anúncios. Confira se o ID está certo (só números, sem o act_) e se é a conta da clínica.",
       );
     }
     if (codigo === 200 || codigo === 10 || codigo === 294) {
@@ -352,7 +357,7 @@ async function respostaJson(response) {
     }
 
     throw new Error(
-      `META_HTTP_${response.status}: ${mensagem}`,
+      `A Meta recusou a conexão: ${mensagem}`,
     );
   }
 
@@ -511,7 +516,7 @@ export function criarUrlAutorizacaoMeta(
 ) {
   if (!configurado()) {
     throw new Error(
-      "Integracao Meta ainda nao foi configurada no servidor.",
+      "A integração com a Meta ainda não foi configurada no servidor.",
     );
   }
 
@@ -674,7 +679,7 @@ export async function concluirOAuthMeta({
 }) {
   if (!configurado()) {
     throw new Error(
-      "Integracao Meta ainda nao foi configurada.",
+      "A integração com a Meta ainda não foi configurada.",
     );
   }
 
@@ -685,7 +690,7 @@ export async function concluirOAuthMeta({
 
   if (!code) {
     throw new Error(
-      "Codigo OAuth nao informado.",
+      "Código OAuth não informado.",
     );
   }
 
@@ -696,7 +701,7 @@ export async function concluirOAuthMeta({
 
   if (!curto.access_token) {
     throw new Error(
-      "Meta nao retornou access token.",
+      "A Meta não retornou o token de acesso.",
     );
   }
 
@@ -935,7 +940,7 @@ async function obterTokenSalvo() {
       ?.tokenCriptografado
   ) {
     throw new Error(
-      "Meta ainda nao foi autorizada.",
+      "A Meta ainda não foi autorizada.",
     );
   }
 
@@ -995,7 +1000,7 @@ export async function selecionarContaMeta(
 
   if (!conta) {
     throw new Error(
-      "Conta de anuncios nao encontrada ou sem permissao.",
+      "Conta de anúncios não encontrada ou sem permissão. Confira o ID e o acesso do usuário de sistema.",
     );
   }
 
@@ -1058,6 +1063,74 @@ export async function selecionarContaMeta(
 // Gerenciador de Negócios da Meta. Validamos na Graph API, guardamos o
 // token CRIPTOGRAFADO (AES-256-GCM, mesma chave do WhatsApp) no banco
 // da clínica e nunca devolvemos o token em resposta/log.
+// Validação de formato ANTES de salvar (e antes de chamar a Meta):
+// ID da conta só números (aceita colar com act_), token sem espaços e
+// com tamanho plausível. Erro aqui é de preenchimento, com a correção
+// na própria mensagem.
+export function validarFormatoConexaoMeta({ adAccountId, token } = {}) {
+  const contaId = String(adAccountId || "").trim().replace(/^act_/, "");
+  const tokenLimpo = String(token || "").trim();
+  if (!contaId) {
+    throw new Error("Informe o ID da conta de anúncios da Meta.");
+  }
+  if (!/^\d+$/.test(contaId)) {
+    throw new Error(
+      "O ID da conta de anúncios deve ter só números (ex.: 123456789012345). Não cole o nome da conta nem o ID do Gerenciador de Negócios.",
+    );
+  }
+  if (contaId.length < 5 || contaId.length > 20) {
+    throw new Error(
+      "Esse ID não parece ser de uma conta de anúncios da Meta: confira se copiou o número completo, sem faltar dígito.",
+    );
+  }
+  if (!tokenLimpo) {
+    throw new Error("Cole o token de usuário de sistema gerado na Meta.");
+  }
+  if (/\s/.test(tokenLimpo)) {
+    throw new Error(
+      "O token colado tem espaços no meio: copie de novo, inteiro, sem quebrar a linha.",
+    );
+  }
+  if (tokenLimpo.length < 20) {
+    throw new Error(
+      "Esse token está curto demais para ser da Meta: gere um novo token de usuário de sistema e cole inteiro.",
+    );
+  }
+  return { contaId, tokenLimpo };
+}
+
+// Teste de conexão: valida formato e pergunta à Meta quem é a conta,
+// SEM salvar nada (o token não é guardado nem registrado). É o passo
+// "testar" do checklist antes do "conectar".
+export async function testarConexaoMeta({ adAccountId, token } = {}) {
+  const { contaId, tokenLimpo } = validarFormatoConexaoMeta({
+    adAccountId,
+    token,
+  });
+  let conta;
+  try {
+    conta = await graphGet(`act_${contaId}`, tokenLimpo, {
+      fields: "id,name,currency,timezone_name,account_status",
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(
+        "Não foi possível falar com a Meta agora (rede). Tente de novo em alguns minutos; nada foi salvo.",
+      );
+    }
+    throw error;
+  }
+  return {
+    ok: true,
+    conta: {
+      adAccountId: conta.id || `act_${contaId}`,
+      nomeConta: conta.name || null,
+      moeda: conta.currency || null,
+      timezone: conta.timezone_name || null,
+    },
+  };
+}
+
 export async function conectarMetaComToken({ adAccountId, token } = {}) {
   const requisitos = requisitosMeta();
   if (!requisitos.tokenSistemaDisponivel) {
@@ -1065,18 +1138,10 @@ export async function conectarMetaComToken({ adAccountId, token } = {}) {
       "META_TOKEN_ENCRYPTION_KEY não configurada no servidor: sem ela o token da Meta não pode ser guardado com segurança.",
     );
   }
-  const contaId = String(adAccountId || "").trim().replace(/^act_/, "");
-  const tokenLimpo = String(token || "").trim();
-  if (!/^\d+$/.test(contaId)) {
-    throw new Error(
-      "Informe o ID numérico da conta de anúncios da Meta (ex.: 123456789012345).",
-    );
-  }
-  if (tokenLimpo.length < 20) {
-    throw new Error(
-      "Informe o token de usuário de sistema gerado na Meta.",
-    );
-  }
+  const { contaId, tokenLimpo } = validarFormatoConexaoMeta({
+    adAccountId,
+    token,
+  });
 
   const conta = await graphGet(`act_${contaId}`, tokenLimpo, {
     fields: "id,name,currency,timezone_name,account_status",
@@ -1401,7 +1466,7 @@ export async function sincronizarMeta() {
       ?.adAccountId
   ) {
     throw new Error(
-      "Conta de anuncios Meta ainda nao selecionada.",
+      "Conta de anúncios da Meta ainda não selecionada.",
     );
   }
 

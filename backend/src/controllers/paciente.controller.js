@@ -1,5 +1,5 @@
 import prisma from "../lib/prisma.js";
-import { filtroNomePorTermos } from "../utils/normalizacao-texto.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 const statusPermitidos = new Set([
   "ATIVO",
@@ -667,49 +667,9 @@ export async function listarPacientes(
       ),
     };
 
-    if (pesquisa) {
-      // Nome completo: cada termo precisa estar no nome (AND de
-      // contains), para "Mariana Costa Lima" encontrar a paciente mesmo
-      // com espaços extras ou sobrenomes em outra ordem. Os demais
-      // campos continuam casando a pesquisa inteira.
-      where.OR = [
-        filtroNomePorTermos(pesquisa),
-        {
-          cpf: {
-            contains: pesquisa,
-          },
-        },
-        {
-          telefone: {
-            contains: pesquisa,
-          },
-        },
-        {
-          whatsapp: {
-            contains: pesquisa,
-          },
-        },
-        {
-          email: {
-            contains: pesquisa,
-            mode: "insensitive",
-          },
-        },
-        {
-          cidade: {
-            contains: pesquisa,
-            mode: "insensitive",
-          },
-        },
-        {
-          indicadorNome: {
-            contains: pesquisa,
-            mode: "insensitive",
-          },
-        },
-      ];
-    }
-
+    // Busca sem acento dos dois lados ("joao" acha "João" e vice-
+    // versa) filtra em memória abaixo; o contains do Postgres não
+    // ignora acentos. Área/status/classificação seguem no where.
     if (status) {
       where.statusPaciente =
         status;
@@ -725,7 +685,7 @@ export async function listarPacientes(
         origemPacienteId;
     }
 
-    const pacientes =
+    const pacientesEncontrados =
       await prisma.paciente.findMany({
         where,
 
@@ -736,6 +696,18 @@ export async function listarPacientes(
           createdAt: "desc",
         },
       });
+
+    const pacientes = pesquisa
+      ? filtrarPorBuscaSemAcento(pacientesEncontrados, pesquisa, [
+          "nome",
+          "cpf",
+          "telefone",
+          "whatsapp",
+          "email",
+          "cidade",
+          "indicadorNome",
+        ])
+      : pacientesEncontrados;
 
     return response.json(
       pacientes,

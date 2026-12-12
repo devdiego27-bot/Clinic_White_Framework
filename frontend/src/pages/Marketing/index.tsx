@@ -10,6 +10,11 @@ import {
   useAuth,
 } from "../../contexts/AuthContext";
 
+import {
+  validarIdContaAnuncios,
+  validarTokenMeta,
+} from "./validacao-conexao-meta";
+
 import "./marketing.css";
 
 type Aba =
@@ -1030,6 +1035,23 @@ function Marketing() {
   const [contaAnunciosId, setContaAnunciosId] = useState("");
   const [tokenSistema, setTokenSistema] = useState("");
   const [conectandoToken, setConectandoToken] = useState(false);
+  // Checklist de conexão: confirmações manuais + teste aprovado.
+  // Mudar ID/token invalida o teste (precisa testar de novo).
+  const [checkUsuarioSistema, setCheckUsuarioSistema] = useState(false);
+  const [checkPermissoes, setCheckPermissoes] = useState(false);
+  const [testandoConexao, setTestandoConexao] = useState(false);
+  const [testeConexao, setTesteConexao] = useState<{
+    ok: boolean;
+    mensagem: string;
+  } | null>(null);
+  const validacaoId = validarIdContaAnuncios(contaAnunciosId);
+  const validacaoToken = validarTokenMeta(tokenSistema);
+  const checklistPronto =
+    checkUsuarioSistema &&
+    checkPermissoes &&
+    validacaoId.ok &&
+    validacaoToken.ok &&
+    testeConexao?.ok === true;
 
   const [
     erro,
@@ -1492,7 +1514,49 @@ function Marketing() {
     }
   }
 
+  async function testarConexao() {
+    if (!validacaoId.ok || !validacaoToken.ok) {
+      setTesteConexao({
+        ok: false,
+        mensagem: !validacaoId.ok
+          ? validacaoId.mensagem
+          : validacaoToken.mensagem,
+      });
+      return;
+    }
+    try {
+      setTestandoConexao(true);
+      setTesteConexao(null);
+      const resposta = await api.post("/marketing/meta/testar-conexao", {
+        adAccountId: contaAnunciosId.trim(),
+        token: tokenSistema.trim(),
+      });
+      const nome = resposta.data?.conta?.nomeConta;
+      setTesteConexao({
+        ok: true,
+        mensagem: nome
+          ? `Conexão testada: a Meta reconheceu a conta “${nome}”. Nada foi salvo ainda — clique em Conectar conta de anúncios para guardar.`
+          : "Conexão testada: a Meta reconheceu a conta. Nada foi salvo ainda — clique em Conectar conta de anúncios para guardar.",
+      });
+    } catch (error: any) {
+      setTesteConexao({
+        ok: false,
+        mensagem:
+          error?.response?.data?.erro ||
+          "O teste falhou e nada foi salvo. Confira o ID, o token e as permissões e teste de novo.",
+      });
+    } finally {
+      setTestandoConexao(false);
+    }
+  }
+
   async function conectarComToken() {
+    if (!checklistPronto) {
+      setErro(
+        "Complete o checklist e teste a conexão antes de conectar: assim nenhum dado errado é salvo.",
+      );
+      return;
+    }
     try {
       setConectandoToken(true);
       setErro("");
@@ -1832,40 +1896,149 @@ function Marketing() {
               </ol>
             </div>
           </div>
-          <div style={{ display: "grid", gap: 12, maxWidth: 560 }}>
+          <div className="marketing-checklist-meta">
+            <p className="marketing-checklist-titulo">
+              Checklist de conexão — complete na ordem; nada é salvo
+              antes do teste passar.
+            </p>
+
+            <label className="marketing-checklist-item">
+              <input
+                type="checkbox"
+                checked={checkUsuarioSistema}
+                onChange={(evento) =>
+                  setCheckUsuarioSistema(evento.target.checked)
+                }
+              />
+              <span>
+                1. Criei/abri o usuário de sistema no Gerenciador de
+                Negócios e atribuí a conta de anúncios da clínica a ele.
+              </span>
+            </label>
+
+            <label className="marketing-checklist-item">
+              <input
+                type="checkbox"
+                checked={checkPermissoes}
+                onChange={(evento) =>
+                  setCheckPermissoes(evento.target.checked)
+                }
+              />
+              <span>
+                2. Gerei o token desse usuário com as permissões
+                ads_read e leads_retrieval.
+              </span>
+            </label>
+
             <label>
-              ID da conta de anúncios
+              3. ID da conta de anúncios
               <input
                 value={contaAnunciosId}
-                onChange={(evento) => setContaAnunciosId(evento.target.value)}
+                onChange={(evento) => {
+                  setContaAnunciosId(evento.target.value);
+                  setTesteConexao(null);
+                }}
                 placeholder="123456789012345"
                 inputMode="numeric"
                 autoComplete="off"
+                aria-invalid={
+                  contaAnunciosId.trim() !== "" && !validacaoId.ok
+                }
               />
+              {contaAnunciosId.trim() !== "" && (
+                <small
+                  className={
+                    validacaoId.ok
+                      ? "marketing-campo-ok"
+                      : "marketing-campo-erro"
+                  }
+                >
+                  {validacaoId.ok ? "✓ " : "✗ "}
+                  {validacaoId.mensagem}
+                </small>
+              )}
             </label>
+
             <label>
-              Token de usuário de sistema da Meta
+              4. Token de usuário de sistema da Meta
               <input
                 type="password"
                 value={tokenSistema}
-                onChange={(evento) => setTokenSistema(evento.target.value)}
+                onChange={(evento) => {
+                  setTokenSistema(evento.target.value);
+                  setTesteConexao(null);
+                }}
                 placeholder="Cole o token gerado na Meta"
                 autoComplete="off"
+                aria-invalid={
+                  tokenSistema.trim() !== "" && !validacaoToken.ok
+                }
               />
+              {tokenSistema.trim() !== "" && (
+                <small
+                  className={
+                    validacaoToken.ok
+                      ? "marketing-campo-ok"
+                      : "marketing-campo-erro"
+                  }
+                >
+                  {validacaoToken.ok ? "✓ " : "✗ "}
+                  {validacaoToken.mensagem}
+                </small>
+              )}
             </label>
+
+            <button
+              type="button"
+              className="marketing-secondary-button"
+              disabled={
+                testandoConexao ||
+                !checkUsuarioSistema ||
+                !checkPermissoes ||
+                !validacaoId.ok ||
+                !validacaoToken.ok
+              }
+              onClick={() => void testarConexao()}
+            >
+              {testandoConexao
+                ? "Testando com a Meta..."
+                : "5. Testar conexão (não salva nada)"}
+            </button>
+
+            {testeConexao && (
+              <p
+                role={testeConexao.ok ? "status" : "alert"}
+                className={
+                  testeConexao.ok
+                    ? "marketing-campo-ok"
+                    : "marketing-campo-erro"
+                }
+              >
+                {testeConexao.ok ? "✓ " : "✗ "}
+                {testeConexao.mensagem}
+              </p>
+            )}
+
             <button
               type="button"
               className="marketing-primary-button"
               disabled={
                 conectandoToken ||
-                !contaAnunciosId.trim() ||
-                !tokenSistema.trim() ||
+                !checklistPronto ||
                 statusMeta.requisitos?.tokenSistemaDisponivel === false
               }
               onClick={() => void conectarComToken()}
             >
-              {conectandoToken ? "Conectando..." : "Conectar conta de anúncios"}
+              {conectandoToken
+                ? "Conectando..."
+                : "6. Conectar conta de anúncios"}
             </button>
+            {!checklistPronto && (
+              <small>
+                O botão de conectar libera depois do checklist completo
+                e do teste aprovado.
+              </small>
+            )}
             {statusMeta.requisitos?.tokenSistemaDisponivel === false && (
               <p role="alert">
                 Falta META_TOKEN_ENCRYPTION_KEY no servidor: sem ela o token

@@ -225,8 +225,14 @@ function obterMensagemErro(
 function Convenios() {
   const {
     usuario,
+    areaAtiva,
   } =
     useAuth();
+
+  const harmonizacao =
+    (areaAtiva ||
+      usuario?.areaInicialEfetiva) ===
+    "HARMONIZACAO";
 
   const podeGerenciar =
     usuario?.perfil ===
@@ -750,8 +756,9 @@ function Convenios() {
           </h1>
 
           <p>
-            Cadastre e gerencie convênios odontológicos,
-            contatos e condições de repasse.
+            {harmonizacao
+              ? "Cadastre e gerencie os convênios atendidos na Harmonização, contatos e condições de repasse."
+              : "Cadastre e gerencie convênios odontológicos, contatos e condições de repasse."}
           </p>
         </div>
 
@@ -844,7 +851,11 @@ function Convenios() {
                         .value,
                     )
                   }
-                  placeholder="Ex.: Unimed Odonto"
+                  placeholder={
+                    harmonizacao
+                      ? "Ex.: Convênio Saúde"
+                      : "Ex.: Unimed Odonto"
+                  }
                 />
               </label>
 

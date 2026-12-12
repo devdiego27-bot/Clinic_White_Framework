@@ -73,6 +73,7 @@ import RegistrarPagamentoModal from "./RegistrarPagamentoModal";
 import FluxoCaixa from "./FluxoCaixa";
 import DreGerencial from "./DreGerencial";
 import ContasReceberGestao from "../../components/FluxoModulos/ContasReceberGestao";
+import type { RespostaContasReceberGestao } from "../../services/fluxo-modulos";
 import { useSearchParams } from "react-router-dom";
 
 import "./gestao-financeira.css";
@@ -372,6 +373,12 @@ function GestaoFinanceira() {
     useState<ResumoContasPagar>(
       resumoInicial,
     );
+
+  const [
+    resumoReceber,
+    setResumoReceber,
+  ] =
+    useState<RespostaContasReceberGestao["resumo"] | null>(null);
 
   const [
     pagina,
@@ -1800,7 +1807,9 @@ function GestaoFinanceira() {
 
   function renderizarConteudo() {
     if (abaAtiva === "CONTAS_RECEBER") {
-      return <ContasReceberGestao />;
+      return (
+        <ContasReceberGestao aoAtualizarResumo={setResumoReceber} />
+      );
     }
 
     if (
@@ -1880,7 +1889,16 @@ function GestaoFinanceira() {
         </div>
       </header>
 
-      <section className="financial-summary-grid">
+      {(abaAtiva === "CONTAS_PAGAR" ||
+        abaAtiva === "CONTAS_RECEBER") && (
+      <section
+        className="financial-summary-grid"
+        aria-label={
+          abaAtiva === "CONTAS_RECEBER"
+            ? "Resumo de contas a receber"
+            : "Resumo de contas a pagar"
+        }
+      >
         <article className="financial-summary-card pending">
           <div className="financial-summary-icon">
             <FiClock />
@@ -1892,13 +1910,17 @@ function GestaoFinanceira() {
             </span>
 
             <strong>
-              {formatarMoeda(
-                resumo.saldoAberto,
-              )}
+              {abaAtiva === "CONTAS_RECEBER"
+                ? resumoReceber
+                  ? formatarMoeda(resumoReceber.totalPendente)
+                  : "…"
+                : formatarMoeda(resumo.saldoAberto)}
             </strong>
 
             <small>
-              Valores ainda não pagos
+              {abaAtiva === "CONTAS_RECEBER"
+                ? "A receber dos pacientes"
+                : "Valores ainda não pagos"}
             </small>
           </div>
         </article>
@@ -1914,13 +1936,17 @@ function GestaoFinanceira() {
             </span>
 
             <strong>
-              {formatarMoeda(
-                resumo.valorAtrasado,
-              )}
+              {abaAtiva === "CONTAS_RECEBER"
+                ? resumoReceber
+                  ? formatarMoeda(resumoReceber.totalVencido)
+                  : "…"
+                : formatarMoeda(resumo.valorAtrasado)}
             </strong>
 
             <small>
-              {resumo.porStatus.atrasadas} contas atrasadas
+              {abaAtiva === "CONTAS_RECEBER"
+                ? `${resumoReceber?.porStatus.atrasadas ?? 0} contas atrasadas`
+                : `${resumo.porStatus.atrasadas} contas atrasadas`}
             </small>
           </div>
         </article>
@@ -1932,17 +1958,23 @@ function GestaoFinanceira() {
 
           <div>
             <span>
-              Total pago
+              {abaAtiva === "CONTAS_RECEBER"
+                ? "Total recebido"
+                : "Total pago"}
             </span>
 
             <strong>
-              {formatarMoeda(
-                resumo.valorPago,
-              )}
+              {abaAtiva === "CONTAS_RECEBER"
+                ? resumoReceber
+                  ? formatarMoeda(resumoReceber.totalRecebido)
+                  : "…"
+                : formatarMoeda(resumo.valorPago)}
             </strong>
 
             <small>
-              Pagamentos registrados
+              {abaAtiva === "CONTAS_RECEBER"
+                ? "Recebimentos não estornados"
+                : "Pagamentos não estornados"}
             </small>
           </div>
         </article>
@@ -1958,16 +1990,20 @@ function GestaoFinanceira() {
             </span>
 
             <strong>
-              {resumo.quantidade}
+              {abaAtiva === "CONTAS_RECEBER"
+                ? resumoReceber?.quantidade ?? "…"
+                : resumo.quantidade}
             </strong>
 
             <small>
-              {resumo.porStatus.pendentes} pendentes e{" "}
-              {resumo.porStatus.parciais} parciais
+              {abaAtiva === "CONTAS_RECEBER"
+                ? `${resumoReceber?.porStatus.pendentes ?? 0} pendentes e ${resumoReceber?.porStatus.parciais ?? 0} parciais`
+                : `${resumo.porStatus.pendentes} pendentes e ${resumo.porStatus.parciais} parciais`}
             </small>
           </div>
         </article>
       </section>
+      )}
 
       <section className="financial-tabs-card">
         <div

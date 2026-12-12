@@ -164,3 +164,15 @@
     bottom: 76px;
   }
 }
+
+/* Cartão no quadrante oposto ao alvo destacado: nunca cobre o botão
+   ou campo que o passo explica. */
+.guia-tela-cartao--cima-direita { top: 86px; bottom: auto; right: 18px; left: auto; }
+.guia-tela-cartao--cima-esquerda { top: 86px; bottom: auto; left: 278px; right: auto; }
+.guia-tela-cartao--baixo-esquerda { bottom: 18px; top: auto; left: 278px; right: auto; }
+.guia-tela-cartao--baixo-direita { bottom: 18px; top: auto; right: 18px; left: auto; }
+
+@media (max-width: 900px) {
+  .guia-tela-cartao--cima-esquerda,
+  .guia-tela-cartao--baixo-esquerda { left: 12px; }
+}

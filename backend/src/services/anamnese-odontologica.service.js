@@ -445,17 +445,52 @@ export async function atualizarAnamneseOdontologica({
 
 export async function finalizarAnamneseOdontologica({
   id,
+  dados = null,
   usuario = null,
   cliente = prisma,
 }) {
   garantirAreaOdontologia();
 
-  const anamnese = await buscarRegistro(
+  let anamnese = await buscarRegistro(
     cliente,
     textoObrigatorio(id, "a anamnese"),
   );
 
+  // Idempotente: finalizar de novo devolve o registro já finalizado,
+  // sem erro nem novo hash (clique duplo / retry da tela).
+  if (anamnese.status === STATUS_FINALIZADA) {
+    return anamnese;
+  }
+
   garantirRascunho(anamnese);
+
+  // Salvar + finalizar numa chamada só: os campos atuais da tela são
+  // gravados antes de fechar, para não finalizar uma versão antiga do
+  // rascunho nem perder o que foi digitado e ainda não salvo.
+  if (dados && typeof dados === "object" && Object.keys(dados).length) {
+    const dadosNormalizados = montarDados(dados);
+    if (Object.keys(dadosNormalizados).length) {
+      anamnese = await cliente.anamneseOdontologica.update({
+        where: { id: anamnese.id },
+        data: { ...dadosNormalizados, ...dadosProfissional(usuario) },
+        include: INCLUSAO_ANAMNESE,
+      });
+    }
+  }
+
+  const faltantes = [];
+  if (!String(anamnese.queixaPrincipal ?? "").trim()) {
+    faltantes.push("queixa principal");
+  }
+  if (faltantes.length) {
+    const erro = criarErro(
+      `Não foi possível finalizar a anamnese: falta preencher ${faltantes.join(", ")}.`,
+      422,
+      "ANAMNESE_INCOMPLETA",
+    );
+    erro.detalhes = { faltantes };
+    throw erro;
+  }
 
   const snapshot = criarSnapshot(anamnese);
   const hashDocumento = crypto

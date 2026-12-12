@@ -61,8 +61,20 @@ function AprovacaoOrcamentoModal({
 
   useEffect(() => {
     if (!orcamento) return;
-    setValorTotal(String(orcamento.total ?? ""));
-    setParcelas(String(orcamento.parcelas || 1));
+    const totalSeguro = Number(orcamento.total);
+    setValorTotal(
+      Number.isFinite(totalSeguro) && totalSeguro > 0
+        ? String(totalSeguro)
+        : "",
+    );
+    const parcelasSeguras = Math.trunc(Number(orcamento.parcelas));
+    setParcelas(
+      String(
+        Number.isFinite(parcelasSeguras) && parcelasSeguras > 0
+          ? parcelasSeguras
+          : 1,
+      ),
+    );
     setFormaPagamento(orcamento.formaPagamento || "");
     setPrimeiroVencimento(
       orcamento.primeiroVencimento?.slice(0, 10) || hojeLocal(),
@@ -83,6 +95,13 @@ function AprovacaoOrcamentoModal({
 
   async function confirmar() {
     if (!orcamento) return;
+    const valorNumerico = Number(String(valorTotal).replace(",", "."));
+    if (!Number.isFinite(valorNumerico) || valorNumerico <= 0) {
+      setErro(
+        "Informe um valor total válido, maior que zero, para aprovar o orçamento.",
+      );
+      return;
+    }
     try {
       setSalvando(true);
       setErro("");
@@ -224,6 +243,22 @@ function AprovacaoOrcamentoModal({
                 />
               </label>
             </div>
+            <p>
+              Total a aprovar:{" "}
+              <strong>
+                {formatarMoedaFluxo(
+                  Number(String(valorTotal).replace(",", ".")) || 0,
+                )}
+              </strong>
+              {" — "}
+              {Math.max(1, Math.trunc(Number(parcelas) || 1))}x de{" "}
+              <strong>
+                {formatarMoedaFluxo(
+                  (Number(String(valorTotal).replace(",", ".")) || 0) /
+                    Math.max(1, Math.trunc(Number(parcelas) || 1)),
+                )}
+              </strong>
+            </p>
             <p>
               Valor por parcela:{" "}
               <strong>

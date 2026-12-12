@@ -28,7 +28,11 @@ import {
   resumirContaLaboratorio,
   sincronizarContaPagarPedidoProtese,
 } from "../services/laboratorio-protese-financeiro.service.js";
-import { filtroNomePorTermos } from "../utils/normalizacao-texto.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
+import {
+  converterDataCalendario,
+  hojeSaoPauloISO,
+} from "../utils/data-calendario.js";
 
 function criarErro(mensagem, statusCode = 400) {
   const error = new Error(mensagem);
@@ -146,7 +150,8 @@ function normalizarTexto(valor) {
 function normalizarData(valor) {
   if (valor === null || valor === undefined) return null;
 
-  return new Date(valor);
+  // Envio/prazo/recebimento são datas puras: meio-dia UTC, sem -1 dia.
+  return converterDataCalendario(valor);
 }
 
 function tratarErro(error, response) {
@@ -259,10 +264,12 @@ async function verificarProfissional(profissionalId) {
 // Contadores globais (sem os filtros da lista): total, atrasados e por
 // status — alimentam os cartões do topo da página.
 async function calcularContadores() {
-  const agora = new Date();
-  const inicioHoje = new Date(
-    Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate()),
-  );
+  // Prazo é data pura (novo: meio-dia UTC; legado: meia-noite UTC):
+  // atrasado é dia anterior a hoje em São Paulo. O limite é a
+  // meia-noite UTC do dia de hoje em SP — ontem (meia-noite ou
+  // meio-dia) entra; hoje (qualquer gravação) não entra.
+  const [ano, mes, dia] = hojeSaoPauloISO().split("-").map(Number);
+  const inicioHoje = new Date(Date.UTC(ano, mes - 1, dia));
 
   const [porStatusBruto, atrasados, total] = await Promise.all([
     prisma.pedidoProtese.groupBy({
@@ -336,35 +343,29 @@ export async function listarPedidos(request, response) {
       };
     }
 
-    if (request.query.busca) {
-      // Busca por nome completo do paciente: todos os termos precisam
-      // estar no nome, não a frase inteira de uma vez.
-      where.paciente =
-        filtroNomePorTermos(request.query.busca) || {};
-    }
+    // Busca por paciente sem acento dos dois lados filtra em memória
+    // abaixo (nome completo em qualquer ordem).
 
     const prazo = {};
 
     if (request.query.periodoInicio) {
-      const inicio = new Date(String(request.query.periodoInicio));
-
-      if (Number.isNaN(inicio.getTime())) {
+      try {
+        prazo.gte = converterDataCalendario(String(request.query.periodoInicio));
+      } catch {
         throw criarErro("Período inicial inválido.");
       }
-
-      prazo.gte = inicio;
     }
 
     if (request.query.periodoFim) {
-      const fim = new Date(String(request.query.periodoFim));
-
-      if (Number.isNaN(fim.getTime())) {
+      try {
+        // Inclui o dia inteiro do fim do período (data pura ao
+        // meio-dia UTC; legado à meia-noite também entra).
+        const fim = converterDataCalendario(String(request.query.periodoFim));
+        fim.setUTCHours(23, 59, 59, 999);
+        prazo.lte = fim;
+      } catch {
         throw criarErro("Período final inválido.");
       }
-
-      // Inclui o dia inteiro do fim do período.
-      fim.setUTCHours(23, 59, 59, 999);
-      prazo.lte = fim;
     }
 
     if (Object.keys(prazo).length > 0) {
@@ -372,14 +373,8 @@ export async function listarPedidos(request, response) {
     }
 
     if (String(request.query.atrasados || "") === "1") {
-      const agora = new Date();
-      const inicioHoje = new Date(
-        Date.UTC(
-          agora.getUTCFullYear(),
-          agora.getUTCMonth(),
-          agora.getUTCDate(),
-        ),
-      );
+      const [ano, mes, dia] = hojeSaoPauloISO().split("-").map(Number);
+      const inicioHoje = new Date(Date.UTC(ano, mes - 1, dia));
 
       where.status = where.status || { in: STATUS_AGUARDANDO_LABORATORIO };
       where.prazoEntrega = { ...(where.prazoEntrega || {}), lt: inicioHoje };
@@ -397,8 +392,16 @@ export async function listarPedidos(request, response) {
       calcularContadores(),
     ]);
 
+    const pedidosFiltrados = request.query.busca
+      ? filtrarPorBuscaSemAcento(pedidos, request.query.busca, [
+          (pedido) => pedido.paciente?.nome,
+          "laboratorio",
+          "descricao",
+        ])
+      : pedidos;
+
     return response.json({
-      pedidos: pedidos.map(serializarPedido),
+      pedidos: pedidosFiltrados.map(serializarPedido),
       contadores,
     });
   } catch (error) {

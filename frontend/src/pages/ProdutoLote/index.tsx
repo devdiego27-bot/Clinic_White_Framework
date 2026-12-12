@@ -1,4 +1,5 @@
 import ModuloCrudGenerico from "../../components/ModuloCrudGenerico";
+import { extrairDataPuraISO } from "../../utils/busca-e-datas";
 
 import type {
   ConfiguracaoModuloCrud,
@@ -6,10 +7,17 @@ import type {
 
 function classificarValidade(valor: unknown) {
   if (!valor) return { rotulo: "Sem validade", tom: "neutral" as const };
-  const data = new Date(String(valor));
+  // Validade é data pura: compara a parte AAAA-MM-DD literal com o
+  // dia local de hoje, sem deslocamento de fuso (-1 dia).
+  const pura = extrairDataPuraISO(valor);
+  if (!pura) return { rotulo: "Sem validade", tom: "neutral" as const };
+  const [ano, mes, dia] = pura.split("-").map(Number);
   const agora = new Date();
-  const inicio = (item: Date) => Date.UTC(item.getUTCFullYear(), item.getUTCMonth(), item.getUTCDate());
-  const dias = Math.round((inicio(data) - inicio(agora)) / 86_400_000);
+  const dias = Math.round(
+    (Date.UTC(ano, mes - 1, dia) -
+      Date.UTC(agora.getFullYear(), agora.getMonth(), agora.getDate())) /
+      86_400_000,
+  );
   if (dias < 0) return { rotulo: "Vencido", tom: "danger" as const };
   if (dias <= 30) return { rotulo: "Vence em até 30 dias", tom: "warning" as const };
   if (dias <= 60) return { rotulo: "Vence em 31–60 dias", tom: "warning" as const };

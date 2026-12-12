@@ -4,6 +4,32 @@ import { jsPDF } from "jspdf";
 interface GerarPdfOrcamentoParametros {
   elemento: HTMLElement;
   nomeArquivo: string;
+  onProgresso?: (etapa: string) => void;
+}
+
+// Causa raiz do PDF que ficava >60s sem baixar: as esperas por fontes
+// e imagens (imagem anatômica externa do mapa, via Wikimedia) não
+// tinham timeout — imagem quebrada/lenta travava a promessa para
+// sempre, sem progresso nem erro. Agora toda espera tem limite, imagem
+// externa não bloqueia (pontos do mapa são mantidos) e a captura tem
+// timeout com erro explícito para tentar de novo.
+function comTimeout<T>(promessa: Promise<T>, ms: number, rotulo: string): Promise<T> {
+  return Promise.race([
+    promessa,
+    new Promise<T>((_resolve, reject) =>
+      window.setTimeout(
+        () => reject(new Error(`Tempo esgotado ao ${rotulo}. Tente novamente.`)),
+        ms,
+      ),
+    ),
+  ]);
+}
+
+function aguardarComLimite(promessa: Promise<unknown>, ms: number) {
+  return Promise.race([
+    promessa.catch(() => undefined),
+    new Promise((resolve) => window.setTimeout(resolve, ms)),
+  ]);
 }
 
 const LARGURA_DOCUMENTO_PX = 794;
@@ -712,17 +738,24 @@ const ESTILOS_PDF = `
 
 function aguardarRenderizacao() {
   return new Promise<void>((resolve) => {
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
+    let resolvido = false;
+    const finalizar = () => {
+      if (!resolvido) {
+        resolvido = true;
         resolve();
-      });
+      }
+    };
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(finalizar);
     });
+    // requestAnimationFrame não dispara em aba oculta/minimizada.
+    window.setTimeout(finalizar, 500);
   });
 }
 
 async function aguardarFontes() {
   if (document.fonts?.ready) {
-    await document.fonts.ready;
+    await aguardarComLimite(document.fonts.ready, 2000);
   }
 }
 
@@ -739,13 +772,13 @@ async function aguardarImagensHtml(
     imagens.map(
       (imagem) =>
         new Promise<void>((resolve) => {
-          if (
-            imagem.complete &&
-            imagem.naturalWidth > 0
-          ) {
+          if (imagem.complete) {
+            // Completa mesmo quebrada (naturalWidth 0): o evento de
+            // erro já passou e esperar por ele travava o PDF.
             resolve();
             return;
           }
+          window.setTimeout(resolve, 3000);
 
           const finalizar = () => {
             imagem.removeEventListener(
@@ -820,6 +853,7 @@ async function aguardarImagensSvg(
             resolve();
           };
 
+          window.setTimeout(() => resolve(), 3000);
           imagem.src = origem;
         }),
     ),
@@ -959,6 +993,25 @@ async function prepararDocumento(
     `pdf-${Date.now()}`,
   );
 
+  // Imagem anatômica externa (Wikimedia) não pode travar nem quebrar
+  // a captura (CORS/rede lenta): se ainda não virou data URL, remove
+  // só a imagem de fundo e mantém os pontos do mapa.
+  documento.querySelectorAll("svg image").forEach((imagem) => {
+    const origem =
+      imagem.getAttribute("href") ||
+      imagem.getAttributeNS("http://www.w3.org/1999/xlink", "href") ||
+      "";
+    if (origem && !origem.startsWith("data:")) {
+      imagem.remove();
+    }
+  });
+  documento.querySelectorAll("img").forEach((imagem) => {
+    const origem = imagem.getAttribute("src") || "";
+    if (origem && !origem.startsWith("data:") && !origem.startsWith("blob:")) {
+      imagem.removeAttribute("src");
+    }
+  });
+
   documento.classList.add(
     "budget-document-pdf",
   );
@@ -1075,33 +1128,36 @@ function adicionarDocumentoAoPdf(
 export async function exportarOrcamentoParaPdf({
   elemento,
   nomeArquivo,
+  onProgresso,
 }: GerarPdfOrcamentoParametros) {
-  const {
-    hospedeiro,
-    documento,
-  } = await prepararDocumento(
-    elemento,
+  onProgresso?.("Preparando o documento do orçamento...");
+  const { hospedeiro, documento } = await comTimeout(
+    prepararDocumento(elemento),
+    15000,
+    "preparar o documento do orçamento",
   );
 
   try {
-    const canvas =
-      await capturarDocumento(
-        documento,
-      );
+    onProgresso?.("Gerando o PDF do orçamento...");
+    const canvas = await comTimeout(
+      capturarDocumento(documento),
+      30000,
+      "gerar o PDF do orçamento",
+    );
+    if (!canvas.width || !canvas.height) {
+      throw new Error("A captura do documento ficou vazia. Tente novamente.");
+    }
 
+    onProgresso?.("Baixando o PDF do orçamento...");
     const pdf = new jsPDF({
       orientation: "portrait",
       unit: "mm",
       format: "a4",
       compress: true,
     });
-
-    adicionarDocumentoAoPdf(
-      pdf,
-      canvas,
-    );
-
+    adicionarDocumentoAoPdf(pdf, canvas);
     pdf.save(nomeArquivo);
+    onProgresso?.("PDF do orçamento baixado com sucesso.");
   } finally {
     hospedeiro.remove();
   }

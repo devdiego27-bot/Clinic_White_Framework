@@ -10,6 +10,10 @@ import {
   formatarHoraSaoPaulo,
   rotuloArea,
 } from "../utils/data-calendario.js";
+import {
+  EXPLICACAO_HORARIO_COLADO,
+  sugerirHorariosLivres,
+} from "../services/agenda-conflito.service.js";
 
 const tiposPermitidos =
   new Set([
@@ -461,7 +465,54 @@ async function validarProfissional(
   }
 }
 
-async function verificarDisponibilidadeAgendamento({
+// No conflito, busca os ocupados dos próximos dias (mesmos filtros
+// que disputam o horário) e monta sugestões livres + a explicação da
+// regra do horário colado, para a mensagem ser acionável nos dois
+// ambientes (web e agenda PWA usam este mesmo backend).
+async function montarSugestoesConflito({ inicio, fim, whereAgendamento, whereBloqueio }) {
+  try {
+    const janelaInicio = new Date(inicio.getTime() - 24 * 3600000);
+    const janelaFim = new Date(inicio.getTime() + 8 * 24 * 3600000);
+    const [agendamentos, bloqueios] = await Promise.all([
+      prisma.agendamento.findMany({
+        where: {
+          ...whereAgendamento,
+          inicio: { lt: janelaFim },
+          fim: { gt: janelaInicio },
+        },
+        select: { inicio: true, fim: true },
+      }),
+      prisma.bloqueioAgenda.findMany({
+        where: {
+          ...whereBloqueio,
+          inicio: { lt: janelaFim },
+          fim: { gt: janelaInicio },
+        },
+        select: { inicio: true, fim: true },
+      }),
+    ]);
+    const sugestoes = sugerirHorariosLivres({
+      inicio,
+      fim,
+      ocupados: [...agendamentos, ...bloqueios],
+    }).map((sugestao) => ({
+      inicio: sugestao.inicio,
+      fim: sugestao.fim,
+      inicioLocal: formatarDataHoraSaoPaulo(sugestao.inicio),
+      fimLocal: formatarHoraSaoPaulo(sugestao.fim),
+    }));
+    const texto = sugestoes.length
+      ? ` Horários livres próximos (horário de Brasília): ${sugestoes
+          .map((sugestao) => `${sugestao.inicioLocal} às ${sugestao.fimLocal}`)
+          .join("; ")}.`
+      : "";
+    return { sugestoes, texto: `${texto} ${EXPLICACAO_HORARIO_COLADO}` };
+  } catch {
+    return { sugestoes: [], texto: ` ${EXPLICACAO_HORARIO_COLADO}` };
+  }
+}
+
+export async function verificarDisponibilidadeAgendamento({
   inicio,
   fim,
   profissionalId,
@@ -615,8 +666,11 @@ async function verificarDisponibilidadeAgendamento({
         ?.nome ||
       "paciente não informado";
 
+    const { sugestoes, texto } = await montarSugestoesConflito({
+      inicio, fim, whereAgendamento, whereBloqueio,
+    });
     throw criarErroValidacao(
-      `Existe conflito com o agendamento de ${paciente} (${rotuloArea(agendamentoConflitante.areaSistema)}), das ${formatarDataHoraSaoPaulo(agendamentoConflitante.inicio)} às ${formatarHoraSaoPaulo(agendamentoConflitante.fim)} (horário de Brasília).`,
+      `Existe conflito com o agendamento de ${paciente} (${rotuloArea(agendamentoConflitante.areaSistema)}), das ${formatarDataHoraSaoPaulo(agendamentoConflitante.inicio)} às ${formatarHoraSaoPaulo(agendamentoConflitante.fim)} (horário de Brasília).${texto}`,
       409,
       "CONFLITO_AGENDA",
       {
@@ -627,6 +681,8 @@ async function verificarDisponibilidadeAgendamento({
         fim: agendamentoConflitante.fim,
         inicioLocal: formatarDataHoraSaoPaulo(agendamentoConflitante.inicio),
         fimLocal: formatarDataHoraSaoPaulo(agendamentoConflitante.fim),
+        sugestoesHorariosLivres: sugestoes,
+        regraHorarioColado: EXPLICACAO_HORARIO_COLADO,
       },
     );
   }
@@ -634,10 +690,17 @@ async function verificarDisponibilidadeAgendamento({
   if (
     bloqueioConflitante
   ) {
+    const { sugestoes, texto } = await montarSugestoesConflito({
+      inicio, fim, whereAgendamento, whereBloqueio,
+    });
     throw criarErroValidacao(
-      `O horário está bloqueado: ${bloqueioConflitante.titulo} (das ${formatarDataHoraSaoPaulo(bloqueioConflitante.inicio)} às ${formatarHoraSaoPaulo(bloqueioConflitante.fim)}, horário de Brasília).`,
+      `O horário está bloqueado: ${bloqueioConflitante.titulo} (das ${formatarDataHoraSaoPaulo(bloqueioConflitante.inicio)} às ${formatarHoraSaoPaulo(bloqueioConflitante.fim)}, horário de Brasília).${texto}`,
       409,
       "CONFLITO_BLOQUEIO_AGENDA",
+      {
+        sugestoesHorariosLivres: sugestoes,
+        regraHorarioColado: EXPLICACAO_HORARIO_COLADO,
+      },
     );
   }
 }

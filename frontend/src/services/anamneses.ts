@@ -85,10 +85,12 @@ export async function excluirRascunhoAnamnese(
 
 export async function finalizarAnamnesePaciente(
   anamneseId: string,
+  formulario?: AnamneseFormData,
 ) {
   const resposta =
     await api.post<Anamnese>(
       `/anamneses/${anamneseId}/finalizar`,
+      formulario ? prepararDadosAnamnese(formulario) : {},
     );
 
   return resposta.data;

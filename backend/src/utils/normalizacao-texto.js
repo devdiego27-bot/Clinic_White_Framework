@@ -11,10 +11,13 @@
 //   encontrava, "Mariana" encontrava). Agora cada termo precisa estar no
 //   nome (AND de `contains` insensitive), o que mantém o comportamento
 //   para termo único e aceita o nome completo em qualquer ordem.
-//   Limitação conhecida: o `contains` do Prisma/Postgres não ignora
-//   acentos, então termo digitado sem acento não casa com nome gravado
-//   com acento (e vice-versa); resolver isso exigiria a extensão
-//   `unaccent` no banco ou filtragem em memória.
+// - `textoCorrespondeBusca` / `registroCorrespondeBusca`: busca sem
+//   acento dos DOIS lados ("resina" acha "Résina" e "résina" acha
+//   "Resina"). O `contains` do Prisma/Postgres não ignora acentos e a
+//   extensão `unaccent` exigiria migration em cada banco de clínica;
+//   por isso as listagens com busca filtram em memória sobre os
+//   registros já restritos pelos demais filtros (área, status etc.),
+//   sem furar o isolamento multi-área/multi-tenant.
 
 export function normalizarTextoComparacao(valor) {
   return String(valor ?? "")
@@ -49,6 +52,43 @@ export function filtroNomePorTermos(texto) {
   }));
 
   return condicoes.length === 1 ? condicoes[0] : { AND: condicoes };
+}
+
+// Verdadeiro quando TODOS os termos da busca aparecem no valor,
+// comparando sem acento e sem caixa nos dois lados. Termo só de
+// dígitos também casa com o valor só de dígitos (CPF/telefone com
+// pontuação: "6199999" acha "(61) 99999-...").
+export function textoCorrespondeBusca(valor, busca) {
+  const termos = termosDeBusca(busca).map(normalizarTextoComparacao).filter(Boolean);
+  if (termos.length === 0) return true;
+  const texto = normalizarTextoComparacao(valor);
+  const digitos = String(valor ?? "").replace(/\D/g, "");
+  return termos.every((termo) => {
+    if (texto.includes(termo)) return true;
+    const termoDigitos = termo.replace(/\D/g, "");
+    return termoDigitos.length >= 3 && digitos.includes(termoDigitos);
+  });
+}
+
+// Verdadeiro quando a busca casa com ALGUM dos campos informados
+// (nome do campo ou função que extrai o valor do registro). Para nome
+// completo em qualquer ordem, os termos podem se espalhar pelos
+// campos: cada termo precisa aparecer em pelo menos um campo.
+export function registroCorrespondeBusca(registro, busca, campos) {
+  const termos = termosDeBusca(busca);
+  if (termos.length === 0) return true;
+  const valores = (campos || []).map((campo) =>
+    typeof campo === "function" ? campo(registro) : registro?.[campo],
+  );
+  return termos.every((termo) =>
+    valores.some((valor) => textoCorrespondeBusca(valor, termo)),
+  );
+}
+
+export function filtrarPorBuscaSemAcento(registros, busca, campos) {
+  const lista = Array.isArray(registros) ? registros : [];
+  if (termosDeBusca(busca).length === 0) return lista;
+  return lista.filter((registro) => registroCorrespondeBusca(registro, busca, campos));
 }
 
 // Procura, numa lista de registros { id, nome }, um nome equivalente ao

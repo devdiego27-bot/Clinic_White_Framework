@@ -88,6 +88,11 @@ function GuiaTela() {
 
   const [aberto, setAberto] = useState(false);
   const [passoAtual, setPassoAtual] = useState(0);
+  // Quadrante do cartão: sempre oposto ao alvo destacado, para nunca
+  // cobrir o botão/campo que o passo está explicando.
+  const [posicaoCartao, setPosicaoCartao] = useState(
+    "guia-tela-cartao--baixo-direita",
+  );
   const elementoDestacado =
     useRef<HTMLElement | null>(null);
 
@@ -167,6 +172,24 @@ function GuiaTela() {
         block: "center",
         behavior: "smooth",
       });
+      // Depois da rolagem, posiciona o cartão no quadrante oposto ao
+      // alvo (alvo embaixo -> cartão em cima; alvo à direita -> cartão
+      // à esquerda, depois da barra lateral).
+      window.setTimeout(() => {
+        if (cancelado) return;
+        const caixa = elemento.getBoundingClientRect();
+        const vertical =
+          caixa.top + caixa.height / 2 > window.innerHeight / 2
+            ? "cima"
+            : "baixo";
+        const horizontal =
+          caixa.left + caixa.width / 2 > window.innerWidth / 2
+            ? "esquerda"
+            : "direita";
+        setPosicaoCartao(
+          `guia-tela-cartao--${vertical}-${horizontal}`,
+        );
+      }, 380);
     };
 
     destacar();
@@ -225,7 +248,7 @@ function GuiaTela() {
 
       {aberto && passo && (
         <section
-          className="guia-tela-cartao"
+          className={`guia-tela-cartao ${posicaoCartao}`}
           role="dialog"
           aria-label={`Guia da tela ${guia.titulo}`}
         >

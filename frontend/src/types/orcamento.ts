@@ -93,6 +93,7 @@ export interface Orcamento {
   valorParcela: number;
 
   origem?: string;
+  areaSistema?: string;
   tipoDocumento?: string;
   profissionalId?: string | null;
   profissionalNome?: string | null;

@@ -23,6 +23,7 @@ import type {
 import {
   type FormEvent,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -589,6 +590,16 @@ function AnamneseOdontologicaPaciente({
         .status !==
         "RASCUNHO",
     );
+
+  // Feedback visível: as mensagens ficam no topo e o botão Finalizar
+  // no rodapé de um formulário longo; sem rolar até a mensagem, o
+  // clique parecia não fazer nada.
+  const feedbackRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (erro || sucesso) {
+      feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [erro, sucesso]);
 
   async function carregarVersoesSelecionadas(
     anamneseId: string,
@@ -1241,53 +1252,63 @@ function AnamneseOdontologicaPaciente({
   }
 
   async function finalizarAnamnese() {
+    // Validação visível antes de qualquer chamada: sem queixa
+    // principal a anamnese não finaliza (e o erro aparece na tela).
+    if (!formulario.queixaPrincipal.trim()) {
+      setSucesso("");
+      setErro(
+        "Não foi possível finalizar: falta preencher a queixa principal do paciente.",
+      );
+      return;
+    }
     if (
-      !anamneseSelecionada ||
-      anamneseSelecionada
-        .status !==
-        "RASCUNHO"
+      !modoNovo &&
+      (!anamneseSelecionada ||
+        anamneseSelecionada.status !== "RASCUNHO")
     ) {
+      setSucesso("");
+      setErro(
+        anamneseSelecionada
+          ? `Esta anamnese está ${nomesStatus[anamneseSelecionada.status].toLowerCase()} e não pode ser finalizada novamente.`
+          : "Salve a anamnese como rascunho antes de finalizar.",
+      );
       return;
     }
 
-    const confirmado =
-      window.confirm(
-        "Finalizar esta anamnese? Depois de finalizada, ela ficará somente para leitura.",
-      );
-
+    const confirmado = window.confirm(
+      "Finalizar esta anamnese? Os dados atuais da tela serão salvos e, depois de finalizada, ela ficará somente para leitura.",
+    );
     if (!confirmado) {
+      setErro("");
+      setSucesso("Finalização cancelada; a anamnese continua em rascunho.");
       return;
     }
 
     try {
-      setOperacao(
-        "finalizar",
-      );
-
+      setOperacao("finalizar");
       setErro("");
       setSucesso("");
 
-      const item =
-        await finalizarAnamneseOdontologicaPaciente(
-          pacienteId,
-          anamneseSelecionada.id,
-        );
-
-      atualizarItemLocal(
-        item,
+      const dados = criarDadosFormulario(formulario);
+      // Nova anamnese: cria o rascunho e finaliza em seguida, sem
+      // obrigar o usuário a salvar antes em outro botão.
+      const rascunho =
+        modoNovo || !anamneseSelecionada
+          ? await criarAnamneseOdontologicaPaciente(pacienteId, dados)
+          : anamneseSelecionada;
+      const item = await finalizarAnamneseOdontologicaPaciente(
+        pacienteId,
+        rascunho.id,
+        dados,
       );
 
+      atualizarItemLocal(item);
       setSucesso(
-        "Anamnese finalizada com sucesso.",
+        `Anamnese finalizada com sucesso${item.finalizadaEm ? ` em ${formatarData(item.finalizadaEm)}` : ""}. Os dados foram mantidos e o registro está somente para leitura.`,
       );
     } catch (error) {
       console.error(error);
-
-      setErro(
-        obterMensagemErro(
-          error,
-        ),
-      );
+      setErro(obterMensagemErro(error));
     } finally {
       setOperacao("");
     }
@@ -1557,25 +1578,27 @@ function AnamneseOdontologicaPaciente({
         </div>
       </header>
 
-      {erro ? (
-        <div
-          className="anamnese-odontologica__mensagem anamnese-odontologica__mensagem--erro"
-          role="alert"
-        >
-          <FiAlertCircle />
-          <span>{erro}</span>
-        </div>
-      ) : null}
+      <div ref={feedbackRef}>
+        {erro ? (
+          <div
+            className="anamnese-odontologica__mensagem anamnese-odontologica__mensagem--erro"
+            role="alert"
+          >
+            <FiAlertCircle />
+            <span>{erro}</span>
+          </div>
+        ) : null}
 
-      {sucesso ? (
-        <div
-          className="anamnese-odontologica__mensagem anamnese-odontologica__mensagem--sucesso"
-          role="status"
-        >
-          <FiCheckCircle />
-          <span>{sucesso}</span>
-        </div>
-      ) : null}
+        {sucesso ? (
+          <div
+            className="anamnese-odontologica__mensagem anamnese-odontologica__mensagem--sucesso"
+            role="status"
+          >
+            <FiCheckCircle />
+            <span>{sucesso}</span>
+          </div>
+        ) : null}
+      </div>
 
       <div className="anamnese-odontologica__layout">
         <aside className="anamnese-odontologica__historico">
@@ -2336,6 +2359,19 @@ function AnamneseOdontologicaPaciente({
                 </section>
               </fieldset>
 
+              {erro ? (
+                <div className="anamnese-odontologica__mensagem anamnese-odontologica__mensagem--erro" role="alert">
+                  <FiAlertCircle />
+                  <span>{erro}</span>
+                </div>
+              ) : null}
+              {sucesso ? (
+                <div className="anamnese-odontologica__mensagem anamnese-odontologica__mensagem--sucesso" role="status">
+                  <FiCheckCircle />
+                  <span>{sucesso}</span>
+                </div>
+              ) : null}
+
               <footer className="anamnese-odontologica__rodape">
                 {!somenteLeitura ? (
                   <button
@@ -2358,7 +2394,7 @@ function AnamneseOdontologicaPaciente({
                   </button>
                 ) : null}
 
-                {!modoNovo &&
+                {modoNovo ||
                 anamneseSelecionada
                   ?.status ===
                   "RASCUNHO" ? (

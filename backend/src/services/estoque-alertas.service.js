@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma-multiarea.js";
+import { extrairDataPuraISO, hojeSaoPauloISO } from "../utils/data-calendario.js";
 
 const DIA_EM_MILISSEGUNDOS = 24 * 60 * 60 * 1000;
 
@@ -13,10 +14,20 @@ function inicioDiaUtc(data) {
 export function classificarValidade(dataValidade, agora = new Date()) {
   if (!dataValidade) return "SEM_VALIDADE";
 
-  const dias = Math.round(
-    (inicioDiaUtc(new Date(dataValidade)) - inicioDiaUtc(agora)) /
-      DIA_EM_MILISSEGUNDOS,
-  );
+  // Validade é data pura: compara o dia literal com hoje em
+  // São Paulo (à noite, o dia UTC já virou e marcava vencido).
+  const validadeISO = extrairDataPuraISO(dataValidade);
+  const hojeISO = hojeSaoPauloISO(agora);
+  const dias = validadeISO
+    ? Math.round(
+        (Date.parse(`${validadeISO}T12:00:00Z`) -
+          Date.parse(`${hojeISO}T12:00:00Z`)) /
+          DIA_EM_MILISSEGUNDOS,
+      )
+    : Math.round(
+        (inicioDiaUtc(new Date(dataValidade)) - inicioDiaUtc(agora)) /
+          DIA_EM_MILISSEGUNDOS,
+      );
 
   if (dias < 0) return "VENCIDO";
   if (dias <= 30) return "ATE_30_DIAS";

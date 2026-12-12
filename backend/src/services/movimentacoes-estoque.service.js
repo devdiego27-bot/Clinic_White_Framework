@@ -173,6 +173,7 @@ const crud =
         }
     ],
     "camposPesquisa": [
+        "produtoId",
         "numeroLote",
         "responsavel",
         "observacao"

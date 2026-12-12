@@ -1,6 +1,15 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../lib/prisma.js";
 import { estornarEntradaCompraEstoque, registrarEntradaEstoqueComMetadados } from "../modules/estoque/handlers-movimentacao-estoque.js";
+import { converterDataCalendario } from "../utils/data-calendario.js";
+
+// Datas puras do pedido (previsão, vencimento, validade do lote):
+// meio-dia UTC, sem -1 dia em America/Sao_Paulo.
+const dataPura = (valor, campo) => {
+  if (!valor) return null;
+  try { return converterDataCalendario(valor); }
+  catch { throw erro(`${campo}_invalido`, `Informe uma data válida para ${campo}.`); }
+};
 
 const D = (valor, campo = "valor") => {
   try { return new Prisma.Decimal(valor); } catch { throw erro(`${campo}_invalido`, `Informe ${campo} valido.`); }
@@ -30,7 +39,7 @@ export const validarCondicaoPagamentoCompra = (dados, atual = {}) => {
   const intervaloParcelasDias = Number(dados.intervaloParcelasDias ?? atual.intervaloParcelasDias ?? 30);
   if (!Number.isInteger(numeroParcelas) || numeroParcelas < 1 || numeroParcelas > 120) throw erro("parcelas_invalidas", "A quantidade de parcelas deve estar entre 1 e 120.");
   if (!Number.isInteger(intervaloParcelasDias) || intervaloParcelasDias < 1 || intervaloParcelasDias > 365) throw erro("intervalo_parcelas_invalido", "O intervalo entre parcelas deve estar entre 1 e 365 dias.");
-  const primeiroVencimento = dados.primeiroVencimento ? new Date(`${dados.primeiroVencimento}`) : atual.primeiroVencimento || null;
+  const primeiroVencimento = dados.primeiroVencimento ? dataPura(dados.primeiroVencimento, "primeiro_vencimento") : atual.primeiroVencimento || null;
   if (primeiroVencimento && Number.isNaN(primeiroVencimento.getTime())) throw erro("primeiro_vencimento_invalido", "Informe um primeiro vencimento valido.");
   return { numeroParcelas, intervaloParcelasDias, primeiroVencimento };
 };
@@ -68,7 +77,7 @@ async function gerarContaPagarRecebimento(tx, { pedido, recebimentoId, completo 
     descricao: `Compra ${pedido.numero}`, dataCompetencia: recebimento.recebidoEm, dataEmissao: pedido.dataPedido,
     valorTotal: valor, numeroParcelas: pedido.numeroParcelas, status: "PENDENTE", origem: "COMPRA",
     numeroDocumento: pedido.numero, pedidoCompraId: pedido.id, recebimentoCompraId: recebimentoId,
-    observacoes: `Gerada automaticamente pelo recebimento ${recebimentoId}.`,
+    observacoes: "Gerada automaticamente pelo recebimento do pedido de compra.",
     parcelas: { create: gerarParcelasCompra(valor, pedido.numeroParcelas, primeiroVencimento, pedido.intervaloParcelasDias) },
   } });
 }
@@ -111,7 +120,7 @@ export async function criarPedidoCompra({ areaSistema, usuario, dados }) {
   const numero = `PC-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const pagamento = validarCondicaoPagamentoCompra(dados);
   return prisma.pedidoCompra.create({ data: {
-    numero, areaSistema, fornecedorId: dados.fornecedorId || null, previsaoEntrega: dados.previsaoEntrega ? new Date(dados.previsaoEntrega) : null,
+    numero, areaSistema, fornecedorId: dados.fornecedorId || null, previsaoEntrega: dataPura(dados.previsaoEntrega, "previsao_entrega"),
     observacao: dados.observacao || null, criadoPorId: usuario.id, subtotal: calculo.subtotal, desconto: calculo.desconto, frete: calculo.frete, valorTotal: calculo.valorTotal,
     ...pagamento, itens: { create: calculo.itens },
   }, include: incluirPedido });
@@ -124,7 +133,7 @@ export async function atualizarPedidoCompra({ id, areaSistema, dados }) {
   const pagamento = validarCondicaoPagamentoCompra(dados, atual);
   return prisma.$transaction(async (tx) => {
     await tx.pedidoCompraItem.deleteMany({ where: { pedidoCompraId: id } });
-    return tx.pedidoCompra.update({ where: { id }, data: { fornecedorId: dados.fornecedorId || null, previsaoEntrega: dados.previsaoEntrega ? new Date(dados.previsaoEntrega) : null, observacao: dados.observacao || null, subtotal: calculo.subtotal, desconto: calculo.desconto, frete: calculo.frete, valorTotal: calculo.valorTotal, ...pagamento, itens: { create: calculo.itens } }, include: incluirPedido });
+    return tx.pedidoCompra.update({ where: { id }, data: { fornecedorId: dados.fornecedorId || null, previsaoEntrega: dataPura(dados.previsaoEntrega, "previsao_entrega"), observacao: dados.observacao || null, subtotal: calculo.subtotal, desconto: calculo.desconto, frete: calculo.frete, valorTotal: calculo.valorTotal, ...pagamento, itens: { create: calculo.itens } }, include: incluirPedido });
   });
 }
 
@@ -168,8 +177,8 @@ export async function receberPedidoCompra({ id, areaSistema, usuario, chaveIdemp
       if (total.gt(pendente)) throw erro("quantidade_excede_pendente", "Quantidade recebida excede o saldo pendente do item.", 409);
       for (const lote of lotes) {
         const quantidade = positivo(lote.quantidade, "quantidade", 3);
-        const resultado = await registrarEntradaEstoqueComMetadados({ prisma: tx, areaSistema, usuario, entrada: { produtoId: item.produtoId, quantidade, custoUnitario: item.valorUnitario, numeroLote: lote.numeroLote, dataValidade: lote.dataValidade, observacao: `Recebimento ${recebimento.id}` } }, { origem: "COMPRA", observacaoPrefixo: `Pedido ${pedido.numero}` });
-        await tx.recebimentoCompraItem.create({ data: { recebimentoCompraId: recebimento.id, pedidoCompraItemId: item.id, quantidade, valorUnitario: item.valorUnitario, numeroLote: lote.numeroLote || null, dataValidade: lote.dataValidade ? new Date(lote.dataValidade) : null, movimentacaoEstoqueId: resultado.movimentacao.id } });
+        const resultado = await registrarEntradaEstoqueComMetadados({ prisma: tx, areaSistema, usuario, entrada: { produtoId: item.produtoId, quantidade, custoUnitario: item.valorUnitario, numeroLote: lote.numeroLote, dataValidade: lote.dataValidade, observacao: `Recebimento do pedido ${pedido.numero}` } }, { origem: "COMPRA", observacaoPrefixo: `Pedido ${pedido.numero}` });
+        await tx.recebimentoCompraItem.create({ data: { recebimentoCompraId: recebimento.id, pedidoCompraItemId: item.id, quantidade, valorUnitario: item.valorUnitario, numeroLote: lote.numeroLote || null, dataValidade: dataPura(lote.dataValidade, "data_validade"), movimentacaoEstoqueId: resultado.movimentacao.id } });
       }
       await tx.pedidoCompraItem.update({ where: { id: item.id }, data: { quantidadeRecebida: { increment: total } } });
     }
@@ -213,7 +222,7 @@ export async function estornarRecebimentoCompra({ pedidoId, recebimentoId, areaS
 
     const estornos = [];
     for (const item of [...recebimento.itens].reverse()) {
-      const resultado = await estornarEntradaCompraEstoque({ prisma: tx, areaSistema, usuario, entrada: { movimentacaoId: item.movimentacaoEstoqueId, observacao: `Estorno do recebimento ${recebimento.id}: ${motivoNormalizado}` } });
+      const resultado = await estornarEntradaCompraEstoque({ prisma: tx, areaSistema, usuario, entrada: { movimentacaoId: item.movimentacaoEstoqueId, observacao: `Estorno de recebimento de compra: ${motivoNormalizado}` } });
       await tx.recebimentoCompraItem.update({ where: { id: item.id }, data: { movimentacaoEstornoId: resultado.movimentacao.id } });
       await tx.pedidoCompraItem.update({ where: { id: item.pedidoCompraItemId }, data: { quantidadeRecebida: { decrement: item.quantidade } } });
       estornos.push(resultado.movimentacao);

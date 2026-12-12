@@ -267,3 +267,11 @@
     width: 100%;
   }
 }
+/* Modal centralizado na área de conteúdo (fora da barra lateral de
+   260px), não na viewport inteira. */
+@media (min-width: 901px) {
+  .category-modal-backdrop {
+    padding-left: calc(260px + 18px);
+    box-sizing: border-box;
+  }
+}

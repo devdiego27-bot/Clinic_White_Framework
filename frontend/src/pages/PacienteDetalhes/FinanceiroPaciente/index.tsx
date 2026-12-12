@@ -58,6 +58,10 @@ import "./financeiro-paciente.css";
 
 interface FinanceiroPacienteProps {
   pacienteId: string;
+  // Área da ficha que está exibindo o financeiro. Sem ela, vale a área
+  // ativa; com ela, o subtítulo nunca mostra a área errada (ex.: ficha
+  // de Harmonização aberta com Odontologia ativa no topo).
+  area?: "ODONTOLOGIA" | "HARMONIZACAO";
 }
 
 interface FormularioContaReceber {
@@ -326,6 +330,7 @@ function obterSaldoParcela(
 
 function FinanceiroPaciente({
   pacienteId,
+  area,
 }: FinanceiroPacienteProps) {
   /* MODO_FINANCEIRO_PROFISSIONAL */
   const {
@@ -335,7 +340,7 @@ function FinanceiroPaciente({
     useAuth();
 
   const rotuloAreaFinanceiro =
-    areaAtiva === "ODONTOLOGIA"
+    (area ?? areaAtiva) === "ODONTOLOGIA"
       ? "Odontologia"
       : "Harmonização";
 
@@ -662,10 +667,12 @@ function FinanceiroPaciente({
       );
 
       setErro(
-        extrairMensagemErro(
-          error,
-          "Não foi possível carregar o financeiro do paciente.",
-        ),
+        mostrarCarregamento
+          ? extrairMensagemErro(
+              error,
+              "Não foi possível carregar o financeiro do paciente.",
+            )
+          : "A operação foi salva, mas os contadores não atualizaram automaticamente. Recarregue a aba para conferir os totais.",
       );
     } finally {
       if (

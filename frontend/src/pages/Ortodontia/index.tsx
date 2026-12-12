@@ -7,7 +7,6 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -78,6 +77,8 @@ import type {
   TratamentoOrtodonticoDetalhado,
 } from "../../types/ortodontia";
 
+import { formatarDataPura } from "../../utils/busca-e-datas";
+
 import "./ortodontia.css";
 
 interface AvisoTela {
@@ -104,16 +105,9 @@ const ROTULOS_STATUS_MANUTENCAO: Record<StatusManutencaoOrtodontia, string> = {
 
 function formatarData(valor: string | null | undefined) {
   if (!valor) return "—";
-
-  // Datas do tratamento são date-only (data de início, previsão de
-  // alta, manutenção, troca): o front envia "AAAA-MM-DD" puro e o
-  // backend devolve meia-noite UTC. Formatar no fuso local
-  // (UTC-3) mostrava o dia anterior (-1 dia); por isso UTC aqui,
-  // igual ao Laboratório de Prótese.
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeZone: "UTC",
-  }).format(new Date(valor));
+  // Data pura: parte literal AAAA-MM-DD (meio-dia ou meia-noite UTC),
+  // sem converter fuso e sem -1 dia.
+  return formatarDataPura(valor);
 }
 
 function formatarDataHora(valor: string | null | undefined) {
@@ -162,6 +156,12 @@ function PaginaOrtodontia() {
   const profissionalPadraoAplicadoRef = useRef(false);
 
   const [tratamentos, setTratamentos] = useState<TratamentoOrtodontico[]>([]);
+  // Contadores do topo são globais (sem filtro): derivar da lista
+  // filtrada fazia "finalizados" não subir ao finalizar com filtro
+  // de ativos, por exemplo.
+  const [contadores, setContadores] = useState({ ativos: 0, pausados: 0, finalizados: 0 });
+  const sequenciaListaRef = useRef(0);
+  const sequenciaDetalheRef = useRef(0);
   const [carregando, setCarregando] = useState(true);
   const [processando, setProcessando] = useState("");
   const [aviso, setAviso] = useState<AvisoTela | null>(null);
@@ -225,17 +225,26 @@ function PaginaOrtodontia() {
   const [pausando, setPausando] = useState(false);
 
   const carregarLista = useCallback(async () => {
+    const sequencia = ++sequenciaListaRef.current;
     setCarregando(true);
-    setAviso(null);
 
     try {
-      const lista = await listarTratamentos({
-        busca: busca.trim() || undefined,
-        status: filtroStatus === "TODOS" ? undefined : filtroStatus,
-        tipo: filtroTipo === "TODOS" ? undefined : filtroTipo,
-      });
-
+      const [lista, todos] = await Promise.all([
+        listarTratamentos({
+          busca: busca.trim() || undefined,
+          status: filtroStatus === "TODOS" ? undefined : filtroStatus,
+          tipo: filtroTipo === "TODOS" ? undefined : filtroTipo,
+        }),
+        listarTratamentos({}),
+      ]);
+      // Resposta antiga (busca anterior) não sobrescreve a atual.
+      if (sequencia !== sequenciaListaRef.current) return;
       setTratamentos(lista);
+      setContadores({
+        ativos: todos.filter((item) => item.status === "ATIVO").length,
+        pausados: todos.filter((item) => item.status === "PAUSADO").length,
+        finalizados: todos.filter((item) => item.status === "FINALIZADO").length,
+      });
     } catch (error) {
       console.error(error);
 
@@ -247,7 +256,7 @@ function PaginaOrtodontia() {
         ),
       });
     } finally {
-      setCarregando(false);
+      if (sequencia === sequenciaListaRef.current) setCarregando(false);
     }
   }, [busca, filtroStatus, filtroTipo]);
 
@@ -382,9 +391,31 @@ function PaginaOrtodontia() {
   }, [buscaPaciente, pacienteSelecionado]);
 
   async function recarregarDetalhe(id: string) {
+    const sequencia = ++sequenciaDetalheRef.current;
     const atualizado = await obterTratamento(id);
+    if (sequencia !== sequenciaDetalheRef.current) return atualizado;
 
-    setDetalhe(atualizado);
+    // Histórico não zera após salvar: se a recarga vier sem
+    // manutenções/trocas mas a tela tinha registros, mantém os da
+    // tela até uma recarga consistente (resposta parcial/antiga).
+    setDetalhe((atual) => {
+      if (!atual || atual.id !== atualizado.id) return atualizado;
+      return {
+        ...atualizado,
+        manutencoes:
+          atualizado.manutencoes.length > 0 ? atualizado.manutencoes : atual.manutencoes,
+        trocasAlinhador:
+          atualizado.trocasAlinhador.length > 0
+            ? atualizado.trocasAlinhador
+            : atual.trocasAlinhador,
+        proximoRetorno: atualizado.proximoRetorno ?? atual.proximoRetorno,
+        totalManutencoes: Math.max(atualizado.totalManutencoes, atual.totalManutencoes),
+        totalTrocasAlinhador: Math.max(
+          atualizado.totalTrocasAlinhador,
+          atual.totalTrocasAlinhador,
+        ),
+      };
+    });
 
     return atualizado;
   }
@@ -644,6 +675,7 @@ function PaginaOrtodontia() {
 
       await atualizarManutencao(detalhe.id, manutencao.id, { status });
       await recarregarDetalhe(detalhe.id);
+      await carregarLista();
     } catch (error) {
       console.error(error);
 
@@ -809,12 +841,44 @@ function PaginaOrtodontia() {
       setProcessando(chave);
       setAviso(null);
 
-      await agendarRetorno(detalhe.id, {
+      const resultadoRetorno = await agendarRetorno(detalhe.id, {
         data: new Date(retornoDataHora).toISOString(),
         duracaoMinutos: duracao,
         profissionalId: retornoProfissionalId || null,
         observacoes: retornoObservacoes.trim() || null,
       });
+
+      // Cabeçalho e histórico atualizam já com a resposta, sem
+      // depender da recarga (que podia voltar antiga e mostrar
+      // "Nenhum retorno agendado").
+      setDetalhe((atual) =>
+        atual && atual.id === detalhe.id
+          ? {
+              ...atual,
+              proximoRetorno:
+                resultadoRetorno.proximoRetorno || resultadoRetorno.manutencao.data,
+              manutencoes: [
+                resultadoRetorno.manutencao,
+                ...atual.manutencoes.filter(
+                  (manutencao) => manutencao.id !== resultadoRetorno.manutencao.id,
+                ),
+              ],
+              totalManutencoes: atual.totalManutencoes + 1,
+            }
+          : atual,
+      );
+      setTratamentos((atuais) =>
+        atuais.map((tratamento) =>
+          tratamento.id === detalhe.id
+            ? {
+                ...tratamento,
+                proximoRetorno:
+                  resultadoRetorno.proximoRetorno || resultadoRetorno.manutencao.data,
+                totalManutencoes: tratamento.totalManutencoes + 1,
+              }
+            : tratamento,
+        ),
+      );
 
       setRetornoDataHora("");
       setRetornoDuracao("30");
@@ -842,16 +906,7 @@ function PaginaOrtodontia() {
     }
   }
 
-  const estatisticas = useMemo(
-    () => ({
-      ativos: tratamentos.filter((item) => item.status === "ATIVO").length,
-      pausados: tratamentos.filter((item) => item.status === "PAUSADO").length,
-      finalizados: tratamentos.filter(
-        (item) => item.status === "FINALIZADO",
-      ).length,
-    }),
-    [tratamentos],
-  );
+  const estatisticas = contadores;
 
   const proximaTrocaNumero = detalhe
     ? (detalhe.trocasAlinhador[0]?.numero ?? 0) + 1

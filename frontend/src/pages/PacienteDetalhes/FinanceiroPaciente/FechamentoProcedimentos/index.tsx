@@ -16,6 +16,7 @@ import type {
 
 import type {
   ItemFechamentoFinanceiroProcedimento,
+  ProfissionalAtivoFechamento,
   TipoCustoProfissional,
 } from "../../../../types/fechamento-financeiro-procedimento";
 
@@ -79,6 +80,9 @@ type SituacaoPagamentoFechamento =
 
 /* SITUACAO_PAGAMENTO_FECHAMENTO */
 interface FormularioFechamento {
+  profissionalId:
+    string;
+
   desconto:
     string;
 
@@ -309,6 +313,12 @@ function criarFormulario(
     ItemFechamentoFinanceiroProcedimento,
 ): FormularioFechamento {
   return {
+    profissionalId:
+      item.profissionalEfetivoId ??
+      item.profissionalResponsavelId ??
+      item.plano.profissionalResponsavelId ??
+      "",
+
     desconto:
       String(
         numero(
@@ -476,6 +486,12 @@ function FechamentoProcedimentosFinanceiro({
     );
 
   const [
+    profissionaisAtivos,
+    setProfissionaisAtivos,
+  ] =
+    useState<ProfissionalAtivoFechamento[]>([]);
+
+  const [
     fluxoFinalizado,
     setFluxoFinalizado,
   ] =
@@ -500,6 +516,10 @@ function FechamentoProcedimentosFinanceiro({
 
       setItens(
         resposta.itens,
+      );
+
+      setProfissionaisAtivos(
+        resposta.profissionaisAtivos ?? [],
       );
     }
     catch (
@@ -561,7 +581,7 @@ function FechamentoProcedimentosFinanceiro({
             "ABERTO",
         ),
       [
-        itens,
+        itensEscopo,
       ],
     );
 
@@ -577,7 +597,7 @@ function FechamentoProcedimentosFinanceiro({
             "FECHADO",
         ),
       [
-        itens,
+        itensEscopo,
       ],
     );
 
@@ -697,10 +717,25 @@ function FechamentoProcedimentosFinanceiro({
       item,
     );
 
+    const formularioInicial =
+      criarFormulario(item);
+
+    // Responsavel inativo nao pode ser mantido silenciosamente:
+    // limpa para o usuario escolher um profissional ativo.
+    if (
+      formularioInicial.profissionalId &&
+      profissionaisAtivos.length > 0 &&
+      !profissionaisAtivos.some(
+        (profissional) =>
+          profissional.id ===
+          formularioInicial.profissionalId,
+      )
+    ) {
+      formularioInicial.profissionalId = "";
+    }
+
     setFormulario(
-      criarFormulario(
-        item,
-      ),
+      formularioInicial,
     );
 
     setCustos(
@@ -816,6 +851,27 @@ function FechamentoProcedimentosFinanceiro({
       return;
     }
 
+    if (!formulario.profissionalId) {
+      setErro(
+        profissionaisAtivos.length === 0
+          ? "Nenhum profissional ativo com acesso à Odontologia. Ative/cadastre um profissional em Usuários para fechar o procedimento."
+          : "Selecione o profissional ativo que realizou o procedimento e receberá o repasse.",
+      );
+
+      return;
+    }
+
+    if (
+      valorFinal > 0 &&
+      !formulario.situacaoPagamento
+    ) {
+      setErro(
+        "Informe se o valor foi recebido agora ou ficará em aberto.",
+      );
+
+      return;
+    }
+
     if (
       desconto >
         0 &&
@@ -905,10 +961,14 @@ function FechamentoProcedimentosFinanceiro({
         "",
       );
 
-      await fecharProcedimentoFinanceiramente(
+      const resultadoFechamento =
+        await fecharProcedimentoFinanceiramente(
         pacienteId,
         itemSelecionado.id,
         {
+          profissionalId:
+            formulario.profissionalId,
+
           desconto,
 
           acrescimo,
@@ -986,10 +1046,27 @@ function FechamentoProcedimentosFinanceiro({
         },
       );
 
-      fecharModal();
+      // Nao usar fecharModal() aqui: ele ignora o fechamento
+      // enquanto salvando=true e o modal ficava aberto por cima
+      // da mensagem de sucesso (botao parecia mudo).
+      setItemSelecionado(null);
+      setFormulario(null);
+      setCustos([]);
+
+      const profissionalEscolhido =
+        profissionaisAtivos.find(
+          (profissional) =>
+            profissional.id === formulario.profissionalId,
+        );
 
       setMensagem(
-        "Procedimento fechado financeiramente com sucesso.",
+        "Procedimento fechado financeiramente com sucesso" +
+          (profissionalEscolhido
+            ? ` para ${profissionalEscolhido.nome}`
+            : "") +
+          (resultadoFechamento.resumo.recebidoAgora
+            ? `, com ${moeda(resultadoFechamento.resumo.valorRecebido)} recebido agora.`
+            : ". A conta a receber foi gerada e o repasse libera após a quitação do paciente."),
       );
 
       await carregar();
@@ -1352,6 +1429,73 @@ function FechamentoProcedimentosFinanceiro({
                   {erro}
                 </div>
               )}
+
+              <section className="finance-close-form-section">
+                <div className="finance-close-section-heading">
+                  <div>
+                    <strong>
+                      Profissional do procedimento
+                    </strong>
+
+                    <span>
+                      Profissional ativo que realizou o procedimento e
+                      receberá o repasse após a quitação do paciente.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="finance-close-form-grid">
+                  <label className="wide">
+                    <span>
+                      Profissional ativo *
+                    </span>
+
+                    <select
+                      value={formulario.profissionalId}
+                      required
+                      onChange={(event) =>
+                        setFormulario({
+                          ...formulario,
+                          profissionalId: event.target.value,
+                        })
+                      }
+                    >
+                      <option value="">
+                        Selecione o profissional
+                      </option>
+
+                      {profissionaisAtivos.map((profissional) => (
+                        <option
+                          key={profissional.id}
+                          value={profissional.id}
+                        >
+                          {profissional.nome}
+                        </option>
+                      ))}
+                    </select>
+
+                    {profissionaisAtivos.length === 0 && (
+                      <small>
+                        Nenhum profissional ativo com acesso à
+                        Odontologia. Ative/cadastre um profissional em
+                        Usuários.
+                      </small>
+                    )}
+
+                    {formulario.profissionalId &&
+                      !profissionaisAtivos.some(
+                        (profissional) =>
+                          profissional.id ===
+                          formulario.profissionalId,
+                      ) && (
+                        <small>
+                          O responsável atual não está ativo. Selecione
+                          um profissional ativo para fechar.
+                        </small>
+                      )}
+                  </label>
+                </div>
+              </section>
 
               <section className="finance-close-form-section">
                 <div className="finance-close-section-heading">

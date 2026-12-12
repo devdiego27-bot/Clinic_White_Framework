@@ -809,6 +809,7 @@ function OdontologiaPaciente({
           pacienteId={
             pacienteId
           }
+          area="ODONTOLOGIA"
         />
       ) : abaSelecionada ===
       "recibos" ? (
@@ -819,6 +820,7 @@ function OdontologiaPaciente({
           pacienteNome={
             pacienteNome
           }
+          area="ODONTOLOGIA"
         />
       ) : abaSelecionada ===
       "anamnese" ? (

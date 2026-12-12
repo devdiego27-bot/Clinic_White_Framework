@@ -65,7 +65,9 @@ const crud =
             "relacao": null
         }
     ],
-    "camposPesquisa": [],
+    "camposPesquisa": [
+        "produtoId"
+    ],
     "camposFiltro": [
         "produtoId"
     ],

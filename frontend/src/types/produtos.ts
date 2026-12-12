@@ -65,6 +65,11 @@ export interface Produto {
   localizacao: string | null;
   controlaValidade: boolean;
   ativo: boolean;
+  // Status explícito e saldo só da área ativa (backend).
+  status?: "ATIVO" | "INATIVO";
+  areaSistema?: string | null;
+  saldoAreaAtiva?: number | null;
+  saldosPorArea?: Array<{ areaSistema: string; saldoAtual: number }>;
   observacoes: string | null;
 
   deletedAt: string | null;

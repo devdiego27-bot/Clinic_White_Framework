@@ -68,6 +68,7 @@ import type {
   TipoTrabalhoProtese,
 } from "../../types/laboratorio-protese";
 
+import { formatarDataPura } from "../../utils/busca-e-datas";
 import "./laboratorio-protese.css";
 
 interface AvisoTela {
@@ -120,11 +121,8 @@ const ROTULOS_ACAO_STATUS: Record<StatusPedidoProtese, string> = {
 
 function formatarData(valor: string | null | undefined) {
   if (!valor) return "—";
-
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeZone: "UTC",
-  }).format(new Date(valor));
+  // Data pura literal, sem -1 dia por fuso.
+  return formatarDataPura(valor);
 }
 
 function formatarDataHora(valor: string | null | undefined) {
@@ -669,6 +667,8 @@ function PaginaLaboratorioProtese() {
       });
 
       await recarregarDetalhe(detalhe.id);
+      // Contadores (total/atrasados/por status) recalculam ao salvar.
+      await carregarLista();
       setEditando(false);
       setAviso({ tipo: "sucesso", texto: "Pedido atualizado." });
     } catch (error) {
@@ -699,6 +699,7 @@ function PaginaLaboratorioProtese() {
       });
 
       await recarregarDetalhe(detalhe.id);
+      await carregarLista();
       setStatusPendente(null);
       setObservacaoStatus("");
       setAviso({

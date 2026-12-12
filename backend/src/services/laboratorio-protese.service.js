@@ -1,3 +1,8 @@
+import {
+  extrairDataPuraISO,
+  hojeSaoPauloISO,
+} from "../utils/data-calendario.js";
+
 // Lógica do módulo Laboratório de Prótese (framework multi-clínica).
 //
 // Regras de negócio puras (sem acesso a banco): o controller usa estas
@@ -129,14 +134,11 @@ export function validarPacienteOdontologiaProtese(paciente) {
   }
 }
 
-function inicioDoDiaUTC(data) {
-  return Date.UTC(data.getUTCFullYear(), data.getUTCMonth(), data.getUTCDate());
-}
-
 // Atrasado: prazo prometido já passou (dia anterior a hoje) e o trabalho
-// ainda não foi recebido. Prazo de hoje não é atraso. As datas do módulo
-// são datas de calendário (gravadas à meia-noite UTC), por isso a
-// comparação é por dia em UTC.
+// ainda não foi recebido. Prazo de hoje não é atraso. O prazo é data
+// pura (parte AAAA-MM-DD do valor gravado) e "hoje" é o dia em
+// America/Sao_Paulo — comparar em UTC marcava atraso na noite anterior
+// (22h em Brasília já é o dia seguinte em UTC).
 export function pedidoEstaAtrasado(pedido, agora = new Date()) {
   if (!pedido?.prazoEntrega) {
     return false;
@@ -146,13 +148,12 @@ export function pedidoEstaAtrasado(pedido, agora = new Date()) {
     return false;
   }
 
-  const prazo = new Date(pedido.prazoEntrega);
-
-  if (Number.isNaN(prazo.getTime())) {
+  const prazo = extrairDataPuraISO(pedido.prazoEntrega);
+  if (!prazo) {
     return false;
   }
 
-  return inicioDoDiaUTC(prazo) < inicioDoDiaUTC(agora);
+  return prazo < hojeSaoPauloISO(agora);
 }
 
 // Datas automáticas da transição de status. Devolve só os campos que

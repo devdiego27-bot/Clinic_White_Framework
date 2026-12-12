@@ -375,8 +375,18 @@ async function buscarItem({
 async function resolverProfissional({
   cliente,
   item,
+  profissionalIdInformado = null,
 }) {
+  /*
+   * PROFISSIONAL_ESCOLHIDO_NO_FECHAMENTO
+   *
+   * O modal de fechar procedimento permite escolher o profissional
+   * ATIVO que recebe o repasse. Sem escolha, vale o responsavel do
+   * item/plano. A validacao abaixo (ativo e com acesso a
+   * Odontologia) vale para os dois caminhos.
+   */
   const profissionalId =
+    textoOpcional(profissionalIdInformado) ??
     item
       .profissionalResponsavelId ??
     item
@@ -386,7 +396,7 @@ async function resolverProfissional({
 
   if (!profissionalId) {
     throw criarErro(
-      "Defina o profissional responsavel pelo procedimento antes do fechamento financeiro.",
+      "Selecione o profissional responsavel pelo procedimento para fechar financeiramente.",
       422,
       "PROFISSIONAL_FECHAMENTO_NAO_INFORMADO",
     );
@@ -400,8 +410,12 @@ async function resolverProfissional({
           id:
             profissionalId,
 
-          perfil:
-            "PROFISSIONAL",
+          // Quem produz nem sempre tem perfil PROFISSIONAL: a dona
+          // da clinica costuma ser ADMIN e tambem recebe repasse
+          // (mesma regra das opcoes de Producao e repasses).
+          perfil: {
+            in: ["PROFISSIONAL", "ADMIN"],
+          },
 
           ativo:
             true,
@@ -426,7 +440,7 @@ async function resolverProfissional({
 
   if (!profissional) {
     throw criarErro(
-      "O responsavel deste procedimento nao possui perfil PROFISSIONAL ativo com acesso a Odontologia.",
+      "O profissional selecionado nao esta ativo com acesso a Odontologia. Escolha um profissional ativo.",
       422,
       "PROFISSIONAL_FECHAMENTO_INVALIDO",
     );
@@ -788,7 +802,32 @@ export async function listarFechamentosProcedimentos({
       ),
     );
 
+  const profissionaisAtivos =
+    await prisma.usuario.findMany({
+      where: {
+        perfil: {
+          in: ["PROFISSIONAL", "ADMIN"],
+        },
+        ativo: true,
+        areasPermitidas: {
+          has: AREA_ODONTOLOGIA,
+        },
+      },
+
+      select: {
+        id: true,
+        nome: true,
+        profissao: true,
+      },
+
+      orderBy: {
+        nome: "asc",
+      },
+    });
+
   return {
+    profissionaisAtivos,
+
     itens:
       itens.map(
         (
@@ -801,6 +840,11 @@ export async function listarFechamentosProcedimentos({
             item.plano
               .profissionalResponsavel
               ?.nome ??
+            null,
+
+          profissionalEfetivoId:
+            item.profissionalResponsavelId ??
+            item.plano.profissionalResponsavelId ??
             null,
 
           producao:
@@ -867,6 +911,9 @@ export async function fecharFinanceiroProcedimento({
 
       item:
         itemInicial,
+
+      profissionalIdInformado:
+        dados.profissionalId,
     });
 
   validarPermissaoProfissional({
@@ -1288,6 +1335,12 @@ export async function fecharFinanceiroProcedimento({
 
               acrescimo,
 
+              profissionalResponsavelId:
+                profissional.id,
+
+              profissionalResponsavelNome:
+                profissional.nome,
+
               valorTotal:
                 valorFinal,
 
@@ -1407,6 +1460,18 @@ export async function fecharFinanceiroProcedimento({
       let producaoAtualizada =
         producao;
 
+      if (
+        producao &&
+        producao.profissionalId !== profissional.id &&
+        producao.statusRepasse !== "PREVISTO"
+      ) {
+        throw criarErro(
+          "O repasse deste procedimento ja foi liberado para outro profissional e nao pode ser transferido no fechamento.",
+          409,
+          "REPASSE_JA_LIBERADO_OUTRO_PROFISSIONAL",
+        );
+      }
+
       if (producao) {
         const repasse =
           calcularRepasseExistente({
@@ -1438,6 +1503,12 @@ export async function fecharFinanceiroProcedimento({
               },
 
               data: {
+                profissionalId:
+                  profissional.id,
+
+                profissionalNome:
+                  profissional.nome,
+
                 contaReceberId:
                   contaReceber
                     ?.id ??

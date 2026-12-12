@@ -447,10 +447,20 @@ async function gerarPdfRecibo(
   );
 
   try {
-    const pdf =
-      await gerarPdfDocumento(
-        artigo,
-      );
+    const pdf = await Promise.race([
+      gerarPdfDocumento(artigo),
+      new Promise<never>((_resolve, reject) =>
+        window.setTimeout(
+          () =>
+            reject(
+              new Error(
+                "Tempo esgotado ao gerar o PDF do recibo. Tente novamente.",
+              ),
+            ),
+          30000,
+        ),
+      ),
+    ]);
 
     if (
       !(pdf instanceof Blob) ||
@@ -637,6 +647,10 @@ export default function ReciboDocumentoAcoes({
       "",
     );
 
+  const [sucesso, setSucesso] = useState("");
+  const [profissionaisCarregados, setProfissionaisCarregados] =
+    useState(false);
+
   const nomeArquivo =
     useMemo(
       () =>
@@ -692,6 +706,7 @@ export default function ReciboDocumentoAcoes({
             setProfissionais(
               lista,
             );
+            setProfissionaisCarregados(true);
 
             if (
               lista.length ===
@@ -708,6 +723,7 @@ export default function ReciboDocumentoAcoes({
             falha,
           ) => {
             if (ativo) {
+              setProfissionaisCarregados(true);
               setErro(
                 mensagemErro(
                   falha,
@@ -745,8 +761,11 @@ export default function ReciboDocumentoAcoes({
 
   async function prepararDocumento() {
     if (!profissionalId) {
+      setSucesso("");
       setErro(
-        "Selecione o profissional responsável pelo recibo.",
+        profissionaisCarregados && profissionais.length === 0
+          ? "Não foi possível gerar o PDF: nenhum profissional com profissão e registro profissional completo (conselho, número e UF) está cadastrado para esta área. Complete o cadastro do profissional em Usuários e tente novamente."
+          : "Selecione o profissional responsável pelo recibo para gerar o PDF.",
       );
 
       return;
@@ -783,6 +802,14 @@ export default function ReciboDocumentoAcoes({
           "O documento foi preparado, mas não retornou os dados necessários para gerar o PDF.",
         );
       }
+
+      // "Gerar PDF" baixa o PDF na mesma ação (antes só preparava o
+      // documento e o usuário precisava clicar de novo em Baixar).
+      const pdf = await gerarPdfRecibo(documentoPreparado);
+      baixarBlob(pdf, nomeArquivo);
+      setSucesso(
+        `PDF do recibo ${recibo.numero || ""} gerado e baixado com sucesso.`.replace("  ", " "),
+      );
     }
     catch (falha) {
       setErro(
@@ -822,8 +849,12 @@ export default function ReciboDocumentoAcoes({
         pdf,
         nomeArquivo,
       );
+      setSucesso(
+        `PDF do recibo ${recibo.numero || ""} gerado e baixado com sucesso.`.replace("  ", " "),
+      );
     }
     catch (falha) {
+      setSucesso("");
       setErro(
         mensagemErro(
           falha,
@@ -952,8 +983,10 @@ export default function ReciboDocumentoAcoes({
       );
 
       await atualizar();
+      setSucesso("Recibo assinado digitalmente com sucesso.");
     }
     catch (falha) {
+      setSucesso("");
       setErro(
         mensagemErro(
           falha,
@@ -994,6 +1027,7 @@ export default function ReciboDocumentoAcoes({
           "recibo"
         }-assinado.pdf`,
       );
+      setSucesso("PDF assinado do recibo baixado com sucesso.");
     }
     catch (falha) {
       setErro(
@@ -1109,8 +1143,7 @@ export default function ReciboDocumentoAcoes({
               className="recibos-acao"
               disabled={
                 processando ===
-                  "preparar" ||
-                !profissionalId
+                  "preparar"
               }
               onClick={
                 () =>
@@ -1217,6 +1250,28 @@ export default function ReciboDocumentoAcoes({
           </button>
         )}
 
+      {!documento &&
+        recibo.status === "EMITIDO" &&
+        podePreparar &&
+        profissionaisCarregados &&
+        profissionais.length === 0 && (
+          <small style={{ width: "100%", color: "#9f2d2d" }} role="alert">
+            Nenhum profissional com profissão e registro profissional
+            completo (conselho, número e UF) cadastrado para esta área:
+            o PDF do recibo não pode ser gerado até completar o cadastro
+            em Usuários.
+          </small>
+        )}
+
+      {sucesso && (
+        <small
+          style={{ width: "100%", color: "#1e6b3a" }}
+          role="status"
+        >
+          {sucesso}
+        </small>
+      )}
+
       {erro && (
         <small
           style={{
@@ -1225,6 +1280,7 @@ export default function ReciboDocumentoAcoes({
             color:
               "#9f2d2d",
           }}
+          role="alert"
         >
           {erro}
         </small>

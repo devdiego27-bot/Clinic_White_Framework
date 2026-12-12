@@ -22,9 +22,6 @@ import {
   FiDatabase,
   FiEye,
   FiFilter,
-  FiGlobe,
-  FiInfo,
-  FiMonitor,
   FiRefreshCw,
   FiSearch,
   FiShield,
@@ -46,6 +43,14 @@ import type {
   RespostaListaUsuarios,
   UsuarioSistema,
 } from "../../types/usuarios";
+
+import {
+  campoAuditoriaVisivel,
+  traduzirCampoAuditoria,
+  traduzirDescricaoAuditoria,
+  traduzirEntidadeAuditoria,
+  traduzirValorAuditoria,
+} from "./traducao-auditoria";
 
 import "./auditoria.css";
 
@@ -305,19 +310,7 @@ function formatarNomeGenerico(
     return "Não informado";
   }
 
-  return valor
-    .replace(
-      /_/g,
-      " ",
-    )
-    .toLowerCase()
-    .replace(
-      /\b\w/g,
-      (
-        letra,
-      ) =>
-        letra.toUpperCase(),
-    );
+  return traduzirCampoAuditoria(valor);
 }
 
 function formatarModulo(
@@ -514,6 +507,10 @@ function criarComparacao(
 
   return chaves
     .filter(
+      (chave) =>
+        campoAuditoriaVisivel(chave),
+    )
+    .filter(
       (
         chave,
       ) =>
@@ -552,74 +549,7 @@ function criarComparacao(
 function formatarValor(
   valor: unknown,
 ) {
-  if (
-    valor === undefined
-  ) {
-    return "Não existia";
-  }
-
-  if (
-    valor === null
-  ) {
-    return "Nulo";
-  }
-
-  if (
-    typeof valor ===
-    "boolean"
-  ) {
-    return valor
-      ? "Sim"
-      : "Não";
-  }
-
-  if (
-    typeof valor ===
-      "string" ||
-    typeof valor ===
-      "number"
-  ) {
-    return String(
-      valor,
-    );
-  }
-
-  try {
-    return JSON.stringify(
-      valor,
-      null,
-      2,
-    );
-  } catch {
-    return String(
-      valor,
-    );
-  }
-}
-
-function formatarJson(
-  valor:
-    ValorJson |
-    null,
-) {
-  if (
-    valor === null ||
-    valor === undefined
-  ) {
-    return "Nenhum dado registrado.";
-  }
-
-  try {
-    return JSON.stringify(
-      valor,
-      null,
-      2,
-    );
-  } catch {
-    return String(
-      valor,
-    );
-  }
+  return traduzirValorAuditoria(valor);
 }
 
 function Auditoria() {
@@ -1134,7 +1064,7 @@ function Auditoria() {
           </div>
 
           <span>
-            Logins nesta página
+            Entradas nesta página
           </span>
 
           <strong>
@@ -1199,7 +1129,7 @@ function Auditoria() {
                       .value,
                   )
                 }
-                placeholder="Usuário, descrição, entidade ou ID"
+                placeholder="Usuário ou descrição do que aconteceu"
               />
             </div>
           </label>
@@ -1527,10 +1457,6 @@ function Auditoria() {
                   </th>
 
                   <th>
-                    Origem
-                  </th>
-
-                  <th>
                     Detalhes
                   </th>
                 </tr>
@@ -1602,32 +1528,19 @@ function Auditoria() {
                       <td>
                         <div className="auditoria-description-cell">
                           <strong>
-                            {auditoria.descricao}
+                            {traduzirDescricaoAuditoria(auditoria)}
                           </strong>
 
-                          {auditoria.entidade && (
+                          {traduzirEntidadeAuditoria(
+                            auditoria.entidade,
+                          ) && (
                             <span>
-                              {auditoria.entidade}
-
-                              {auditoria.entidadeId
-                                ? ` • ${auditoria.entidadeId}`
-                                : ""}
+                              Registro:{" "}
+                              {traduzirEntidadeAuditoria(
+                                auditoria.entidade,
+                              )}
                             </span>
                           )}
-                        </div>
-                      </td>
-
-                      <td>
-                        <div className="auditoria-origin-cell">
-                          <span>
-                            {auditoria.metodoHttp ||
-                              "—"}
-                          </span>
-
-                          <small>
-                            {auditoria.ip ||
-                              "IP não identificado"}
-                          </small>
                         </div>
                       </td>
 
@@ -1777,7 +1690,7 @@ function Auditoria() {
                   </h2>
 
                   <p>
-                    {auditoriaSelecionada.descricao}
+                    {traduzirDescricaoAuditoria(auditoriaSelecionada)}
                   </p>
                 </div>
               </div>
@@ -1856,89 +1769,14 @@ function Auditoria() {
                     </strong>
 
                     <small>
-                      {auditoriaSelecionada.entidade ||
-                        "Entidade não informada"}
+                      {traduzirEntidadeAuditoria(
+                        auditoriaSelecionada.entidade,
+                      )
+                        ? `Registro: ${traduzirEntidadeAuditoria(auditoriaSelecionada.entidade)}`
+                        : "Registro da clínica"}
                     </small>
                   </article>
 
-                  <article>
-                    <FiGlobe />
-
-                    <span>
-                      Origem
-                    </span>
-
-                    <strong>
-                      {auditoriaSelecionada.ip ||
-                        "IP não identificado"}
-                    </strong>
-
-                    <small>
-                      {auditoriaSelecionada.metodoHttp ||
-                        "Método não informado"}
-                    </small>
-                  </article>
-                </section>
-
-                <section className="auditoria-request-card">
-                  <div>
-                    <FiCode />
-
-                    <span>
-                      Rota da requisição
-                    </span>
-                  </div>
-
-                  <code>
-                    {auditoriaSelecionada.metodoHttp ||
-                      "—"}{" "}
-                    {auditoriaSelecionada.rota ||
-                      "Rota não informada"}
-                  </code>
-                </section>
-
-                <section className="auditoria-entity-card">
-                  <div>
-                    <FiInfo />
-
-                    <span>
-                      Identificação da operação
-                    </span>
-                  </div>
-
-                  <dl>
-                    <div>
-                      <dt>
-                        ID da auditoria
-                      </dt>
-
-                      <dd>
-                        {auditoriaSelecionada.id}
-                      </dd>
-                    </div>
-
-                    <div>
-                      <dt>
-                        Entidade
-                      </dt>
-
-                      <dd>
-                        {auditoriaSelecionada.entidade ||
-                          "Não informada"}
-                      </dd>
-                    </div>
-
-                    <div>
-                      <dt>
-                        ID da entidade
-                      </dt>
-
-                      <dd>
-                        {auditoriaSelecionada.entidadeId ||
-                          "Não informado"}
-                      </dd>
-                    </div>
-                  </dl>
                 </section>
 
                 {comparacaoSelecionada.length >
@@ -2009,62 +1847,6 @@ function Auditoria() {
                   </section>
                 )}
 
-                <section className="auditoria-json-section">
-                  <header>
-                    <FiCode />
-
-                    <div>
-                      <span>
-                        DADOS TÉCNICOS
-                      </span>
-
-                      <h3>
-                        Conteúdo registrado
-                      </h3>
-                    </div>
-                  </header>
-
-                  <div className="auditoria-json-grid">
-                    <article>
-                      <span>
-                        Dados anteriores
-                      </span>
-
-                      <pre>
-                        {formatarJson(
-                          auditoriaSelecionada.dadosAnteriores,
-                        )}
-                      </pre>
-                    </article>
-
-                    <article>
-                      <span>
-                        Dados novos
-                      </span>
-
-                      <pre>
-                        {formatarJson(
-                          auditoriaSelecionada.dadosNovos,
-                        )}
-                      </pre>
-                    </article>
-                  </div>
-                </section>
-
-                <section className="auditoria-user-agent">
-                  <FiMonitor />
-
-                  <div>
-                    <strong>
-                      Dispositivo e navegador
-                    </strong>
-
-                    <span>
-                      {auditoriaSelecionada.userAgent ||
-                        "Não identificado"}
-                    </span>
-                  </div>
-                </section>
               </div>
             )}
           </section>

@@ -153,7 +153,7 @@ function formatarData(
     | undefined,
 ) {
   if (!valor) {
-    return "Nao informada";
+    return "Não informada";
   }
 
   return new Intl.DateTimeFormat(
@@ -174,7 +174,7 @@ function obterContato(
     paciente.whatsapp ||
     paciente.telefone ||
     paciente.email ||
-    "Contato nao informado"
+    "Contato não informado"
   );
 }
 
@@ -286,11 +286,11 @@ function DashboardPacientes() {
       ) {
         setErro(
           error.response?.data?.erro ||
-            "Nao foi possivel carregar o Dashboard de Pacientes.",
+            "Não foi possível carregar o Dashboard de Pacientes.",
         );
       } else {
         setErro(
-          "Nao foi possivel carregar o Dashboard de Pacientes.",
+          "Não foi possível carregar o Dashboard de Pacientes.",
         );
       }
     } finally {
@@ -699,7 +699,7 @@ function DashboardPacientes() {
 
           <span>
             {erro ||
-              "Nao foi possivel consultar os indicadores."}
+              "Não foi possível consultar os indicadores."}
           </span>
 
           <button
@@ -727,7 +727,7 @@ function DashboardPacientes() {
       <header className="patients-dashboard-header">
         <div>
           <span className="patients-dashboard-eyebrow">
-            {"Gestao de relacionamento"}
+            {"Gestão de relacionamento"}
           </span>
 
           <h1>
@@ -930,7 +930,7 @@ function DashboardPacientes() {
                 .receitaPeriodo,
             )
           }
-          descricao="Pagamentos nao estornados"
+          descricao="Pagamentos não estornados"
           Icone={
             FiDollarSign
           }
@@ -1882,7 +1882,7 @@ function DashboardPacientes() {
                             .paciente
                             .origemPaciente
                             ?.nome ||
-                            "Origem nao informada"}
+                            "Origem não informada"}
                         </span>
                       </div>
 

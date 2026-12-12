@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 
 import { registrarHandlerModulo } from "../construtor-ia/runtime/actions-registry.js";
 import { executarComAcessoEntreAreas } from "../../lib/contexto-area-requisicao.js";
+import { converterDataCalendario } from "../../utils/data-calendario.js";
 
 const ESCALA_QUANTIDADE = 3;
 const ESCALA_CUSTO = 4;
@@ -54,11 +55,23 @@ function textoOpcional(valor) {
 
 function dataOpcional(valor, campo) {
   if (valor === undefined || valor === null || valor === "") return null;
-  const data = new Date(valor);
-  if (Number.isNaN(data.getTime())) {
+  try {
+    // Validade é data pura: "2027-01-01" grava meio-dia UTC, nunca
+    // meia-noite UTC (que em America/Sao_Paulo exibe 31/12, -1 dia).
+    return converterDataCalendario(valor);
+  } catch {
     throw erroEstoque("data_invalida", `O campo "${campo}" deve possuir uma data valida.`);
   }
-  return data;
+}
+
+// Saldo reconciliado: se o produto já tem lote com saldo nesta área, a
+// movimentação precisa passar pelos lotes, mesmo que a categoria não
+// controle lote — senão o saldo da área diverge da soma dos lotes.
+async function produtoTemLoteComSaldo(prisma, produtoId, areaSistema) {
+  const lote = await prisma.produtoLote.findFirst({
+    where: { produtoId, areaSistema, ativo: true, saldoAtual: { gt: 0 } },
+  });
+  return Boolean(lote);
 }
 
 function validarContexto({ prisma, areaSistema, usuario }) {
@@ -246,6 +259,12 @@ export async function registrarEntradaEstoqueComMetadados(
   if (controles.controlaValidade && !dataValidade) {
     throw erroEstoque("data_validade_obrigatoria", "Informe o campo \"dataValidade\" para o produto controlado por validade.");
   }
+  if (!numeroLote && await produtoTemLoteComSaldo(prisma, produtoId, areaSistema)) {
+    throw erroEstoque(
+      "numero_lote_obrigatorio",
+      "Este produto já tem saldo em lotes nesta área: informe o número do lote da entrada para o saldo continuar reconciliado com os lotes.",
+    );
+  }
   let estoque = await buscarSaldo(prisma, produtoId, areaSistema);
   const agora = new Date();
   // Lote informado na entrada/compra sempre vira lote de verdade, mesmo
@@ -339,7 +358,8 @@ async function registrarSaidaEstoqueComMetadados(
 
   const saldoAnterior = decimal(estoque.saldoAtual, "saldoAtual");
   const numeroLote = textoOpcional(entrada.numeroLote);
-  const usaLotes = controles.controlaLote || Boolean(numeroLote);
+  const usaLotes = controles.controlaLote || Boolean(numeroLote)
+    || await produtoTemLoteComSaldo(prisma, produtoId, areaSistema);
   const alocacoes = usaLotes
     ? await selecionarLotesSaida(prisma, { produtoId, areaSistema, numeroLote, quantidade })
     : [];
@@ -429,7 +449,8 @@ export async function ajustarInventarioEstoque(contexto) {
   const observacao = textoObrigatorio(entrada.observacao, "observacao");
 
   await bloquearProdutoArea(prisma, produtoId, areaSistema);
-  await buscarProdutoAtivo(prisma, produtoId);
+  const produto = await buscarProdutoAtivo(prisma, produtoId);
+  const controles = controlesLote(produto);
   const estoque = await buscarSaldo(prisma, produtoId, areaSistema);
   if (!estoque) throw erroEstoque("produto_estoque_nao_encontrado", "Não existe saldo operacional para este produto na área ativa.", 404);
 
@@ -439,11 +460,73 @@ export async function ajustarInventarioEstoque(contexto) {
   }
   const diferenca = quantidadeFisica.minus(saldoAnterior);
   const quantidade = diferenca.absoluteValue().toDecimalPlaces(ESCALA_QUANTIDADE);
-  const custoMedio = decimal(estoque.custoMedio, "custoMedio").toDecimalPlaces(ESCALA_CUSTO);
+  const custoMedioAnterior = decimal(estoque.custoMedio, "custoMedio").toDecimalPlaces(ESCALA_CUSTO);
   const agora = new Date();
+
+  // Saldo reconciliado com os lotes: havendo lote com saldo (ou
+  // controle de lote), o ajuste também mexe nos lotes — negativo
+  // consome FEFO, positivo entra no lote informado ou num lote de
+  // ajuste identificado. Antes o ajuste só mudava o saldo da área e
+  // a soma dos lotes divergia dele para sempre.
+  const usaLotes = controles.controlaLote
+    || await produtoTemLoteComSaldo(prisma, produtoId, areaSistema);
+  const detalhesLote = [];
+  let numeroLoteMovimentacao = null;
+  let dataValidadeMovimentacao = null;
+  if (usaLotes && diferenca.isNegative()) {
+    const alocacoes = await selecionarLotesSaida(prisma, {
+      produtoId, areaSistema, numeroLote: textoOpcional(entrada.numeroLote), quantidade,
+    });
+    for (const alocacao of alocacoes) {
+      const saldoPosteriorLote = alocacao.saldoAnterior.minus(alocacao.quantidade).toDecimalPlaces(ESCALA_QUANTIDADE);
+      await prisma.produtoLote.update({
+        where: { id: alocacao.lote.id },
+        data: { saldoAtual: saldoPosteriorLote, ultimaMovimentacaoEm: agora },
+      });
+      detalhesLote.push({
+        produtoLoteId: alocacao.lote.id,
+        quantidade: alocacao.quantidade,
+        custoUnitario: decimal(alocacao.lote.custoUnitario, "custoUnitarioLote").toDecimalPlaces(ESCALA_CUSTO),
+        saldoLoteAnterior: alocacao.saldoAnterior,
+        saldoLotePosterior: saldoPosteriorLote,
+        numeroLote: alocacao.lote.numeroLote,
+        dataValidade: alocacao.lote.dataValidade,
+      });
+    }
+  } else if (usaLotes && diferenca.isPositive()) {
+    const numeroLote = textoOpcional(entrada.numeroLote) || "AJUSTE DE INVENTÁRIO";
+    const dataValidade = dataOpcional(entrada.dataValidade, "dataValidade");
+    if (controles.controlaValidade && !dataValidade && !textoOpcional(entrada.numeroLote)) {
+      throw erroEstoque(
+        "data_validade_obrigatoria",
+        "Produto controlado por validade: informe o lote e a data de validade do ajuste positivo.",
+      );
+    }
+    const entradaLote = await registrarEntradaLote(prisma, {
+      produtoId, areaSistema, numeroLote, dataValidade,
+      quantidade, custoUnitario: custoMedioAnterior, agora,
+    });
+    detalhesLote.push({
+      produtoLoteId: entradaLote.lote.id,
+      quantidade,
+      custoUnitario: custoMedioAnterior,
+      saldoLoteAnterior: entradaLote.saldoAnterior,
+      saldoLotePosterior: decimal(entradaLote.lote.saldoAtual, "saldoLotePosterior"),
+      numeroLote: entradaLote.lote.numeroLote,
+      dataValidade: entradaLote.lote.dataValidade,
+    });
+  }
+  if (detalhesLote.length === 1) {
+    numeroLoteMovimentacao = detalhesLote[0].numeroLote;
+    dataValidadeMovimentacao = detalhesLote[0].dataValidade;
+  }
+  const custoMedio = usaLotes
+    ? await recalcularCustoMedioLotes(prisma, produtoId, areaSistema)
+    : custoMedioAnterior;
+
   const estoqueAtualizado = await prisma.produtoEstoque.update({
     where: { id: estoque.id },
-    data: { saldoAtual: quantidadeFisica, ultimaMovimentacaoEm: agora },
+    data: { saldoAtual: quantidadeFisica, custoMedio, ultimaMovimentacaoEm: agora },
   });
   const movimentacao = await criarMovimentacao(prisma, {
     produtoId,
@@ -452,17 +535,30 @@ export async function ajustarInventarioEstoque(contexto) {
     quantidade,
     saldoAnterior,
     saldoPosterior: quantidadeFisica,
-    custoUnitario: custoMedio,
-    custoTotal: custoTotal(quantidade, custoMedio),
-    numeroLote: null,
-    dataValidade: null,
+    custoUnitario: custoMedioAnterior,
+    custoTotal: custoTotal(quantidade, custoMedioAnterior),
+    numeroLote: numeroLoteMovimentacao,
+    dataValidade: dataValidadeMovimentacao,
     origem: "INVENTARIO",
     responsavel: identificarResponsavel(usuario),
     observacao,
     movimentacaoOrigemId: null,
     estornadaEm: null,
   });
-  return { estoque: estoqueAtualizado, movimentacao };
+  const detalhes = [];
+  for (const detalhe of detalhesLote) {
+    detalhes.push(await criarDetalheLote(prisma, {
+      movimentacaoEstoqueId: movimentacao.id,
+      produtoLoteId: detalhe.produtoLoteId,
+      quantidade: detalhe.quantidade,
+      custoUnitario: detalhe.custoUnitario,
+      custoTotal: custoTotal(detalhe.quantidade, detalhe.custoUnitario),
+      saldoLoteAnterior: detalhe.saldoLoteAnterior,
+      saldoLotePosterior: detalhe.saldoLotePosterior,
+      areaSistema,
+    }));
+  }
+  return { estoque: estoqueAtualizado, movimentacao, detalhesLote: detalhes };
 }
 
 function saldoAposEstorno(tipo, saldoAtual, quantidade) {
@@ -690,7 +786,9 @@ export async function transferirEstoqueEntreAreas(contexto) {
         409,
       );
     }
-    const alocacoes = controles.controlaLote
+    const usaLotesTransferencia = controles.controlaLote
+      || await produtoTemLoteComSaldo(prisma, produtoId, areaOrigem);
+    const alocacoes = usaLotesTransferencia
       ? await selecionarLotesSaida(prisma, { produtoId, areaSistema: areaOrigem, numeroLote: null, quantidade })
       : [];
 
@@ -710,10 +808,10 @@ export async function transferirEstoqueEntreAreas(contexto) {
       });
       detalhesOrigem.push(alocacao);
     }
-    const custoMedioOrigem = controles.controlaLote
+    const custoMedioOrigem = usaLotesTransferencia
       ? await recalcularCustoMedioLotes(prisma, produtoId, areaOrigem)
       : decimal(estoqueOrigem.custoMedio, "custoMedio").toDecimalPlaces(ESCALA_CUSTO);
-    if (!controles.controlaLote) {
+    if (!usaLotesTransferencia) {
       custoTotalTransferencia = custoTotal(quantidade, custoMedioOrigem);
     }
     custoTotalTransferencia = custoTotalTransferencia.toDecimalPlaces(ESCALA_TOTAL);
@@ -781,7 +879,7 @@ export async function transferirEstoqueEntreAreas(contexto) {
         agora,
       }));
     }
-    const custoMedioDestino = controles.controlaLote
+    const custoMedioDestino = usaLotesTransferencia
       ? await recalcularCustoMedioLotes(prisma, produtoId, areaDestino)
       : saldoDestinoAnterior.equals(0)
         ? custoUnitarioTransferencia

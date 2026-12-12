@@ -1542,7 +1542,7 @@ export async function obterDashboardPacientes(
     const graficoClassificacao = [
       {
         nome:
-          "Padrao",
+          "Padrão",
 
         quantidade:
           mapaClassificacao.PADRAO ||

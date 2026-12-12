@@ -7,6 +7,7 @@ import prisma from "../lib/prisma.js";
 import {
   concluirOAuthMeta,
   conectarMetaComToken,
+  testarConexaoMeta,
   criarUrlAutorizacaoMeta,
   desconectarMeta,
   listarContasMeta,
@@ -42,7 +43,7 @@ function erroResposta(
     .json({
       erro:
         error?.message ||
-        "Erro no modulo Marketing.",
+        "Erro no módulo Marketing.",
     });
 }
 
@@ -331,6 +332,38 @@ marketingRoutes.post(
     try {
       const resultado =
         await conectarMetaComToken({
+          adAccountId:
+            request.body
+              ?.adAccountId,
+
+          token:
+            request.body
+              ?.token,
+        });
+
+      return response.json(
+        resultado,
+      );
+    } catch (error) {
+      return erroResposta(
+        response,
+        error,
+      );
+    }
+  },
+);
+
+// Teste de conexão do checklist: valida formato e consulta a Meta
+// sem salvar o token.
+marketingRoutes.post(
+  "/meta/testar-conexao",
+  async (
+    request,
+    response,
+  ) => {
+    try {
+      const resultado =
+        await testarConexaoMeta({
           adAccountId:
             request.body
               ?.adAccountId,

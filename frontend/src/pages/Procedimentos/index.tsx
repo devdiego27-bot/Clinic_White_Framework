@@ -16,7 +16,14 @@ import {
 import api from "../../services/api";
 import "./procedimento-insumos.css";
 
-interface Opcao { id: string; nome: string; }
+interface Opcao {
+  id: string;
+  nome: string;
+  ativo?: boolean;
+  estoqueAtual?: number;
+  unidadeMedida?: string;
+  status?: string;
+}
 interface Insumo { produtoId: string; quantidadePrevista: string; ativo: boolean; produto?: Opcao; }
 
 function ConfiguracaoInsumos({ area }: { area: string }) {
@@ -30,17 +37,32 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
   // recém-criado na mesma tela aparece sem precisar recarregar a página.
   const recarregarListas = () => {
     void Promise.all([
-      api.get("/procedimentos", { params: { pagina: 1, limite: 100 } }),
-      api.get("/produtos", { params: { pagina: 1, limite: 100 } }),
+      api.get("/procedimentos", { params: { pagina: 1, limite: 100, ativo: "true" } }),
+      // Só produtos ativos; o saldo retornado é o da área ativa.
+      api.get("/produtos", { params: { pagina: 1, limite: 100, ativo: "true" } }),
     ]).then(([p, r]) => {
-      setProcedimentos(p.data.itens || p.data);
-      setProdutos(r.data.itens || r.data);
+      setProcedimentos((p.data.itens || p.data).filter((item: Opcao) => item.ativo !== false));
+      setProdutos((r.data.itens || r.data).filter((item: Opcao) => item.ativo !== false));
     }).catch(() => undefined);
   };
 
   useEffect(() => {
     setProcedimentoId(""); setItens([]);
     recarregarListas();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [area]);
+
+  // Select de insumos atualiza sem recarregar a página: produto ou
+  // procedimento criado/editado no CRUD acima (ou cadastro rápido)
+  // dispara o evento e as listas são recarregadas na hora.
+  useEffect(() => {
+    const aoAtualizar = () => recarregarListas();
+    window.addEventListener("modulo-crud-atualizado", aoAtualizar);
+    window.addEventListener("focus", aoAtualizar);
+    return () => {
+      window.removeEventListener("modulo-crud-atualizado", aoAtualizar);
+      window.removeEventListener("focus", aoAtualizar);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [area]);
 
@@ -78,7 +100,10 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
       <div className="procedimento-insumos__lista">
         {itens.map((item, indice) => <div key={`${item.produtoId}-${indice}`}>
           <select value={item.produtoId} onFocus={recarregarListas} onChange={(evento) => alterar(indice, { produtoId: evento.target.value })}>
-            <option value="">Produto...</option>{produtos.map((produto) => <option key={produto.id} value={produto.id}>{produto.nome}</option>)}
+            <option value="">Produto...</option>{produtos.map((produto) => <option key={produto.id} value={produto.id}>{produto.nome} — saldo na área: {produto.estoqueAtual ?? 0} {produto.unidadeMedida || ""}</option>)}
+            {item.produtoId && !produtos.some((produto) => produto.id === item.produtoId) && (
+              <option value={item.produtoId}>{item.produto?.nome || "Produto atual"} (atual)</option>
+            )}
           </select>
           <input type="number" min="0.001" step="0.001" value={item.quantidadePrevista} onChange={(evento) => alterar(indice, { quantidadePrevista: evento.target.value })} />
           <label><input type="checkbox" checked={item.ativo} onChange={(evento) => alterar(indice, { ativo: evento.target.checked })} /> Ativo</label>

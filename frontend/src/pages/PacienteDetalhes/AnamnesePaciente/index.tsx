@@ -1,6 +1,7 @@
 import {
   type FormEvent,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -729,6 +730,19 @@ function AnamnesePaciente({
       "",
     );
 
+  const feedbackRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (erro || mensagem) {
+      feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [erro, mensagem]);
+
+  function formularioPreenchido() {
+    return Object.entries(formulario).some(([campo, valor]) =>
+      campo !== "dataPreenchimento"
+      && (valor === true || (typeof valor === "string" && valor.trim())));
+  }
+
   function limparAvisos() {
     setMensagem(
       "",
@@ -892,65 +906,68 @@ function AnamnesePaciente({
     event: FormEvent,
   ) {
     event.preventDefault();
-
     try {
-      setSalvando(
-        true,
-      );
-
+      setSalvando(true);
       limparAvisos();
-
-      if (
-        anamneseEmEdicao
-      ) {
-        await atualizarAnamnesePaciente(
-          anamneseEmEdicao,
-          formulario,
-        );
-
-        setMensagem(
-          "Anamnese atualizada com sucesso.",
-        );
-      }
-      else {
-        await criarAnamnesePaciente(
-          paciente.id,
-          formulario,
-        );
-
-        setMensagem(
-          "Anamnese salva como rascunho.",
-        );
-      }
-
-      setFormulario(
-        criarFormularioVazio(),
+      const salva = anamneseEmEdicao
+        ? await atualizarAnamnesePaciente(anamneseEmEdicao, formulario)
+        : await criarAnamnesePaciente(paciente.id, formulario);
+      // Mantém os dados na tela (antes o formulário era limpo após
+      // salvar e parecia que tudo tinha sido perdido): o rascunho
+      // salvo continua em edição, pronto para finalizar.
+      setAnamneseEmEdicao(salva.id);
+      setFormulario(montarFormulario(salva));
+      setMensagem(
+        "Anamnese salva como rascunho. Os dados foram mantidos na tela; use Finalizar anamnese para concluir.",
       );
-
-      setAnamneseEmEdicao(
-        null,
-      );
-
-      await carregarAnamneses(
-        false,
-      );
-    }
-    catch (error) {
-      console.error(
-        error,
-      );
-
+      await carregarAnamneses(false);
+    } catch (error) {
+      console.error(error);
       setErro(
-        extrairMensagemErro(
-          error,
-          "Não foi possível salvar a anamnese.",
-        ),
+        extrairMensagemErro(error, "Não foi possível salvar a anamnese."),
       );
+    } finally {
+      setSalvando(false);
     }
-    finally {
-      setSalvando(
-        false,
+  }
+
+  async function finalizarFormularioAtual() {
+    if (!formularioPreenchido()) {
+      setMensagem("");
+      setErro(
+        "Não foi possível finalizar: falta preencher pelo menos um campo clínico (texto ou marcação) da anamnese.",
       );
+      return;
+    }
+    const confirmou = window.confirm(
+      "Finalizar esta anamnese? Os dados atuais da tela serão salvos e o conteúdo ficará bloqueado para edição.",
+    );
+    if (!confirmou) {
+      setErro("");
+      setMensagem("Finalização cancelada; a anamnese continua em rascunho.");
+      return;
+    }
+    try {
+      setSalvando(true);
+      limparAvisos();
+      const rascunho = anamneseEmEdicao
+        ? { id: anamneseEmEdicao }
+        : await criarAnamnesePaciente(paciente.id, formulario);
+      const finalizada = await finalizarAnamnesePaciente(rascunho.id, formulario);
+      setFormulario(montarFormulario(finalizada));
+      setAnamneseEmEdicao(null);
+      setAnamneseSelecionada(finalizada);
+      setMensagem(
+        `Anamnese finalizada com sucesso${finalizada.finalizadaEm ? ` em ${new Date(finalizada.finalizadaEm).toLocaleString("pt-BR")}` : ""}. Os dados foram mantidos no registro.`,
+      );
+      await carregarAnamneses(false);
+    } catch (error) {
+      console.error(error);
+      setErro(
+        extrairMensagemErro(error, "Não foi possível finalizar a anamnese."),
+      );
+    } finally {
+      setSalvando(false);
     }
   }
 
@@ -1068,82 +1085,54 @@ function AnamnesePaciente({
   async function finalizarAnamnese(
     anamnese: Anamnese,
   ) {
-    if (
-      anamnese.status !==
-        "RASCUNHO"
-    ) {
+    if (anamnese.status !== "RASCUNHO") {
+      setMensagem("");
+      setErro("Somente anamneses em rascunho podem ser finalizadas.");
+      return;
+    }
+    // Se este rascunho está em edição, finaliza com os dados atuais
+    // da tela; senão, com os dados já salvos dele.
+    const emEdicao = anamneseEmEdicao === anamnese.id;
+    if (emEdicao && !formularioPreenchido()) {
+      setMensagem("");
       setErro(
-        "Somente anamneses em rascunho podem ser finalizadas.",
+        "Não foi possível finalizar: falta preencher pelo menos um campo clínico (texto ou marcação) da anamnese.",
       );
-
       return;
     }
-
-    const confirmou =
-      window.confirm(
-        [
-          "Finalizar esta anamnese?",
-          "",
-          "Depois da finalização, o conteúdo ficará bloqueado para edição.",
-        ].join(
-          "\n",
-        ),
-      );
-
-    if (
-      !confirmou
-    ) {
+    const confirmou = window.confirm(
+      [
+        "Finalizar esta anamnese?",
+        "",
+        "Depois da finalização, o conteúdo ficará bloqueado para edição.",
+      ].join("\n"),
+    );
+    if (!confirmou) {
+      setErro("");
+      setMensagem("Finalização cancelada; a anamnese continua em rascunho.");
       return;
     }
-
     try {
-      setProcessandoId(
-        anamnese.id,
-      );
-
+      setProcessandoId(anamnese.id);
       limparAvisos();
-
-      await finalizarAnamnesePaciente(
+      const finalizada = await finalizarAnamnesePaciente(
         anamnese.id,
+        emEdicao ? formulario : undefined,
       );
-
-      if (
-        anamneseEmEdicao ===
-        anamnese.id
-      ) {
-        setFormulario(
-          criarFormularioVazio(),
-        );
-
-        setAnamneseEmEdicao(
-          null,
-        );
-      }
-
+      setFormulario(montarFormulario(finalizada));
+      if (emEdicao) setAnamneseEmEdicao(null);
+      setAnamneseSelecionada(finalizada);
       setMensagem(
-        "Anamnese finalizada e bloqueada com sucesso.",
+        `Anamnese finalizada com sucesso${finalizada.finalizadaEm ? ` em ${new Date(finalizada.finalizadaEm).toLocaleString("pt-BR")}` : ""}. Os dados foram mantidos no registro.`,
       );
-
-      await carregarAnamneses(
-        false,
-      );
-    }
-    catch (error) {
-      console.error(
-        error,
-      );
-
+      await carregarAnamneses(false);
+    } catch (error) {
+      console.error(error);
       setErro(
-        extrairMensagemErro(
-          error,
-          "Não foi possível finalizar a anamnese.",
-        ),
+        extrairMensagemErro(error, "Não foi possível finalizar a anamnese."),
       );
-    }
-    finally {
-      setProcessandoId(
-        null,
-      );
+    } finally {
+      setProcessandoId(null);
     }
   }
 
@@ -1771,6 +1760,7 @@ function AnamnesePaciente({
         </div>
       </header>
 
+      <div ref={feedbackRef}>
       {mensagem && (
         <div className="anamnese-v2__alerta anamnese-v2__alerta--sucesso">
           <FiCheckCircle />
@@ -1802,6 +1792,8 @@ function AnamnesePaciente({
           </button>
         </div>
       )}
+
+      </div>
 
       <div className="anamnese-v2__layout">
         <section className="anamnese-v2__formulario">
@@ -2147,6 +2139,19 @@ function AnamnesePaciente({
               />
             </label>
 
+            {erro && (
+              <div className="anamnese-v2__alerta anamnese-v2__alerta--erro" role="alert">
+                <FiAlertCircle />
+                <span>{erro}</span>
+              </div>
+            )}
+            {mensagem && (
+              <div className="anamnese-v2__alerta anamnese-v2__alerta--sucesso" role="status">
+                <FiCheckCircle />
+                <span>{mensagem}</span>
+              </div>
+            )}
+
             <footer className="anamnese-v2__acoes-formulario">
               <button
                 type="button"
@@ -2179,6 +2184,16 @@ function AnamnesePaciente({
                   : anamneseEmEdicao
                     ? "Atualizar rascunho"
                     : "Salvar rascunho"}
+              </button>
+
+              <button
+                type="button"
+                className="anamnese-v2__botao-principal"
+                onClick={() => void finalizarFormularioAtual()}
+                disabled={salvando}
+              >
+                <FiCheckCircle />
+                {salvando ? "Finalizando..." : "Finalizar anamnese"}
               </button>
             </footer>
           </form>

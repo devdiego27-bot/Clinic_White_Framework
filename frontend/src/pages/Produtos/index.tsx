@@ -23,6 +23,8 @@ import {
 
 import Swal from "sweetalert2";
 
+import { useAuth } from "../../contexts/AuthContext";
+
 import {
   listarCategoriasProdutos,
 } from "../../services/categorias-produtos";
@@ -263,6 +265,13 @@ function obterMensagemErro(
 }
 
 function Produtos() {
+  const { areaAtiva } = useAuth();
+  const rotuloAreaAtiva =
+    areaAtiva === "ODONTOLOGIA"
+      ? "Odontologia"
+      : areaAtiva === "HARMONIZACAO"
+        ? "Harmonização"
+        : "área ativa";
   const [
     produtos,
     setProdutos,
@@ -618,8 +627,46 @@ function Produtos() {
         },
       );
     },
-    [],
+    // Trocar de ambiente recarrega: o saldo exibido é o da área ativa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [areaAtiva],
   );
+
+  // Unidade escolhida trava: se a unidade atual do produto não está
+  // na lista de ativas (inativada ou fora da primeira página), ela
+  // continua como opção selecionada — sem isso o select mostrava a
+  // primeira unidade da lista (ex.: "tst") como se fosse a escolhida.
+  const unidadesFormulario =
+    formulario.unidadeMedidaId &&
+    !unidades.some((unidade) => unidade.id === formulario.unidadeMedidaId)
+      ? [
+          {
+            id: formulario.unidadeMedidaId,
+            nome:
+              produtoEmEdicao?.unidadeCadastro?.nome ||
+              produtoEmEdicao?.unidadeMedida ||
+              "Unidade atual",
+            complemento:
+              produtoEmEdicao?.unidadeCadastro?.sigla || "atual",
+          },
+          ...unidades,
+        ]
+      : unidades;
+  const categoriasFormulario =
+    formulario.categoriaId &&
+    !categorias.some((categoria) => categoria.id === formulario.categoriaId)
+      ? [
+          {
+            id: formulario.categoriaId,
+            nome:
+              produtoEmEdicao?.categoriaCadastro?.nome ||
+              produtoEmEdicao?.categoria ||
+              "Categoria atual",
+            complemento: "atual",
+          },
+          ...categorias,
+        ]
+      : categorias;
 
   function atualizarCampo<
     Campo extends
@@ -1305,7 +1352,7 @@ function Produtos() {
                 Selecione
               </option>
 
-              {categorias.map(
+              {categoriasFormulario.map(
                 (
                   categoria,
                 ) => (
@@ -1429,7 +1476,7 @@ function Produtos() {
                 Selecione
               </option>
 
-              {unidades.map(
+              {unidadesFormulario.map(
                 (
                   unidade,
                 ) => (
@@ -1475,7 +1522,7 @@ function Produtos() {
 
           <label>
             <span>
-              Estoque atual
+              Estoque atual ({rotuloAreaAtiva})
             </span>
 
             <input
@@ -1881,7 +1928,7 @@ function Produtos() {
                   </th>
 
                   <th>
-                    Estoque
+                    Estoque ({rotuloAreaAtiva})
                   </th>
 
                   <th>
@@ -1889,7 +1936,7 @@ function Produtos() {
                   </th>
 
                   <th>
-                    Situação
+                    Status
                   </th>
 
                   <th>
@@ -1967,9 +2014,9 @@ function Produtos() {
                               : "status inativo"
                           }
                         >
-                          {produto.ativo
-                            ? "Ativo"
-                            : "Inativo"}
+                          {produto.status === "INATIVO" || !produto.ativo
+                            ? "Inativo"
+                            : "Ativo"}
                         </span>
                       </td>
 

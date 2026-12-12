@@ -551,3 +551,12 @@
 .edit-account-save:disabled {
   cursor: not-allowed;
 }
+
+/* Modal centralizado na área de conteúdo (fora da barra lateral de
+   260px), não na viewport inteira. */
+@media (min-width: 901px) {
+  .edit-account-backdrop {
+    padding-left: calc(260px + 18px);
+    box-sizing: border-box;
+  }
+}

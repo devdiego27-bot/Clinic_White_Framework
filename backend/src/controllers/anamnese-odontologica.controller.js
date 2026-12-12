@@ -173,6 +173,12 @@ export async function finalizar(
         id:
           request.params.id,
 
+        dados:
+          request.body &&
+          typeof request.body === "object"
+            ? request.body
+            : null,
+
         usuario:
           request.usuario,
       });

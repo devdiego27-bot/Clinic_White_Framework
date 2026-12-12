@@ -650,3 +650,21 @@
     border-radius: 17px;
   }
 }
+/*
+ * Dialogos SweetAlert2 da Gestao Financeira.
+ *
+ * Os modais da area usam z-index 1200-1400 e o SweetAlert2 nasce
+ * com z-index 1060: a confirmacao/sucesso/erro abria ATRAS do
+ * fundo do modal, parecendo transparente/sobreposta (e o clique
+ * parecia nao fazer nada). O dialogo fica acima de qualquer modal
+ * da area, opaco.
+ */
+.swal2-container {
+  z-index: 3000 !important;
+}
+
+.swal2-popup {
+  background: #ffffff !important;
+  color: #25221d;
+  opacity: 1 !important;
+}

@@ -197,10 +197,18 @@ export interface RespostaContasReceberGestao {
     totalPaginas: number;
   };
   resumo: {
+    quantidade: number;
     total: number;
     totalRecebido: number;
     totalPendente: number;
     totalVencido: number;
+    porStatus: {
+      pendentes: number;
+      parciais: number;
+      pagas: number;
+      atrasadas: number;
+      canceladas: number;
+    };
   };
 }
 

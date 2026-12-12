@@ -504,14 +504,14 @@ function serializarOrcamento(
         ...item,
 
         quantidade:
-          Number(
-            item.quantidade,
-          ),
+          Number.isFinite(Number(item.quantidade))
+            ? Number(item.quantidade)
+            : 0,
 
         valorUnitario:
-          Number(
-            item.valorUnitario,
-          ),
+          Number.isFinite(Number(item.valorUnitario))
+            ? Number(item.valorUnitario)
+            : 0,
       }),
     );
 
@@ -537,15 +537,12 @@ function serializarOrcamento(
       }),
     );
 
-  const desconto =
-    Number(
-      orcamento.desconto,
-    );
-
-  const acrescimo =
-    Number(
-      orcamento.acrescimo,
-    );
+  const numeroSeguro = (valor) => {
+    const numero = Number(valor);
+    return Number.isFinite(numero) ? numero : 0;
+  };
+  const desconto = numeroSeguro(orcamento.desconto);
+  const acrescimo = numeroSeguro(orcamento.acrescimo);
 
   const subtotal =
     itens.reduce(
@@ -565,8 +562,9 @@ function serializarOrcamento(
     );
 
   const parcelas =
-    orcamento.parcelas > 0
-      ? orcamento.parcelas
+    Number.isInteger(Number(orcamento.parcelas)) &&
+    Number(orcamento.parcelas) > 0
+      ? Number(orcamento.parcelas)
       : 1;
 
   const valorParcela =
@@ -589,10 +587,12 @@ function serializarOrcamento(
     acrescimo,
     subtotal,
     total,
+    parcelas,
     valorParcela,
 
     itens,
-    pontosAplicacao,
+    pontosAplicacao:
+      orcamento.areaSistema === "ODONTOLOGIA" ? [] : pontosAplicacao,
   };
 }
 
@@ -713,6 +713,9 @@ async function resolverDadosOrcamento(cliente, dados, request, atual = null) {
   const itens = await resolverItensOrcamento(cliente, dados.itens, areaSistema);
   return {
     ...dados,
+    // Mapa de aplicação é só da Harmonização: orçamento odontológico
+    // nunca grava pontos, mesmo se a tela antiga enviar.
+    pontosAplicacao: areaSistema === "HARMONIZACAO" ? dados.pontosAplicacao : [],
     formaPagamento: forma?.nome || null,
     profissionalId: profissional?.id || null,
     profissionalNome: profissional?.nome || null,

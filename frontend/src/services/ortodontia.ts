@@ -117,10 +117,12 @@ export async function agendarRetorno(
 ): Promise<{
   agendamento: AgendamentoRetornoOrtodontia;
   manutencao: ManutencaoOrtodontia;
+  proximoRetorno: string;
 }> {
   const response = await api.post<{
     agendamento: AgendamentoRetornoOrtodontia;
     manutencao: ManutencaoOrtodontia;
+    proximoRetorno: string;
   }>(`/ortodontia/${id}/retorno`, dados);
 
   return response.data;

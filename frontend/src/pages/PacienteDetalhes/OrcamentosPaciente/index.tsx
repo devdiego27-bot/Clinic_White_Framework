@@ -12,6 +12,7 @@ import type {
 } from "react";
 
 import api from "../../../services/api";
+import { useAuth } from "../../../contexts/AuthContext";
 
 import type {
   Paciente,
@@ -310,6 +311,11 @@ function converterNumero(
     : 0;
 }
 
+function numeroSeguro(valor: unknown) {
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : 0;
+}
+
 function formatarMoeda(
   valor: number,
 ) {
@@ -319,7 +325,21 @@ function formatarMoeda(
       style: "currency",
       currency: "BRL",
     },
-  ).format(valor);
+  ).format(numeroSeguro(valor));
+}
+
+// Valores do card/documento nunca exibem NaN: plano legado ou registro
+// antigo pode vir sem subtotal/valorParcela/parcelas válidos.
+function valoresSegurosOrcamento(orcamento: Orcamento) {
+  const parcelas =
+    Math.max(1, Math.trunc(numeroSeguro(orcamento.parcelas)) || 1);
+  const total = numeroSeguro(orcamento.total);
+  return {
+    parcelas,
+    total,
+    valorParcela:
+      numeroSeguro(orcamento.valorParcela) || total / parcelas,
+  };
 }
 
 function formatarData(
@@ -412,6 +432,15 @@ function OrcamentosPaciente({
   ] = useState<string | null>(
     null,
   );
+
+  const { areaAtiva } = useAuth();
+  const mostrarMapaAplicacao = areaAtiva !== "ODONTOLOGIA";
+  const [progressoPdf, setProgressoPdf] = useState("");
+  const [erroPdf, setErroPdf] = useState<{
+    orcamento: Orcamento;
+    mensagem: string;
+  } | null>(null);
+  const feedbackRef = useRef<HTMLDivElement | null>(null);
 
   const [
     carregando,
@@ -658,6 +687,15 @@ function OrcamentosPaciente({
   useEffect(() => {
     void carregarOrcamentos();
   }, [paciente.id]);
+
+  useEffect(() => {
+    if (mensagem || erro || progressoPdf || erroPdf) {
+      feedbackRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [mensagem, erro, progressoPdf, erroPdf]);
 
   function limparAvisos() {
     setMensagem("");
@@ -1138,7 +1176,9 @@ function OrcamentosPaciente({
 
     for (
       const ponto of
-      formulario.pontosAplicacao
+      mostrarMapaAplicacao
+        ? formulario.pontosAplicacao
+        : []
     ) {
       if (
         !ponto.produto.trim()
@@ -1250,8 +1290,11 @@ function OrcamentosPaciente({
           }),
         ),
 
-        pontosAplicacao:
-          formulario.pontosAplicacao.map(
+        pontosAplicacao: (
+          mostrarMapaAplicacao
+            ? formulario.pontosAplicacao
+            : []
+        ).map(
             (
               ponto,
               index,
@@ -1323,8 +1366,8 @@ function OrcamentosPaciente({
         setOrcamentoParaAprovar({
           id: salvo.id,
           titulo: salvo.titulo,
-          total: salvo.total,
-          parcelas: salvo.parcelas,
+          total: valoresSegurosOrcamento(salvo).total,
+          parcelas: valoresSegurosOrcamento(salvo).parcelas,
           formaPagamento: salvo.formaPagamento,
           primeiroVencimento: salvo.primeiroVencimento,
           origem: salvo.origem,
@@ -1436,8 +1479,8 @@ function OrcamentosPaciente({
       setOrcamentoParaAprovar({
         id: orcamento.id,
         titulo: orcamento.titulo,
-        total: orcamento.total,
-        parcelas: orcamento.parcelas,
+        total: valoresSegurosOrcamento(orcamento).total,
+        parcelas: valoresSegurosOrcamento(orcamento).parcelas,
         formaPagamento: orcamento.formaPagamento,
         primeiroVencimento: orcamento.primeiroVencimento,
         origem: orcamento.origem,
@@ -1489,66 +1532,55 @@ function OrcamentosPaciente({
     orcamento: Orcamento,
   ) {
     try {
-      setGerandoPdfId(
-        orcamento.id,
-      );
+      setGerandoPdfId(orcamento.id);
+      setErroPdf(null);
+      setErro("");
+      setMensagem("");
+      setProgressoPdf("Preparando o documento do orçamento...");
+      setOrcamentoParaPdf(orcamento);
 
-      setOrcamentoParaPdf(
-        orcamento,
-      );
+      await new Promise<void>((resolve) => {
+        let resolvido = false;
+        const finalizar = () => {
+          if (!resolvido) {
+            resolvido = true;
+            resolve();
+          }
+        };
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(finalizar);
+        });
+        window.setTimeout(finalizar, 500);
+      });
 
-      await new Promise<void>(
-        (resolve) => {
-          window.requestAnimationFrame(
-            () => {
-              window.requestAnimationFrame(
-                () => resolve(),
-              );
-            },
-          );
-        },
-      );
-
-      if (document.fonts?.ready) {
-        await document.fonts.ready;
-      }
-
-      const elemento =
-        documentoPdfRef.current;
-
+      const elemento = documentoPdfRef.current;
       if (!elemento) {
-        throw new Error(
-          "Documento do orçamento não encontrado.",
-        );
+        throw new Error("Documento do orçamento não encontrado.");
       }
 
-      const nomePaciente =
-        sanitizarNomeArquivo(
-          paciente.nome ||
-            "Paciente",
-        );
-
-      const dataOrcamento =
-        orcamento.data.slice(
-          0,
-          10,
-        );
+      const nomePaciente = sanitizarNomeArquivo(
+        paciente.nome || "Paciente",
+      );
+      const dataOrcamento = String(orcamento.data || "").slice(0, 10);
 
       await exportarOrcamentoParaPdf({
         elemento,
-
-        nomeArquivo:
-          `Orcamento-${nomePaciente}-${dataOrcamento}.pdf`,
+        nomeArquivo: `Orcamento-${nomePaciente}-${dataOrcamento}.pdf`,
+        onProgresso: setProgressoPdf,
       });
+      setMensagem("PDF do orçamento gerado e baixado com sucesso.");
     } catch (error) {
       console.error(error);
-
-      setErro(
-        "Não foi possível gerar o PDF do orçamento.",
-      );
+      const mensagemErro =
+        error instanceof Error && error.message
+          ? error.message
+          : "Não foi possível gerar o PDF do orçamento.";
+      setErroPdf({ orcamento, mensagem: mensagemErro });
+      setErro(mensagemErro);
     } finally {
       setGerandoPdfId(null);
       setOrcamentoParaPdf(null);
+      setProgressoPdf("");
     }
   }
 
@@ -1562,17 +1594,35 @@ function OrcamentosPaciente({
 
   return (
     <>
-      {mensagem && (
-        <div className="profile-alert success">
-          {mensagem}
-        </div>
-      )}
+      <div ref={feedbackRef}>
+        {mensagem && (
+          <div className="profile-alert success" role="status">
+            {mensagem}
+          </div>
+        )}
 
-      {erro && (
-        <div className="profile-alert error">
-          {erro}
-        </div>
-      )}
+        {progressoPdf && (
+          <div className="profile-alert" role="status" aria-live="polite">
+            {progressoPdf}
+          </div>
+        )}
+
+        {erro && (
+          <div className="profile-alert error" role="alert">
+            <span>{erro}</span>
+            {erroPdf && (
+              <button
+                type="button"
+                className="profile-button secondary"
+                disabled={gerandoPdfId === erroPdf.orcamento.id}
+                onClick={() => void gerarPdf(erroPdf.orcamento)}
+              >
+                Tentar gerar o PDF novamente
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       <div
         ref={formularioRef}
@@ -1591,8 +1641,9 @@ function OrcamentosPaciente({
             </h2>
 
             <p>
-              Cadastre os procedimentos,
-              valores e pontos de aplicação.
+              {mostrarMapaAplicacao
+                ? "Cadastre os procedimentos, valores e pontos de aplicação."
+                : "Cadastre os procedimentos e valores do plano."}
             </p>
           </div>
 
@@ -2108,6 +2159,7 @@ function OrcamentosPaciente({
             </div>
           </section>
 
+          {mostrarMapaAplicacao && (
           <section className="budget-form-section">
             <div className="budget-section-title">
               <div>
@@ -2496,6 +2548,8 @@ function OrcamentosPaciente({
             )}
           </section>
 
+          )}
+
           <section className="budget-form-section">
             <label className="profile-field">
               <span>
@@ -2629,26 +2683,21 @@ function OrcamentosPaciente({
                       </strong>
                     </div>
 
-                    <div>
-                      <span>
-                        Pontos
-                      </span>
-
-                      <strong>
-                        {
-                          orcamento
-                            .pontosAplicacao
-                            .length
-                        }
-                      </strong>
-                    </div>
+                    {mostrarMapaAplicacao && (
+                      <div>
+                        <span>Pontos</span>
+                        <strong>
+                          {orcamento.pontosAplicacao?.length ?? 0}
+                        </strong>
+                      </div>
+                    )}
 
                     <div>
                       <span>Total</span>
 
                       <strong>
                         {formatarMoeda(
-                          orcamento.total,
+                          valoresSegurosOrcamento(orcamento).total,
                         )}
                       </strong>
                     </div>
@@ -2656,9 +2705,9 @@ function OrcamentosPaciente({
 
                   <div className="budget-history-payment">
                     <span>
-                      {orcamento.parcelas}x de{" "}
+                      {valoresSegurosOrcamento(orcamento).parcelas}x de{" "}
                       {formatarMoeda(
-                        orcamento.valorParcela,
+                        valoresSegurosOrcamento(orcamento).valorParcela,
                       )}
                     </span>
 
@@ -2731,8 +2780,8 @@ function OrcamentosPaciente({
                         setOrcamentoParaAprovar({
                           id: orcamento.id,
                           titulo: orcamento.titulo,
-                          total: orcamento.total,
-                          parcelas: orcamento.parcelas,
+                          total: valoresSegurosOrcamento(orcamento).total,
+                          parcelas: valoresSegurosOrcamento(orcamento).parcelas,
                           formaPagamento: orcamento.formaPagamento,
                           primeiroVencimento: orcamento.primeiroVencimento,
                           origem: orcamento.origem,
@@ -2800,7 +2849,7 @@ function OrcamentosPaciente({
                     >
                       {gerandoPdfId ===
                       orcamento.id
-                        ? "Gerando..."
+                        ? progressoPdf || "Gerando PDF..."
                         : "Gerar PDF"}
                     </button>
 

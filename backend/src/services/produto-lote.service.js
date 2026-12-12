@@ -96,6 +96,7 @@ const crud =
         }
     ],
     "camposPesquisa": [
+        "produtoId",
         "numeroLote"
     ],
     "camposFiltro": [

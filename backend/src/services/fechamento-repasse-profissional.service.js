@@ -235,9 +235,17 @@ function converterVencimentoRepasse(
   return data;
 }
 
+function valorRecebidoConta(producao) {
+  return (producao.contaReceber?.pagamentos ?? [])
+    .filter((pagamento) => !pagamento.estornado)
+    .reduce((total, pagamento) => total + Number(pagamento.valor ?? 0), 0);
+}
+
 function serializarProducao(
   producao,
 ) {
+  const recebido = valorRecebidoConta(producao);
+  const valorConta = Number(producao.contaReceber?.valorTotal ?? 0);
   return {
     id:
       producao.id,
@@ -283,6 +291,114 @@ function serializarProducao(
         producao.valorRepasseLiquido ??
         0,
       ),
+
+    // Rastreio item a item: evolucao/item do plano -> conta a
+    // receber do paciente -> producao/repasse.
+    origem: producao.origem ?? null,
+    origemRegistroId: producao.origemRegistroId ?? null,
+    areaSistema: producao.areaSistema ?? null,
+    statusRepasse: producao.statusRepasse ?? null,
+    fechamentoRepasseId: producao.fechamentoRepasseId ?? null,
+    valorTabela: Number(producao.valorTabela ?? 0),
+    tipoRepasseAplicado: producao.tipoRepasseAplicado ?? null,
+    percentualRepasseAplicado:
+      producao.percentualRepasseAplicado == null
+        ? null
+        : Number(producao.percentualRepasseAplicado),
+    valorFixoRepasseAplicado:
+      producao.valorFixoRepasseAplicado == null
+        ? null
+        : Number(producao.valorFixoRepasseAplicado),
+    baseCalculoRepasseAplicada:
+      producao.baseCalculoRepasseAplicada ?? null,
+    valorBaseRepasse: Number(producao.valorBaseRepasse ?? 0),
+    contaReceber: producao.contaReceber
+      ? {
+          id: producao.contaReceber.id,
+          status: producao.contaReceber.status,
+          valorTotal: valorConta,
+          valorRecebido: Number(recebido.toFixed(2)),
+          saldo: Number(Math.max(0, valorConta - recebido).toFixed(2)),
+          quitada:
+            producao.contaReceber.status === "PAGA" ||
+            (valorConta > 0 && recebido >= valorConta),
+        }
+      : null,
+  };
+}
+
+/*
+ * MOTIVO_EXCLUSAO_REPASSE
+ *
+ * Por que uma producao do periodo NAO entra neste fechamento.
+ * Exportado para teste; a tela mostra o motivo item a item.
+ */
+export function motivoExclusaoRepasse(producao, { inicio, fim }) {
+  const liberadoEm = producao.liberadoEm
+    ? new Date(producao.liberadoEm)
+    : null;
+  const liberadoNoPeriodo =
+    liberadoEm && liberadoEm >= inicio && liberadoEm <= fim;
+  const conta = producao.contaReceber;
+  const recebido = valorRecebidoConta(producao);
+  const valorConta = Number(conta?.valorTotal ?? 0);
+  const quitada =
+    conta &&
+    (conta.status === "PAGA" ||
+      (valorConta > 0 && recebido >= valorConta));
+
+  if (producao.statusRepasse === "CANCELADO") {
+    return {
+      codigo: "CANCELADO",
+      motivo: "Produção cancelada; não gera repasse.",
+    };
+  }
+  if (producao.statusRepasse === "PAGO") {
+    return {
+      codigo: "JA_PAGO",
+      motivo: "Repasse já pago em fechamento anterior.",
+    };
+  }
+  if (
+    producao.statusRepasse === "EM_FECHAMENTO" ||
+    producao.statusRepasse === "COMPENSADO" ||
+    producao.fechamentoRepasseId
+  ) {
+    return {
+      codigo: "JA_EM_FECHAMENTO",
+      motivo: "Já entrou em outro fechamento de repasse.",
+    };
+  }
+  if (producao.statusRepasse === "LIBERADO" && !liberadoNoPeriodo) {
+    return {
+      codigo: "LIBERADO_FORA_DO_PERIODO",
+      motivo:
+        "Liberado fora do período escolhido; entra no fechamento do período da liberação.",
+    };
+  }
+  if (producao.statusRepasse === "PREVISTO" && !conta) {
+    return {
+      codigo: "SEM_CONTA_RECEBER",
+      motivo:
+        "Sem conta a receber vinculada; feche o procedimento financeiramente para gerar a cobrança.",
+    };
+  }
+  if (producao.statusRepasse === "PREVISTO" && !quitada) {
+    return {
+      codigo: "PACIENTE_NAO_QUITOU",
+      motivo: `Paciente ainda não quitou a conta (recebido ${recebido.toFixed(2)} de ${valorConta.toFixed(2)}); o repasse só libera após a quitação integral.`,
+    };
+  }
+  if (producao.statusRepasse === "PREVISTO" && quitada) {
+    return {
+      codigo: "AGUARDANDO_LIBERACAO",
+      motivo:
+        "Conta do paciente quitada, mas o repasse ainda não foi liberado na lista de produções.",
+    };
+  }
+  return {
+    codigo: "NAO_ELEGIVEL",
+    motivo: `Status ${producao.statusRepasse} não entra neste fechamento.`,
   };
 }
 
@@ -395,7 +511,42 @@ async function buscarSaldoAnterior(
   };
 }
 
-async function buscarProducoesElegiveis(
+const SELECT_PRODUCAO_REPASSE = {
+  id: true,
+  pacienteId: true,
+  pacienteNome: true,
+  procedimentoId: true,
+  procedimentoNome: true,
+  produzidoEm: true,
+  liberadoEm: true,
+  valorCobrado: true,
+  valorRepasse: true,
+  valorCustosProfissionais: true,
+  valorRepasseLiquido: true,
+  statusRepasse: true,
+  fechamentoRepasseId: true,
+  origem: true,
+  origemRegistroId: true,
+  areaSistema: true,
+  valorTabela: true,
+  tipoRepasseAplicado: true,
+  percentualRepasseAplicado: true,
+  valorFixoRepasseAplicado: true,
+  baseCalculoRepasseAplicada: true,
+  valorBaseRepasse: true,
+  contaReceber: {
+    select: {
+      id: true,
+      status: true,
+      valorTotal: true,
+      pagamentos: {
+        select: { valor: true, estornado: true },
+      },
+    },
+  },
+};
+
+async function buscarProducoesDoPeriodo(
   cliente,
   {
     profissionalId,
@@ -403,83 +554,42 @@ async function buscarProducoesElegiveis(
     fim,
   },
 ) {
-  return cliente
-    .producaoProfissional
-    .findMany({
-      where: {
-        profissionalId,
-
-        statusRepasse:
-          "LIBERADO",
-
-        fechamentoRepasseId:
-          null,
-
-        liberadoEm: {
-          gte:
-            inicio,
-
-          lte:
-            fim,
-        },
-      },
-
-      orderBy: [
-        {
-          liberadoEm:
-            "asc",
-        },
-        {
-          produzidoEm:
-            "asc",
-        },
-        {
-          id:
-            "asc",
-        },
+  /*
+   * Candidatas do fechamento: produzidas no periodo OU liberadas
+   * no periodo. As elegiveis (LIBERADO, sem fechamento, liberadas
+   * no periodo) entram; as demais sao listadas como excluidas com
+   * o motivo, em vez de simplesmente sumirem da simulacao.
+   */
+  const candidatas = await cliente.producaoProfissional.findMany({
+    where: {
+      profissionalId,
+      OR: [
+        { produzidoEm: { gte: inicio, lte: fim } },
+        { liberadoEm: { gte: inicio, lte: fim } },
       ],
+    },
+    orderBy: [
+      { liberadoEm: "asc" },
+      { produzidoEm: "asc" },
+      { id: "asc" },
+    ],
+    select: SELECT_PRODUCAO_REPASSE,
+  });
 
-      select: {
-        id:
-          true,
+  const elegiveis = candidatas.filter(
+    (producao) =>
+      producao.statusRepasse === "LIBERADO" &&
+      !producao.fechamentoRepasseId &&
+      producao.liberadoEm &&
+      new Date(producao.liberadoEm) >= inicio &&
+      new Date(producao.liberadoEm) <= fim,
+  );
+  const idsElegiveis = new Set(elegiveis.map((producao) => producao.id));
+  const excluidas = candidatas.filter(
+    (producao) => !idsElegiveis.has(producao.id),
+  );
 
-        pacienteId:
-          true,
-
-        pacienteNome:
-          true,
-
-        procedimentoId:
-          true,
-
-        procedimentoNome:
-          true,
-
-        produzidoEm:
-          true,
-
-        liberadoEm:
-          true,
-
-        valorCobrado:
-          true,
-
-        valorRepasse:
-          true,
-
-        valorCustosProfissionais:
-          true,
-
-        valorRepasseLiquido:
-          true,
-
-        statusRepasse:
-          true,
-
-        fechamentoRepasseId:
-          true,
-      },
-    });
+  return { elegiveis, excluidas };
 }
 
 function calcularProducoes(
@@ -547,11 +657,11 @@ async function montarSimulacao(
     });
 
   const [
-    producoes,
+    producoesDoPeriodo,
     saldo,
   ] =
     await Promise.all([
-      buscarProducoesElegiveis(
+      buscarProducoesDoPeriodo(
         cliente,
         {
           profissionalId:
@@ -567,6 +677,9 @@ async function montarSimulacao(
         profissional.id,
       ),
     ]);
+
+  const producoes =
+    producoesDoPeriodo.elegiveis;
 
   const valores =
     calcularProducoes(
@@ -687,6 +800,17 @@ async function montarSimulacao(
     producoes:
       producoes.map(
         serializarProducao,
+      ),
+
+    quantidadeExcluidas:
+      producoesDoPeriodo.excluidas.length,
+
+    producoesExcluidas:
+      producoesDoPeriodo.excluidas.map(
+        (producao) => ({
+          ...serializarProducao(producao),
+          ...motivoExclusaoRepasse(producao, { inicio, fim }),
+        }),
       ),
 
     _interno: {
@@ -910,6 +1034,33 @@ export async function fecharRepasseProfissional({
                 valorRepasseLiquido:
                   producao
                     .valorRepasseLiquido,
+
+                origem:
+                  producao.origem,
+
+                origemRegistroId:
+                  producao.origemRegistroId,
+
+                areaSistema:
+                  producao.areaSistema,
+
+                tipoRepasseAplicado:
+                  producao.tipoRepasseAplicado,
+
+                percentualRepasseAplicado:
+                  producao.percentualRepasseAplicado,
+
+                valorFixoRepasseAplicado:
+                  producao.valorFixoRepasseAplicado,
+
+                baseCalculoRepasseAplicada:
+                  producao.baseCalculoRepasseAplicada,
+
+                valorBaseRepasse:
+                  producao.valorBaseRepasse,
+
+                contaReceber:
+                  producao.contaReceber,
               }),
             );
 

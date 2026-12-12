@@ -11,15 +11,31 @@ export function mensagemErro(
             mensagem?: string;
             message?: string;
             erro?: string;
+            detalhes?: {
+              sugestoesHorariosLivres?: Array<{
+                inicioLocal: string;
+                fimLocal: string;
+              }>;
+            };
           }
         | undefined;
 
-    return (
+    const mensagem =
       data?.mensagem ||
       data?.message ||
       data?.erro ||
-      fallback
-    );
+      fallback;
+    const sugestoes = data?.detalhes?.sugestoesHorariosLivres;
+    if (
+      Array.isArray(sugestoes) &&
+      sugestoes.length > 0 &&
+      !mensagem.includes("Horários livres")
+    ) {
+      return `${mensagem} Horários livres próximos: ${sugestoes
+        .map((sugestao) => `${sugestao.inicioLocal} às ${sugestao.fimLocal}`)
+        .join("; ")}.`;
+    }
+    return mensagem;
   }
 
   if (erro instanceof Error) {

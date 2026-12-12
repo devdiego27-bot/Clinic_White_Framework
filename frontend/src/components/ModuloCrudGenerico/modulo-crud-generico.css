@@ -544,9 +544,16 @@
   display: flex;
   inset: 0;
   justify-content: center;
-  padding: 24px;
+  padding: 24px 24px 24px calc(260px + 24px);
   position: fixed;
-  z-index: 1000;
+  z-index: 1200;
+  box-sizing: border-box;
+}
+
+@media (max-width: 900px) {
+  .modulo-crud-modal-backdrop {
+    padding: 12px;
+  }
 }
 
 .modulo-crud-modal {

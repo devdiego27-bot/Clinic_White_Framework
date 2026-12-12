@@ -1,6 +1,7 @@
 import {
   type FormEvent,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -322,6 +323,55 @@ function extrairErro(
   return "Não foi possível concluir a operação.";
 }
 
+function descricaoOrigem(producao: {
+  origem?: string | null;
+  origemRegistroId?: string | null;
+}) {
+  const origem =
+    producao.origem === "HARMONIZACAO_EVOLUCAO"
+      ? "Evolução clínica"
+      : producao.origem === "ODONTOLOGIA_PLANO_ITEM"
+        ? "Item do plano odontológico"
+        : producao.origem === "MANUAL"
+          ? "Lançamento manual"
+          : "Origem não registrada";
+  return producao.origemRegistroId
+    ? `${origem} #${producao.origemRegistroId.slice(-6)}`
+    : origem;
+}
+
+function descricaoRegraItem(producao: {
+  tipoRepasseAplicado?: string | null;
+  percentualRepasseAplicado?: number | null;
+  valorFixoRepasseAplicado?: number | null;
+  baseCalculoRepasseAplicada?: string | null;
+  valorBaseRepasse?: number;
+}) {
+  if (producao.tipoRepasseAplicado === "PERCENTUAL") {
+    return `${producao.percentualRepasseAplicado ?? 0}% sobre ${
+      producao.baseCalculoRepasseAplicada === "VALOR_TABELA"
+        ? "valor de tabela"
+        : "valor cobrado"
+    } (${moeda(producao.valorBaseRepasse ?? 0)})`;
+  }
+  if (producao.tipoRepasseAplicado === "VALOR_FIXO") {
+    return `Valor fixo de ${moeda(producao.valorFixoRepasseAplicado ?? 0)}`;
+  }
+  return "Sem repasse configurado no procedimento (R$ 0,00)";
+}
+
+function descricaoContaItem(producao: {
+  contaReceber?: {
+    status: string;
+    valorTotal: number;
+    valorRecebido: number;
+    quitada: boolean;
+  } | null;
+}) {
+  if (!producao.contaReceber) return "Sem conta a receber vinculada";
+  return `Conta do paciente: ${moeda(producao.contaReceber.valorRecebido)} recebido de ${moeda(producao.contaReceber.valorTotal)}${producao.contaReceber.quitada ? " (quitada)" : ""}`;
+}
+
 function nomeStatus(
   status:
     StatusFechamentoRepasseProfissional,
@@ -488,6 +538,21 @@ export default function FechamentosRepasseAdmin({
     useState(
       "",
     );
+
+  const avisoRef =
+    useRef<HTMLDivElement | null>(null);
+
+  useEffect(
+    () => {
+      if (erro || sucesso) {
+        avisoRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      }
+    },
+    [erro, sucesso],
+  );
 
   useEffect(
     () => {
@@ -769,11 +834,15 @@ export default function FechamentosRepasseAdmin({
   }
 
   async function confirmar() {
-    if (
-      !simulacao ||
-      !simulacao.podeFechar ||
-      fechando
-    ) {
+    if (fechando) {
+      setErro("Aguarde o fechamento em andamento terminar.");
+      return;
+    }
+
+    if (!simulacao || !simulacao.podeFechar) {
+      setErro(
+        "Nenhuma produção liberada disponível neste período. Veja os itens excluídos e o motivo de cada um na simulação.",
+      );
       return;
     }
 
@@ -1273,6 +1342,7 @@ export default function FechamentosRepasseAdmin({
         </div>
       </div>
 
+      <div ref={avisoRef}>
       {erro && (
         <div
           className="producao-repasse-erro"
@@ -1298,6 +1368,7 @@ export default function FechamentosRepasseAdmin({
           </span>
         </div>
       )}
+      </div>
 
       {aba ===
       "NOVO" ? (
@@ -1318,13 +1389,19 @@ export default function FechamentosRepasseAdmin({
                 </p>
 
                 <p>
-                  Como o repasse é calculado: cada produção nasce do procedimento
-                  realizado, com o percentual (ou valor fixo) de repasse configurado
-                  no cadastro do procedimento, sobre a base definida lá (valor
-                  cobrado ou recebido). Procedimento sem percentual configurado
-                  gera repasse R$ 0,00 — confira em Procedimentos. Produção só
-                  entra no fechamento depois de liberada na aba Produção e dentro
-                  do período escolhido; fora disso, a simulação vem zerada.
+                  Como o repasse é calculado, item a item: cada produção nasce
+                  da evolução clínica (Harmonização) ou do item do plano
+                  (Odontologia) e fica vinculada à conta a receber do paciente.
+                  O repasse bruto usa a regra gravada na produção — percentual
+                  sobre o valor de tabela ou sobre o valor cobrado, ou valor
+                  fixo — conforme o cadastro do procedimento; sem regra
+                  configurada, o repasse é R$ 0,00. O líquido desconta os
+                  custos do profissional (protético, laboratório etc.). A
+                  produção só pode ser liberada depois que o paciente quita
+                  integralmente a conta, e só entra neste fechamento se foi
+                  liberada dentro do período escolhido e ainda não entrou em
+                  outro fechamento. A simulação lista os itens incluídos e os
+                  excluídos, com o motivo de cada exclusão.
                 </p>
 
                 {profissionais.length === 0 && !carregandoOpcoes && (
@@ -1737,6 +1814,13 @@ export default function FechamentosRepasseAdmin({
                                   {
                                     producao.procedimentoNome
                                   }
+                                  <small>
+                                    {descricaoOrigem(producao)}
+                                    {" • "}
+                                    {descricaoContaItem(producao)}
+                                    {" • "}
+                                    {descricaoRegraItem(producao)}
+                                  </small>
                                 </td>
 
                                 <td>
@@ -1812,6 +1896,52 @@ export default function FechamentosRepasseAdmin({
                           ? "Confirmando..."
                           : "Confirmar fechamento"}
                       </button>
+                    </div>
+                  </>
+                )}
+
+                {(simulacao.producoesExcluidas?.length ?? 0) > 0 && (
+                  <>
+                    <div className="fechamento-repasse-admin-subtitulo">
+                      <strong>Produções excluídas deste fechamento</strong>
+                      <span>
+                        {simulacao.producoesExcluidas?.length} item(ns)
+                      </span>
+                    </div>
+                    <div className="producao-repasse-tabela-wrapper">
+                      <table className="producao-repasse-tabela fechamento-repasse-admin-tabela">
+                        <thead>
+                          <tr>
+                            <th>Produzido em</th>
+                            <th>Paciente</th>
+                            <th>Procedimento</th>
+                            <th>Líquido</th>
+                            <th>Motivo da exclusão</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {simulacao.producoesExcluidas?.map((producao) => (
+                            <tr key={producao.id}>
+                              <td>{dataHora(producao.produzidoEm)}</td>
+                              <td>
+                                <strong>{producao.pacienteNome}</strong>
+                              </td>
+                              <td>
+                                {producao.procedimentoNome}
+                                <small>
+                                  {descricaoOrigem(producao)}
+                                  {" • "}
+                                  {descricaoContaItem(producao)}
+                                  {" • "}
+                                  {descricaoRegraItem(producao)}
+                                </small>
+                              </td>
+                              <td>{moeda(producao.valorRepasseLiquido)}</td>
+                              <td>{producao.motivo}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </>
                 )}
@@ -2153,6 +2283,10 @@ export default function FechamentosRepasseAdmin({
                       <th>
                         Conta a pagar
                       </th>
+
+                      <th>
+                        Itens do fechamento
+                      </th>
                     </tr>
                   </thead>
 
@@ -2315,6 +2449,36 @@ export default function FechamentosRepasseAdmin({
                                   Saldo compensado
                                 </small>
                               </div>
+                            )}
+                          </td>
+
+                          <td>
+                            {(fechamento.itens?.length ?? 0) > 0 ? (
+                              <details>
+                                <summary>
+                                  {fechamento.itens?.length} item(ns)
+                                </summary>
+                                <ul>
+                                  {fechamento.itens?.map((item, indice) => (
+                                    <li key={item.producaoId || item.id || indice}>
+                                      <strong>{item.pacienteNome}</strong>
+                                      {" — "}
+                                      {item.procedimentoNome}
+                                      <small>
+                                        {descricaoOrigem(item)}
+                                        {" • "}
+                                        {descricaoContaItem(item)}
+                                        {" • "}
+                                        {descricaoRegraItem(item)}
+                                        {" • Líquido "}
+                                        {moeda(item.valorRepasseLiquido)}
+                                      </small>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </details>
+                            ) : (
+                              <small>Sem itens registrados</small>
                             )}
                           </td>
                         </tr>

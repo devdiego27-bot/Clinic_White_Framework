@@ -205,6 +205,65 @@ function calcularRepasse({
   };
 }
 
+// Orçamento aprovado do paciente/procedimento que já gerou a conta a
+// receber na aprovação. A evolução realizada dentro desse orçamento
+// NÃO pode gerar uma segunda conta (cobrança duplicada): a produção é
+// vinculada à conta existente. Só gera conta nova quando não há
+// orçamento aprovado com conta para o procedimento, ou quando as
+// sessões/quantidade do item já foram todas consumidas por evoluções.
+async function buscarOrcamentoAprovadoVinculavel(cliente, { evolucao, procedimento }) {
+  if (!cliente.orcamento?.findMany) return null;
+  const orcamentos = await cliente.orcamento.findMany({
+    where: {
+      pacienteId: evolucao.pacienteId,
+      areaSistema: AREA_HARMONIZACAO,
+      status: { in: ["APROVADO", "CONCLUIDO"] },
+    },
+    include: { itens: true, contaReceber: true },
+    orderBy: [{ aprovadoEm: "desc" }, { createdAt: "desc" }],
+  }).catch(() => []);
+  const candidatos = (orcamentos || []).filter((orcamento) =>
+    orcamento.contaReceber
+    && orcamento.contaReceber.status !== "CANCELADA"
+    && (orcamento.itens || []).some((item) =>
+      item.procedimentoId === evolucao.procedimentoId
+      || (!item.procedimentoId
+        && String(item.procedimento || "").trim().toLowerCase()
+          === String(procedimento.nome || "").trim().toLowerCase())));
+  if (!candidatos.length) return null;
+
+  // Quantidade já consumida por evoluções vinculadas a cada orçamento.
+  let producoesAnteriores = [];
+  if (cliente.producaoProfissional?.findMany) {
+    producoesAnteriores = await cliente.producaoProfissional.findMany({
+      where: {
+        pacienteId: evolucao.pacienteId,
+        areaSistema: AREA_HARMONIZACAO,
+        origem: ORIGEM_HARMONIZACAO,
+        statusRepasse: { not: "CANCELADO" },
+      },
+      select: { procedimentoId: true, dadosSnapshot: true },
+    }).catch(() => []);
+  }
+  for (const orcamento of candidatos) {
+    const item = orcamento.itens.find((atual) =>
+      atual.procedimentoId === evolucao.procedimentoId
+      || (!atual.procedimentoId
+        && String(atual.procedimento || "").trim().toLowerCase()
+          === String(procedimento.nome || "").trim().toLowerCase()));
+    const quantidadeItem = Number(item?.quantidade) || 1;
+    const consumido = (producoesAnteriores || []).filter((producao) =>
+      producao.dadosSnapshot?.orcamentoId === orcamento.id
+      && producao.procedimentoId === evolucao.procedimentoId)
+      .reduce((total, producao) =>
+        total + (Number(producao.dadosSnapshot?.quantidade) || 1), 0);
+    if (consumido < quantidadeItem) {
+      return { orcamento, item, contaReceber: orcamento.contaReceber };
+    }
+  }
+  return null;
+}
+
 export async function registrarFinanceiroEProducaoHarmonizacao({
   cliente,
   evolucao,
@@ -228,7 +287,14 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
     include: { contaReceber: true },
   });
 
-  if (existente) return existente;
+  if (existente) {
+    return {
+      ...existente,
+      orcamentoVinculadoId: existente.dadosSnapshot?.orcamentoId || null,
+      contaReutilizada: Boolean(existente.dadosSnapshot?.orcamentoId),
+      idempotente: true,
+    };
+  }
 
   const procedimento = await cliente.procedimento.findFirst({
     where: {
@@ -265,13 +331,20 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
   }
 
   validarConfiguracaoRepasse(procedimento);
-  const quantidade = Number(evolucao.quantidadeRealizada ?? 1);
+  const quantidade = Number(evolucao.quantidadeRealizada ?? 1) || 1;
   const valorTabela = arredondarMoeda(Number(procedimento.valorPadrao) * quantidade);
-  const valorCobrado = valorTabela;
+  const vinculo = await buscarOrcamentoAprovadoVinculavel(cliente, { evolucao, procedimento });
+  // Dentro do orçamento aprovado, o valor cobrado é o combinado nele
+  // (valor unitário do item), não o valor de tabela atual.
+  const valorCobrado = vinculo
+    ? arredondarMoeda(Number(vinculo.item.valorUnitario) * quantidade)
+    : valorTabela;
   const repasse = calcularRepasse({ procedimento, quantidade, valorTabela, valorCobrado });
   const agora = new Date();
 
-  const contaReceber = await cliente.contaReceber.create({
+  const contaReceber = vinculo
+    ? vinculo.contaReceber
+    : await cliente.contaReceber.create({
     data: {
       areaSistema: AREA_HARMONIZACAO,
       pacienteId: evolucao.pacienteId,
@@ -288,11 +361,11 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
           valor: valorCobrado,
           status: "PENDENTE",
         },
+        },
       },
-    },
-  });
+    });
 
-  return cliente.producaoProfissional.create({
+  const producao = await cliente.producaoProfissional.create({
     data: {
       areaSistema: AREA_HARMONIZACAO,
       pacienteId: evolucao.pacienteId,
@@ -322,10 +395,19 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
         quantidade,
         valorTabela,
         valorCobrado,
+        orcamentoId: vinculo?.orcamento.id || null,
+        contaReceberId: contaReceber.id,
+        contaReutilizada: Boolean(vinculo),
       },
     },
     include: { contaReceber: true },
   });
+  return {
+    ...producao,
+    orcamentoVinculadoId: vinculo?.orcamento.id || null,
+    contaReutilizada: Boolean(vinculo),
+    idempotente: false,
+  };
 }
 
 export async function cancelarFinanceiroEProducaoHarmonizacao({
@@ -351,7 +433,13 @@ export async function cancelarFinanceiroEProducaoHarmonizacao({
       "PRODUCAO_HARMONIZACAO_NAO_CANCELAVEL",
     );
   }
-  if (producao.contaReceber?.pagamentos?.length) {
+  // Conta compartilhada do orçamento aprovado não é cancelada pela
+  // evolução (ela pertence ao orçamento, não a esta evolução).
+  const contaDoOrcamento = Boolean(
+    producao.contaReceber?.orcamentoId
+    || producao.dadosSnapshot?.orcamentoId,
+  );
+  if (!contaDoOrcamento && producao.contaReceber?.pagamentos?.length) {
     throw criarErroProducao(
       "A conta da evolucao possui pagamentos e deve ser estornada pelo Financeiro.",
       409,
@@ -360,7 +448,7 @@ export async function cancelarFinanceiroEProducaoHarmonizacao({
   }
 
   const agora = new Date();
-  if (producao.contaReceberId) {
+  if (producao.contaReceberId && !contaDoOrcamento) {
     await cliente.parcelaReceber.updateMany({
       where: { contaReceberId: producao.contaReceberId },
       data: { status: "CANCELADA", observacoes: motivo },

@@ -49,18 +49,23 @@ function formatarData(data: string | null) {
   }).format(new Date(data));
 }
 
+function numeroSeguro(valor: unknown) {
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : 0;
+}
+
 function formatarMoeda(valor: number) {
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",
-  }).format(valor);
+  }).format(numeroSeguro(valor));
 }
 
 function formatarQuantidade(valor: number) {
   return new Intl.NumberFormat("pt-BR", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
-  }).format(valor);
+  }).format(numeroSeguro(valor));
 }
 
 function converterPontos(
@@ -101,13 +106,32 @@ const DocumentoOrcamento = forwardRef<
 ) {
   const {
     contextoTenant,
+    areaAtiva,
   } =
     useAuth();
 
   const nomeClinica =
     nomeClinicaExibicao(contextoTenant);
 
-  const pontos = converterPontos(orcamento);
+  // Mapa de aplicação é só da Harmonização (e só com pontos): no
+  // orçamento odontológico ele não aparece nem no documento/PDF.
+  const mostrarMapa =
+    (orcamento.areaSistema || areaAtiva) !== "ODONTOLOGIA" &&
+    (orcamento.pontosAplicacao?.length ?? 0) > 0;
+  const pontos = mostrarMapa ? converterPontos(orcamento) : [];
+  const parcelasSeguras =
+    Math.max(1, Math.trunc(numeroSeguro(orcamento.parcelas)) || 1);
+  const totalSeguro = numeroSeguro(orcamento.total);
+  const valorParcelaSeguro =
+    numeroSeguro(orcamento.valorParcela) || totalSeguro / parcelasSeguras;
+  const subtotalSeguro =
+    numeroSeguro(orcamento.subtotal) ||
+    Math.max(
+      0,
+      totalSeguro +
+        numeroSeguro(orcamento.desconto) -
+        numeroSeguro(orcamento.acrescimo),
+    );
 
   const todasAsVistas: VistaMapaAplicacao[] = [
     "FRONTAL",
@@ -361,8 +385,8 @@ const DocumentoOrcamento = forwardRef<
 
                     <td>
                       {formatarMoeda(
-                        item.quantidade *
-                          item.valorUnitario,
+                        numeroSeguro(item.quantidade) *
+                          numeroSeguro(item.valorUnitario),
                       )}
                     </td>
                   </tr>
@@ -378,9 +402,7 @@ const DocumentoOrcamento = forwardRef<
               </span>
 
               <strong>
-                {formatarMoeda(
-                  orcamento.subtotal,
-                )}
+                {formatarMoeda(subtotalSeguro)}
               </strong>
             </div>
 
@@ -416,9 +438,7 @@ const DocumentoOrcamento = forwardRef<
               </span>
 
               <strong>
-                {formatarMoeda(
-                  orcamento.total,
-                )}
+                {formatarMoeda(totalSeguro)}
               </strong>
             </div>
 
@@ -428,16 +448,15 @@ const DocumentoOrcamento = forwardRef<
               </span>
 
               <strong>
-                {orcamento.parcelas}x de{" "}
-                {formatarMoeda(
-                  orcamento.valorParcela,
-                )}
+                {parcelasSeguras}x de{" "}
+                {formatarMoeda(valorParcelaSeguro)}
               </strong>
             </div>
           </div>
         </div>
       </section>
 
+      {mostrarMapa && (
       <section
         className={[
           "budget-map-section",
@@ -584,6 +603,8 @@ const DocumentoOrcamento = forwardRef<
           </div>
         )}
       </section>
+
+      )}
 
       {orcamento.observacoes && (
         <section className="budget-observations">

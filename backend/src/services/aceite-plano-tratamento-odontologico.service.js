@@ -411,14 +411,12 @@ export async function registrarAceitePlanoTratamentoOdontologico({
       cliente,
     });
 
+  // Idempotente: registrar de novo (clique duplo/retry) devolve o
+  // plano com o aceite original (data/hora preservadas), sem erro.
   if (
     plano.aceitePacienteEm
   ) {
-    throw criarErro(
-      "O aceite deste plano já foi registrado.",
-      409,
-      "ACEITE_PLANO_JA_REGISTRADO",
-    );
+    return plano;
   }
 
   if (

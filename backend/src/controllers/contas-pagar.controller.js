@@ -6,6 +6,9 @@ import prisma from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 
 import {
+  calcularResumoContasPagarGestao,
+} from "../services/resumo-financeiro-gestao.service.js";
+import {
   sincronizarFechamentoRepassePorContaPagar,
 } from "../services/sincronizacao-fechamento-repasse.service.js";
 
@@ -1319,10 +1322,7 @@ export async function listarContasPagar(
     const [
       contas,
       total,
-      valoresContas,
-      valoresPagos,
-      parcelasAtrasadas,
-      agrupamentoStatus,
+      contasResumo,
     ] =
       await Promise.all([
         prisma.contaPagar.findMany({
@@ -1361,102 +1361,44 @@ export async function listarContasPagar(
           where,
         }),
 
-        prisma.contaPagar.aggregate({
+        /*
+         * Cards da aba Pagar sobre o conjunto filtrado inteiro
+         * (nao so a pagina): consulta leve para somar conta a
+         * conta, sem cancelada no saldo/atraso e com historico
+         * de pagamentos nao estornados no total pago.
+         */
+        prisma.contaPagar.findMany({
           where,
 
-          _sum: {
-            valorTotal:
-              true,
-          },
-        }),
+          select: {
+            valorTotal: true,
+            status: true,
 
-        prisma.pagamentoPagar.aggregate({
-          where: {
-            estornado:
-              false,
+            parcelas: {
+              select: {
+                valor: true,
+                valorPago: true,
+                status: true,
+              },
+            },
 
-            contaPagar:
-              where,
-          },
-
-          _sum: {
-            valor:
-              true,
-          },
-        }),
-
-        prisma.parcelaPagar.aggregate({
-          where: {
-            status:
-              "ATRASADA",
-
-            contaPagar:
-              where,
-          },
-
-          _sum: {
-            valor:
-              true,
-
-            valorPago:
-              true,
-          },
-        }),
-
-        prisma.contaPagar.groupBy({
-          by: [
-            "status",
-          ],
-
-          where,
-
-          _count: {
-            _all:
-              true,
+            pagamentos: {
+              select: {
+                valor: true,
+                estornado: true,
+              },
+            },
           },
         }),
       ]);
 
-    const valorTotal =
-      Number(
-        valoresContas._sum
-          .valorTotal ||
-        0,
-      );
-
-    const valorPago =
-      Number(
-        valoresPagos._sum
-          .valor ||
-        0,
-      );
-
-    const valorAtrasado =
-      Math.max(
-        Number(
-          parcelasAtrasadas._sum
-            .valor ||
-          0,
-        ) -
-          Number(
-            parcelasAtrasadas._sum
-              .valorPago ||
-            0,
-          ),
-
-        0,
-      );
-
-    const quantidadesPorStatus =
-      Object.fromEntries(
-        agrupamentoStatus.map(
-          (
-            item,
-          ) => [
-            item.status,
-            item._count._all,
-          ],
-        ),
+    const resumo =
+      calcularResumoContasPagarGestao(
+        contasResumo,
+        {
+          filtroCanceladas:
+            where.status === "CANCELADA",
+        },
       );
 
     return response.json({
@@ -1465,50 +1407,7 @@ export async function listarContasPagar(
           serializarConta,
         ),
 
-      resumo: {
-        quantidade:
-          total,
-
-        valorTotal,
-
-        valorPago,
-
-        saldoAberto:
-          Math.max(
-            valorTotal -
-              valorPago,
-            0,
-          ),
-
-        valorAtrasado,
-
-        porStatus: {
-          pendentes:
-            quantidadesPorStatus
-              .PENDENTE ||
-            0,
-
-          parciais:
-            quantidadesPorStatus
-              .PARCIAL ||
-            0,
-
-          pagas:
-            quantidadesPorStatus
-              .PAGA ||
-            0,
-
-          atrasadas:
-            quantidadesPorStatus
-              .ATRASADA ||
-            0,
-
-          canceladas:
-            quantidadesPorStatus
-              .CANCELADA ||
-            0,
-        },
-      },
+      resumo,
 
       paginacao: {
         pagina,

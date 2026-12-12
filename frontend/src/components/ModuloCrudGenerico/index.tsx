@@ -13,6 +13,14 @@ import {
 
 import api from "../../services/api";
 
+import {
+  formatarValorClinica,
+} from "../../utils/rotulos-clinica";
+
+import {
+  formatarDataPura,
+} from "../../utils/busca-e-datas";
+
 import "./modulo-crud-generico.css";
 
 export type PerfilModuloCrud =
@@ -558,6 +566,12 @@ function formatarData(
     return "Não informado";
   }
 
+  if (!incluirHorario) {
+    // Data pura (validade/prazo): parte literal AAAA-MM-DD, sem
+    // converter fuso — meia-noite UTC legada exibia o dia anterior.
+    return formatarDataPura(valor);
+  }
+
   const data =
     new Date(
       String(
@@ -762,17 +776,9 @@ function formatarValorListagem(
     }
   }
 
-  if (
-    valor === null ||
-    valor === undefined ||
-    valor === ""
-  ) {
-    return "Não informado";
-  }
-
-  return String(
-    valor,
-  );
+  // Código interno sem opção cadastrada (ex.: HARMONIZACAO) nunca
+  // aparece cru: vira rótulo acentuado da clínica.
+  return formatarValorClinica(valor);
 }
 
 function obterTipoInput(
@@ -1233,6 +1239,11 @@ function ModuloCrudGenerico({
       limparAvisos();
       await api.request({ method: acao.metodo, url: `/${configuracao.rota}/acoes/${acao.rota}`, data: entrada });
       setMensagem(`${acao.rotulo} executada com sucesso.`);
+      window.dispatchEvent(
+        new CustomEvent("modulo-crud-atualizado", {
+          detail: { rota: configuracao.rota },
+        }),
+      );
       setAcaoAberta(null);
       setFormularioAcao({});
       if (configuracao.recursos.listagem) await recarregarPrimeiraPagina();
@@ -1589,6 +1600,12 @@ function ModuloCrudGenerico({
 
       limparFormulario();
 
+      window.dispatchEvent(
+        new CustomEvent("modulo-crud-atualizado", {
+          detail: { rota: configuracao.rota },
+        }),
+      );
+
       await recarregarPrimeiraPagina();
     } catch (error) {
       console.error(
@@ -1739,6 +1756,12 @@ function ModuloCrudGenerico({
 
       setMensagem(
         "Registro excluído com sucesso.",
+      );
+
+      window.dispatchEvent(
+        new CustomEvent("modulo-crud-atualizado", {
+          detail: { rota: configuracao.rota },
+        }),
       );
 
       if (

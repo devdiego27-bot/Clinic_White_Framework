@@ -407,6 +407,13 @@ function ProntuarioPaciente({
           paciente.id,
         );
 
+      // Histórico não zera após salvar: recarga vazia tendo
+      // registros na tela é resposta parcial/antiga — mantém a
+      // lista atual até uma recarga consistente.
+      if (itens.length === 0 && evolucoes.length > 0) {
+        return;
+      }
+
       atualizarLista(
         itens,
       );
@@ -569,7 +576,7 @@ function ProntuarioPaciente({
       });
       setMensagem(
         finalizar
-          ? "Evolução salva e finalizada."
+          ? `Evolução salva e finalizada.${salva.financeiro?.mensagem ? ` ${salva.financeiro.mensagem}` : ""}`
           : evolucaoEmEdicao
             ? "Rascunho atualizado com sucesso."
             : "Evolução salva como rascunho.",
@@ -585,6 +592,11 @@ function ProntuarioPaciente({
       setEvolucaoEmEdicao(
         null,
       );
+
+      atualizarLista([
+        salva,
+        ...evolucoes.filter((item) => item.id !== salva.id),
+      ]);
 
       await carregarEvolucoes(
         false,
@@ -974,7 +986,9 @@ function ProntuarioPaciente({
       }
 
       setMensagem(
-        "Evolução finalizada e protegida.",
+        finalizada.financeiro?.mensagem
+          ? `Evolução finalizada e protegida. ${finalizada.financeiro.mensagem}`
+          : "Evolução finalizada e protegida.",
       );
 
       await carregarEvolucoes(

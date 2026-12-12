@@ -369,7 +369,14 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
   return { orcamento: atualizado, conta, contaCriada: criada, contaSincronizada: sincronizada, idempotente: !criada && !sincronizada };
 }
 
+function numeroSeguro(valor) {
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : 0;
+}
+
 // Plano de tratamento legado mapeado para o formato unificado (leitura).
+// Inclui subtotal/valorParcela como o orçamento serializado: sem eles a
+// tela mostrava "R$NaN"/"NaNx" no card e no documento do plano odonto.
 export function mapearPlanoLegado(plano) {
   const itens = (plano.itens || []).map((item) => ({
     id: item.id,
@@ -377,11 +384,21 @@ export function mapearPlanoLegado(plano) {
     procedimentoId: item.procedimentoId,
     procedimento: item.procedimentoNome,
     descricao: item.descricao,
-    quantidade: Number(item.quantidade),
-    valorUnitario: Number(item.valorUnitario),
+    quantidade: numeroSeguro(item.quantidade) || 1,
+    valorUnitario: numeroSeguro(item.valorUnitario),
     duracaoMinutos: item.procedimento?.duracaoMinutos ?? null,
     status: item.status,
   }));
+  const desconto = numeroSeguro(plano.desconto);
+  const acrescimo = numeroSeguro(plano.acrescimo);
+  const subtotalItens = itens.reduce(
+    (total, item) => total + item.quantidade * item.valorUnitario,
+    0,
+  );
+  const totalCalculado = Math.max(0, subtotalItens - desconto + acrescimo);
+  const total = numeroSeguro(plano.valorTotal) || totalCalculado;
+  const subtotal = subtotalItens || Math.max(0, total + desconto - acrescimo);
+  const parcelas = Math.max(1, Math.trunc(numeroSeguro(plano.parcelas)) || 1);
   return {
     id: plano.id,
     origem: "PLANO_ODONTOLOGICO_LEGADO",
@@ -393,11 +410,13 @@ export function mapearPlanoLegado(plano) {
     validade: plano.validadeAte,
     status: plano.status,
     titulo: plano.titulo,
-    desconto: Number(plano.desconto),
-    acrescimo: Number(plano.acrescimo),
-    total: Number(plano.valorTotal),
-    formaPagamento: null,
-    parcelas: 1,
+    desconto,
+    acrescimo,
+    subtotal,
+    total,
+    valorParcela: total / parcelas,
+    formaPagamento: plano.formaPagamento ?? null,
+    parcelas,
     primeiroVencimento: null,
     profissionalId: plano.profissionalResponsavelId,
     profissionalNome: plano.profissionalResponsavel?.nome || null,

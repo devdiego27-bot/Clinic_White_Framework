@@ -1,5 +1,7 @@
 import prisma, { registrarModeloAreaDireta } from "../../../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../../../lib/contexto-area-requisicao.js";
+import { converterDataCalendario } from "../../../utils/data-calendario.js";
+import { filtrarPorBuscaSemAcento } from "../../../utils/normalizacao-texto.js";
 const tiposTexto =
   new Set([
     "texto",
@@ -192,10 +194,18 @@ function converterData(
     return null;
   }
 
-  const data =
-    new Date(
-      texto,
-    );
+  // Campo "data" é data pura de calendário (validade, prazo): grava
+  // meio-dia UTC para não exibir o dia anterior em America/Sao_Paulo.
+  // "data_hora" continua sendo instante.
+  let data;
+  try {
+    data =
+      campo.tipo === "data"
+        ? converterDataCalendario(texto)
+        : new Date(texto);
+  } catch {
+    data = new Date(Number.NaN);
+  }
 
   if (
     Number.isNaN(
@@ -730,9 +740,12 @@ export function criarCrudGenerico(
 
         return (
           campo &&
-          tiposTexto.has(
+          (tiposTexto.has(
             campo.tipo,
-          )
+          ) ||
+            // Relação pesquisa pelo rótulo do registro ligado (ex.:
+            // nome do produto no Estoque por Área), não pelo id.
+            (campo.tipo === "relacao" && campo.relacao))
         );
       },
     );
@@ -811,26 +824,11 @@ export function criarCrudGenerico(
         : {}),
     };
 
-    if (
-      termo &&
-      camposPesquisaValidos.length >
-        0
-    ) {
-      where.OR =
-        camposPesquisaValidos.map(
-          (
-            nome,
-          ) => ({
-            [nome]: {
-              contains:
-                termo,
-
-              mode:
-                "insensitive",
-            },
-          }),
-        );
-    }
+    // Busca sem acento dos dois lados: o contains do Postgres não
+    // ignora acentos, então o termo NÃO entra no where; ele filtra em
+    // memória os registros já restritos por área/filtros (abaixo).
+    const pesquisarEmMemoria =
+      Boolean(termo) && camposPesquisaValidos.length > 0;
 
     for (
       const nome of
@@ -891,31 +889,38 @@ export function criarCrudGenerico(
       });
     }
 
-    const [
-      itens,
-      total,
-    ] =
-      await Promise.all([
+    let itens;
+    let total;
+    if (pesquisarEmMemoria) {
+      const todos = await repositorio.findMany({ where, orderBy, include });
+      const camposBusca = camposPesquisaValidos.map((nome) => {
+        const campo = mapaCampos.get(nome);
+        if (campo.tipo === "relacao" && campo.relacao) {
+          const nomeRelacao = nome.endsWith("Id")
+            ? nome.slice(0, -2)
+            : `${nome}Relacao`;
+          return (registro) => registro?.[nomeRelacao]?.[campo.relacao.campoRotulo];
+        }
+        return nome;
+      });
+      const filtrados = filtrarPorBuscaSemAcento(todos, termo, camposBusca);
+      total = filtrados.length;
+      itens = filtrados.slice(
+        (paginaSegura - 1) * limiteSeguro,
+        paginaSegura * limiteSeguro,
+      );
+    } else {
+      [itens, total] = await Promise.all([
         repositorio.findMany({
           where,
           orderBy,
           include,
-
-          skip:
-            (
-              paginaSegura -
-              1
-            ) *
-            limiteSeguro,
-
-          take:
-            limiteSeguro,
+          skip: (paginaSegura - 1) * limiteSeguro,
+          take: limiteSeguro,
         }),
-
-        repositorio.count({
-          where,
-        }),
+        repositorio.count({ where }),
       ]);
+    }
 
     return {
       itens,
@@ -1229,12 +1234,15 @@ export function criarCrudGenerico(
       throw new ErroCrudGenerico("Modelo relacionado nao encontrado.", { status: 500, codigo: "modelo_relacionado_nao_encontrado" });
     }
     const termo = String(busca || "").trim();
-    const itens = await destino.findMany({
-      where: termo ? { [campo.relacao.campoRotulo]: { contains: termo, mode: "insensitive" } } : {},
+    const limiteSeguro = Math.min(50, Math.max(1, Number(limite) || 20));
+    const todos = await destino.findMany({
       select: { [campo.relacao.campoValor]: true, [campo.relacao.campoRotulo]: true },
-      take: Math.min(50, Math.max(1, Number(limite) || 20)),
       orderBy: { [campo.relacao.campoRotulo]: "asc" },
+      ...(termo ? {} : { take: limiteSeguro }),
     });
+    // Sem acento dos dois lados, como na listagem.
+    const itens = filtrarPorBuscaSemAcento(todos, termo, [campo.relacao.campoRotulo])
+      .slice(0, limiteSeguro);
     return itens.map((item) => ({ valor: item[campo.relacao.campoValor], rotulo: item[campo.relacao.campoRotulo] }));
   }
 

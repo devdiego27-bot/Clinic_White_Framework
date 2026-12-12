@@ -40,6 +40,11 @@ const CODIGOS_SEM_SALDO = [
   "estoque_insuficiente",
   "estoque_lote_insuficiente",
   "produto_estoque_nao_encontrado",
+  // Produto inativado/excluído depois de entrar na ficha, ou lote
+  // informado que não existe mais: também não bloqueia o lançamento
+  // clínico — vira pendência visível para reposição/correção.
+  "produto_ativo_nao_encontrado",
+  "lote_nao_encontrado",
 ];
 
 function inicioFimDiaSaoPaulo(agora = new Date()) {
@@ -285,6 +290,26 @@ export async function consumirEstoqueDoProcedimento({
           baixado = parcial;
         } catch (erroParcial) {
           if (!CODIGOS_SEM_SALDO.includes(erroParcial?.codigo)) throw erroParcial;
+          // Saldo da área maior que a soma dos lotes (divergência
+          // legada): baixa o que os lotes realmente têm, em vez de
+          // pendência integral.
+          try {
+            const lotes = await cliente.produtoLote?.findMany({
+              where: { produtoId: insumo.produtoId, areaSistema, ativo: true },
+              select: { saldoAtual: true },
+            });
+            const saldoLotes = (lotes || []).reduce(
+              (total, lote) => total.plus(new Prisma.Decimal(lote.saldoAtual)),
+              new Prisma.Decimal(0),
+            ).toDecimalPlaces(3);
+            const parcialLotes = Prisma.Decimal.min(saldoLotes, quantidadeConsumir);
+            if (parcialLotes.greaterThan(0) && !parcialLotes.equals(parcial)) {
+              await baixar(parcialLotes, true);
+              baixado = parcialLotes;
+            }
+          } catch (erroLotes) {
+            if (!CODIGOS_SEM_SALDO.includes(erroLotes?.codigo)) throw erroLotes;
+          }
         }
       }
       pendencias.push({

@@ -9,6 +9,7 @@
 // Validação de entrada com zod, como no painel-dono.controller.js. Erros
 // no formato { erro: "mensagem em português" }.
 
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { z } from "zod";
 
 import prisma from "../lib/prisma-multiarea.js";
@@ -28,6 +29,7 @@ import {
   validarTrocaAlinhadorPermitida,
   validarTrocaTipo,
 } from "../services/ortodontia.service.js";
+import { verificarDisponibilidadeAgendamento } from "./agenda.controller.js";
 
 function criarErro(mensagem, statusCode = 400) {
   const error = new Error(mensagem);
@@ -162,7 +164,11 @@ function tratarErro(error, response) {
   console.error(error);
 
   if (error.statusCode) {
-    return response.status(error.statusCode).json({ erro: error.message });
+    return response.status(error.statusCode).json({
+      erro: error.message,
+      codigo: error.codigo || undefined,
+      detalhes: error.detalhes || undefined,
+    });
   }
 
   if (error.code === "P2025") {
@@ -266,18 +272,25 @@ const incluirProfissional = {
   select: { id: true, nome: true },
 };
 
-const incluirTratamentoLista = {
-  paciente: { select: { id: true, nome: true } },
-  profissional: incluirProfissional,
-  _count: { select: { manutencoes: true, trocasAlinhador: true } },
-  // Só a próxima manutenção futura importa para o próximo retorno.
-  manutencoes: {
-    where: { status: "AGENDADA", data: { gte: new Date() } },
-    orderBy: { data: "asc" },
-    take: 1,
-    select: { data: true, status: true },
-  },
-};
+// Função, não constante: o `gte: new Date()` precisa ser o agora de
+// cada requisição. Como constante de módulo, ele congelava na subida
+// do servidor; com o tempo o take:1 trazia uma manutenção já passada
+// e o cabeçalho/lista mostravam "Nenhum retorno agendado" mesmo com
+// retorno futuro marcado.
+function incluirTratamentoLista() {
+  return {
+    paciente: { select: { id: true, nome: true } },
+    profissional: incluirProfissional,
+    _count: { select: { manutencoes: true, trocasAlinhador: true } },
+    // Só a próxima manutenção futura importa para o próximo retorno.
+    manutencoes: {
+      where: { status: "AGENDADA", data: { gte: new Date() } },
+      orderBy: { data: "asc" },
+      take: 1,
+      select: { data: true, status: true },
+    },
+  };
+}
 
 const incluirTratamentoDetalhe = {
   paciente: { select: { id: true, nome: true } },
@@ -356,20 +369,20 @@ export async function listarTratamentos(request, response) {
       where.tipo = tipo;
     }
 
-    if (request.query.busca) {
-      where.paciente = {
-        nome: {
-          contains: String(request.query.busca).trim(),
-          mode: "insensitive",
-        },
-      };
-    }
-
-    const tratamentos = await prisma.tratamentoOrtodontico.findMany({
+    const tratamentosBrutos = await prisma.tratamentoOrtodontico.findMany({
       where,
-      include: incluirTratamentoLista,
+      include: incluirTratamentoLista(),
       orderBy: { updatedAt: "desc" },
     });
+
+    // Busca por paciente sem acento dos dois lados.
+    const tratamentos = request.query.busca
+      ? filtrarPorBuscaSemAcento(
+          tratamentosBrutos,
+          String(request.query.busca).trim(),
+          [(tratamento) => tratamento.paciente?.nome],
+        )
+      : tratamentosBrutos;
 
     return response.json({
       tratamentos: tratamentos.map(serializarTratamento),
@@ -450,7 +463,7 @@ export async function criarTratamento(request, response) {
         ),
         observacoes: normalizarTexto(dados.observacoes),
       },
-      include: incluirTratamentoLista,
+      include: incluirTratamentoLista(),
     });
 
     return response.status(201).json({
@@ -529,7 +542,7 @@ export async function atualizarTratamento(request, response) {
     const tratamento = await prisma.tratamentoOrtodontico.update({
       where: { id: atual.id },
       data: dadosAtualizacao,
-      include: incluirTratamentoLista,
+      include: incluirTratamentoLista(),
     });
 
     return response.json({
@@ -786,6 +799,17 @@ export async function criarRetorno(request, response) {
 
     const observacoes = normalizarTexto(dados.observacoes);
 
+    // Retorno disputa a agenda como qualquer agendamento: conflito
+    // gera a mesma mensagem clara com sugestões (horário colado ao
+    // término de outro é permitido).
+    await verificarDisponibilidadeAgendamento({
+      inicio,
+      fim,
+      profissionalId: dados.profissionalId || null,
+      sala: null,
+      pacienteId: tratamento.pacienteId,
+    });
+
     const resultado = await prisma.$transaction(async (transaction) => {
       const agendamento = await transaction.agendamento.create({
         data: {
@@ -820,6 +844,8 @@ export async function criarRetorno(request, response) {
     return response.status(201).json({
       agendamento: serializarAgendamento(resultado.agendamento),
       manutencao: serializarManutencao(resultado.manutencao),
+      // Cabeçalho atualiza sem depender de recarregar o detalhe.
+      proximoRetorno: resultado.manutencao.data,
     });
   } catch (error) {
     return tratarErro(error, response);

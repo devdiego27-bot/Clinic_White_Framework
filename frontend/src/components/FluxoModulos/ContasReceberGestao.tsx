@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import {
@@ -40,7 +40,13 @@ interface BaixaSelecionada {
 // do paciente, com filtro por paciente/vencimento/status e baixa
 // de pagamento. Após a baixa, lista e resumo atualizam sem
 // recarregar a página (parcela sai de "Atrasada").
-function ContasReceberGestao() {
+function ContasReceberGestao({
+  aoAtualizarResumo,
+}: {
+  aoAtualizarResumo?: (
+    resumo: RespostaContasReceberGestao["resumo"],
+  ) => void;
+}) {
   const [parametros] = useSearchParams();
   const contexto = lerContextoFluxo(parametros);
   const [resposta, setResposta] =
@@ -58,6 +64,7 @@ function ContasReceberGestao() {
   const [dataBaixa, setDataBaixa] = useState(hojeLocal());
   const [formas, setFormas] = useState<FormaPagamentoCadastrada[]>([]);
   const [salvando, setSalvando] = useState(false);
+  const avisoRef = useRef<HTMLDivElement | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -71,6 +78,9 @@ function ContasReceberGestao() {
         limite: 100,
       });
       setResposta(dados);
+      // Cards do topo da Gestao acompanham esta aba (e recalculam
+      // apos cada baixa, sem recarregar a pagina).
+      aoAtualizarResumo?.(dados.resumo);
     } catch (erroCarregamento) {
       setErro(
         axios.isAxiosError(erroCarregamento)
@@ -81,11 +91,17 @@ function ContasReceberGestao() {
     } finally {
       setCarregando(false);
     }
-  }, [busca, status, vencimentoDe, vencimentoAte]);
+  }, [busca, status, vencimentoDe, vencimentoAte, aoAtualizarResumo]);
 
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  useEffect(() => {
+    if (mensagem || erro) {
+      avisoRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [mensagem, erro]);
 
   useEffect(() => {
     listarFormasPagamentoCadastradas()
@@ -104,11 +120,16 @@ function ContasReceberGestao() {
 
   async function confirmarBaixa() {
     if (!baixa) return;
+    const valor = Number(String(valorBaixa).replace(",", "."));
+    if (!Number.isFinite(valor) || valor <= 0) {
+      setErro("Informe um valor recebido maior que zero.");
+      return;
+    }
     try {
       setSalvando(true);
       setErro("");
       await baixarParcelaReceber(baixa.parcela.id, {
-        valor: Number(String(valorBaixa).replace(",", ".")),
+        valor,
         formaPagamento: formaBaixa || undefined,
         dataPagamento: dataBaixa || undefined,
       });
@@ -135,10 +156,10 @@ function ContasReceberGestao() {
     <section aria-label="Contas a receber">
       {resumo && (
         <div className="fluxo-pontos-totais" aria-label="Resumo a receber">
-          <span>Total: {formatarMoedaFluxo(resumo.total)}</span>
+          <span>Total contratado: {formatarMoedaFluxo(resumo.total)}</span>
           <span>Recebido: {formatarMoedaFluxo(resumo.totalRecebido)}</span>
-          <span>Pendente: {formatarMoedaFluxo(resumo.totalPendente)}</span>
-          <span>Vencido: {formatarMoedaFluxo(resumo.totalVencido)}</span>
+          <span>Saldo em aberto: {formatarMoedaFluxo(resumo.totalPendente)}</span>
+          <span>Parcelas vencidas: {formatarMoedaFluxo(resumo.totalVencido)}</span>
         </div>
       )}
 
@@ -190,12 +211,14 @@ function ContasReceberGestao() {
         </button>
       </form>
 
-      {mensagem && (
-        <div className="fluxo-modal-sucesso" role="status">{mensagem}</div>
-      )}
-      {erro && (
-        <div className="fluxo-modal-erro" role="alert">{erro}</div>
-      )}
+      <div ref={avisoRef}>
+        {mensagem && (
+          <div className="fluxo-modal-sucesso" role="status">{mensagem}</div>
+        )}
+        {erro && !baixa && (
+          <div className="fluxo-modal-erro" role="alert">{erro}</div>
+        )}
+      </div>
 
       {carregando ? (
         <p>Carregando contas a receber...</p>

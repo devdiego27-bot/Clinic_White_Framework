@@ -67,6 +67,8 @@ import type {
   TipoMensagemWhatsApp,
 } from "../../types/whatsapp";
 
+import { resolverPreviaModelo } from "./previa-modelo";
+
 import "./whatsapp.css";
 
 type AbaWhatsApp = "confirmacoes" | "modelos" | "historico";
@@ -1189,7 +1191,12 @@ function PaginaWhatsApp() {
                       </div>
                     </div>
 
-                    <p className="whatsapp-model-text">{modelo.conteudo}</p>
+                    <p className="whatsapp-model-text-label">
+                      Prévia (com dados de exemplo):
+                    </p>
+                    <p className="whatsapp-model-text">
+                      {resolverPreviaModelo(modelo.conteudo)}
+                    </p>
                   </article>
                 ))}
               </div>
@@ -1263,6 +1270,18 @@ function PaginaWhatsApp() {
                     <p className="whatsapp-variables-hint">
                       Variáveis disponíveis: {VARIAVEIS_MODELO.join(" ")}
                     </p>
+
+                    <div className="whatsapp-model-preview">
+                      <span>
+                        Prévia — assim o paciente recebe (dados de
+                        exemplo):
+                      </span>
+                      <p>
+                        {editorModelo.conteudo.trim()
+                          ? resolverPreviaModelo(editorModelo.conteudo)
+                          : "Escreva o texto acima para ver a prévia."}
+                      </p>
+                    </div>
 
                     <div className="whatsapp-modal-actions">
                       <button
@@ -1418,6 +1437,28 @@ function PaginaWhatsApp() {
                 ))}
               </select>
             </label>
+
+            {(() => {
+              const modeloSelecionado = modelosParaEnvio.find(
+                (modelo) => modelo.id === modeloEnvioId,
+              );
+              return modeloSelecionado ? (
+                <div className="whatsapp-model-preview">
+                  <span>Prévia da mensagem para este paciente:</span>
+                  <p>
+                    {resolverPreviaModelo(modeloSelecionado.conteudo, {
+                      nome: modalEnvio.paciente?.nome,
+                      data: formatarDataCompleta(modalEnvio.inicio),
+                      hora: formatarHorario(modalEnvio.inicio),
+                      procedimento:
+                        modalEnvio.procedimento || modalEnvio.titulo,
+                      profissional: modalEnvio.profissional?.nome,
+                      sala: modalEnvio.sala,
+                    })}
+                  </p>
+                </div>
+              ) : null;
+            })()}
 
             <p className="whatsapp-modal-note">
               O envio é manual: a conversa abre pronta no WhatsApp e a

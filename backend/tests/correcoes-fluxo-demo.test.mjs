@@ -439,8 +439,8 @@ test("listagem de pacientes e do laboratório usam a busca por termos", async ()
     ),
   ]);
 
-  assert.match(pacientes, /filtroNomePorTermos\(pesquisa\)/);
-  assert.match(laboratorio, /filtroNomePorTermos\(request\.query\.busca\)/);
+  assert.match(pacientes, /filtrarPorBuscaSemAcento\(pacientesEncontrados, pesquisa,/);
+  assert.match(laboratorio, /filtrarPorBuscaSemAcento\(pedidos, request\.query\.busca,/);
 });
 
 // ---------------------------------------------------------------- item 6

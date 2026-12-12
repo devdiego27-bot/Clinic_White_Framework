@@ -1310,3 +1310,65 @@
     flex-direction: column;
   }
 }
+
+/* Checklist guiado de conexão Meta */
+.marketing-checklist-meta {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+  margin-top: 16px;
+}
+
+.marketing-checklist-meta label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #4c463e;
+}
+
+.marketing-checklist-meta label > input[type="text"],
+.marketing-checklist-meta label > input:not([type="checkbox"]) {
+  padding: 10px 12px;
+  border: 1px solid #d6cbb9;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.marketing-checklist-meta input[aria-invalid="true"] {
+  border-color: #c0392b;
+}
+
+.marketing-checklist-item {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 500 !important;
+  cursor: pointer;
+}
+
+.marketing-checklist-item input {
+  margin-top: 2px;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.marketing-checklist-titulo {
+  margin: 0;
+  font-weight: 800;
+  color: #28231e;
+}
+
+.marketing-campo-ok {
+  color: #2e7d32;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.marketing-campo-erro {
+  color: #b3261e;
+  font-size: 12px;
+  font-weight: 600;
+}

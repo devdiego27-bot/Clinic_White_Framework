@@ -197,6 +197,8 @@ function tratarErro(
       .json({
         erro:
           error.message,
+        ...(error.codigo ? { codigo: error.codigo } : {}),
+        ...(error.detalhes ? { detalhes: error.detalhes } : {}),
       });
   }
 
@@ -647,6 +649,18 @@ export async function excluirAnamnese(
   }
 }
 
+function camposFaltantesFinalizacao(anamnese) {
+  const temTexto = CAMPOS_TEXTO.some(
+    (campo) => String(anamnese[campo] ?? "").trim(),
+  );
+  const temMarcacao = CAMPOS_BOOLEANOS.some(
+    (campo) => anamnese[campo] === true,
+  );
+  return temTexto || temMarcacao
+    ? []
+    : ["pelo menos um campo clínico (texto ou marcação) da anamnese"];
+}
+
 export async function finalizarAnamnese(
   request,
   response,
@@ -695,9 +709,45 @@ export async function finalizarAnamnese(
       );
     }
 
+    // Salvar + finalizar numa chamada só: grava os campos atuais da
+    // tela antes de fechar (não finaliza versão antiga do rascunho).
+    let registroAtual = existente;
+    const corpo =
+      request.body &&
+      typeof request.body === "object"
+        ? request.body
+        : {};
+    const { finalizar: _finalizar, ...camposSalvar } = corpo;
+    if (Object.keys(camposSalvar).length) {
+      registroAtual = await prisma.anamnese.update({
+        where: { id: existente.id },
+        data: prepararDados(camposSalvar, true),
+        include: {
+          fotos: true,
+          paciente: {
+            select: {
+              id: true, nome: true, cpf: true, rg: true,
+              dataNascimento: true, telefone: true, email: true,
+            },
+          },
+        },
+      });
+    }
+
+    const faltantes = camposFaltantesFinalizacao(registroAtual);
+    if (faltantes.length) {
+      const erro = criarErro(
+        `Não foi possível finalizar a anamnese: falta preencher ${faltantes.join(", ")}.`,
+        422,
+      );
+      erro.codigo = "ANAMNESE_INCOMPLETA";
+      erro.detalhes = { faltantes };
+      throw erro;
+    }
+
     const snapshot =
       montarSnapshot(
-        existente,
+        registroAtual,
       );
 
     const hashDocumento =
@@ -711,7 +761,7 @@ export async function finalizarAnamnese(
         .update({
           where: {
             id:
-              existente.id,
+              registroAtual.id,
           },
 
           data: {

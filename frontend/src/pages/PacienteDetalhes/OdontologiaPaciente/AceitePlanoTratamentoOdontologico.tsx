@@ -373,6 +373,8 @@ function AceitePlanoTratamentoOdontologico({
       );
 
     if (!confirmouOperacao) {
+      setErroLocal("");
+      setSucessoLocal("Registro de aceite cancelado; o plano continua sem aceite.");
       return;
     }
 
@@ -418,12 +420,12 @@ function AceitePlanoTratamentoOdontologico({
         planoAtualizado,
       );
 
-      setSucessoLocal(
-        "Aceite do paciente registrado. O plano foi aprovado e sua composição está protegida.",
-      );
-      onSucesso(
-        "Aceite do paciente registrado. O plano foi aprovado e sua composição está protegida.",
-      );
+      const registradoEm = planoAtualizado.aceitePacienteEm
+        ? formatarDataHora(planoAtualizado.aceitePacienteEm)
+        : "";
+      const mensagemSucesso = `Aceite do paciente registrado${registradoEm ? ` em ${registradoEm}` : ""}. O plano foi aprovado e sua composição está protegida.`;
+      setSucessoLocal(mensagemSucesso);
+      onSucesso(mensagemSucesso);
     }
     catch (
       error

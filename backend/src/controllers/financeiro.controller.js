@@ -4,6 +4,9 @@ import {
 
 import prisma from "../lib/prisma-multiarea.js";
 import {
+  calcularResumoContasReceberGestao,
+} from "../services/resumo-financeiro-gestao.service.js";
+import {
   formaPagamentoParaEnum,
   validarFormaPagamentoCadastrada,
 } from "../services/orcamento-unificado.service.js";
@@ -2674,19 +2677,12 @@ export async function listarContasReceberGestao(request, response) {
       .map((conta) => serializarConta(aplicarStatusFinanceiroLeitura(conta)))
       .filter((conta) => !statusFiltro || conta.status === statusFiltro);
 
-    const resumo = serializadas.reduce(
-      (acumulador, conta) => {
-        acumulador.total += conta.valorTotal;
-        acumulador.totalRecebido += conta.valorPago;
-        if (conta.status !== "CANCELADA") acumulador.totalPendente += conta.saldo;
-        if (conta.status === "ATRASADA") acumulador.totalVencido += conta.saldo;
-        return acumulador;
-      },
-      { total: 0, totalRecebido: 0, totalPendente: 0, totalVencido: 0 },
-    );
-    for (const chave of Object.keys(resumo)) {
-      resumo[chave] = Number(resumo[chave].toFixed(2));
-    }
+    // Cards da aba Receber: resumo do conjunto filtrado inteiro
+    // (nao so da pagina), sem conta cancelada no total/saldo/atraso
+    // e com o historico de recebimentos nao estornados.
+    const resumo = calcularResumoContasReceberGestao(serializadas, {
+      filtroCanceladas: statusFiltro === "CANCELADA",
+    });
 
     const total = serializadas.length;
     return response.json({

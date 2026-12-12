@@ -85,12 +85,14 @@ export async function atualizarAnamneseOdontologicaPaciente(
 export async function finalizarAnamneseOdontologicaPaciente(
   pacienteId: string,
   anamneseId: string,
+  dados?: DadosAnamneseOdontologica,
 ) {
   const response =
     await api.post<RespostaAnamneseOdontologica>(
       `${obterRotaAnamneses(
         pacienteId,
       )}/${anamneseId}/finalizar`,
+      dados ?? {},
     );
 
   return response.data.item;

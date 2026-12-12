@@ -402,6 +402,13 @@ function serializarFechamento(
         fechamento.contaPagar,
       ),
 
+    // Itens que compuseram o fechamento (snapshot da criacao),
+    // para rastrear evolucao -> conta recebida -> repasse.
+    itens:
+      Array.isArray(fechamento.itensSnapshot)
+        ? fechamento.itensSnapshot
+        : [],
+
     createdAt:
       fechamento.createdAt,
 

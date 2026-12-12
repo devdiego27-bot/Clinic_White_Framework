@@ -2,6 +2,7 @@ import axios from "axios";
 
 import {
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -369,6 +370,23 @@ function ProducaoRepasse() {
       "",
     );
 
+  const avisoRef =
+    useRef<HTMLDivElement | null>(null);
+
+  // Sucesso/erro rola para a vista: o aviso fica no topo e o
+  // clique em "Liberar repasse" (linha da tabela) parecia mudo.
+  useEffect(
+    () => {
+      if (erro || mensagemSucesso) {
+        avisoRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      }
+    },
+    [erro, mensagemSucesso],
+  );
+
   const podeGerenciarRepasse =
     usuario?.perfil ===
       "ADMIN" ||
@@ -454,6 +472,8 @@ function ProducaoRepasse() {
       setResposta(
         dados,
       );
+
+      return true;
     }
     catch (
       erroConsulta
@@ -467,6 +487,8 @@ function ProducaoRepasse() {
           erroConsulta,
         ),
       );
+
+      return false;
     }
     finally {
       setCarregando(
@@ -606,13 +628,31 @@ function ProducaoRepasse() {
     producao:
       ProducaoProfissional,
   ) {
+    if (liberandoId) {
+      setErro(
+        "Aguarde a liberação em andamento terminar.",
+      );
+      return;
+    }
+
+    if (!podeGerenciarRepasse) {
+      setErro(
+        "Seu perfil não possui permissão para liberar repasses.",
+      );
+      return;
+    }
+
     if (
-      !podeGerenciarRepasse ||
       !producao
         .liberacaoRepasse
-        ?.podeLiberar ||
-      liberandoId
+        ?.podeLiberar
     ) {
+      setErro(
+        producao.liberacaoRepasse?.bloqueio ===
+          "SEM_CONTA_RECEBER"
+          ? "Este repasse não pode ser liberado: não há conta a receber vinculada ao procedimento."
+          : "Este repasse ainda não pode ser liberado: o paciente não quitou integralmente a conta vinculada.",
+      );
       return;
     }
 
@@ -656,18 +696,22 @@ function ProducaoRepasse() {
         producao.id,
       );
 
-      await carregarDados(
-        resposta
-          ?.paginacao
-          .pagina ??
-          1,
-        filtros,
-      );
+      const atualizou =
+        await carregarDados(
+          resposta
+            ?.paginacao
+            .pagina ??
+            1,
+          filtros,
+        );
 
       setMensagemSucesso(
         "Repasse de " +
           producao.profissionalNome +
-          " liberado com sucesso.",
+          " liberado com sucesso." +
+          (atualizou
+            ? ""
+            : " A lista não atualizou automaticamente; use Aplicar nos filtros para conferir."),
       );
     }
     catch (
@@ -1052,6 +1096,7 @@ function ProducaoRepasse() {
         </div>
       </form>
 
+      <div ref={avisoRef}>
       {erro && (
         <div
           className="producao-repasse-erro"
@@ -1076,6 +1121,7 @@ function ProducaoRepasse() {
           </span>
         </div>
       )}
+      </div>
 
       {/* MINHA_PRODUCAO_REPASSE_LIQUIDO_UI */}
       <section className="producao-repasse-kpis">
@@ -1326,12 +1372,12 @@ function ProducaoRepasse() {
       </section>
       {podeGerenciarRepasse && (
         <FechamentosRepasseAdmin
-          onFechamentoCriado={() =>
-            carregarDados(
+          onFechamentoCriado={async () => {
+            await carregarDados(
               resposta?.paginacao.pagina ?? 1,
               filtros,
-            )
-          }
+            );
+          }}
         />
       )}
 
@@ -1481,6 +1527,26 @@ function ProducaoRepasse() {
                             {producao.procedimentoNome}
                           </strong>
 
+                          <small>
+                            {producao.origem ===
+                            "HARMONIZACAO_EVOLUCAO"
+                              ? "Evolução clínica"
+                              : producao.origem ===
+                                  "ODONTOLOGIA_PLANO_ITEM"
+                                ? "Item do plano odontológico"
+                                : "Lançamento manual"}
+                            {producao.liberacaoRepasse
+                              ?.contaReceberId
+                              ? ` • Conta do paciente: ${formatarMoeda(
+                                  producao.liberacaoRepasse
+                                    .valorRecebido,
+                                )} recebido de ${formatarMoeda(
+                                  producao.liberacaoRepasse
+                                    .valorContaReceber,
+                                )}${producao.liberacaoRepasse.contaQuitada ? " (quitada)" : ""}`
+                              : " • Sem conta vinculada"}
+                          </small>
+
                           {producao.denteNumero && (
                             <small>
                               Dente{" "}
@@ -1604,7 +1670,16 @@ function ProducaoRepasse() {
                                   )}
                                 </button>
                               ) : (
-                                <span className="aguardando">
+                                <button
+                                  type="button"
+                                  className="aguardando"
+                                  title="Toque para ver por que o repasse ainda não libera"
+                                  onClick={() =>
+                                    void liberarRepasse(
+                                      producao,
+                                    )
+                                  }
+                                >
                                   <FiClock />
 
                                   {producao
@@ -1613,7 +1688,7 @@ function ProducaoRepasse() {
                                   "SEM_CONTA_RECEBER"
                                     ? "Sem conta vinculada"
                                     : "Aguardando pagamento"}
-                                </span>
+                                </button>
                               )
                             ) : producao.statusRepasse ===
                               "LIBERADO" ? (

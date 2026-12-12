@@ -48,6 +48,9 @@ import "./recibos-paciente.css";
 interface RecibosPacienteProps {
   pacienteId: string;
   pacienteNome?: string | null;
+  // Área da ficha: define o exemplo do campo "Referente a" para não
+  // sugerir procedimento de harmonização na Odontologia (e vice-versa).
+  area?: "ODONTOLOGIA" | "HARMONIZACAO";
 }
 
 interface FormularioRecibo {
@@ -300,11 +303,18 @@ function extrairErro(
 function RecibosPaciente({
   pacienteId,
   pacienteNome,
+  area,
 }: RecibosPacienteProps) {
   const {
     usuario,
+    areaAtiva,
   } =
     useAuth();
+
+  const exemploReferenteA =
+    (area ?? areaAtiva) === "ODONTOLOGIA"
+      ? "Ex.: Restauração em resina"
+      : "Ex.: Aplicação de toxina botulínica";
 
   const podeGerenciar =
     usuario?.perfil ===
@@ -677,10 +687,7 @@ function RecibosPaciente({
       );
 
       setSucesso(
-        resultado.recibo
-          .numero
-          ? `Recibo ${resultado.recibo.numero} emitido com sucesso.`
-          : "Recibo emitido com sucesso.",
+        `Recibo ${resultado.recibo.numero || ""} emitido com sucesso (status: ${resultado.recibo.status}${resultado.recibo.emitidoEm ? `, em ${new Date(resultado.recibo.emitidoEm).toLocaleString("pt-BR")}` : ""}). Use "Gerar PDF" no recibo para baixar o documento.`.replace("  ", " "),
       );
     } catch (
       error
@@ -1279,7 +1286,7 @@ function RecibosPaciente({
                         }),
                       )
                     }
-                    placeholder="Ex.: Aplicação de toxina botulínica"
+                    placeholder={exemploReferenteA}
                   />
                 </label>
 

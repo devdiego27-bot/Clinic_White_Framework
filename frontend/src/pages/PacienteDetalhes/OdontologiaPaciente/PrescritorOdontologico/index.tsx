@@ -481,9 +481,13 @@ function PrescritorOdontologico({
             novoContexto,
           );
 
-          setPrescricoes(
-            respostaPrescricoes
-              .prescricoes,
+          // Histórico do receituário não zera após salvar:
+          // recarga vazia tendo registros é resposta parcial.
+          setPrescricoes((atuais) =>
+            respostaPrescricoes.prescricoes.length === 0 &&
+            atuais.length > 0
+              ? atuais
+              : respostaPrescricoes.prescricoes,
           );
         }
         catch (

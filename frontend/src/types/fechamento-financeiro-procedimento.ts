@@ -69,6 +69,7 @@ export interface ItemFechamentoFinanceiroProcedimento {
 
   profissionalResponsavelId?: string | null;
   profissionalResponsavelNome?: string | null;
+  profissionalEfetivoId?: string | null;
 
   denteNumero?: string | null;
   faceDentaria?: string | null;
@@ -111,9 +112,18 @@ export interface ItemFechamentoFinanceiroProcedimento {
   };
 }
 
+export interface ProfissionalAtivoFechamento {
+  id: string;
+  nome: string;
+  profissao?: string | null;
+}
+
 export interface RespostaListaFechamentosProcedimentos {
   itens:
     ItemFechamentoFinanceiroProcedimento[];
+
+  profissionaisAtivos?:
+    ProfissionalAtivoFechamento[];
 }
 
 export interface CustoFechamentoPayload {
@@ -125,6 +135,8 @@ export interface CustoFechamentoPayload {
 }
 
 export interface FecharProcedimentoPayload {
+  profissionalId?: string | null;
+
   desconto: number;
   acrescimo: number;
 

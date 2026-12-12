@@ -82,6 +82,55 @@ export interface ProducaoSimulacaoFechamentoRepasse {
 
   valorRepasseLiquido:
     number;
+
+  origem?:
+    string | null;
+
+  origemRegistroId?:
+    string | null;
+
+  areaSistema?:
+    string | null;
+
+  statusRepasse?:
+    string | null;
+
+  valorTabela?:
+    number;
+
+  tipoRepasseAplicado?:
+    string | null;
+
+  percentualRepasseAplicado?:
+    number | null;
+
+  valorFixoRepasseAplicado?:
+    number | null;
+
+  baseCalculoRepasseAplicada?:
+    string | null;
+
+  valorBaseRepasse?:
+    number;
+
+  contaReceber?:
+    {
+      id: string;
+      status: string;
+      valorTotal: number;
+      valorRecebido: number;
+      saldo: number;
+      quitada: boolean;
+    } | null;
+}
+
+export interface ProducaoExcluidaFechamentoRepasse
+  extends ProducaoSimulacaoFechamentoRepasse {
+  codigo:
+    string;
+
+  motivo:
+    string;
 }
 
 export interface SimulacaoFechamentoRepasseProfissional {
@@ -123,6 +172,12 @@ export interface SimulacaoFechamentoRepasseProfissional {
 
   producoes:
     ProducaoSimulacaoFechamentoRepasse[];
+
+  quantidadeExcluidas?:
+    number;
+
+  producoesExcluidas?:
+    ProducaoExcluidaFechamentoRepasse[];
 }
 
 export interface ParametrosSimulacaoFechamentoRepasse {
@@ -344,6 +399,13 @@ export interface FechamentoRepasseProfissional {
 
   contaPagar:
     ContaPagarFechamentoRepasse | null;
+
+  itens?:
+    Array<
+      ProducaoSimulacaoFechamentoRepasse & {
+        producaoId?: string;
+      }
+    >;
 
   createdAt:
     string;

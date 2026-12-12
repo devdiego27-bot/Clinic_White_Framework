@@ -78,3 +78,31 @@ export function rotuloArea(areaSistema) {
   if (areaSistema === "HARMONIZACAO") return "Harmonização";
   return areaSistema || "área não informada";
 }
+
+// Data pura ("AAAA-MM-DD") de um valor gravado: usa a parte da data do
+// ISO literal, sem converter fuso. Vale tanto para o formato novo
+// (meio-dia UTC) quanto para o legado (meia-noite UTC), em que
+// converter para America/Sao_Paulo mostraria o dia anterior.
+export function extrairDataPuraISO(valor) {
+  if (valor === null || valor === undefined || valor === "") return null;
+  if (valor instanceof Date) {
+    if (Number.isNaN(valor.getTime())) return null;
+    return valor.toISOString().slice(0, 10);
+  }
+  const texto = String(valor).trim();
+  const calendario = /^(\d{4}-\d{2}-\d{2})/.exec(texto);
+  return calendario ? calendario[1] : null;
+}
+
+// "Hoje" no calendário da clínica (America/Sao_Paulo), não o dia UTC
+// do servidor: às 22h de Brasília o UTC já virou o dia seguinte.
+export function hojeSaoPauloISO(agora = new Date()) {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(agora);
+  const valor = (tipo) => partes.find((parte) => parte.type === tipo).value;
+  return `${valor("year")}-${valor("month")}-${valor("day")}`;
+}

@@ -1446,6 +1446,7 @@ function PacienteDetalhes() {
       {abaAtiva === "financeiro" && (
         <FinanceiroPaciente
           pacienteId={paciente.id}
+          area="HARMONIZACAO"
         />
       )}
 
@@ -1454,6 +1455,7 @@ function PacienteDetalhes() {
         <RecibosPaciente
           pacienteId={paciente.id}
           pacienteNome={paciente.nome}
+          area="HARMONIZACAO"
         />
       )}
 

@@ -29,7 +29,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "O resumo da clínica",
         texto:
           "Aqui você bate o olho no movimento: quanto foi contratado, quanto entrou e quanto ainda está a receber no período. Próximo clique: Avançar para ver como trocar o período.",
-        seletor: "main section, main article, .dashboard-grid, main",
+        seletor: ".dashboard-kpi-grid",
       },
       {
         titulo: "Período",
@@ -56,7 +56,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "A lista de pacientes",
         texto:
           "Todos os pacientes deste ambiente ficam aqui. Próximo clique: digite o nome na busca destacada e clique no paciente para abrir a ficha.",
-        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+        seletor: ".patients-list-toolbar",
       },
       {
         titulo: "Cadastrar paciente",
@@ -84,7 +84,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "A semana da clínica",
         texto:
           "Os compromissos aparecem na grade por dia e horário. Próximo clique: Avançar para ver onde criar um agendamento.",
-        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+        seletor: ".fc, .agenda-calendar, main .fc-view-harness",
       },
       {
         titulo: "Novo agendamento",
@@ -112,17 +112,19 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Quem precisa confirmar",
         texto:
           "Esta tela junta os agendamentos que ainda esperam confirmação do paciente, para a recepção não caçar um por um na agenda.",
-        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+        seletor: ".central-search-field, .confirmation-card-actions",
       },
       {
         titulo: "Chamar no WhatsApp",
         texto:
-          "Daqui você abre a conversa com a mensagem pronta. O envio é manual, pelo seu WhatsApp, sem custo por mensagem.",
+          "Clique em Enviar WhatsApp no cartão do paciente: a conversa abre com a mensagem pronta e você envia pelo seu WhatsApp, sem custo por mensagem. Enviar a mensagem não confirma o paciente.",
+        seletor: ".confirmation-whatsapp-button",
       },
       {
         titulo: "Registrar a resposta",
         texto:
-          "Confirmou, remarcou ou cancelou: registre aqui e a agenda reflete na hora.",
+          "Quando o paciente responder, clique em Marcar confirmado no mesmo cartão. É esse clique, separado do envio, que muda o status na agenda.",
+        seletor: ".confirmation-confirm-button",
       },
     ],
   },
@@ -134,12 +136,12 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Propostas da clínica",
         texto:
           "Todos os orçamentos ficam aqui, com paciente, valor e situação: rascunho, aprovado ou recusado.",
-        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+        seletor: ".orcamentos-filter-search, .orcamentos-table-wrapper",
       },
       {
         titulo: "Montar o orçamento",
         texto:
-          "Crie pelo botão Novo orçamento nas duas áreas: escolha o paciente e busque os procedimentos cadastrados (nome, valor e duração). O profissional padrão é você, e a forma de pagamento vem da lista cadastrada.",
+          "Próximo clique: o botão Novo orçamento, no topo. Nas duas áreas: escolha o paciente e busque os procedimentos cadastrados (nome, valor e duração). O profissional padrão é você, e a forma de pagamento vem da lista cadastrada.",
       },
       {
         titulo: "Aprovar gera a conta",
@@ -161,7 +163,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Contas a receber e a pagar",
         texto:
           "Aqui mora o dinheiro da clínica: o que os pacientes devem, o que a clínica deve e o que já foi baixado.",
-        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+        seletor: ".accounts-filter-search, .financial-tabs",
       },
       {
         titulo: "Registrar recebimento",
@@ -210,13 +212,13 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "O cadastro do estoque",
         texto:
           "Resina, luva, toxina, gaze: cada material tem seu cadastro com unidade e estoque mínimo.",
-        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+        seletor: ".produtos-relacionados__listagem, .produtos-relacionados__filtros",
       },
       {
         titulo: "Cadastrar com estoque inicial",
         texto:
           "O formulário de cadastro fica nesta tela. Informando a quantidade inicial, o saldo já nasce certo e a entrada fica registrada nas movimentações.",
-        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+        seletor: ".produtos-relacionados__formulario",
       },
       {
         titulo: "Estoque mínimo",
@@ -270,7 +272,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Pedidos ao protético",
         texto:
           "Cada coroa, prótese ou placa enviada ao laboratório vira um pedido aqui, com paciente, prazo e custo.",
-        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+        seletor: ".protese-search-field",
       },
       {
         titulo: "Novo pedido",
@@ -298,7 +300,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Tratamentos em andamento",
         texto:
           "Aparelho fixo ou alinhadores: cada paciente ortodôntico tem seu tratamento aqui, com início e previsão de alta.",
-        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+        seletor: ".ortodontia-search-field",
       },
       {
         titulo: "Novo tratamento",
@@ -326,7 +328,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Mensagens da clínica",
         texto:
           "Confirmações, lembretes e retornos saem daqui com a mensagem pronta para o paciente certo.",
-        seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+        seletor: ".whatsapp-search-field, .whatsapp-confirmation-card",
       },
       {
         titulo: "Envio manual, sem custo",
@@ -336,7 +338,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
       {
         titulo: "Modelos de mensagem",
         texto:
-          "Deixe os textos mais usados salvos como modelo e adapte só o nome e o horário na hora de enviar.",
+          "Próximo clique: abra a aba Modelos de mensagem e clique em Novo modelo. A prévia mostra o texto já com nome, data e hora preenchidos.",
         seletor: ".whatsapp-new-model-button",
       },
     ],
@@ -380,7 +382,8 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
       {
         titulo: "Quem entra no sistema",
         texto:
-          "Cada pessoa da equipe tem seu login e seu perfil: recepção, profissional, financeiro ou administrador.",
+          "Cada pessoa da equipe tem seu login e seu perfil: recepção, profissional, financeiro ou administrador. Próximo clique: Novo usuário, no topo, para cadastrar alguém.",
+        seletor: ".users-primary-button",
       },
       {
         titulo: "Permissão por módulo",
@@ -417,20 +420,28 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
     titulo: "Convênios",
     passos: [
       {
-        titulo: "Convênios atendidos",
+        titulo: "Cadastrar é aqui em cima",
         texto:
-          "Cadastre aqui os convênios que a clínica atende, com as condições comerciais de cada um. Próximo clique: o botão de novo convênio, no topo da tela.",
-        seletor: "main button, main section",
+          "Não há botão de novo convênio: o formulário já fica aberto no topo da tela. Próximo clique: preencha o Nome do convênio no formulário destacado.",
+        seletor: "#formulario-convenio, .convenios-search",
       },
       {
-        titulo: "Usar no paciente",
+        titulo: "Salvar o convênio",
         texto:
-          "Com o convênio cadastrado, ele fica disponível para vincular ao paciente e aos tratamentos dele.",
+          "Informe contato e percentual de repasse e clique em Cadastrar convênio, no fim do formulário. Ele entra na lista logo abaixo.",
+        seletor: ".convenios-form-actions .convenios-button--primary",
       },
       {
-        titulo: "Manter atualizado",
+        titulo: "Achar um convênio",
         texto:
-          "Mudou a tabela ou o prazo de pagamento do convênio? Edite aqui uma vez e vale para os próximos lançamentos.",
+          "Use a busca destacada para encontrar por nome, CNPJ, telefone ou e-mail, e clique em Pesquisar.",
+        seletor: ".convenios-search",
+      },
+      {
+        titulo: "Editar depois",
+        texto:
+          "Na tabela de convênios cadastrados, use as ações da linha para editar ou excluir. Mudou a tabela ou o repasse? Edite aqui uma vez e vale para os próximos lançamentos.",
+        seletor: ".convenios-table-wrapper",
       },
     ],
   },
@@ -444,7 +455,7 @@ export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
       titulo: "Tudo do paciente num lugar",
       texto:
         "A ficha reúne cadastro, anamnese, prontuário, plano de tratamento, documentos e financeiro deste paciente.",
-      seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+      seletor: ".patient-tabs",
     },
     {
       titulo: "Evolução de cada sessão",
@@ -467,7 +478,7 @@ export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
       titulo: "Tudo do paciente num lugar",
       texto:
         "A ficha reúne cadastro, anamnese, evolução das sessões, fotos, documentos e financeiro deste paciente.",
-      seletor: "main input[type=\"search\"], main input[placeholder*=\"uscar\"], main table, main section",
+      seletor: ".patient-tabs",
     },
     {
       titulo: "Evolução de cada sessão",

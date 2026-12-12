@@ -1,5 +1,8 @@
 import prisma from "../lib/prisma.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { registrarEntradaEstoqueComMetadados } from "../modules/estoque/handlers-movimentacao-estoque.js";
+import { converterDataCalendario } from "../utils/data-calendario.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 export class ErroCrudGenerico extends Error {
   constructor(
@@ -282,34 +285,10 @@ function converterData(
     return undefined;
   }
 
-  if (
-    valor === null ||
-    valor === ""
-  ) {
-    return null;
-  }
-
-  const texto =
-    String(
-      valor,
-    ).trim();
-
-  const data =
-    /^\d{4}-\d{2}-\d{2}$/.test(
-      texto,
-    )
-      ? new Date(
-          `${texto}T12:00:00.000Z`,
-        )
-      : new Date(
-          texto,
-        );
-
-  if (
-    Number.isNaN(
-      data.getTime(),
-    )
-  ) {
+  try {
+    // Data pura (validade): meio-dia UTC, sem -1 dia em São Paulo.
+    return converterDataCalendario(valor);
+  } catch {
     throw new ErroCrudGenerico(
       "A data de validade informada é inválida.",
       {
@@ -321,8 +300,6 @@ function converterData(
       },
     );
   }
-
-  return data;
 }
 
 function serializarProduto(
@@ -342,14 +319,37 @@ function serializarProduto(
   // manda é o saldo operacional (ProdutoEstoque). Mostrar o legado fazia
   // a tela de Produtos divergir do histórico de movimentações. Sem
   // saldo operacional (produto antigo nunca movimentado), mantém o legado.
-  const saldoOperacional = saldosPorArea.length
-    ? saldosPorArea.reduce((total, estoque) => total + estoque.saldoAtual, 0)
+  // Escopo de área consistente: com área ativa, o saldo exibido é só
+  // o daquela área (nunca a soma das duas, que misturava Odontologia
+  // com Harmonização nas seleções). Sem área no contexto (scripts),
+  // mantém a soma operacional.
+  const areaAtiva = obterAreaAtivaContexto();
+  const saldoAreaAtiva = areaAtiva
+    ? saldosPorArea.find((estoque) => estoque.areaSistema === areaAtiva)
     : null;
+  const saldoOperacional = areaAtiva
+    ? (saldoAreaAtiva ? saldoAreaAtiva.saldoAtual : 0)
+    : saldosPorArea.length
+      ? saldosPorArea.reduce((total, estoque) => total + estoque.saldoAtual, 0)
+      : null;
 
   return {
     ...produto,
 
     saldosPorArea,
+
+    areaSistema: areaAtiva,
+
+    saldoAreaAtiva: areaAtiva ? saldoOperacional : null,
+
+    // Status sempre explícito para a tela não precisar inferir.
+    status: produto.ativo ? "ATIVO" : "INATIVO",
+
+    // Unidade escolhida trava no cadastro (nome + sigla), mesmo se o
+    // campo legado tiver sido gravado com outro texto.
+    unidadeMedida: produto.unidadeCadastro
+      ? `${produto.unidadeCadastro.nome} (${produto.unidadeCadastro.sigla})`
+      : produto.unidadeMedida,
 
     custoUnitario:
       Number(
@@ -939,74 +939,8 @@ export async function listarProdutos({
       busca,
     );
 
-  if (buscaNormalizada) {
-    where.OR = [
-      {
-        nome: {
-          contains:
-            buscaNormalizada,
-
-          mode:
-            "insensitive",
-        },
-      },
-      {
-        codigoInterno: {
-          contains:
-            buscaNormalizada,
-
-          mode:
-            "insensitive",
-        },
-      },
-      {
-        categoria: {
-          contains:
-            buscaNormalizada,
-
-          mode:
-            "insensitive",
-        },
-      },
-      {
-        fabricante: {
-          contains:
-            buscaNormalizada,
-
-          mode:
-            "insensitive",
-        },
-      },
-      {
-        fornecedor: {
-          contains:
-            buscaNormalizada,
-
-          mode:
-            "insensitive",
-        },
-      },
-      {
-        lote: {
-          contains:
-            buscaNormalizada,
-
-          mode:
-            "insensitive",
-        },
-      },
-      {
-        localizacao: {
-          contains:
-            buscaNormalizada,
-
-          mode:
-            "insensitive",
-        },
-      },
-    ];
-  }
-
+  // Busca sem acento dos dois lados filtra em memória (abaixo): o
+  // contains do Postgres não ignora acentos ("resina" x "Résina").
   for (
     const campoId of [
       "categoriaId",
@@ -1057,37 +991,45 @@ export async function listarProdutos({
       );
   }
 
-  const [
-    itens,
-    total,
-  ] =
-    await Promise.all([
+  let itens;
+  let total;
+  if (buscaNormalizada) {
+    const todos = await prisma.produto.findMany({
+      where,
+      include: includeProduto,
+      orderBy: { nome: "asc" },
+    });
+    const filtrados = filtrarPorBuscaSemAcento(todos, buscaNormalizada, [
+      "nome",
+      "codigoInterno",
+      "categoria",
+      "fabricante",
+      "fornecedor",
+      "lote",
+      "localizacao",
+      (produto) => produto.categoriaCadastro?.nome,
+      (produto) => produto.marcaCadastro?.nome,
+      (produto) => produto.fornecedorCadastro?.nomeFantasia,
+      (produto) => produto.unidadeCadastro?.nome,
+      (produto) => produto.unidadeCadastro?.sigla,
+    ]);
+    total = filtrados.length;
+    itens = filtrados.slice(
+      (paginaNormalizada - 1) * limiteNormalizado,
+      paginaNormalizada * limiteNormalizado,
+    );
+  } else {
+    [itens, total] = await Promise.all([
       prisma.produto.findMany({
         where,
-
-        include:
-          includeProduto,
-
-        orderBy: {
-          nome:
-            "asc",
-        },
-
-        skip:
-          (
-            paginaNormalizada -
-            1
-          ) *
-          limiteNormalizado,
-
-        take:
-          limiteNormalizado,
+        include: includeProduto,
+        orderBy: { nome: "asc" },
+        skip: (paginaNormalizada - 1) * limiteNormalizado,
+        take: limiteNormalizado,
       }),
-
-      prisma.produto.count({
-        where,
-      }),
+      prisma.produto.count({ where }),
     ]);
+  }
 
   return {
     itens:

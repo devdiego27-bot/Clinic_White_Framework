@@ -875,9 +875,18 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
    * só na outra área gera transferência registrada entre áreas.
    */
   let baixaEstoque = null;
+  let financeiro = null;
   if (evolucao.tipo === "PROCEDIMENTO") {
     if (evolucao.areaSistema === "HARMONIZACAO") {
-      await registrarFinanceiroEProducaoHarmonizacao({ cliente, evolucao, profissional });
+      const producao = await registrarFinanceiroEProducaoHarmonizacao({ cliente, evolucao, profissional });
+      financeiro = {
+        contaReceberId: producao?.contaReceberId || producao?.contaReceber?.id || null,
+        orcamentoId: producao?.orcamentoVinculadoId || null,
+        contaReutilizada: Boolean(producao?.contaReutilizada),
+        mensagem: producao?.contaReutilizada
+          ? "Evolução vinculada ao orçamento aprovado: nenhuma conta nova foi gerada."
+          : "Conta a receber gerada para esta evolução.",
+      };
     }
     const consumosExtras = [];
     const pontosSemProduto = [];
@@ -951,7 +960,7 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
     throw criarErro("A evolução foi alterada por outro usuário e não pôde ser finalizada.", 409, "EVOLUCAO_ALTERADA_CONCORRENTEMENTE");
   }
   const registroFinalizado = await buscarObrigatoria(evolucao.id, { include: includeEvolucaoCompleta }, cliente);
-  return { ...serializarEvolucao(registroFinalizado), baixaEstoque };
+  return { ...serializarEvolucao(registroFinalizado), baixaEstoque, financeiro };
 }
 
 export async function finalizarEvolucao(request, response) {

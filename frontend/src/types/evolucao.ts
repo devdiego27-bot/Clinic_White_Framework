@@ -127,6 +127,12 @@ export interface EvolucaoClinica {
     quantidadeTotal: number;
   }>;
   baixaEstoque?: BaixaEstoqueEvolucao;
+  financeiro?: {
+    contaReceberId: string | null;
+    orcamentoId: string | null;
+    contaReutilizada: boolean;
+    mensagem: string;
+  } | null;
 }
 
 export interface EvolucaoFormData {
