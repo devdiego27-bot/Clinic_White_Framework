@@ -307,7 +307,7 @@ test("action segura executa somente handler registrado", async () => {
   registrarHandlerModulo("acaoHomologacao", ({ entrada, prisma }) => ({ recebido: entrada.valor, prismaDisponivel: Boolean(prisma) }));
   const resultado = await executarHandlerModulo("acaoHomologacao", { entrada: { valor: "ok" } });
   assert.deepEqual(resultado, { recebido: "ok", prismaDisponivel: true });
-  await assert.rejects(() => executarHandlerModulo("handlerInexistente", {}), /nao esta registrado/);
+  await assert.rejects(() => executarHandlerModulo("handlerInexistente", {}), /não está registrado/);
   limparHandlersModuloParaTestes();
 });
 
@@ -533,7 +533,7 @@ test("action relacional explicita funciona e relacao irresolvivel falha", () => 
     acoes: [{ nome: "processar", rotulo: "Processar", metodo: "POST", rota: "processar", perfis: ["ADMIN"], campos: [{ nome: "produtoId", rotulo: "Produto", tipo: "relacao", obrigatorio: true }], handler: "processar", transacional: false, visivelNoFrontend: true }],
   }));
   assert.equal(irresolvivel.valida, false);
-  assert.match(irresolvivel.erros[0].mensagem, /nao pode ser resolvida/);
+  assert.match(irresolvivel.erros[0].mensagem, /não pode ser resolvida/);
 });
 
 test("action selecao exige opcoes e frontend usa formulario com autocomplete", async () => {

@@ -38,7 +38,7 @@ if (
       )
     ) {
       throw new Error(
-        "VITE_API_URL de producao deve apontar para uma API publica HTTPS.",
+        "VITE_API_URL de produção deve apontar para uma API pública HTTPS.",
       );
     }
   } else if (
@@ -47,7 +47,7 @@ if (
     )
   ) {
     throw new Error(
-      "VITE_API_URL de producao deve ser uma URL HTTPS ou um caminho relativo iniciado por /.",
+      "VITE_API_URL de produção deve ser uma URL HTTPS ou um caminho relativo iniciado por /.",
     );
   }
 }

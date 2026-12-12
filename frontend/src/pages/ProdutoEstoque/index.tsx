@@ -82,6 +82,22 @@ const configuracao = {
       "escala": 4
     },
     {
+      "nome": "status",
+      "rotulo": "Status",
+      "tipo": "selecao",
+      "obrigatorio": false,
+      "unico": false,
+      "exibirNaListagem": true,
+      "permitirFiltro": false,
+      "permitirPesquisa": false,
+      "somenteLeitura": true,
+      "opcoes": [
+        { "valor": "EM_ESTOQUE", "rotulo": "Em estoque" },
+        { "valor": "ESTOQUE_BAIXO", "rotulo": "Estoque baixo" },
+        { "valor": "SEM_ESTOQUE", "rotulo": "Sem estoque" }
+      ]
+    },
+    {
       "nome": "ultimaMovimentacaoEm",
       "rotulo": "Última movimentação",
       "tipo": "data_hora",

@@ -1,4 +1,7 @@
 import prisma from "../lib/prisma.js";
+import {
+  dadosRepasseProducaoPrevista,
+} from "./repasse-procedimento.js";
 
 const PERFIS_GESTAO_REPASSE =
   new Set([
@@ -249,7 +252,7 @@ export async function liberarProducaoProfissional({
 
   if (!id) {
     throw criarErro(
-      "A producao profissional e obrigatoria.",
+      "A produção profissional é obrigatória.",
       400,
       "PRODUCAO_OBRIGATORIA",
     );
@@ -261,7 +264,7 @@ export async function liberarProducaoProfissional({
     )
   ) {
     throw criarErro(
-      "Seu perfil nao possui permissao para liberar repasses.",
+      "Seu perfil não possui permissão para liberar repasses.",
       403,
       "PERFIL_SEM_PERMISSAO",
     );
@@ -295,7 +298,7 @@ export async function liberarProducaoProfissional({
 
       if (!producao) {
         throw criarErro(
-          "Producao profissional nao encontrada.",
+          "Produção profissional não encontrada.",
           404,
           "PRODUCAO_NAO_ENCONTRADA",
         );
@@ -323,7 +326,7 @@ export async function liberarProducaoProfissional({
         "PREVISTO"
       ) {
         throw criarErro(
-          `A producao esta com status ${producao.statusRepasse} e nao pode ser liberada.`,
+          `A produção está com status ${producao.statusRepasse} e não pode ser liberada.`,
           409,
           "STATUS_REPASSE_INVALIDO",
         );
@@ -333,7 +336,7 @@ export async function liberarProducaoProfissional({
         !producao.contaReceber
       ) {
         throw criarErro(
-          "A producao nao possui conta a receber vinculada.",
+          "A produção não possui conta a receber vinculada.",
           409,
           "CONTA_RECEBER_NAO_VINCULADA",
         );
@@ -345,10 +348,28 @@ export async function liberarProducaoProfissional({
         )
       ) {
         throw criarErro(
-          "O repasse somente pode ser liberado apos a quitacao integral da conta do paciente.",
+          "O repasse somente pode ser liberado após a quitação integral da conta do paciente.",
           409,
           "PACIENTE_NAO_QUITOU",
         );
+      }
+
+      // Antes de liberar, a produção prevista passa a valer pela
+      // regra atual do procedimento (30% configurado depois da
+      // evolução/conclusão não libera como "Sem repasse").
+      let producaoParaLiberar = producao;
+      if (producao.procedimentoId) {
+        const procedimentoAtual = await transaction.procedimento.findFirst({
+          where: { id: producao.procedimentoId },
+        }).catch(() => null);
+        const dados = dadosRepasseProducaoPrevista(producao, procedimentoAtual);
+        if (dados) {
+          producaoParaLiberar = await transaction.producaoProfissional.update({
+            where: { id: producao.id },
+            data: dados,
+            include: includeProducao,
+          });
+        }
       }
 
       const agora =
@@ -418,7 +439,7 @@ export async function liberarProducaoProfissional({
         }
 
         throw criarErro(
-          "O status do repasse mudou durante a operacao. Atualize a tela e tente novamente.",
+          "O status do repasse mudou durante a operação. Atualize a tela e tente novamente.",
           409,
           "CONCORRENCIA_STATUS_REPASSE",
         );
@@ -439,7 +460,7 @@ export async function liberarProducaoProfissional({
 
       if (!atualizada) {
         throw criarErro(
-          "Nao foi possivel consultar a producao apos a liberacao.",
+          "Não foi possível consultar a produção após a liberação.",
           500,
           "PRODUCAO_POS_LIBERACAO_NAO_ENCONTRADA",
         );

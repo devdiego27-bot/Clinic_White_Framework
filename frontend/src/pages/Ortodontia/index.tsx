@@ -79,6 +79,7 @@ import type {
 
 import { formatarDataPura } from "../../utils/busca-e-datas";
 
+import { confirmarInterno } from "../../utils/dialogo-interno";
 import "./ortodontia.css";
 
 interface AvisoTela {
@@ -208,6 +209,8 @@ function PaginaOrtodontia() {
     useState("");
   const [novaManutencaoObservacoes, setNovaManutencaoObservacoes] =
     useState("");
+  const [novaManutencaoStatus, setNovaManutencaoStatus] =
+    useState<StatusManutencaoOrtodontia>("AGENDADA");
 
   // Nova troca de alinhador.
   const [novaTrocaNumero, setNovaTrocaNumero] = useState("");
@@ -565,11 +568,13 @@ function PaginaOrtodontia() {
   async function finalizarTratamento() {
     if (!detalhe) return;
 
-    if (
-      !window.confirm(
-        `Finalizar o tratamento de ${detalhe.paciente?.nome || "paciente"}? O tratamento ficará com status Finalizado.`,
-      )
-    ) {
+    const confirmado = await confirmarInterno({
+      titulo: "Finalizar este tratamento?",
+      texto: `Finalizar o tratamento de ${detalhe.paciente?.nome || "paciente"}? O tratamento ficará com status Finalizado.`,
+      confirmar: "Finalizar tratamento",
+    });
+
+    if (!confirmado) {
       return;
     }
 
@@ -579,11 +584,14 @@ function PaginaOrtodontia() {
   async function excluirTratamentoAtual() {
     if (!detalhe) return;
 
-    if (
-      !window.confirm(
-        `Excluir o tratamento de ${detalhe.paciente?.nome || "paciente"}? As manutenções e trocas de alinhador também serão excluídas.`,
-      )
-    ) {
+    const confirmado = await confirmarInterno({
+      titulo: "Excluir este tratamento?",
+      texto: `Excluir o tratamento de ${detalhe.paciente?.nome || "paciente"}? As manutenções e trocas de alinhador também serão excluídas.`,
+      confirmar: "Excluir tratamento",
+      perigo: true,
+    });
+
+    if (!confirmado) {
       return;
     }
 
@@ -635,6 +643,8 @@ function PaginaOrtodontia() {
         data: novaManutencaoData,
         procedimento: novaManutencaoProcedimento.trim(),
         profissionalId: novaManutencaoProfissionalId || null,
+        // Manutenção do dia (ou passada) pode já nascer realizada.
+        status: novaManutencaoStatus,
         observacoes: novaManutencaoObservacoes.trim() || null,
       });
 
@@ -642,6 +652,7 @@ function PaginaOrtodontia() {
       setNovaManutencaoProcedimento("");
       setNovaManutencaoProfissionalId(profissionalPadraoId);
       setNovaManutencaoObservacoes("");
+      setNovaManutencaoStatus("AGENDADA");
       await recarregarDetalhe(detalhe.id);
       await carregarLista();
 
@@ -694,11 +705,14 @@ function PaginaOrtodontia() {
   async function excluirManutencaoAtual(manutencao: ManutencaoOrtodontia) {
     if (!detalhe) return;
 
-    if (
-      !window.confirm(
-        `Excluir a manutenção de ${formatarData(manutencao.data)} (${manutencao.procedimento})?`,
-      )
-    ) {
+    const confirmado = await confirmarInterno({
+      titulo: "Excluir esta manutenção?",
+      texto: `Excluir a manutenção de ${formatarData(manutencao.data)} (${manutencao.procedimento})?`,
+      confirmar: "Excluir manutenção",
+      perigo: true,
+    });
+
+    if (!confirmado) {
       return;
     }
 
@@ -784,9 +798,14 @@ function PaginaOrtodontia() {
   async function excluirTrocaAtual(trocaId: string, numero: number) {
     if (!detalhe) return;
 
-    if (
-      !window.confirm(`Excluir a troca do alinhador nº ${numero}?`)
-    ) {
+    const confirmado = await confirmarInterno({
+      titulo: "Excluir esta troca de alinhador?",
+      texto: `Excluir a troca do alinhador nº ${numero}?`,
+      confirmar: "Excluir troca",
+      perigo: true,
+    });
+
+    if (!confirmado) {
       return;
     }
 
@@ -1359,6 +1378,21 @@ function PaginaOrtodontia() {
                           {profissional.nome}
                         </option>
                       ))}
+                    </select>
+                  </label>
+                  <label>
+                    Status
+                    <select
+                      value={novaManutencaoStatus}
+                      onChange={(event) =>
+                        setNovaManutencaoStatus(
+                          event.target.value as StatusManutencaoOrtodontia,
+                        )
+                      }
+                    >
+                      <option value="AGENDADA">Agendada</option>
+                      <option value="REALIZADA">Realizada</option>
+                      <option value="FALTOU">Faltou</option>
                     </select>
                   </label>
                   <label>

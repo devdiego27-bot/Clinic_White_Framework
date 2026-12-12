@@ -10,6 +10,10 @@ import axios from "axios";
 import SeletorBuscavel from "../../components/SeletorBuscavel";
 
 import {
+  confirmarInterno,
+} from "../../utils/dialogo-interno";
+
+import {
   FiAlertTriangle,
   FiBarChart2,
   FiCheckCircle,
@@ -874,15 +878,13 @@ export default function FechamentosRepasseAdmin({
             " será transportado para o próximo fechamento."
           : "Nenhuma conta a pagar será criada.";
 
-    const confirmado =
-      window.confirm(
-        "Confirmar fechamento de " +
-          simulacao.profissional.nome +
-          "?\n\n" +
-          simulacao.quantidadeProducoes +
-          " produção(ões) serao incluidas.\n\n" +
-          explicacao,
-      );
+    const confirmado = await confirmarInterno({
+      titulo: `Fechar repasse de ${simulacao.profissional.nome}?`,
+      texto:
+        `${simulacao.quantidadeProducoes} produção(ões) liberada(s) serão incluídas, ` +
+        `totalizando ${moeda(simulacao.valorLiquidoPeriodo)} no período. ${explicacao}`,
+      confirmar: "Confirmar fechamento",
+    });
 
     if (
       !confirmado

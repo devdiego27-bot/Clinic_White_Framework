@@ -59,6 +59,7 @@ import type {
 } from "../../../types/paciente";
 
 import AcoesPdfEvolucao from "./AcoesPdfEvolucao";
+import { confirmarInterno } from "../../../utils/dialogo-interno";
 import "./prontuario-paciente.css";
 
 interface ProntuarioPacienteProps {
@@ -745,16 +746,12 @@ function ProntuarioPaciente({
       return;
     }
 
-    const confirmou =
-      window.confirm(
-        [
-          "Excluir este rascunho?",
-          "",
-          "Esta ação não poderá ser desfeita.",
-        ].join(
-          "\n",
-        ),
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir este rascunho?",
+      texto: "Esta ação não poderá ser desfeita.",
+      confirmar: "Excluir rascunho",
+      perigo: true,
+    });
 
     if (!confirmou) {
       return;
@@ -1054,16 +1051,12 @@ function ProntuarioPaciente({
       return;
     }
 
-    const confirmou =
-      window.confirm(
-        [
-          "Confirmar o cancelamento?",
-          "",
-          "O registro permanecerá preservado no histórico clínico.",
-        ].join(
-          "\n",
-        ),
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Confirmar o cancelamento?",
+      texto: "O registro permanecerá preservado no histórico clínico.",
+      confirmar: "Cancelar evolução",
+      perigo: true,
+    });
 
     if (!confirmou) {
       return;

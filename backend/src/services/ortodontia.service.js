@@ -33,16 +33,33 @@ export const STATUS_MANUTENCAO_ORTODONTICA = [
 // Status que contam como "tratamento em aberto": no máximo um por paciente.
 export const STATUS_TRATAMENTO_ABERTO = ["ATIVO", "PAUSADO"];
 
-// Próximo retorno: a menor manutenção AGENDADA com data >= agora.
-// Recebe a lista de manutenções (com `data` e `status`) e devolve a data
-// (Date) ou null quando não há retorno futuro agendado.
+// Data pura (AAAA-MM-DD) de um instante no fuso de Brasília.
+export function dataPuraBrasilia(instante = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(instante);
+}
+
+// Próximo retorno: a menor manutenção AGENDADA de hoje em diante.
+// A data da manutenção é data pura (meio-dia UTC): comparar com o
+// instante "agora" fazia a manutenção DO DIA sumir do próximo retorno
+// depois das 09:00 de Brasília. Compara a parte literal da data com
+// hoje em Brasília.
 export function calcularProximoRetorno(manutencoes, agora = new Date()) {
   const lista = Array.isArray(manutencoes) ? manutencoes : [];
+  const hoje = dataPuraBrasilia(agora);
 
   const futuras = lista
     .filter((manutencao) => manutencao?.status === "AGENDADA")
     .map((manutencao) => new Date(manutencao.data))
-    .filter((data) => !Number.isNaN(data.getTime()) && data >= agora)
+    .filter(
+      (data) =>
+        !Number.isNaN(data.getTime()) &&
+        data.toISOString().slice(0, 10) >= hoje,
+    )
     .sort((a, b) => a.getTime() - b.getTime());
 
   return futuras[0] || null;

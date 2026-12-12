@@ -11,36 +11,41 @@ import {
 // DELETE) com sucesso (2xx) e usuário autenticado. Caminhos já
 // auditados pelos middlewares específicos (pacientes, clínica,
 // agenda, usuários, autenticação) ficam de fora para não duplicar.
+//
+// Varredura 3: a operação gravada tem entidade e nome do registro em
+// linguagem da clínica ("Diego cadastrou o procedimento
+// 'Clareamento'"), nunca rota/método HTTP ("executou POST em
+// /api/procedimentos").
 
-const MODULOS_POR_PREFIXO = [
-  ["/api/financeiro", "FINANCEIRO"],
-  ["/api/contas-receber", "FINANCEIRO"],
-  ["/api/contas-pagar", "FINANCEIRO"],
-  ["/api/recibos", "FINANCEIRO"],
-  ["/api/producao-profissional", "FINANCEIRO"],
-  ["/api/fechamento-procedimento", "FINANCEIRO"],
-  ["/api/orcamentos", "ORCAMENTOS"],
-  ["/api/movimentacoes-estoque", "ESTOQUE"],
-  ["/api/movimentacao-estoque-lote", "ESTOQUE"],
-  ["/api/produto-estoque", "ESTOQUE"],
-  ["/api/produto-lote", "ESTOQUE"],
-  ["/api/produtos", "ESTOQUE"],
-  ["/api/compras", "ESTOQUE"],
-  ["/api/estoque", "ESTOQUE"],
-  ["/api/procedimentos", "CADASTROS"],
-  ["/api/convenios", "CADASTROS"],
-  ["/api/categorias-produtos", "CADASTROS"],
-  ["/api/marcas-produtos", "CADASTROS"],
-  ["/api/unidades-medida", "CADASTROS"],
-  ["/api/origens-pacientes", "CADASTROS"],
-  ["/api/salas-atendimento", "CADASTROS"],
-  ["/api/equipamentos", "CADASTROS"],
-  ["/api/tipos-documentos", "CADASTROS"],
-  ["/api/modelos-documentos", "CADASTROS"],
-  ["/api/formas-pagamento", "CADASTROS"],
-  ["/api/laboratorio-protese", "LABORATORIO_PROTESE"],
-  ["/api/ortodontia", "ORTODONTIA"],
-  ["/api/marketing", "MARKETING"],
+const ROTAS_AUDITORIA = [
+  ["/api/financeiro", "FINANCEIRO", "movimentação financeira"],
+  ["/api/contas-receber", "FINANCEIRO", "conta a receber"],
+  ["/api/contas-pagar", "FINANCEIRO", "conta a pagar"],
+  ["/api/recibos", "FINANCEIRO", "recibo"],
+  ["/api/producao-profissional", "FINANCEIRO", "produção e repasse"],
+  ["/api/fechamento-procedimento", "FINANCEIRO", "fechamento de procedimento"],
+  ["/api/orcamentos", "ORCAMENTOS", "orçamento"],
+  ["/api/movimentacoes-estoque", "ESTOQUE", "movimentação de estoque"],
+  ["/api/movimentacao-estoque-lote", "ESTOQUE", "movimentação de estoque"],
+  ["/api/produto-estoque", "ESTOQUE", "estoque do produto"],
+  ["/api/produto-lote", "ESTOQUE", "lote do produto"],
+  ["/api/produtos", "ESTOQUE", "produto do estoque"],
+  ["/api/compras", "ESTOQUE", "pedido de compra"],
+  ["/api/estoque", "ESTOQUE", "estoque"],
+  ["/api/procedimentos", "CADASTROS", "procedimento"],
+  ["/api/convenios", "CADASTROS", "convênio"],
+  ["/api/categorias-produtos", "CADASTROS", "categoria de produto"],
+  ["/api/marcas-produtos", "CADASTROS", "marca de produto"],
+  ["/api/unidades-medida", "CADASTROS", "unidade de medida"],
+  ["/api/origens-pacientes", "CADASTROS", "origem de paciente"],
+  ["/api/salas-atendimento", "CADASTROS", "sala de atendimento"],
+  ["/api/equipamentos", "CADASTROS", "equipamento"],
+  ["/api/tipos-documentos", "CADASTROS", "tipo de documento"],
+  ["/api/modelos-documentos", "CADASTROS", "modelo de documento"],
+  ["/api/formas-pagamento", "CADASTROS", "forma de pagamento"],
+  ["/api/laboratorio-protese", "LABORATORIO_PROTESE", "pedido de laboratório de prótese"],
+  ["/api/ortodontia", "ORTODONTIA", "tratamento ortodôntico"],
+  ["/api/marketing", "MARKETING", "marketing"],
 ];
 
 const ACOES_POR_METODO = {
@@ -50,29 +55,125 @@ const ACOES_POR_METODO = {
   DELETE: "EXCLUIR",
 };
 
-function identificarModulo(caminho) {
-  for (const [prefixo, modulo] of MODULOS_POR_PREFIXO) {
+const VERBOS_ACAO = {
+  CRIAR: "cadastrou",
+  EDITAR: "editou",
+  EXCLUIR: "excluiu",
+};
+
+// Sub-rotas de ação têm verbo próprio (liberar repasse, aprovar
+// orçamento, emitir recibo...), mais claro que o método HTTP.
+const ACOES_POR_SUBROTA = [
+  [/\/liberar$/, "LIBERAR", "liberou o repasse de"],
+  [/\/aprovar$/, "APROVAR", "aprovou"],
+  [/\/emitir$/, "EMITIR", "emitiu"],
+  [/\/cancelar$/, "CANCELAR", "cancelou"],
+  [/\/pagamentos$/, "PAGAR", "registrou pagamento em"],
+  [/\/estornar$/, "ESTORNAR", "estornou pagamento em"],
+  [/\/fechar$/, "FECHAR", "fechou"],
+  [/\/simular$/, null, null],
+];
+
+export function identificarRotaAuditoria(caminho) {
+  for (const [prefixo, modulo, entidade] of ROTAS_AUDITORIA) {
     if (caminho === prefixo || caminho.startsWith(`${prefixo}/`)) {
-      return modulo;
+      return { modulo, entidade };
     }
   }
   return null;
 }
 
+const CAMPOS_NOME_REGISTRO = [
+  "nome",
+  "pacienteNome",
+  "profissionalNome",
+  "procedimentoNome",
+  "titulo",
+  "descricao",
+  "referenteA",
+  "numero",
+  "razaoSocial",
+  "nomeFantasia",
+];
+
+function nomeDeObjeto(objeto) {
+  if (!objeto || typeof objeto !== "object" || Array.isArray(objeto)) {
+    return null;
+  }
+  for (const campo of CAMPOS_NOME_REGISTRO) {
+    const valor = objeto[campo];
+    if (typeof valor === "string" && valor.trim()) return valor.trim();
+    if (typeof valor === "number" && campo === "numero") return String(valor);
+  }
+  if (objeto.paciente?.nome) return String(objeto.paciente.nome).trim();
+  return null;
+}
+
+// Nome do registro afetado, a partir da resposta (item/recibo/conta
+// devolvidos) ou do corpo enviado. Nunca um ID interno.
+export function extrairNomeRegistroAuditoria({ corpoResposta, corpoRequisicao } = {}) {
+  const candidatos = [
+    corpoResposta?.item,
+    corpoResposta?.recibo,
+    corpoResposta?.conta,
+    corpoResposta?.contaReceber,
+    corpoResposta?.producao,
+    corpoResposta?.orcamento,
+    corpoResposta,
+    corpoRequisicao,
+  ];
+  for (const candidato of candidatos) {
+    const nome = nomeDeObjeto(candidato);
+    if (nome) return nome.slice(0, 160);
+  }
+  return null;
+}
+
+export function descreverOperacaoAuditoria({ usuarioNome, acao, entidade, nomeRegistro }) {
+  const quem = String(usuarioNome || "").trim() || "Alguém da equipe";
+  const verbo = VERBOS_ACAO[acao] || "alterou";
+  const alvo = nomeRegistro
+    ? `${entidade} “${nomeRegistro}”`
+    : entidade;
+  return `${quem} ${verbo} ${alvo}.`;
+}
+
 export function auditarOperacoesGerais(request, response, next) {
   const metodo = String(request.method || "").toUpperCase();
-  const acao = ACOES_POR_METODO[metodo];
+  const acaoMetodo = ACOES_POR_METODO[metodo];
 
-  if (!acao) {
+  if (!acaoMetodo) {
     return next();
   }
 
   const caminho = String(request.originalUrl || request.url || "")
     .split("?")[0];
-  const modulo = identificarModulo(caminho);
+  const rota = identificarRotaAuditoria(caminho);
 
-  if (!modulo) {
+  if (!rota) {
     return next();
+  }
+
+  // Simulação não altera nada: não vira operação de auditoria.
+  let acao = acaoMetodo;
+  let verbo = null;
+  for (const [padrao, acaoSubrota, verboSubrota] of ACOES_POR_SUBROTA) {
+    if (padrao.test(caminho)) {
+      if (!acaoSubrota) return next();
+      acao = acaoSubrota;
+      verbo = verboSubrota;
+      break;
+    }
+  }
+
+  // Captura o corpo da resposta para nomear o registro afetado.
+  let corpoResposta = null;
+  const jsonOriginal = response.json?.bind(response);
+  if (jsonOriginal) {
+    response.json = (corpo) => {
+      corpoResposta = corpo;
+      return jsonOriginal(corpo);
+    };
   }
 
   response.on("finish", () => {
@@ -82,24 +183,41 @@ export function auditarOperacoesGerais(request, response, next) {
     if (!request.usuario) {
       return;
     }
-    // Último segmento parecido com id vira entidadeId (best-effort).
+    // Último segmento parecido com id vira entidadeId (best-effort),
+    // mas nunca aparece na descrição exibida.
     const segmentos = caminho.split("/").filter(Boolean);
     const ultimo = segmentos[segmentos.length - 1] || "";
     const entidadeId =
       segmentos.length > 2 && /^[a-z0-9_-]{8,}$/i.test(ultimo)
         ? ultimo
-        : null;
+        : corpoResposta?.item?.id || corpoResposta?.id || null;
+
+    const nomeRegistro = extrairNomeRegistroAuditoria({
+      corpoResposta,
+      corpoRequisicao: request.body,
+    });
+    const descricao = verbo
+      ? `${request.usuario.nome || "Alguém da equipe"} ${verbo} ${rota.entidade}${nomeRegistro ? ` “${nomeRegistro}”` : ""}.`
+      : descreverOperacaoAuditoria({
+          usuarioNome: request.usuario.nome,
+          acao,
+          entidade: rota.entidade,
+          nomeRegistro,
+        });
 
     void registrarAuditoria({
       request,
       acao,
-      modulo,
-      entidade: segmentos[1] || modulo,
+      modulo: rota.modulo,
+      entidade: rota.entidade,
       entidadeId,
-      descricao: `${request.usuario.nome || "Usuário"} executou ${metodo} em ${caminho}.`,
-      dadosNovos: request.body && typeof request.body === "object"
-        ? request.body
-        : null,
+      descricao,
+      dadosNovos: {
+        ...(request.body && typeof request.body === "object"
+          ? request.body
+          : {}),
+        ...(nomeRegistro ? { nomeRegistro } : {}),
+      },
     }).catch(() => {
       // Auditoria nunca derruba a operação já concluída.
     });

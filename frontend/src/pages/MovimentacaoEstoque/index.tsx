@@ -3,6 +3,7 @@ import ModuloCrudGenerico from "../../components/ModuloCrudGenerico";
 import type {
   ConfiguracaoModuloCrud,
 } from "../../components/ModuloCrudGenerico";
+import { limparCodigosInternos } from "../../utils/texto-legivel";
 
 // O backend grava o responsável como "Nome (id-interno)"; na tela
 // aparece só o nome, sem o ID.
@@ -195,10 +196,12 @@ const configuracao = {
       "tipo": "texto_longo",
       "obrigatorio": false,
       "unico": false,
-      "exibirNaListagem": false,
+      "exibirNaListagem": true,
       "permitirFiltro": false,
       "permitirPesquisa": true,
-      "somenteLeitura": true
+      "somenteLeitura": true,
+      "formatarValorListagem": (valor: unknown) =>
+        limparCodigosInternos(valor) || "Não informado"
     },
     {
       "nome": "movimentacaoOrigemId",
@@ -396,9 +399,16 @@ const configuracao = {
       "campos": [
         {
           "nome": "movimentacaoId",
-          "rotulo": "Movimentação",
-          "tipo": "texto",
-          "obrigatorio": true
+          "rotulo": "Movimentação (busque pelo produto)",
+          "tipo": "relacao",
+          "obrigatorio": true,
+          "placeholder": "Ex.: resina, entrada, lote...",
+          "relacao": {
+            "modelo": "MovimentacaoEstoque",
+            "campoValor": "id",
+            "campoRotulo": "numeroLote",
+            "rota": "movimentacoes-estoque"
+          }
         },
         {
           "nome": "observacao",

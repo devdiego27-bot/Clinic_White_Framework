@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -67,6 +68,11 @@ interface Props {
     (
       recibo: ReciboPagamento,
     ) => void;
+
+  // Emitir recibo gera e baixa o PDF na mesma ação (duas áreas):
+  // o pai liga esta flag logo após emitir.
+  baixarPdfAoEmitir?: boolean;
+  onPdfProcessado?: () => void;
 }
 
 function documentoDoRecibo(
@@ -584,6 +590,8 @@ function escolherCertificado(
 export default function ReciboDocumentoAcoes({
   recibo,
   onAtualizado,
+  baixarPdfAoEmitir = false,
+  onPdfProcessado,
 }: Props) {
   const {
     usuario,
@@ -759,8 +767,8 @@ export default function ReciboDocumentoAcoes({
     return atualizado;
   }
 
-  async function prepararDocumento() {
-    if (!profissionalId) {
+  async function prepararDocumento(profissionalEscolhido = profissionalId) {
+    if (!profissionalEscolhido) {
       setSucesso("");
       setErro(
         profissionaisCarregados && profissionais.length === 0
@@ -785,7 +793,7 @@ export default function ReciboDocumentoAcoes({
           recibo.id,
         )}/documento`,
         {
-          profissionalId,
+          profissionalId: profissionalEscolhido,
         },
       );
 
@@ -868,6 +876,53 @@ export default function ReciboDocumentoAcoes({
       );
     }
   }
+
+  const tentouBaixarAoEmitir = useRef(false);
+
+  // Emitiu -> gera e baixa o PDF sem segundo clique. Se houver mais
+  // de um profissional elegível e nenhum selecionado, orienta a
+  // escolher no seletor (o recibo já está emitido).
+  useEffect(() => {
+    if (
+      !baixarPdfAoEmitir ||
+      tentouBaixarAoEmitir.current ||
+      recibo.status !== "EMITIDO" ||
+      !podePreparar
+    ) {
+      return;
+    }
+    if (documento) {
+      tentouBaixarAoEmitir.current = true;
+      void baixarPdf().finally(() => onPdfProcessado?.());
+      return;
+    }
+    if (!profissionaisCarregados) return;
+    tentouBaixarAoEmitir.current = true;
+    const escolhido =
+      profissionalId ||
+      (profissionais.length === 1 ? profissionais[0].id : "") ||
+      profissionais.find((profissional) => profissional.id === usuario?.id)?.id ||
+      "";
+    if (escolhido) {
+      setProfissionalId(escolhido);
+      void prepararDocumento(escolhido).finally(() => onPdfProcessado?.());
+    } else {
+      setErro(
+        profissionais.length === 0
+          ? "Recibo emitido. Para baixar o PDF, complete o cadastro do profissional (profissão e registro completo) em Usuários e clique em Gerar PDF."
+          : "Recibo emitido. Selecione o profissional responsável ao lado e clique em Gerar PDF para baixar.",
+      );
+      onPdfProcessado?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    baixarPdfAoEmitir,
+    documento,
+    podePreparar,
+    profissionais,
+    profissionaisCarregados,
+    recibo.status,
+  ]);
 
   async function assinar() {
     if (!documento) {

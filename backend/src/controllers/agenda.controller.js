@@ -471,12 +471,16 @@ async function validarProfissional(
 // ambientes (web e agenda PWA usam este mesmo backend).
 async function montarSugestoesConflito({ inicio, fim, whereAgendamento, whereBloqueio }) {
   try {
+    // Sem o recorte inicio/fim do candidato: as sugestões precisam
+    // enxergar TODOS os ocupados da janela, não só quem já conflita.
+    const { inicio: _iA, fim: _fA, ...filtroAgendamento } = whereAgendamento;
+    const { inicio: _iB, fim: _fB, ...filtroBloqueio } = whereBloqueio;
     const janelaInicio = new Date(inicio.getTime() - 24 * 3600000);
     const janelaFim = new Date(inicio.getTime() + 8 * 24 * 3600000);
     const [agendamentos, bloqueios] = await Promise.all([
       prisma.agendamento.findMany({
         where: {
-          ...whereAgendamento,
+          ...filtroAgendamento,
           inicio: { lt: janelaFim },
           fim: { gt: janelaInicio },
         },
@@ -484,7 +488,7 @@ async function montarSugestoesConflito({ inicio, fim, whereAgendamento, whereBlo
       }),
       prisma.bloqueioAgenda.findMany({
         where: {
-          ...whereBloqueio,
+          ...filtroBloqueio,
           inicio: { lt: janelaFim },
           fim: { gt: janelaInicio },
         },
@@ -666,16 +670,44 @@ export async function verificarDisponibilidadeAgendamento({
         ?.nome ||
       "paciente não informado";
 
+    const areaAtual = obterAreaAtivaContexto();
+    const motivos = [];
+    if (
+      profissionalId &&
+      agendamentoConflitante.profissionalId === profissionalId
+    ) {
+      motivos.push(
+        areaAtual &&
+          agendamentoConflitante.areaSistema &&
+          agendamentoConflitante.areaSistema !== areaAtual
+          ? `o mesmo profissional já tem atendimento na ${rotuloArea(agendamentoConflitante.areaSistema)} nesse horário`
+          : "o mesmo profissional já tem atendimento nesse horário",
+      );
+    } else if (!agendamentoConflitante.profissionalId) {
+      motivos.push(
+        "já existe um agendamento sem profissional definido ocupando a clínica nesse horário",
+      );
+    }
+    if (pacienteId && agendamentoConflitante.pacienteId === pacienteId) {
+      motivos.push("o paciente já tem outro agendamento nesse horário");
+    }
+    if (sala && agendamentoConflitante.sala === sala) {
+      motivos.push(`a sala ${sala} já está ocupada nesse horário`);
+    }
+    const motivo = motivos.length
+      ? ` Motivo: ${motivos.join("; ")}.`
+      : "";
     const { sugestoes, texto } = await montarSugestoesConflito({
       inicio, fim, whereAgendamento, whereBloqueio,
     });
     throw criarErroValidacao(
-      `Existe conflito com o agendamento de ${paciente} (${rotuloArea(agendamentoConflitante.areaSistema)}), das ${formatarDataHoraSaoPaulo(agendamentoConflitante.inicio)} às ${formatarHoraSaoPaulo(agendamentoConflitante.fim)} (horário de Brasília).${texto}`,
+      `Existe conflito com o agendamento de ${paciente} (${rotuloArea(agendamentoConflitante.areaSistema)}), das ${formatarDataHoraSaoPaulo(agendamentoConflitante.inicio)} às ${formatarHoraSaoPaulo(agendamentoConflitante.fim)} (horário de Brasília).${motivo}${texto}`,
       409,
       "CONFLITO_AGENDA",
       {
         agendamentoId: agendamentoConflitante.id,
         paciente,
+        motivo: motivos.join("; ") || null,
         areaSistema: agendamentoConflitante.areaSistema,
         inicio: agendamentoConflitante.inicio,
         fim: agendamentoConflitante.fim,
@@ -797,21 +829,41 @@ async function verificarDisponibilidadeBloqueio({
   if (
     agendamentoConflitante
   ) {
+    const { sugestoes, texto } = await montarSugestoesConflito({
+      inicio, fim, whereAgendamento, whereBloqueio,
+    });
     throw criarErroValidacao(
       `Não é possível bloquear o período porque existe um agendamento para ${
         agendamentoConflitante
           .paciente
           ?.nome ||
         "um paciente"
-      }.`,
+      } (${rotuloArea(agendamentoConflitante.areaSistema)}), das ${formatarDataHoraSaoPaulo(agendamentoConflitante.inicio)} às ${formatarHoraSaoPaulo(agendamentoConflitante.fim)} (horário de Brasília).${texto}`,
+      409,
+      "CONFLITO_AGENDA",
+      {
+        agendamentoId: agendamentoConflitante.id,
+        areaSistema: agendamentoConflitante.areaSistema,
+        sugestoesHorariosLivres: sugestoes,
+        regraHorarioColado: EXPLICACAO_HORARIO_COLADO,
+      },
     );
   }
 
   if (
     bloqueioConflitante
   ) {
+    const { sugestoes, texto } = await montarSugestoesConflito({
+      inicio, fim, whereAgendamento, whereBloqueio,
+    });
     throw criarErroValidacao(
-      `Já existe um bloqueio nesse período: ${bloqueioConflitante.titulo}.`,
+      `Já existe um bloqueio nesse período: ${bloqueioConflitante.titulo} (das ${formatarDataHoraSaoPaulo(bloqueioConflitante.inicio)} às ${formatarHoraSaoPaulo(bloqueioConflitante.fim)}, horário de Brasília).${texto}`,
+      409,
+      "CONFLITO_BLOQUEIO_AGENDA",
+      {
+        sugestoesHorariosLivres: sugestoes,
+        regraHorarioColado: EXPLICACAO_HORARIO_COLADO,
+      },
     );
   }
 }

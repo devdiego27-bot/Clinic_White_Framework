@@ -74,6 +74,7 @@ import EditorFormulaOdontologica
 import EditorReceitaOdontologica
   from "./EditorReceitaOdontologica";
 
+import { confirmarInterno } from "../../../../utils/dialogo-interno";
 import "./prescritor-odontologico.css";
 
 interface PrescritorOdontologicoProps {
@@ -674,21 +675,11 @@ function PrescritorOdontologico({
       return;
     }
 
-    const confirmou =
-      window.confirm(
-        [
-          "Assinar digitalmente este documento?",
-          "",
-          documento.titulo ||
-            prescricao.titulo ||
-            nomesTipos[prescricao.tipo],
-          "",
-          "O certificado digital do profissional será utilizado.",
-          "Após a assinatura, o documento será considerado definitivo.",
-        ].join(
-          "\n",
-        ),
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Assinar digitalmente este documento?",
+      texto: `${documento.titulo || prescricao.titulo || nomesTipos[prescricao.tipo]}. O certificado digital do profissional será utilizado. Após a assinatura, o documento será considerado definitivo.`,
+      confirmar: "Assinar documento",
+    });
 
     if (!confirmou) {
       return;
@@ -1077,28 +1068,11 @@ function PrescritorOdontologico({
         prescricao.tipo
       ];
 
-    const confirmou =
-      window.confirm(
-        [
-          [
-            "Emitir",
-            nomeDocumento
-              .toLocaleLowerCase(
-                "pt-BR",
-              ),
-            "?",
-          ].join(
-            " ",
-          ),
-          "",
-          prescricao.titulo ||
-            nomeDocumento,
-          "",
-          "Após a emissão, o conteúdo não poderá mais ser editado ou excluído.",
-        ].join(
-          "\n",
-        ),
-      );
+    const confirmou = await confirmarInterno({
+      titulo: `Emitir ${nomeDocumento.toLocaleLowerCase("pt-BR")}?`,
+      texto: `${prescricao.titulo || nomeDocumento}. Após a emissão, o conteúdo não poderá mais ser editado ou excluído.`,
+      confirmar: "Emitir documento",
+    });
 
     if (
       !confirmou
@@ -1189,16 +1163,12 @@ function PrescritorOdontologico({
       return;
     }
 
-    const confirmou =
-      window.confirm(
-        [
-          "Excluir definitivamente este rascunho?",
-          "",
-          "Esta operação não poderá ser desfeita.",
-        ].join(
-          "\n",
-        ),
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir definitivamente este rascunho?",
+      texto: "Esta operação não poderá ser desfeita.",
+      confirmar: "Excluir rascunho",
+      perigo: true,
+    });
 
     if (
       !confirmou
@@ -1986,11 +1956,7 @@ function PrescritorOdontologico({
                     </div>
 
                     <p>
-                      {prescricao.itens.length} item
-                      {prescricao.itens.length ===
-                      1
-                        ? ""
-                        : "s"}
+                      {`${prescricao.itens.length} ${prescricao.itens.length === 1 ? "item" : "itens"}`}
                       {" • "}
                       Atualizada em{" "}
                       {formatarDataHora(

@@ -68,7 +68,11 @@ import type {
 } from "../../types/whatsapp";
 
 import { resolverPreviaModelo } from "./previa-modelo";
+import { useAuth } from "../../contexts/AuthContext";
+import { nomeClinicaExibicao } from "../../services/tenant-contexto";
+import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
 
+import { confirmarInterno } from "../../utils/dialogo-interno";
 import "./whatsapp.css";
 
 type AbaWhatsApp = "confirmacoes" | "modelos" | "historico";
@@ -219,6 +223,9 @@ async function copiarTexto(texto: string) {
 }
 
 function PaginaWhatsApp() {
+  const { contextoTenant } = useAuth();
+  // Prévia com o nome real da clínica, não "sua clínica".
+  const nomeClinica = nomeClinicaExibicao(contextoTenant);
   const [aba, setAba] = useState<AbaWhatsApp>("confirmacoes");
   const [confirmacoes, setConfirmacoes] = useState<ConfirmacaoWhatsApp[]>([]);
   const [modelos, setModelos] = useState<ModeloMensagemWhatsApp[]>([]);
@@ -337,7 +344,7 @@ function PaginaWhatsApp() {
 
       if (!termo) return true;
 
-      return normalizarPesquisa(
+      return textoCorrespondeBusca(
         [
           item.paciente?.nome,
           item.procedimento,
@@ -345,7 +352,8 @@ function PaginaWhatsApp() {
           item.paciente?.whatsapp,
           item.paciente?.telefone,
         ].join(" "),
-      ).includes(termo);
+        pesquisa,
+      );
     });
   }, [confirmacoes, filtroStatusConfirmacao, pesquisa]);
 
@@ -362,14 +370,15 @@ function PaginaWhatsApp() {
 
       if (!termo) return true;
 
-      return normalizarPesquisa(
+      return textoCorrespondeBusca(
         [
           item.paciente?.nome,
           item.telefone,
           item.conteudo,
           item.modelo?.nome,
         ].join(" "),
-      ).includes(termo);
+        pesquisa,
+      );
     });
   }, [historico, filtroStatusHistorico, pesquisa]);
 
@@ -675,11 +684,14 @@ function PaginaWhatsApp() {
   }
 
   async function excluirModelo(modelo: ModeloMensagemWhatsApp) {
-    if (
-      !window.confirm(
-        `Excluir o modelo “${modelo.nome}”? O histórico de mensagens que o usaram é mantido.`,
-      )
-    ) {
+    const confirmado = await confirmarInterno({
+      titulo: "Excluir este modelo?",
+      texto: `Excluir o modelo “${modelo.nome}”? O histórico de mensagens que o usaram é mantido.`,
+      confirmar: "Excluir modelo",
+      perigo: true,
+    });
+
+    if (!confirmado) {
       return;
     }
 
@@ -1178,7 +1190,7 @@ function PaginaWhatsApp() {
                           {modelo.ativo ? <FiX /> : <FiCheck />}
                         </button>
 
-                        {!modelo.sistema && (
+                        {(
                           <button
                             type="button"
                             title="Excluir modelo"
@@ -1195,7 +1207,7 @@ function PaginaWhatsApp() {
                       Prévia (com dados de exemplo):
                     </p>
                     <p className="whatsapp-model-text">
-                      {resolverPreviaModelo(modelo.conteudo)}
+                      {resolverPreviaModelo(modelo.conteudo, { clinica: nomeClinica })}
                     </p>
                   </article>
                 ))}
@@ -1278,7 +1290,9 @@ function PaginaWhatsApp() {
                       </span>
                       <p>
                         {editorModelo.conteudo.trim()
-                          ? resolverPreviaModelo(editorModelo.conteudo)
+                          ? resolverPreviaModelo(editorModelo.conteudo, {
+                              clinica: nomeClinica,
+                            })
                           : "Escreva o texto acima para ver a prévia."}
                       </p>
                     </div>

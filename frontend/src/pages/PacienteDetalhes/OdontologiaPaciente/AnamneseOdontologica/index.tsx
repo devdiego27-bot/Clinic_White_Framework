@@ -1,6 +1,10 @@
 import axios from "axios";
 
 import {
+  confirmarInterno,
+} from "../../../../utils/dialogo-interno";
+
+import {
   useAuth,
 } from "../../../../contexts/AuthContext";
 
@@ -1016,16 +1020,11 @@ function AnamneseOdontologicaPaciente({
         return;
       }
 
-      const confirmou =
-        window.confirm(
-          [
-            "Assinar esta anamnese odontológica digitalmente?",
-            "",
-            `Certificado: ${certificado.titular}`,
-            "",
-            "Depois da assinatura, o PDF definitivo será armazenado no prontuário.",
-          ].join("\n"),
-        );
+      const confirmou = await confirmarInterno({
+        titulo: "Assinar esta anamnese odontológica digitalmente?",
+        texto: `Certificado: ${certificado.titular}. Depois da assinatura, o PDF definitivo será armazenado no prontuário.`,
+        confirmar: "Assinar anamnese",
+      });
 
       if (!confirmou) {
         return;
@@ -1275,9 +1274,12 @@ function AnamneseOdontologicaPaciente({
       return;
     }
 
-    const confirmado = window.confirm(
-      "Finalizar esta anamnese? Os dados atuais da tela serão salvos e, depois de finalizada, ela ficará somente para leitura.",
-    );
+    const confirmado = await confirmarInterno({
+      titulo: "Finalizar esta anamnese?",
+      texto:
+        "Os dados atuais da tela serão salvos, mantidos no registro e, depois de finalizada, ela ficará somente para leitura.",
+      confirmar: "Finalizar anamnese",
+    });
     if (!confirmado) {
       setErro("");
       setSucesso("Finalização cancelada; a anamnese continua em rascunho.");
@@ -1347,10 +1349,12 @@ function AnamneseOdontologicaPaciente({
       return;
     }
 
-    const confirmado =
-      window.confirm(
-        "Confirma a reabertura desta anamnese? A versão finalizada atual será preservada no histórico e uma nova versão será liberada para correção.",
-      );
+    const confirmado = await confirmarInterno({
+      titulo: "Reabrir esta anamnese?",
+      texto:
+        "A versão finalizada atual será preservada no histórico e uma nova versão será liberada para correção.",
+      confirmar: "Reabrir anamnese",
+    });
 
     if (!confirmado) {
       return;
@@ -1462,10 +1466,12 @@ function AnamneseOdontologicaPaciente({
       return;
     }
 
-    const confirmado =
-      window.confirm(
-        "Excluir definitivamente este rascunho de anamnese?",
-      );
+    const confirmado = await confirmarInterno({
+      titulo: "Excluir este rascunho?",
+      texto: "O rascunho de anamnese odontológica será excluído definitivamente.",
+      confirmar: "Excluir rascunho",
+      perigo: true,
+    });
 
     if (!confirmado) {
       return;

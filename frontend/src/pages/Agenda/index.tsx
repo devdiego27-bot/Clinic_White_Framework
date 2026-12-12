@@ -74,6 +74,7 @@ import type {
   TipoAgendamento,
 } from "../../types/agenda";
 
+import { confirmarInterno } from "../../utils/dialogo-interno";
 import "./agenda.css";
 
 type TipoModal =
@@ -474,6 +475,42 @@ function obterNomePaciente(
   );
 }
 
+interface SugestaoHorarioLivre {
+  inicio: string;
+  fim: string;
+  inicioLocal: string;
+  fimLocal: string;
+}
+
+interface ErroModalAgenda {
+  mensagem: string;
+  sugestoes: SugestaoHorarioLivre[];
+}
+
+// Erro para exibir DENTRO do modal (varredura 3): o alerta da página fica
+// atrás do modal e o usuário não via o motivo do conflito. A lista de
+// horários livres sai da mensagem e vira botões clicáveis no modal.
+function extrairErroModal(
+  error: unknown,
+  mensagemPadrao: string,
+): ErroModalAgenda {
+  if (axios.isAxiosError(error)) {
+    const dados = error.response?.data;
+    const sugestoesBrutas = dados?.detalhes?.sugestoesHorariosLivres;
+    const sugestoes: SugestaoHorarioLivre[] = Array.isArray(sugestoesBrutas)
+      ? sugestoesBrutas.filter(
+          (item: SugestaoHorarioLivre) => item?.inicio && item?.fim,
+        )
+      : [];
+    const mensagem = String(dados?.erro || mensagemPadrao).replace(
+      /\s*Horários livres próximos[^.]*\./,
+      "",
+    );
+    return { mensagem, sugestoes };
+  }
+  return { mensagem: mensagemPadrao, sugestoes: [] };
+}
+
 function extrairErro(
   error: unknown,
   mensagemPadrao: string,
@@ -666,6 +703,14 @@ function Agenda() {
   ] =
     useState("");
 
+  const [
+    erroModal,
+    setErroModal,
+  ] =
+    useState<ErroModalAgenda | null>(
+      null,
+    );
+
   async function carregarCadastros() {
     try {
       setCarregandoCadastros(
@@ -821,10 +866,20 @@ function Agenda() {
             id:
               `agendamento-${agendamento.id}`,
 
-            title:
-              `${obterNomePaciente(
-                agendamento.paciente,
-              )} — ${agendamento.titulo}`,
+            title: [
+              obterNomePaciente(agendamento.paciente),
+              (
+                agendamento.procedimentoCadastro?.nome ||
+                agendamento.procedimento ||
+                agendamento.titulo ||
+                ""
+              ).trim(),
+            ]
+              .filter(
+                (parte, indice, partes) =>
+                  parte && partes.indexOf(parte) === indice,
+              )
+              .join(" — "),
 
             start:
               agendamento.inicio,
@@ -871,8 +926,9 @@ function Agenda() {
             id:
               `bloqueio-${bloqueio.id}`,
 
-            title:
-              `Bloqueado — ${bloqueio.titulo}`,
+            title: ["Bloqueado", (bloqueio.titulo || "").trim()]
+              .filter(Boolean)
+              .join(" — "),
 
             start:
               bloqueio.inicio,
@@ -1064,6 +1120,20 @@ function Agenda() {
   function limparAvisos() {
     setMensagem("");
     setErro("");
+    setErroModal(null);
+  }
+
+  // Clique numa sugestão de horário livre: preenche início/término do
+  // formulário aberto (agendamento ou bloqueio) e limpa o conflito.
+  function aplicarSugestaoHorario(sugestao: SugestaoHorarioLivre) {
+    const inicio = converterParaInputDataHora(sugestao.inicio);
+    const fim = converterParaInputDataHora(sugestao.fim);
+    if (modalAberto === "BLOQUEIO") {
+      setFormularioBloqueio((atual) => ({ ...atual, inicio, fim }));
+    } else {
+      setFormularioAgendamento((atual) => ({ ...atual, inicio, fim }));
+    }
+    setErroModal(null);
   }
 
   function registrarPeriodo(
@@ -1451,6 +1521,8 @@ function Agenda() {
       null,
     );
 
+    setErroModal(null);
+
     setAgendamentoEmEdicao(
       null,
     );
@@ -1549,9 +1621,10 @@ function Agenda() {
         !formularioAgendamento
           .pacienteId
       ) {
-        setErro(
-          "Selecione o paciente.",
-        );
+        setErroModal({
+          mensagem: "Selecione o paciente.",
+          sugestoes: [],
+        });
 
         return;
       }
@@ -1561,9 +1634,25 @@ function Agenda() {
           .titulo
           .trim()
       ) {
-        setErro(
-          "Informe o título do agendamento.",
-        );
+        setErroModal({
+          mensagem: "Informe o título do agendamento.",
+          sugestoes: [],
+        });
+
+        return;
+      }
+
+      if (
+        !formularioAgendamento.inicio ||
+        !formularioAgendamento.fim ||
+        new Date(formularioAgendamento.fim) <=
+          new Date(formularioAgendamento.inicio)
+      ) {
+        setErroModal({
+          mensagem:
+            "Confira o horário: o término precisa ser depois do início.",
+          sugestoes: [],
+        });
 
         return;
       }
@@ -1576,9 +1665,10 @@ function Agenda() {
           .motivoCancelamento
           .trim()
       ) {
-        setErro(
-          "Informe o motivo do cancelamento.",
-        );
+        setErroModal({
+          mensagem: "Informe o motivo do cancelamento.",
+          sugestoes: [],
+        });
 
         return;
       }
@@ -1710,8 +1800,8 @@ function Agenda() {
         error,
       );
 
-      setErro(
-        extrairErro(
+      setErroModal(
+        extrairErroModal(
           error,
           "Não foi possível salvar o agendamento.",
         ),
@@ -1741,9 +1831,25 @@ function Agenda() {
           .titulo
           .trim()
       ) {
-        setErro(
-          "Informe o título do bloqueio.",
-        );
+        setErroModal({
+          mensagem: "Informe o título do bloqueio.",
+          sugestoes: [],
+        });
+
+        return;
+      }
+
+      if (
+        !formularioBloqueio.inicio ||
+        !formularioBloqueio.fim ||
+        new Date(formularioBloqueio.fim) <=
+          new Date(formularioBloqueio.inicio)
+      ) {
+        setErroModal({
+          mensagem:
+            "Confira o horário do bloqueio: o término precisa ser depois do início.",
+          sugestoes: [],
+        });
 
         return;
       }
@@ -1832,8 +1938,8 @@ function Agenda() {
         error,
       );
 
-      setErro(
-        extrairErro(
+      setErroModal(
+        extrairErroModal(
           error,
           "Não foi possível salvar o bloqueio.",
         ),
@@ -1873,9 +1979,10 @@ function Agenda() {
       if (
         !motivo.trim()
       ) {
-        setErro(
-          "Informe o motivo do cancelamento.",
-        );
+        setErroModal({
+          mensagem: "Informe o motivo do cancelamento.",
+          sugestoes: [],
+        });
 
         return;
       }
@@ -1946,8 +2053,8 @@ function Agenda() {
         error,
       );
 
-      setErro(
-        extrairErro(
+      setErroModal(
+        extrairErroModal(
           error,
           "Não foi possível atualizar o status.",
         ),
@@ -1966,10 +2073,13 @@ function Agenda() {
       return;
     }
 
-    const confirmou =
-      window.confirm(
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir este agendamento?",
+      texto:
         "Tem certeza que deseja excluir definitivamente este agendamento?",
-      );
+      confirmar: "Excluir agendamento",
+      perigo: true,
+    });
 
     if (
       !confirmou
@@ -2012,8 +2122,8 @@ function Agenda() {
         error,
       );
 
-      setErro(
-        extrairErro(
+      setErroModal(
+        extrairErroModal(
           error,
           "Não foi possível excluir o agendamento.",
         ),
@@ -2032,10 +2142,12 @@ function Agenda() {
       return;
     }
 
-    const confirmou =
-      window.confirm(
-        "Tem certeza que deseja excluir este bloqueio?",
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir este bloqueio?",
+      texto: "Tem certeza que deseja excluir este bloqueio?",
+      confirmar: "Excluir bloqueio",
+      perigo: true,
+    });
 
     if (
       !confirmou
@@ -2078,8 +2190,8 @@ function Agenda() {
         error,
       );
 
-      setErro(
-        extrairErro(
+      setErroModal(
+        extrairErroModal(
           error,
           "Não foi possível excluir o bloqueio.",
         ),
@@ -2630,6 +2742,20 @@ function Agenda() {
               day:
                 "Dia",
             }}
+            buttonHints={{
+              prev: (rotulo: string) =>
+                rotulo === "Semana"
+                  ? "Semana anterior"
+                  : rotulo === "Mês"
+                    ? "Mês anterior"
+                    : "Dia anterior",
+              next: (rotulo: string) =>
+                rotulo === "Semana"
+                  ? "Próxima semana"
+                  : rotulo === "Mês"
+                    ? "Próximo mês"
+                    : "Próximo dia",
+            }}
             events={
               eventos
             }
@@ -2644,7 +2770,7 @@ function Agenda() {
             }
             firstDay={1}
             slotMinTime="08:00:00"
-            slotMaxTime="19:00:00"
+            slotMaxTime="20:00:00"
             slotDuration="00:30:00"
             snapDuration="00:15:00"
             scrollTime="08:00:00"
@@ -2665,7 +2791,7 @@ function Agenda() {
                   "08:00",
 
                 endTime:
-                  "18:00",
+                  "19:30",
               },
             ]}
             eventTimeFormat={{
@@ -2808,9 +2934,15 @@ function Agenda() {
                         )}
                       </strong>
 
-                      <span>
-                        {agendamento.titulo}
-                      </span>
+                      {(agendamento.procedimentoCadastro?.nome ||
+                        agendamento.procedimento ||
+                        agendamento.titulo) && (
+                        <span>
+                          {agendamento.procedimentoCadastro?.nome ||
+                            agendamento.procedimento ||
+                            agendamento.titulo}
+                        </span>
+                      )}
 
                       <small>
                         {agendamento.sala ||
@@ -2893,6 +3025,40 @@ function Agenda() {
                   salvarAgendamento
                 }
               >
+                {erroModal && (
+                  <div
+                    className="agenda-modal-erro"
+                    role="alert"
+                  >
+                    <FiAlertTriangle />
+                    <div>
+                      <p>{erroModal.mensagem}</p>
+                      {erroModal.sugestoes.length > 0 && (
+                        <>
+                          <span>
+                            Horários livres próximos (horário de
+                            Brasília) — clique para usar:
+                          </span>
+                          <div className="agenda-sugestoes-horarios">
+                            {erroModal.sugestoes.map((sugestao) => (
+                              <button
+                                key={sugestao.inicio}
+                                type="button"
+                                onClick={() =>
+                                  aplicarSugestaoHorario(sugestao)
+                                }
+                              >
+                                {sugestao.inicioLocal} às{" "}
+                                {sugestao.fimLocal}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div className="agenda-form-grid">
                   <label className="agenda-field agenda-full-field">
                     <span>
@@ -3500,6 +3666,40 @@ function Agenda() {
                   salvarBloqueio
                 }
               >
+                {erroModal && (
+                  <div
+                    className="agenda-modal-erro"
+                    role="alert"
+                  >
+                    <FiAlertTriangle />
+                    <div>
+                      <p>{erroModal.mensagem}</p>
+                      {erroModal.sugestoes.length > 0 && (
+                        <>
+                          <span>
+                            Horários livres próximos (horário de
+                            Brasília) — clique para usar:
+                          </span>
+                          <div className="agenda-sugestoes-horarios">
+                            {erroModal.sugestoes.map((sugestao) => (
+                              <button
+                                key={sugestao.inicio}
+                                type="button"
+                                onClick={() =>
+                                  aplicarSugestaoHorario(sugestao)
+                                }
+                              >
+                                {sugestao.inicioLocal} às{" "}
+                                {sugestao.fimLocal}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div className="agenda-form-grid">
                   <label className="agenda-field agenda-full-field">
                     <span>

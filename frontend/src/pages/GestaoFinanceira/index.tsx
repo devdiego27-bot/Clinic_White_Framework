@@ -1,4 +1,10 @@
 import Fornecedores from "./Fornecedores";
+import { formatarDataPura } from "../../utils/busca-e-datas";
+import {
+  ehCodigoInterno,
+  limparCodigosInternos,
+  rotuloPedidoCompra,
+} from "../../utils/texto-legivel";
 import {
   Fragment,
   useCallback,
@@ -230,29 +236,11 @@ function formatarMoeda(
 }
 
 function formatarData(
-  valor:
-    | string
-    | null
-    | undefined,
+  valor: string | null | undefined,
 ) {
-  if (!valor) {
-    return "—";
-  }
-
-  const data =
-    new Date(valor);
-
-  if (
-    Number.isNaN(
-      data.getTime(),
-    )
-  ) {
-    return "—";
-  }
-
-  return data.toLocaleDateString(
-    "pt-BR",
-  );
+  if (!valor) return "—";
+  const texto = formatarDataPura(valor);
+  return texto === "Não informado" ? "—" : texto;
 }
 
 function obterMensagemErro(
@@ -931,7 +919,7 @@ function GestaoFinanceira() {
                       : "Confirmado"}
                   </strong>
 
-                  {pagamento.numeroDocumento && (
+                  {pagamento.numeroDocumento && !ehCodigoInterno(pagamento.numeroDocumento) && (
                     <small>
                       Documento:{" "}
                       {pagamento.numeroDocumento}
@@ -1400,7 +1388,7 @@ function GestaoFinanceira() {
                             <td>
                               <div className="accounts-description-cell">
                                 <strong>
-                                  {conta.descricao}
+                                  {limparCodigosInternos(conta.descricao)}
                                 </strong>
 
                                 <span>
@@ -1413,11 +1401,11 @@ function GestaoFinanceira() {
 
                                 {conta.pedidoCompra && (
                                   <a href="/compras/pedidos" onClick={(event) => event.stopPropagation()}>
-                                    Compra {conta.pedidoCompra.numero}
+                                    {rotuloPedidoCompra(conta.pedidoCompra.numero)}
                                   </a>
                                 )}
 
-                                {conta.numeroDocumento && (
+                                {conta.numeroDocumento && !ehCodigoInterno(conta.numeroDocumento) && (
                                   <small>
                                     Documento:{" "}
                                     {conta.numeroDocumento}
@@ -1768,14 +1756,7 @@ function GestaoFinanceira() {
                 </button>
 
                 <span>
-                  Página{" "}
-                  <strong>
-                    {pagina}
-                  </strong>{" "}
-                  de{" "}
-                  <strong>
-                    {totalPaginas}
-                  </strong>
+                  {`Página ${pagina} de ${totalPaginas}`}
                 </span>
 
                 <button

@@ -1506,7 +1506,7 @@ export async function obterDetalheAnuncio({
   if (!anuncio) {
     const erro =
       new Error(
-        "Anuncio nao encontrado.",
+        "Anuncio não encontrado.",
       );
 
     erro.status =

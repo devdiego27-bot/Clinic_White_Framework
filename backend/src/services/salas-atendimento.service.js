@@ -26,6 +26,18 @@ const crud =
             "opcoes": []
         },
         {
+            "nome": "areaSistema",
+            "rotulo": "Área",
+            "tipo": "selecao",
+            "obrigatorio": false,
+            "unico": false,
+            "opcoes": [
+                "ODONTOLOGIA",
+                "HARMONIZACAO",
+                "AMBAS"
+            ]
+        },
+        {
             "nome": "tipo",
             "rotulo": "Tipo da sala",
             "tipo": "selecao",
@@ -114,7 +126,10 @@ const crud =
         "ativo"
     ],
     "exclusaoLogica": true,
-    "campoOrdenacao": "nome"
+    "campoOrdenacao": "nome",
+    "multiArea": {
+        "modo": "ESCOPO"
+    }
 },
   );
 

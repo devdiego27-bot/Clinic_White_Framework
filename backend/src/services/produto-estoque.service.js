@@ -21,7 +21,10 @@ const crud =
                 "modelo": "Produto",
                 "campoValor": "id",
                 "campoRotulo": "nome",
-                "rota": "produtos"
+                "rota": "produtos",
+                "escopoArea": true,
+                "somenteAtivos": true,
+                "exclusaoLogica": true
             }
         },
         {
@@ -84,20 +87,35 @@ export {
   ErroCrudGenerico,
 };
 
-export function listarProdutoEstoque(
-  parametros,
-) {
-  return crud.listar(
-    parametros,
-  );
+// Status sempre preenchido na tela (antes a coluna vinha vazia):
+// derivado do saldo x mínimo da área ativa.
+export function statusEstoqueArea(registro) {
+  const saldo = Number(registro?.saldoAtual ?? 0);
+  const minimo = Number(registro?.estoqueMinimo ?? 0);
+  if (saldo <= 0) return "SEM_ESTOQUE";
+  if (saldo <= minimo) return "ESTOQUE_BAIXO";
+  return "EM_ESTOQUE";
 }
 
-export function buscarProdutoEstoquePorId(
+function comStatus(registro) {
+  return registro ? { ...registro, status: statusEstoqueArea(registro) } : registro;
+}
+
+export async function listarProdutoEstoque(
+  parametros,
+) {
+  const resultado = await crud.listar(
+    parametros,
+  );
+  return { ...resultado, itens: resultado.itens.map(comStatus) };
+}
+
+export async function buscarProdutoEstoquePorId(
   id,
 ) {
-  return crud.buscarPorId(
+  return comStatus(await crud.buscarPorId(
     id,
-  );
+  ));
 }
 
 export function criarProdutoEstoque(

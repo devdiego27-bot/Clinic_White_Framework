@@ -7,6 +7,7 @@ export interface CategoriaProdutoRelacionada {
   controlaValidade: boolean;
   permiteEstoqueNegativo: boolean;
   ativo: boolean;
+  areaSistema?: string | null;
 }
 
 export interface MarcaProdutoRelacionada {
@@ -67,6 +68,7 @@ export interface Produto {
   ativo: boolean;
   // Status explícito e saldo só da área ativa (backend).
   status?: "ATIVO" | "INATIVO";
+  temMovimentacaoEstoque?: boolean;
   areaSistema?: string | null;
   saldoAreaAtiva?: number | null;
   saldosPorArea?: Array<{ areaSistema: string; saldoAtual: number }>;
@@ -97,6 +99,7 @@ export interface DadosProduto {
   controlaValidade: boolean;
   ativo: boolean;
   observacoes?: string | null;
+  areaSistema?: string | null;
 }
 
 export interface FiltrosProdutos {

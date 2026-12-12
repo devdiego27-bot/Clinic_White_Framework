@@ -1803,11 +1803,23 @@ function Marketing() {
             !statusMeta?.autorizado && (
             <button
               type="button"
-              className="marketing-primary-button"
+              className={
+                statusMeta?.configurado
+                  ? "marketing-primary-button"
+                  : "marketing-primary-button is-disabled"
+              }
               disabled={
                 conectando ||
                 !statusMeta
                   ?.configurado
+              }
+              aria-disabled={
+                conectando || !statusMeta?.configurado
+              }
+              title={
+                statusMeta?.configurado
+                  ? "Conectar com a Meta"
+                  : "Indisponível: faltam configurações no servidor. Use a conexão por token abaixo."
               }
               onClick={
                 conectarMeta
@@ -1815,7 +1827,9 @@ function Marketing() {
             >
               {conectando
                 ? "Conectando..."
-                : "Conectar Meta"}
+                : statusMeta?.configurado
+                  ? "Conectar Meta"
+                  : "Conectar Meta (indisponível)"}
             </button>
           )}
 
@@ -2041,16 +2055,16 @@ function Marketing() {
             )}
             {statusMeta.requisitos?.tokenSistemaDisponivel === false && (
               <p role="alert">
-                Falta META_TOKEN_ENCRYPTION_KEY no servidor: sem ela o token
-                não pode ser guardado com segurança. Configure na VPS e
-                recarregue esta tela.
+                Falta a chave de proteção dos tokens no servidor: sem ela o
+                token não pode ser guardado com segurança. Peça a
+                configuração ao suporte e recarregue esta tela.
               </p>
             )}
           </div>
         </section>
       )}
 
-      {/* SELECAO_CONTA_META_V1 */}
+      {/* Seleção da conta de anúncios */}
       {administrador &&
         statusMeta?.autorizado &&
         !statusMeta?.conectado &&

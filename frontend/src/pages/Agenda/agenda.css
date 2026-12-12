@@ -1081,3 +1081,77 @@
     padding-left: 17px;
   }
 }
+/* Varredura 3: conflito/validação dentro do modal, com horários livres
+   clicáveis; espaçamentos da barra do calendário. */
+.agenda-modal-erro {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  padding: 13px 15px;
+  border: 1px solid #edc3c3;
+  border-radius: 13px;
+  background: #fff0f0;
+  color: #8f3535;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.agenda-modal-erro > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  font-size: 16px;
+}
+
+.agenda-modal-erro p {
+  margin: 0;
+  font-weight: 700;
+}
+
+.agenda-modal-erro span {
+  display: block;
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.agenda-sugestoes-horarios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.agenda-sugestoes-horarios button {
+  padding: 8px 12px;
+  border: 1px solid #c98a8a;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #8f3535;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.agenda-sugestoes-horarios button:hover {
+  background: #ffe3e3;
+}
+
+.agenda-calendar-card .fc .fc-toolbar-chunk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agenda-calendar-card .fc .fc-button-group {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.agenda-calendar-card .fc .fc-button-group > .fc-button {
+  margin-left: 0;
+  border-radius: 9px;
+}
+
+.agenda-calendar-card .fc .fc-timegrid-slot {
+  height: 2.1em;
+}

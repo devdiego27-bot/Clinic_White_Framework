@@ -293,7 +293,7 @@ export const campoModuloSchema =
       },
       {
         message:
-          "Campos do tipo seleção precisam informar a propriedade opcoes.",
+          "Campos do tipo seleção precisam informar a propriedade opções.",
         path: [
           "opcoes",
         ],
@@ -321,7 +321,7 @@ export const campoModuloSchema =
     .refine(
       (campo) => campo.escala === undefined || campo.precisao === undefined || campo.escala <= campo.precisao,
       {
-        message: "A escala nao pode ser maior que a precisao.",
+        message: "A escala não pode ser maior que a precisao.",
         path: ["escala"],
       },
     );
@@ -329,7 +329,7 @@ export const campoModuloSchema =
 const indiceModeloSchema = z.object({
   campos: z.array(nomeCampoIndiceSchema).min(1).refine(
     (campos) => new Set(campos).size === campos.length,
-    { message: "Um indice nao pode repetir campos." },
+    { message: "Um indice não pode repetir campos." },
   ),
   unico: z.boolean().default(false),
 }).strict();
@@ -345,11 +345,11 @@ export const campoEntradaAcaoSchema = z.object({
 }).strict()
   .refine(
     (campo) => campo.tipo === "selecao" ? Boolean(campo.opcoes?.length) : !campo.opcoes,
-    { message: "Campos de action do tipo selecao precisam informar opcoes, exclusiva desse tipo.", path: ["opcoes"] },
+    { message: "Campos de action do tipo seleção precisam informar opções, exclusiva desse tipo.", path: ["opcoes"] },
   )
   .refine(
     (campo) => campo.tipo === "relacao" || !campo.relacao,
-    { message: "A propriedade relacao so pode ser usada em campos de action do tipo relacao.", path: ["relacao"] },
+    { message: "A propriedade relação só pode ser usada em campos de ação do tipo relação.", path: ["relacao"] },
   );
 
 export const acaoModuloSchema = z.object({
@@ -662,10 +662,10 @@ export const especificacaoModuloSchema =
       const nomes = especificacao.acoes.map((acao) => acao.nome);
       const rotas = especificacao.acoes.map((acao) => acao.rota);
       if (new Set(nomes).size !== nomes.length) {
-        contexto.addIssue({ code: "custom", path: ["acoes"], message: "Existem acoes com nomes duplicados." });
+        contexto.addIssue({ code: "custom", path: ["acoes"], message: "Existem ações com nomes duplicados." });
       }
       if (new Set(rotas).size !== rotas.length) {
-        contexto.addIssue({ code: "custom", path: ["acoes"], message: "Existem acoes com rotas duplicadas." });
+        contexto.addIssue({ code: "custom", path: ["acoes"], message: "Existem ações com rotas duplicadas." });
       }
       especificacao.acoes.forEach((acao, indiceAcao) => {
         acao.campos.forEach((campo, indiceCampo) => {
@@ -675,7 +675,7 @@ export const especificacaoModuloSchema =
             contexto.addIssue({
               code: "custom",
               path: ["acoes", indiceAcao, "campos", indiceCampo, "relacao"],
-              message: `A relacao da action para o campo ${campo.nome} nao pode ser resolvida. Informe relacao ou declare um campo relacional de mesmo nome no modelo.`,
+              message: `A relação da ação para o campo ${campo.nome} não pode ser resolvida. Informe relação ou declare um campo relacional de mesmo nome no modelo.`,
             });
           }
         });
@@ -702,10 +702,10 @@ export const especificacaoModuloSchema =
         if (indice.unico) composicoesUnicas.add(composicaoUnica);
         indice.campos.forEach((nomeCampo, indiceCampo) => {
           if (!camposGerados.has(nomeCampo)) {
-            contexto.addIssue({ code: "custom", path: ["modelo", "indices", indiceIndice, "campos", indiceCampo], message: `O campo ${nomeCampo} nao e gerado pelo modelo.` });
+            contexto.addIssue({ code: "custom", path: ["modelo", "indices", indiceIndice, "campos", indiceCampo], message: `O campo ${nomeCampo} não é gerado pelo modelo.` });
           }
           if (nomeCampo === "areaSistema" && especificacao.multiArea.modo !== "DIRETO") {
-            contexto.addIssue({ code: "custom", path: ["modelo", "indices", indiceIndice, "campos", indiceCampo], message: "areaSistema so pode participar de indices em modulos multiArea DIRETO." });
+            contexto.addIssue({ code: "custom", path: ["modelo", "indices", indiceIndice, "campos", indiceCampo], message: "areaSistema só pode participar de índices em módulos multiArea DIRETO." });
           }
         });
       });

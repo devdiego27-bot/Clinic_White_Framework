@@ -1472,7 +1472,7 @@ function Auditoria() {
                         auditoria.id
                       }
                     >
-                      <td>
+                      <td data-label="Data e hora">
                         <div className="auditoria-date-cell">
                           <FiClock />
 
@@ -1484,7 +1484,7 @@ function Auditoria() {
                         </div>
                       </td>
 
-                      <td>
+                      <td data-label="Usuário">
                         <div className="auditoria-user-cell">
                           <span className="auditoria-avatar">
                             {obterIniciais(
@@ -1507,7 +1507,7 @@ function Auditoria() {
                         </div>
                       </td>
 
-                      <td>
+                      <td data-label="Ação">
                         <span
                           className={`auditoria-action-badge action-${auditoria.acao.toLowerCase()}`}
                         >
@@ -1517,7 +1517,7 @@ function Auditoria() {
                         </span>
                       </td>
 
-                      <td>
+                      <td data-label="Módulo">
                         <span className="auditoria-module-badge">
                           {formatarModulo(
                             auditoria.modulo,
@@ -1525,7 +1525,7 @@ function Auditoria() {
                         </span>
                       </td>
 
-                      <td>
+                      <td data-label="Descrição">
                         <div className="auditoria-description-cell">
                           <strong>
                             {traduzirDescricaoAuditoria(auditoria)}
@@ -1539,12 +1539,15 @@ function Auditoria() {
                               {traduzirEntidadeAuditoria(
                                 auditoria.entidade,
                               )}
+                              {auditoria.nomeRegistro
+                                ? ` — ${auditoria.nomeRegistro}`
+                                : ""}
                             </span>
                           )}
                         </div>
                       </td>
 
-                      <td>
+                      <td data-label="Detalhes">
                         <button
                           type="button"
                           className="auditoria-details-button"
@@ -1772,7 +1775,7 @@ function Auditoria() {
                       {traduzirEntidadeAuditoria(
                         auditoriaSelecionada.entidade,
                       )
-                        ? `Registro: ${traduzirEntidadeAuditoria(auditoriaSelecionada.entidade)}`
+                        ? `Registro: ${traduzirEntidadeAuditoria(auditoriaSelecionada.entidade)}${auditoriaSelecionada.nomeRegistro ? ` — ${auditoriaSelecionada.nomeRegistro}` : ""}`
                         : "Registro da clínica"}
                     </small>
                   </article>

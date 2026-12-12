@@ -1,6 +1,8 @@
 import type {
   jsPDF,
 } from "jspdf";
+import { formatarDataHoraBrasilia } from "./busca-e-datas";
+import { formatarRotuloClinica } from "./rotulos-clinica";
 
 import type {
   RelatoriosGerenciais,
@@ -169,55 +171,16 @@ function formatarData(
 }
 
 function formatarDataHora(
-  valor:
-    | string
-    | null
-    | undefined,
+  valor: string | null | undefined,
 ) {
-  if (!valor) {
-    return "N\u00e3o informada";
-  }
-
-  return new Intl.DateTimeFormat(
-    "pt-BR",
-    {
-      dateStyle:
-        "short",
-
-      timeStyle:
-        "short",
-    },
-  ).format(
-    new Date(
-      valor,
-    ),
-  );
+  return formatarDataHoraBrasilia(valor);
 }
 
 function formatarEnum(
-  valor:
-    | string
-    | null
-    | undefined,
+  valor: string | null | undefined,
 ) {
-  if (!valor) {
-    return "N\u00e3o informado";
-  }
-
-  return String(
-    valor,
-  )
-    .toLowerCase()
-    .split("_")
-    .map(
-      (
-        parte,
-      ) =>
-        parte.charAt(0)
-          .toUpperCase() +
-        parte.slice(1),
-    )
-    .join(" ");
+  if (!valor) return "Não informado";
+  return formatarRotuloClinica(valor);
 }
 
 function criarNomeBase(
@@ -2818,7 +2781,7 @@ export async function exportarRelatorioExcel(
   adicionarPlanilha(
 
     pastaTrabalho,
-    "Evolucao mensal",
+    "Evolução mensal",
     relatorio
       .evolucaoMensal
       .map(
@@ -3299,7 +3262,7 @@ export async function exportarRelatorioExcel(
           "Valor orcado":
             item.valorOrcado,
 
-          "Valor padrao":
+          "Valor padrão":
             item.valorPadrao,
 
           "Custo estimado":
@@ -3362,7 +3325,7 @@ export async function exportarRelatorioExcel(
           "Estoque atual":
             item.estoqueAtual,
 
-          "Estoque minimo":
+          "Estoque mínimo":
             item.estoqueMinimo,
 
           "Custo unitario":

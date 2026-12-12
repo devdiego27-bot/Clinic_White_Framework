@@ -3,6 +3,12 @@ import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { registrarEntradaEstoqueComMetadados } from "../modules/estoque/handlers-movimentacao-estoque.js";
 import { converterDataCalendario } from "../utils/data-calendario.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
+import {
+  areaDoGrupoCategoria,
+  escopoVisivelNaArea,
+  resolverEscopoArea,
+  whereEscopoArea,
+} from "../lib/escopo-area.js";
 
 export class ErroCrudGenerico extends Error {
   constructor(
@@ -48,7 +54,12 @@ const includeProduto = {
       controlaValidade: true,
       permiteEstoqueNegativo: true,
       ativo: true,
+      areaSistema: true,
     },
+  },
+
+  _count: {
+    select: { construtorIaMovimentacaoEstoqueProdutoId: true },
   },
 
   marcaCadastro: {
@@ -333,12 +344,18 @@ function serializarProduto(
       ? saldosPorArea.reduce((total, estoque) => total + estoque.saldoAtual, 0)
       : null;
 
+  const { _count, ...produtoSemContagem } = produto;
   return {
-    ...produto,
+    ...produtoSemContagem,
 
     saldosPorArea,
 
-    areaSistema: areaAtiva,
+    // Escopo do cadastro (null = compartilhado). Antes este campo
+    // devolvia a área ativa, escondendo o escopo real do produto.
+    areaSistema: produto.areaSistema ?? null,
+
+    temMovimentacaoEstoque:
+      Number(produto._count?.construtorIaMovimentacaoEstoqueProdutoId || 0) > 0,
 
     saldoAreaAtiva: areaAtiva ? saldoOperacional : null,
 
@@ -426,7 +443,13 @@ async function buscarRelacionamentos(
     fornecedorId,
     unidadeMedidaId,
   },
+  produtoAtual = null,
 ) {
+  // Marca/fornecedor/categoria/unidade já vinculados continuam
+  // valendo mesmo se forem inativados depois: editar o produto não
+  // pode apagar nem travar o vínculo existente (persistência).
+  const jaVinculado = (campo, id) =>
+    Boolean(produtoAtual && id && produtoAtual[campo] === id);
   const [
     categoria,
     marca,
@@ -501,7 +524,7 @@ async function buscarRelacionamentos(
     );
   }
 
-  if (!categoria.ativo) {
+  if (!categoria.ativo && !jaVinculado("categoriaId", categoriaId)) {
     throw new ErroCrudGenerico(
       "A categoria selecionada está inativa.",
       {
@@ -527,7 +550,7 @@ async function buscarRelacionamentos(
     );
   }
 
-  if (!unidade.ativo) {
+  if (!unidade.ativo && !jaVinculado("unidadeMedidaId", unidadeMedidaId)) {
     throw new ErroCrudGenerico(
       "A unidade de medida selecionada está inativa.",
       {
@@ -558,7 +581,8 @@ async function buscarRelacionamentos(
 
   if (
     marca &&
-    !marca.ativo
+    !marca.ativo &&
+    !jaVinculado("marcaId", marcaId)
   ) {
     throw new ErroCrudGenerico(
       "A marca selecionada está inativa.",
@@ -590,7 +614,8 @@ async function buscarRelacionamentos(
 
   if (
     fornecedor &&
-    !fornecedor.ativo
+    !fornecedor.ativo &&
+    !jaVinculado("fornecedorId", fornecedorId)
   ) {
     throw new ErroCrudGenerico(
       "O fornecedor selecionado está inativo.",
@@ -690,7 +715,39 @@ async function prepararDados(
         fornecedorId,
         unidadeMedidaId,
       },
+      produtoAtual,
     );
+
+  // Categoria/fornecedor de outra área não entram neste produto.
+  const areaAtivaRelacionamentos = obterAreaAtivaContexto();
+  if (
+    areaAtivaRelacionamentos &&
+    !escopoVisivelNaArea(
+      relacionamentos.categoria.areaSistema ??
+        areaDoGrupoCategoria(relacionamentos.categoria.grupo),
+      areaAtivaRelacionamentos,
+    ) &&
+    !(produtoAtual && produtoAtual.categoriaId === categoriaId)
+  ) {
+    throw new ErroCrudGenerico(
+      "A categoria selecionada pertence à outra área.",
+      { status: 422, codigo: "categoria_outra_area" },
+    );
+  }
+  if (
+    areaAtivaRelacionamentos &&
+    relacionamentos.fornecedor &&
+    !escopoVisivelNaArea(
+      relacionamentos.fornecedor.areaSistema,
+      areaAtivaRelacionamentos,
+    ) &&
+    !(produtoAtual && produtoAtual.fornecedorId === fornecedorId)
+  ) {
+    throw new ErroCrudGenerico(
+      "O fornecedor selecionado pertence à outra área.",
+      { status: 422, codigo: "fornecedor_outra_area" },
+    );
+  }
 
   const nome =
     propriedadeExiste(
@@ -806,6 +863,24 @@ async function prepararDados(
   return {
     nome,
     codigoInterno,
+
+    // Escopo: criação nasce na área ativa (ou na categoria, se ela
+    // for de uma área só); edição mantém, salvo escolha explícita.
+    areaSistema: resolverEscopoArea({
+      entrada: Object.prototype.hasOwnProperty.call(entrada, "areaSistema")
+        ? entrada
+        : produtoAtual
+          ? {}
+          : {
+              areaSistema:
+                relacionamentos.categoria.areaSistema ??
+                areaDoGrupoCategoria(relacionamentos.categoria.grupo) ??
+                obterAreaAtivaContexto(),
+            },
+      areaAtiva: obterAreaAtivaContexto(),
+      escopoAtual: produtoAtual?.areaSistema ?? null,
+      criacao: !produtoAtual,
+    }),
 
     categoriaId,
     categoria:
@@ -932,6 +1007,9 @@ export async function listarProdutos({
   const where = {
     deletedAt:
       null,
+
+    // Sem vazar entre áreas: produto da área ativa ou compartilhado.
+    ...whereEscopoArea(obterAreaAtivaContexto()),
   };
 
   const buscaNormalizada =
@@ -1068,6 +1146,8 @@ export async function buscarProdutoPorId(
 
         deletedAt:
           null,
+
+        ...whereEscopoArea(obterAreaAtivaContexto()),
       },
 
       include:
@@ -1333,6 +1413,28 @@ export async function atualizarProduto(
         entrada,
         produtoAtual,
       );
+
+    // Estoque atual não se edita direto no cadastro: saldo só muda
+    // por movimentação/ajuste de inventário (a tela explica). O
+    // valor enviado na edição é ignorado para não divergir do saldo
+    // operacional por área.
+    dados.estoqueAtual = Number(produtoAtual.estoqueAtual || 0).toFixed(3);
+
+    // Unidade travada após a primeira movimentação: trocar a unidade
+    // reescreveria o significado de todo o histórico de saldos.
+    if (
+      dados.unidadeMedidaId !== produtoAtual.unidadeMedidaId
+    ) {
+      const movimentacoes = await prisma.movimentacaoEstoque.count({
+        where: { produtoId: id },
+      });
+      if (movimentacoes > 0) {
+        throw new ErroCrudGenerico(
+          "A unidade de medida não pode ser alterada: este produto já tem movimentações de estoque. Cadastre um novo produto se a unidade mudou.",
+          { status: 422, codigo: "unidade_travada_movimentacao" },
+        );
+      }
+    }
 
     const produto =
       await prisma.produto.update({

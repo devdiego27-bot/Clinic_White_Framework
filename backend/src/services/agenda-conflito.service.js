@@ -8,8 +8,10 @@
 // Horário colado ao término é permitido e é, inclusive, a primeira
 // sugestão quando está livre.
 
-const HORA_ABERTURA = 8;
-const HORA_FECHAMENTO = 18;
+// Expediente da grade: 08:00–19:30 (varredura 3; a grade mostra até
+// 19:30 e as sugestões acompanham o mesmo fechamento).
+const ABERTURA_MINUTOS = 8 * 60;
+const FECHAMENTO_MINUTOS = 19 * 60 + 30;
 
 // Deslocamento de America/Sao_Paulo (minutos) num instante, via Intl
 // (sem depender de fuso fixo).
@@ -56,7 +58,7 @@ export function intervalosConflitam(inicioA, fimA, inicioB, fimB) {
 }
 
 // Sugere até `quantidade` horários livres com a mesma duração do
-// pedido, no horário comercial (seg–sáb, 08h–18h de Brasília),
+// pedido, no expediente (seg–sáb, 08h–19h30 de Brasília),
 // começando pelo dia pedido e avançando até 7 dias. `ocupados` é a
 // lista de intervalos que ocupam a agenda (agendamentos + bloqueios
 // que disputam o mesmo profissional/paciente/sala).
@@ -64,7 +66,7 @@ export function sugerirHorariosLivres({ inicio, fim, ocupados = [], quantidade =
   const inicioPedido = new Date(inicio);
   const fimPedido = new Date(fim);
   const duracaoMs = fimPedido.getTime() - inicioPedido.getTime();
-  if (!(duracaoMs > 0) || duracaoMs > (HORA_FECHAMENTO - HORA_ABERTURA) * 3600000) {
+  if (!(duracaoMs > 0) || duracaoMs > (FECHAMENTO_MINUTOS - ABERTURA_MINUTOS) * 60000) {
     return [];
   }
   const intervalos = (ocupados || [])
@@ -83,8 +85,14 @@ export function sugerirHorariosLivres({ inicio, fim, ocupados = [], quantidade =
   const { ano, mes, dia } = partesSaoPaulo(inicioPedido);
 
   for (let deslocamentoDia = 0; deslocamentoDia < 8 && sugestoes.length < quantidade; deslocamentoDia += 1) {
-    const abertura = instanteSaoPaulo(ano, mes, dia + deslocamentoDia, HORA_ABERTURA);
-    const fechamento = instanteSaoPaulo(ano, mes, dia + deslocamentoDia, HORA_FECHAMENTO);
+    const abertura = instanteSaoPaulo(
+      ano, mes, dia + deslocamentoDia,
+      Math.floor(ABERTURA_MINUTOS / 60), ABERTURA_MINUTOS % 60,
+    );
+    const fechamento = instanteSaoPaulo(
+      ano, mes, dia + deslocamentoDia,
+      Math.floor(FECHAMENTO_MINUTOS / 60), FECHAMENTO_MINUTOS % 60,
+    );
     if (partesSaoPaulo(abertura).domingo) continue;
 
     const candidatos = new Set([abertura.getTime()]);

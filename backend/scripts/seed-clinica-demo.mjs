@@ -907,6 +907,7 @@ try {
           estoqueAtual: saldo, estoqueMinimo: minimo, controlaValidade: true,
           dataValidade: dias(validadeDias), lote: `L${inteiro(1000, 9999)}`,
           categoriaId: categoriaProduto.id, unidadeMedidaId: unidade.id,
+          areaSistema: area,
           localizacao: area === "ODONTOLOGIA" ? "Almoxarifado odonto" : "Almoxarifado harmonização",
           createdAt: dias(-55),
         },
@@ -917,6 +918,17 @@ try {
           produtoId: produto.id, saldoAtual: saldo, estoqueMinimo: minimo,
           custoMedio: custo, areaSistema: area, ultimaMovimentacaoEm: dias(-inteiro(1, 9)),
           createdAt: dias(-55),
+        },
+      });
+      // Lote com o mesmo saldo da área: sem ele a soma dos lotes
+      // divergia do saldo e a baixa automática falhava.
+      await tx.produtoLote.create({
+        data: {
+          produtoId: produto.id, numeroLote: produto.lote,
+          dataValidade: produto.dataValidade, saldoAtual: saldo,
+          custoUnitario: custo, recebidoEm: dias(-55),
+          ultimaMovimentacaoEm: dias(-inteiro(1, 9)), ativo: true,
+          areaSistema: area, createdAt: dias(-55),
         },
       });
       // Entrada inicial + saídas de uso, com saldos coerentes.
@@ -1012,6 +1024,10 @@ try {
           const novoSaldo = Number(it.produto.estoqueAtual) + it.qtd;
           await tx.produto.update({ where: { id: it.produto.id }, data: { estoqueAtual: novoSaldo } });
           await tx.produtoEstoque.updateMany({
+            where: { produtoId: it.produto.id },
+            data: { saldoAtual: novoSaldo, ultimaMovimentacaoEm: somarDias(dataPedido, 6) },
+          });
+          await tx.produtoLote.updateMany({
             where: { produtoId: it.produto.id },
             data: { saldoAtual: novoSaldo, ultimaMovimentacaoEm: somarDias(dataPedido, 6) },
           });

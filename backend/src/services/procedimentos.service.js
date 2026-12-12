@@ -2,6 +2,10 @@ import {
   ErroCrudGenerico,
   criarCrudGenerico,
 } from "../modules/construtor-ia/runtime/crud-generico.js";
+import prisma from "../lib/prisma.js";
+import {
+  atualizarProducoesPrevistasDoProcedimento,
+} from "./repasse-procedimento.js";
 
 // Categorias aceitas no cadastro de procedimento. Precisa cobrir TODAS as
 // opções que o frontend exibe (categoriasHarmonizacao +
@@ -97,7 +101,7 @@ function normalizarEnum(
     )
   ) {
     throw criarErroValidacao(
-      `${nomeCampo} invalido.`,
+      `${nomeCampo} inválido.`,
       "ENUM_REPASSE_INVALIDO",
     );
   }
@@ -131,7 +135,7 @@ function normalizarDecimalOpcional(
     )
   ) {
     throw criarErroValidacao(
-      `${nomeCampo} deve ser numerico.`,
+      `${nomeCampo} deve ser numérico.`,
       "VALOR_REPASSE_INVALIDO",
     );
   }
@@ -139,7 +143,7 @@ function normalizarDecimalOpcional(
   return numero;
 }
 
-function normalizarDadosRepasse(
+export function normalizarDadosRepasse(
   entrada,
   atual = null,
 ) {
@@ -180,7 +184,7 @@ function normalizarDadosRepasse(
             ?.baseCalculoRepasseProfissional ||
           "VALOR_COBRADO",
       BASES_CALCULO,
-      "Base de calculo do repasse",
+      "Base de cálculo do repasse",
     );
 
   let percentual =
@@ -227,8 +231,20 @@ function normalizarDadosRepasse(
               .valorFixoRepasseProfissional,
           );
 
+  // Tipo não informado mas percentual/valor fixo informado: a
+  // intenção é o repasse informado, não "Sem repasse" (o percentual
+  // era descartado em silêncio). Tipo NENHUM explícito é respeitado.
+  let tipoEfetivo = tipo;
   if (
-    tipo ===
+    tipoEfetivo === "NENHUM" &&
+    !possuiPropriedade(origem, "tipoRepasseProfissional")
+  ) {
+    if (percentual !== null && percentual > 0) tipoEfetivo = "PERCENTUAL";
+    else if (valorFixo !== null && valorFixo > 0) tipoEfetivo = "VALOR_FIXO";
+  }
+
+  if (
+    tipoEfetivo ===
     "NENHUM"
   ) {
     percentual = null;
@@ -236,7 +252,7 @@ function normalizarDadosRepasse(
   }
 
   if (
-    tipo ===
+    tipoEfetivo ===
     "PERCENTUAL"
   ) {
     if (
@@ -254,7 +270,7 @@ function normalizarDadosRepasse(
   }
 
   if (
-    tipo ===
+    tipoEfetivo ===
     "VALOR_FIXO"
   ) {
     if (
@@ -271,7 +287,7 @@ function normalizarDadosRepasse(
   }
 
   dados.tipoRepasseProfissional =
-    tipo;
+    tipoEfetivo;
 
   dados.baseCalculoRepasseProfissional =
     baseCalculo;
@@ -394,7 +410,7 @@ const crud =
           rotulo:
             "Percentual do repasse",
           tipo:
-            "moeda",
+            "decimal",
           obrigatorio:
             false,
           unico:
@@ -422,7 +438,7 @@ const crud =
           nome:
             "baseCalculoRepasseProfissional",
           rotulo:
-            "Base de calculo do repasse",
+            "Base de cálculo do repasse",
           tipo:
             "selecao",
           obrigatorio:
@@ -565,10 +581,17 @@ export async function atualizarProcedimento(
       atual,
     );
 
-  return crud.atualizar(
+  const atualizado = await crud.atualizar(
     id,
     dados,
   );
+
+  // Repasse configurado/correto agora vale para as produções ainda
+  // previstas deste procedimento (antes elas ficavam com o snapshot
+  // antigo, ex.: "Sem repasse" mesmo após salvar 30%).
+  await atualizarProducoesPrevistasDoProcedimento(prisma, atualizado);
+
+  return atualizado;
 }
 
 export function excluirProcedimento(

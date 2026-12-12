@@ -2,6 +2,10 @@ import prisma, { registrarModeloAreaDireta } from "../../../lib/prisma-multiarea
 import { obterAreaAtivaContexto } from "../../../lib/contexto-area-requisicao.js";
 import { converterDataCalendario } from "../../../utils/data-calendario.js";
 import { filtrarPorBuscaSemAcento } from "../../../utils/normalizacao-texto.js";
+import {
+  resolverEscopoArea,
+  whereEscopoArea,
+} from "../../../lib/escopo-area.js";
 const tiposTexto =
   new Set([
     "texto",
@@ -101,7 +105,7 @@ function converterBooleano(
   throw criarErroCampo(
     campo,
     `O campo “${campo.rotulo}” deve possuir um valor válido.`,
-    "booleano_invalido",
+    "booleano_inválido",
   );
 }
 
@@ -148,7 +152,7 @@ function converterNumero(
     throw criarErroCampo(
       campo,
       `O campo “${campo.rotulo}” deve possuir um número válido.`,
-      "numero_invalido",
+      "numero_inválido",
     );
   }
 
@@ -162,7 +166,7 @@ function converterNumero(
     throw criarErroCampo(
       campo,
       `O campo “${campo.rotulo}” deve possuir um número inteiro.`,
-      "inteiro_invalido",
+      "inteiro_inválido",
     );
   }
 
@@ -215,7 +219,7 @@ function converterData(
     throw criarErroCampo(
       campo,
       `O campo “${campo.rotulo}” possui uma data inválida.`,
-      "data_invalida",
+      "data_inválida",
     );
   }
 
@@ -260,7 +264,7 @@ function converterTexto(
     throw criarErroCampo(
       campo,
       `A opção informada para “${campo.rotulo}” não é válida.`,
-      "opcao_selecao_invalida",
+      "opcao_selecao_inválida",
     );
   }
 
@@ -508,7 +512,7 @@ function criarFiltroCampo(
       throw criarErroCampo(
         campo,
         `O filtro “${campo.rotulo}” possui uma opção inválida.`,
-        "filtro_selecao_invalido",
+        "filtro_selecao_inválido",
       );
     }
 
@@ -770,6 +774,11 @@ export function criarCrudGenerico(
         ? { areaSistema: obterAreaAtivaContexto() }
         : {}),
 
+      // ESCOPO: registro da área ativa ou compartilhado (null).
+      ...(multiArea.modo === "ESCOPO"
+        ? whereEscopoArea(obterAreaAtivaContexto())
+        : {}),
+
       ...(exclusaoLogica
         ? {
             deletedAt:
@@ -821,6 +830,9 @@ export function criarCrudGenerico(
         : {}),
       ...(multiArea.modo === "DIRETO" && obterAreaAtivaContexto()
         ? { areaSistema: obterAreaAtivaContexto() }
+        : {}),
+      ...(multiArea.modo === "ESCOPO"
+        ? whereEscopoArea(obterAreaAtivaContexto())
         : {}),
     };
 
@@ -973,6 +985,13 @@ export function criarCrudGenerico(
       );
     if (multiArea.modo === "DIRETO" && obterAreaAtivaContexto()) {
       dados.areaSistema = obterAreaAtivaContexto();
+    }
+    if (multiArea.modo === "ESCOPO") {
+      dados.areaSistema = resolverEscopoArea({
+        entrada,
+        areaAtiva: obterAreaAtivaContexto(),
+        criacao: true,
+      });
     }
 
     try {
@@ -1139,6 +1158,19 @@ export function criarCrudGenerico(
       );
 
     if (
+      multiArea.modo === "ESCOPO" &&
+      entrada &&
+      Object.prototype.hasOwnProperty.call(entrada, "areaSistema")
+    ) {
+      dados.areaSistema = resolverEscopoArea({
+        entrada,
+        areaAtiva: obterAreaAtivaContexto(),
+        escopoAtual: existente.areaSistema ?? null,
+        criacao: false,
+      });
+    }
+
+    if (
       Object.keys(
         dados,
       ).length ===
@@ -1226,16 +1258,27 @@ export function criarCrudGenerico(
   async function listarOpcoesRelacao(nomeCampo, busca = "", limite = 20) {
     const campo = camposRelacao.find((item) => item.nome === nomeCampo);
     if (!campo) {
-      throw new ErroCrudGenerico("Relacao nao configurada.", { status: 404, codigo: "relacao_nao_encontrada" });
+      throw new ErroCrudGenerico("Relação não configurada.", { status: 404, codigo: "relacao_nao_encontrada" });
     }
     const cliente = `${campo.relacao.modelo.charAt(0).toLowerCase()}${campo.relacao.modelo.slice(1)}`;
     const destino = prisma[cliente];
     if (!destino) {
-      throw new ErroCrudGenerico("Modelo relacionado nao encontrado.", { status: 500, codigo: "modelo_relacionado_nao_encontrado" });
+      throw new ErroCrudGenerico("Modelo relacionado não encontrado.", { status: 500, codigo: "modelo_relacionado_nao_encontrado" });
     }
     const termo = String(busca || "").trim();
     const limiteSeguro = Math.min(50, Math.max(1, Number(limite) || 20));
+    // Selects não vazam entre áreas: relação marcada com escopoArea
+    // só lista registros da área ativa ou compartilhados, sem
+    // excluídos/inativos quando o destino tem esses campos.
+    const whereRelacao = {
+      ...(campo.relacao.escopoArea
+        ? whereEscopoArea(obterAreaAtivaContexto())
+        : {}),
+      ...(campo.relacao.somenteAtivos ? { ativo: true } : {}),
+      ...(campo.relacao.exclusaoLogica ? { deletedAt: null } : {}),
+    };
     const todos = await destino.findMany({
+      where: whereRelacao,
       select: { [campo.relacao.campoValor]: true, [campo.relacao.campoRotulo]: true },
       orderBy: { [campo.relacao.campoRotulo]: "asc" },
       ...(termo ? {} : { take: limiteSeguro }),

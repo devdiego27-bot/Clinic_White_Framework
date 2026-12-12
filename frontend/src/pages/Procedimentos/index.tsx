@@ -35,14 +35,30 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
 
   // Recarrega as listas ao abrir o seletor: procedimento/produto
   // recém-criado na mesma tela aparece sem precisar recarregar a página.
+  // Busca todas as páginas: procedimento/produto recém-criado além
+  // dos primeiros 100 também entra no select, sem recarregar a página.
+  const buscarTodasPaginas = async (rota: string): Promise<Opcao[]> => {
+    const itens: Opcao[] = [];
+    for (let pagina = 1; pagina <= 20; pagina += 1) {
+      const resposta = await api.get(rota, {
+        params: { pagina, limite: 100, ativo: "true" },
+      });
+      const lote: Opcao[] = resposta.data.itens || resposta.data || [];
+      itens.push(...lote);
+      const totalPaginas = Number(resposta.data.paginacao?.totalPaginas || 1);
+      if (pagina >= totalPaginas || lote.length === 0) break;
+    }
+    return itens.filter((item) => item.ativo !== false);
+  };
+
   const recarregarListas = () => {
     void Promise.all([
-      api.get("/procedimentos", { params: { pagina: 1, limite: 100, ativo: "true" } }),
-      // Só produtos ativos; o saldo retornado é o da área ativa.
-      api.get("/produtos", { params: { pagina: 1, limite: 100, ativo: "true" } }),
-    ]).then(([p, r]) => {
-      setProcedimentos((p.data.itens || p.data).filter((item: Opcao) => item.ativo !== false));
-      setProdutos((r.data.itens || r.data).filter((item: Opcao) => item.ativo !== false));
+      buscarTodasPaginas("/procedimentos"),
+      // Só produtos ativos da área ativa; o saldo é o da área ativa.
+      buscarTodasPaginas("/produtos"),
+    ]).then(([listaProcedimentos, listaProdutos]) => {
+      setProcedimentos(listaProcedimentos);
+      setProdutos(listaProdutos);
     }).catch(() => undefined);
   };
 
@@ -331,7 +347,7 @@ const configuracaoBase:
         false,
 
       exibirNaListagem:
-        false,
+        true,
 
       permitirFiltro:
         false,
@@ -441,7 +457,7 @@ const configuracaoBase:
         false,
 
       exibirNaListagem:
-        false,
+        true,
 
       permitirFiltro:
         false,

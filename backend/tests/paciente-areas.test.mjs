@@ -51,7 +51,7 @@ test("normalizarAreasPaciente: area invalida continua rejeitada", () => {
         "ODONTOLOGIA",
         "PEDIATRIA",
       ]),
-    /Area de atendimento invalida/,
+    /Área de atendimento inválida/,
   );
 });
 

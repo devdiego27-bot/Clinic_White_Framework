@@ -4,6 +4,8 @@ import {
   useMemo,
   useState,
 } from "react";
+import { formatarDataHoraBrasilia } from "../../utils/busca-e-datas";
+import { formatarRotuloClinica } from "../../utils/rotulos-clinica";
 
 import axios from "axios";
 
@@ -203,48 +205,16 @@ function formatarData(
 }
 
 function formatarDataHora(
-  valor:
-    | string
-    | null
-    | undefined,
+  valor: string | null | undefined,
 ) {
-  if (!valor) {
-    return "Não informada";
-  }
-
-  return new Intl.DateTimeFormat(
-    "pt-BR",
-    {
-      dateStyle: "short",
-      timeStyle: "short",
-    },
-  ).format(
-    new Date(valor),
-  );
+  return formatarDataHoraBrasilia(valor);
 }
 
 function formatarEnum(
-  valor:
-    | string
-    | null
-    | undefined,
+  valor: string | null | undefined,
 ) {
-  if (!valor) {
-    return "Não informado";
-  }
-
-  return valor
-    .toLowerCase()
-    .split("_")
-    .map(
-      (
-        parte,
-      ) =>
-        parte.charAt(0)
-          .toUpperCase() +
-        parte.slice(1),
-    )
-    .join(" ");
+  if (!valor) return "Não informado";
+  return formatarRotuloClinica(valor);
 }
 
 function classeStatus(
@@ -350,6 +320,7 @@ function Relatorios() {
     setErro,
   ] =
     useState("");
+  const [avisoExportacao, setAvisoExportacao] = useState("");
   const [
     exportando,
     setExportando,
@@ -550,6 +521,7 @@ function Relatorios() {
       );
 
       setErro("");
+      setAvisoExportacao("Gerando o PDF do relatório...");
 
       const modulo =
         await import(
@@ -561,13 +533,18 @@ function Relatorios() {
           relatorio,
           nomeClinicaExibicao(contextoTenant),
         );
+
+      setAvisoExportacao(
+        "PDF gerado: o download começou. Confira a pasta de downloads do navegador.",
+      );
     } catch (error) {
       console.error(
         error,
       );
 
+      setAvisoExportacao("");
       setErro(
-        "N\u00e3o foi poss\u00edvel gerar o arquivo PDF.",
+        "Não foi possível gerar o arquivo PDF.",
       );
     } finally {
       setExportando(
@@ -590,6 +567,7 @@ function Relatorios() {
       );
 
       setErro("");
+      setAvisoExportacao("Gerando a planilha Excel do relatório...");
 
       const modulo =
         await import(
@@ -601,13 +579,18 @@ function Relatorios() {
           relatorio,
           nomeClinicaExibicao(contextoTenant),
         );
+
+      setAvisoExportacao(
+        "Excel gerado: o download começou. Confira a pasta de downloads do navegador.",
+      );
     } catch (error) {
       console.error(
         error,
       );
 
+      setAvisoExportacao("");
       setErro(
-        "N\u00e3o foi poss\u00edvel gerar o arquivo Excel.",
+        "Não foi possível gerar o arquivo Excel.",
       );
     } finally {
       setExportando(
@@ -1384,6 +1367,18 @@ function Relatorios() {
           <FiAlertCircle />
 
           {erro}
+        </div>
+      )}
+
+      {avisoExportacao && (
+        <div
+          className="management-reports-alert"
+          role="status"
+          aria-live="polite"
+        >
+          <FiCheckCircle />
+
+          {avisoExportacao}
         </div>
       )}
 

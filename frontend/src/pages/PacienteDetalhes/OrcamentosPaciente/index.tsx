@@ -40,6 +40,7 @@ import AprovacaoOrcamentoModal, {
   type OrcamentoParaAprovar,
 } from "../../../components/FluxoModulos/AprovacaoOrcamentoModal";
 import ProximoPasso from "../../../components/FluxoModulos/ProximoPasso";
+import { confirmarInterno } from "../../../utils/dialogo-interno";
 import {
   buscarProcedimentosArea,
   listarFormasPagamentoCadastradas,
@@ -1417,13 +1418,12 @@ function OrcamentosPaciente({
   async function excluirOrcamento(
     orcamento: Orcamento,
   ) {
-    const confirmou =
-      window.confirm(
-        `Tem certeza que deseja excluir o orçamento "${
-          orcamento.titulo ||
-          `#${orcamento.id.slice(-8)}`
-        }"?`,
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir este orçamento?",
+      texto: `O orçamento "${orcamento.titulo || "sem título"}" será excluído.`,
+      confirmar: "Excluir orçamento",
+      perigo: true,
+    });
 
     if (!confirmou) {
       return;
@@ -1475,6 +1475,12 @@ function OrcamentosPaciente({
     orcamento: Orcamento,
     status: StatusOrcamento,
   ) {
+    if (status === "APROVADO" && orcamento.status === "APROVADO") {
+      setMensagem(
+        "Este orçamento já está aprovado; a conta a receber já foi gerada.",
+      );
+      return;
+    }
     if (status === "APROVADO") {
       setOrcamentoParaAprovar({
         id: orcamento.id,
@@ -2042,11 +2048,12 @@ function OrcamentosPaciente({
                     (forma) => forma.nome === formulario.formaPagamento,
                   ) ? (
                     <option value={formulario.formaPagamento}>
-                      {formulario.formaPagamento}
+                      {formulario.formaPagamento} (forma combinada)
                     </option>
                   ) : null}
                 </select>
-                {formasPagamento.length === 0 ? (
+                {formasPagamento.length === 0 &&
+                !formulario.formaPagamento ? (
                   <small>
                     Nenhuma forma cadastrada ativa; cadastre em Formas de
                     Pagamento.
@@ -2773,6 +2780,9 @@ function OrcamentosPaciente({
                   )}
 
                   <div className="budget-history-actions">
+                    {!["APROVADO", "CONCLUIDO", "CANCELADO", "RECUSADO"].includes(
+                      orcamento.status,
+                    ) && (
                     <button
                       type="button"
                       className="primary"
@@ -2795,6 +2805,13 @@ function OrcamentosPaciente({
                         ? "Aprovar e sincronizar conta"
                         : "Aprovar e gerar conta"}
                     </button>
+                    )}
+                    {orcamento.status === "APROVADO" && (
+                      <span className="fluxo-status fluxo-status--paga">
+                        Orçamento aprovado
+                        {orcamento.contaReceber ? " — conta gerada" : ""}
+                      </span>
+                    )}
 
                     {orcamento.contaReceber && (
                       <a

@@ -19,6 +19,7 @@ import {
   STATUS_TRATAMENTO_ORTODONTICO,
   TIPOS_TRATAMENTO_ORTODONTICO,
   calcularProximoRetorno,
+  dataPuraBrasilia,
   converterDataCalendario,
   montarDadosRetorno,
   montarTituloRetorno,
@@ -282,9 +283,13 @@ function incluirTratamentoLista() {
     paciente: { select: { id: true, nome: true } },
     profissional: incluirProfissional,
     _count: { select: { manutencoes: true, trocasAlinhador: true } },
-    // Só a próxima manutenção futura importa para o próximo retorno.
+    // Só a próxima manutenção de hoje em diante importa para o
+    // próximo retorno (data pura: a do dia não some após as 09:00).
     manutencoes: {
-      where: { status: "AGENDADA", data: { gte: new Date() } },
+      where: {
+        status: "AGENDADA",
+        data: { gte: new Date(`${dataPuraBrasilia()}T00:00:00.000Z`) },
+      },
       orderBy: { data: "asc" },
       take: 1,
       select: { data: true, status: true },

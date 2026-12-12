@@ -10,11 +10,11 @@ async function validarProcedimento(cliente, id, areaSistema) {
   const procedimento = await cliente.procedimento.findFirst({
     where: { id, areaSistema, deletedAt: null }, select: { id: true },
   });
-  if (!procedimento) throw falha("Procedimento nao encontrado na area ativa.", 404);
+  if (!procedimento) throw falha("Procedimento não encontrado na área ativa.", 404);
 }
 
 function responderErro(error, response) {
-  return response.status(error.statusCode || 500).json({ erro: error.message || "Nao foi possivel configurar os insumos." });
+  return response.status(error.statusCode || 500).json({ erro: error.message || "Não foi possível configurar os insumos." });
 }
 
 export async function listarInsumosProcedimento(request, response) {
@@ -39,17 +39,17 @@ export async function salvarInsumosProcedimento(request, response) {
       let quantidadePrevista;
       try { quantidadePrevista = new Prisma.Decimal(item?.quantidadePrevista).toDecimalPlaces(3); }
       catch { throw falha("Informe uma quantidade prevista valida."); }
-      if (!produtoId || quantidadePrevista.lessThanOrEqualTo(0)) throw falha("Produto e quantidade maior que zero sao obrigatorios.");
+      if (!produtoId || quantidadePrevista.lessThanOrEqualTo(0)) throw falha("Produto e quantidade maior que zero são obrigatórios.");
       return { produtoId, quantidadePrevista, ativo: item?.ativo !== false };
     });
-    if (new Set(normalizados.map((item) => item.produtoId)).size !== normalizados.length) throw falha("Um produto nao pode ser repetido.");
+    if (new Set(normalizados.map((item) => item.produtoId)).size !== normalizados.length) throw falha("Um produto não pode ser repetido.");
 
     const itens = await prisma.$transaction(async (cliente) => {
       await validarProcedimento(cliente, request.params.id, areaSistema);
       const produtos = await cliente.produto.findMany({
         where: { id: { in: normalizados.map((item) => item.produtoId) }, ativo: true, deletedAt: null }, select: { id: true },
       });
-      if (produtos.length !== normalizados.length) throw falha("Existe produto inexistente ou inativo na configuracao.");
+      if (produtos.length !== normalizados.length) throw falha("Existe produto inexistente ou inativo na configuração.");
       await cliente.procedimentoInsumo.deleteMany({
         where: { procedimentoId: request.params.id, areaSistema,
           ...(normalizados.length ? { produtoId: { notIn: normalizados.map((item) => item.produtoId) } } : {}) },

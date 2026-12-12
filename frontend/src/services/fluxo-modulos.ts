@@ -58,14 +58,31 @@ export interface FormaPagamentoCadastrada {
   ativo: boolean;
 }
 
+// Sem forma cadastrada ativa, valem as formas padrão que o backend
+// aceita (Pix, Boleto...). Antes a tela mostrava "Boleto" selecionado
+// e ao mesmo tempo "nenhuma forma ativa" — contradição da varredura 3.
+export const formasPagamentoPadrao: FormaPagamentoCadastrada[] = [
+  { id: "padrao-pix", nome: "Pix", tipo: "PIX", ativo: true },
+  { id: "padrao-dinheiro", nome: "Dinheiro", tipo: "DINHEIRO", ativo: true },
+  { id: "padrao-cartao-credito", nome: "Cartão de crédito", tipo: "CARTAO_CREDITO", ativo: true },
+  { id: "padrao-cartao-debito", nome: "Cartão de débito", tipo: "CARTAO_DEBITO", ativo: true },
+  { id: "padrao-boleto", nome: "Boleto", tipo: "BOLETO", ativo: true },
+  { id: "padrao-transferencia", nome: "Transferência", tipo: "TRANSFERENCIA", ativo: true },
+];
+
 export async function listarFormasPagamentoCadastradas(): Promise<
   FormaPagamentoCadastrada[]
 > {
-  const resposta = await api.get<{ itens: FormaPagamentoCadastrada[] }>(
-    "/formas-pagamento",
-    { params: { pagina: 1, limite: 100, ativo: true } },
-  );
-  return (resposta.data.itens ?? []).filter((item) => item.ativo);
+  try {
+    const resposta = await api.get<{ itens: FormaPagamentoCadastrada[] }>(
+      "/formas-pagamento",
+      { params: { pagina: 1, limite: 100, ativo: true } },
+    );
+    const ativas = (resposta.data.itens ?? []).filter((item) => item.ativo);
+    return ativas.length ? ativas : formasPagamentoPadrao;
+  } catch {
+    return formasPagamentoPadrao;
+  }
 }
 
 export interface ProdutoBusca {

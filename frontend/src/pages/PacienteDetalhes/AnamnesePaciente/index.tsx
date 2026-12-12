@@ -8,6 +8,10 @@ import {
 import axios from "axios";
 
 import {
+  confirmarInterno,
+} from "../../../utils/dialogo-interno";
+
+import {
   useAuth,
 } from "../../../contexts/AuthContext";
 
@@ -939,9 +943,12 @@ function AnamnesePaciente({
       );
       return;
     }
-    const confirmou = window.confirm(
-      "Finalizar esta anamnese? Os dados atuais da tela serão salvos e o conteúdo ficará bloqueado para edição.",
-    );
+    const confirmou = await confirmarInterno({
+      titulo: "Finalizar esta anamnese?",
+      texto:
+        "Os dados atuais da tela serão salvos, mantidos no registro e o conteúdo ficará bloqueado para edição.",
+      confirmar: "Finalizar anamnese",
+    });
     if (!confirmou) {
       setErro("");
       setMensagem("Finalização cancelada; a anamnese continua em rascunho.");
@@ -1020,10 +1027,12 @@ function AnamnesePaciente({
       return;
     }
 
-    const confirmou =
-      window.confirm(
-        "Tem certeza que deseja excluir este rascunho de anamnese?",
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir este rascunho?",
+      texto: "O rascunho de anamnese será excluído definitivamente.",
+      confirmar: "Excluir rascunho",
+      perigo: true,
+    });
 
     if (
       !confirmou
@@ -1100,13 +1109,12 @@ function AnamnesePaciente({
       );
       return;
     }
-    const confirmou = window.confirm(
-      [
-        "Finalizar esta anamnese?",
-        "",
-        "Depois da finalização, o conteúdo ficará bloqueado para edição.",
-      ].join("\n"),
-    );
+    const confirmou = await confirmarInterno({
+      titulo: "Finalizar esta anamnese?",
+      texto:
+        "Os dados serão mantidos no registro e, depois da finalização, o conteúdo ficará bloqueado para edição.",
+      confirmar: "Finalizar anamnese",
+    });
     if (!confirmou) {
       setErro("");
       setMensagem("Finalização cancelada; a anamnese continua em rascunho.");
@@ -1165,10 +1173,12 @@ function AnamnesePaciente({
       return;
     }
 
-    const confirmou =
-      window.confirm(
-        "Confirma o cancelamento desta anamnese?",
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Cancelar esta anamnese?",
+      texto: "O cancelamento será registrado com o motivo informado.",
+      confirmar: "Cancelar anamnese",
+      perigo: true,
+    });
 
     if (
       !confirmou
@@ -1497,18 +1507,11 @@ function AnamnesePaciente({
         return;
       }
 
-      const confirmou =
-        window.confirm(
-          [
-            "Assinar esta anamnese digitalmente?",
-            "",
-            `Certificado: ${certificado.titular}`,
-            "",
-            "Depois da assinatura, será armazenado o PDF assinado definitivo.",
-          ].join(
-            "\n",
-          ),
-        );
+      const confirmou = await confirmarInterno({
+        titulo: "Assinar esta anamnese digitalmente?",
+        texto: `Certificado: ${certificado.titular}. Depois da assinatura, será armazenado o PDF assinado definitivo.`,
+        confirmar: "Assinar anamnese",
+      });
 
       if (
         !confirmou

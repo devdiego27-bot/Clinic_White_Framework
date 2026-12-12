@@ -3,9 +3,9 @@
 
 .guia-tela-botao-ver {
   position: fixed;
-  /* Fora da área de ação (botões principais costumam ficar no canto
-     inferior direito): fica à esquerda, depois da barra lateral. */
-  left: 258px;
+  /* Fora da área de ação: o JS escolhe o canto com menos botões de
+     ação visíveis por baixo; este é só o padrão antes do cálculo. */
+  left: 278px;
   bottom: 18px;
   z-index: 900;
   display: inline-flex;
@@ -29,6 +29,8 @@
 
 .guia-tela-cartao {
   position: fixed;
+  /* left/top vêm do JS (canto que menos cobre alvo e botões de ação);
+     este é só o padrão antes do cálculo. */
   right: 18px;
   bottom: 18px;
   z-index: 901;
@@ -148,31 +150,34 @@
   outline: 3px solid var(--primary, #c6a96b) !important;
   outline-offset: 3px;
   border-radius: 6px;
-  transition: outline-color 0.2s ease;
+  box-shadow: 0 0 0 7px rgba(198, 169, 107, 0.35) !important;
+  scroll-margin: 90px 0;
+  animation: guia-tela-pulso 1.6s ease-in-out infinite;
+}
+
+@keyframes guia-tela-pulso {
+  0%,
+  100% {
+    outline-offset: 3px;
+  }
+  50% {
+    outline-offset: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guia-tela-destaque {
+    animation: none;
+  }
 }
 
 @media (max-width: 640px) {
   .guia-tela-cartao {
-    right: 12px;
-    left: 12px;
-    bottom: 12px;
-    width: auto;
+    width: calc(100vw - 36px);
   }
 
   .guia-tela-botao-ver {
     left: 12px;
-    bottom: 76px;
   }
 }
 
-/* Cartão no quadrante oposto ao alvo destacado: nunca cobre o botão
-   ou campo que o passo explica. */
-.guia-tela-cartao--cima-direita { top: 86px; bottom: auto; right: 18px; left: auto; }
-.guia-tela-cartao--cima-esquerda { top: 86px; bottom: auto; left: 278px; right: auto; }
-.guia-tela-cartao--baixo-esquerda { bottom: 18px; top: auto; left: 278px; right: auto; }
-.guia-tela-cartao--baixo-direita { bottom: 18px; top: auto; right: 18px; left: auto; }
-
-@media (max-width: 900px) {
-  .guia-tela-cartao--cima-esquerda,
-  .guia-tela-cartao--baixo-esquerda { left: 12px; }
-}

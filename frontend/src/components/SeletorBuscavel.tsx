@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { textoCorrespondeBusca } from "../utils/busca-e-datas";
 
 // Seletor com busca digitável (2026-12-12): substitui o <select> puro
 // em paciente/profissional/produto, onde navegar por teclado escolhia
@@ -22,13 +23,6 @@ interface SeletorBuscavelProps {
   ariaLabel?: string;
 }
 
-function normalizar(texto: string) {
-  return texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
 export default function SeletorBuscavel({
   valor,
   opcoes,
@@ -46,10 +40,14 @@ export default function SeletorBuscavel({
   const caixaRef = useRef<HTMLDivElement>(null);
 
   const filtradas = useMemo(() => {
-    const termo = normalizar(busca.trim());
-    const lista = termo
+    // Qualquer termo, em qualquer ordem, sem acento dos dois lados
+    // ("silva maria" e "maria silva" acham "Maria da Silva").
+    const lista = busca.trim()
       ? opcoes.filter((opcao) =>
-          normalizar(`${opcao.rotulo} ${opcao.detalhe ?? ""}`).includes(termo),
+          textoCorrespondeBusca(
+            `${opcao.rotulo} ${opcao.detalhe ?? ""}`,
+            busca,
+          ),
         )
       : opcoes;
     return lista.slice(0, 30);

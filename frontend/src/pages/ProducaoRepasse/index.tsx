@@ -45,6 +45,11 @@ import type {
   StatusRepasseProfissional,
 } from "../../types/producao-profissional";
 
+import {
+  avisarInterno,
+  confirmarInterno,
+} from "../../utils/dialogo-interno";
+
 import "./producao-repasse.css";
 
 import FechamentosRepasseAdmin from "./FechamentosRepasseAdmin";
@@ -660,20 +665,20 @@ function ProducaoRepasse() {
       producao
         .valorRepasseLiquido <
       0
-        ? "\n\nEste procedimento possui repasse líquido negativo. O valor será liberado para compor o saldo do profissional e poderá compensar produções positivas."
+        ? " Este procedimento possui repasse líquido negativo: o valor compõe o saldo do profissional e poderá compensar produções positivas."
         : "";
 
-    const confirmado =
-      window.confirm(
-        "Liberar o repasse de " +
-          producao.profissionalNome +
-          " referente ao procedimento " +
-          producao.procedimentoNome +
-          " de " +
-          producao.pacienteNome +
-          "?" +
-          avisoNegativo,
-      );
+    const confirmado = await confirmarInterno({
+      titulo: "Liberar repasse?",
+      texto:
+        `Liberar ${formatarMoeda(producao.valorRepasseLiquido)} para ` +
+        `${producao.profissionalNome}, referente a ${producao.procedimentoNome} ` +
+        `de ${producao.pacienteNome} (${descricaoRegraRepasse(producao)}; ` +
+        `conta do paciente quitada). Depois de liberado, o valor entra ` +
+        `no próximo fechamento do profissional.` +
+        avisoNegativo,
+      confirmar: "Liberar repasse",
+    });
 
     if (!confirmado) {
       return;
@@ -705,14 +710,17 @@ function ProducaoRepasse() {
           filtros,
         );
 
-      setMensagemSucesso(
-        "Repasse de " +
-          producao.profissionalNome +
-          " liberado com sucesso." +
-          (atualizou
-            ? ""
-            : " A lista não atualizou automaticamente; use Aplicar nos filtros para conferir."),
-      );
+      const mensagemLiberacao =
+        `Repasse de ${formatarMoeda(producao.valorRepasseLiquido)} de ` +
+        `${producao.profissionalNome} liberado com sucesso.` +
+        (atualizou
+          ? " Ele já aparece como Liberado e entra no próximo fechamento."
+          : " A lista não atualizou automaticamente; use Aplicar nos filtros para conferir.");
+      setMensagemSucesso(mensagemLiberacao);
+      await avisarInterno({
+        titulo: "Repasse liberado",
+        texto: mensagemLiberacao,
+      });
     }
     catch (
       erroLiberacao
@@ -1393,7 +1401,7 @@ function ProducaoRepasse() {
             </h2>
 
             <p>
-              Os valores de repasse utilizam a regra preservada no momento da produção.
+              Produções previstas acompanham a regra atual do procedimento; depois de liberado, o repasse preserva o valor da liberação.
             </p>
           </div>
 

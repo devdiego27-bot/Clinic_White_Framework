@@ -722,6 +722,19 @@ export function responderErroGlobal(
                   codigoSeguro,
               }
             : {}),
+
+          // Conflito de agenda: as sugestões de horários livres
+          // precisam chegar ao modal (varredura 3). Outros erros
+          // continuam sem detalhes para não vazar dado interno.
+          ...((codigoSeguro === "CONFLITO_AGENDA" ||
+            codigoSeguro === "CONFLITO_BLOQUEIO_AGENDA") &&
+          error.detalhes &&
+          typeof error.detalhes === "object"
+            ? {
+                detalhes:
+                  error.detalhes,
+              }
+            : {}),
         });
     }
 

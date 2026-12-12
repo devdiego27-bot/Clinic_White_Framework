@@ -1,3 +1,7 @@
+import {
+  dadosRepasseProducaoPrevista,
+} from "./repasse-procedimento.js";
+
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
 
@@ -78,7 +82,7 @@ function validarConfiguracaoRepasse(
     )
   ) {
     throw criarErroProducao(
-      "O procedimento possui uma configuracao percentual de repasse invalida.",
+      "O procedimento possui uma configuração percentual de repasse inválida.",
       422,
       "CONFIGURACAO_PERCENTUAL_REPASSE_INVALIDA",
     );
@@ -101,7 +105,7 @@ function validarConfiguracaoRepasse(
     )
   ) {
     throw criarErroProducao(
-      "O procedimento possui uma configuracao de valor fixo de repasse invalida.",
+      "O procedimento possui uma configuração de valor fixo de repasse inválida.",
       422,
       "CONFIGURACAO_VALOR_FIXO_REPASSE_INVALIDA",
     );
@@ -206,8 +210,8 @@ function calcularRepasse({
 }
 
 // Orçamento aprovado do paciente/procedimento que já gerou a conta a
-// receber na aprovação. A evolução realizada dentro desse orçamento
-// NÃO pode gerar uma segunda conta (cobrança duplicada): a produção é
+// receber na aprovação. A evolucao realizada dentro desse orçamento
+// NÃO pode gerar uma segunda conta (cobrança duplicada): a producao é
 // vinculada à conta existente. Só gera conta nova quando não há
 // orçamento aprovado com conta para o procedimento, ou quando as
 // sessões/quantidade do item já foram todas consumidas por evoluções.
@@ -271,7 +275,7 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
 }) {
   if (!cliente) {
     throw criarErroProducao(
-      "Cliente de banco nao informado para registrar financeiro e producao.",
+      "Cliente de banco não informado para registrar financeiro e produção.",
       500,
       "CLIENTE_PRISMA_PRODUCAO_NAO_INFORMADO",
     );
@@ -288,10 +292,26 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
   });
 
   if (existente) {
+    // Produção prevista acompanha a regra atual do procedimento:
+    // repasse configurado depois da evolucao não fica "Sem repasse".
+    let atual = existente;
+    if (existente.statusRepasse === "PREVISTO" && evolucao.procedimentoId) {
+      const procedimentoAtual = await cliente.procedimento.findFirst({
+        where: { id: evolucao.procedimentoId, areaSistema: AREA_HARMONIZACAO },
+      }).catch(() => null);
+      const dados = dadosRepasseProducaoPrevista(existente, procedimentoAtual);
+      if (dados && cliente.producaoProfissional.update) {
+        atual = await cliente.producaoProfissional.update({
+          where: { id: existente.id },
+          data: dados,
+          include: { contaReceber: true },
+        });
+      }
+    }
     return {
-      ...existente,
-      orcamentoVinculadoId: existente.dadosSnapshot?.orcamentoId || null,
-      contaReutilizada: Boolean(existente.dadosSnapshot?.orcamentoId),
+      ...atual,
+      orcamentoVinculadoId: atual.dadosSnapshot?.orcamentoId || null,
+      contaReutilizada: Boolean(atual.dadosSnapshot?.orcamentoId),
       idempotente: true,
     };
   }
@@ -307,7 +327,7 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
 
   if (!procedimento) {
     throw criarErroProducao(
-      "Procedimento ativo da Harmonizacao nao encontrado.",
+      "Procedimento ativo da Harmonização nao encontrado.",
       422,
       "PROCEDIMENTO_HARMONIZACAO_INVALIDO",
     );
@@ -324,7 +344,7 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
 
   if (!usuarioProfissional) {
     throw criarErroProducao(
-      "O profissional autenticado nao possui acesso ativo a Harmonizacao.",
+      "O profissional autenticado não possui acesso ativo a Harmonização.",
       422,
       "PROFISSIONAL_HARMONIZACAO_INVALIDO",
     );
@@ -348,12 +368,12 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
     data: {
       areaSistema: AREA_HARMONIZACAO,
       pacienteId: evolucao.pacienteId,
-      descricao: `Procedimento ${procedimento.nome} - evolucao ${evolucao.id}`,
+      descricao: `Procedimento ${procedimento.nome} - evolução ${evolucao.id}`,
       dataCompetencia: agora,
       valorTotal: valorCobrado,
       numeroParcelas: 1,
       status: "PENDENTE",
-      observacoes: `Gerada automaticamente pela evolucao clinica ${evolucao.id}.`,
+      observacoes: `Gerada automaticamente pela evolução clínica ${evolucao.id}.`,
       parcelas: {
         create: {
           numero: 1,
@@ -428,20 +448,20 @@ export async function cancelarFinanceiroEProducaoHarmonizacao({
   if (!producao || producao.statusRepasse === "CANCELADO") return producao;
   if (producao.statusRepasse !== "PREVISTO") {
     throw criarErroProducao(
-      "A producao ja participa do fluxo de repasse e nao pode ser cancelada pela evolucao.",
+      "A produção já participa do fluxo de repasse e não pode ser cancelada pela evolução.",
       409,
       "PRODUCAO_HARMONIZACAO_NAO_CANCELAVEL",
     );
   }
   // Conta compartilhada do orçamento aprovado não é cancelada pela
-  // evolução (ela pertence ao orçamento, não a esta evolução).
+  // evolucao (ela pertence ao orçamento, não a esta evolucao).
   const contaDoOrcamento = Boolean(
     producao.contaReceber?.orcamentoId
     || producao.dadosSnapshot?.orcamentoId,
   );
   if (!contaDoOrcamento && producao.contaReceber?.pagamentos?.length) {
     throw criarErroProducao(
-      "A conta da evolucao possui pagamentos e deve ser estornada pelo Financeiro.",
+      "A conta da evolução possui pagamentos e deve ser estornada pelo Financeiro.",
       409,
       "FINANCEIRO_HARMONIZACAO_NAO_CANCELAVEL",
     );
@@ -477,7 +497,7 @@ export async function registrarProducaoOdontologiaPlanoItem({
 }) {
   if (!cliente) {
     throw criarErroProducao(
-      "Cliente de banco nao informado para registrar a producao.",
+      "Cliente de banco não informado para registrar a produção.",
       500,
       "CLIENTE_PRISMA_PRODUCAO_NAO_INFORMADO",
     );
@@ -629,7 +649,7 @@ export async function registrarProducaoOdontologiaPlanoItem({
 
   if (!item) {
     throw criarErroProducao(
-      "O item odontologico nao foi encontrado para gerar a producao.",
+      "O item odontológico não foi encontrado para gerar a produção.",
       404,
       "ITEM_PRODUCAO_ODONTOLOGIA_NAO_ENCONTRADO",
     );
@@ -658,8 +678,11 @@ export async function registrarProducaoOdontologiaPlanoItem({
               item
                 .profissionalResponsavelId,
 
-            perfil:
-              "PROFISSIONAL",
+            // Quem produz nem sempre é PROFISSIONAL: ADMIN (dona da
+            // clínica) também produz e recebe repasse.
+            perfil: {
+              in: ["PROFISSIONAL", "ADMIN"],
+            },
 
             ativo:
               true,
@@ -687,7 +710,7 @@ export async function registrarProducaoOdontologiaPlanoItem({
 
     if (!profissional) {
       throw criarErroProducao(
-        "O profissional definido para este procedimento nao possui acesso ativo a Odontologia.",
+        "O profissional definido para este procedimento não possui acesso ativo a Odontologia.",
         422,
         "PROFISSIONAL_ITEM_PRODUCAO_INVALIDO",
       );
@@ -701,11 +724,10 @@ export async function registrarProducaoOdontologiaPlanoItem({
     if (
       !profissional ||
       !profissional.ativo ||
-      profissional.perfil !==
-        "PROFISSIONAL"
+      !["PROFISSIONAL", "ADMIN"].includes(profissional.perfil)
     ) {
       throw criarErroProducao(
-        "Defina um profissional responsavel no procedimento antes de conclui-lo.",
+        "Defina um profissional responsável no procedimento antes de concluí-lo.",
         422,
         "PROFISSIONAL_PRODUCAO_NAO_INFORMADO",
       );
@@ -718,7 +740,7 @@ export async function registrarProducaoOdontologiaPlanoItem({
 
   if (!paciente) {
     throw criarErroProducao(
-      "Paciente nao encontrado para registrar a producao.",
+      "Paciente não encontrado para registrar a produção.",
       422,
       "PACIENTE_PRODUCAO_NAO_ENCONTRADO",
     );
@@ -739,12 +761,44 @@ export async function registrarProducaoOdontologiaPlanoItem({
         },
       });
 
+  // Item lançado sem vínculo com o cadastro: resolve o procedimento
+  // pelo nome na área para a regra de repasse não nascer "Sem repasse".
+  let procedimentoCadastro = item.procedimento;
+  if (!procedimentoCadastro && item.procedimentoNome) {
+    procedimentoCadastro = await cliente.procedimento.findFirst({
+      where: {
+        nome: item.procedimentoNome,
+        areaSistema: AREA_ODONTOLOGIA,
+        ativo: true,
+        deletedAt: null,
+      },
+      select: {
+        id: true, nome: true, valorPadrao: true,
+        tipoRepasseProfissional: true,
+        percentualRepasseProfissional: true,
+        valorFixoRepasseProfissional: true,
+        baseCalculoRepasseProfissional: true,
+      },
+    }).catch(() => null);
+  }
+
   if (existente) {
+    const dados = dadosRepasseProducaoPrevista(existente, procedimentoCadastro);
+    if (dados && cliente.producaoProfissional.update) {
+      return cliente.producaoProfissional.update({
+        where: { id: existente.id },
+        data: {
+          ...dados,
+          procedimentoId: existente.procedimentoId ?? procedimentoCadastro?.id ?? null,
+          contaReceberId: existente.contaReceberId ?? item.contaReceber?.id ?? null,
+        },
+      });
+    }
     return existente;
   }
 
   validarConfiguracaoRepasse(
-    item.procedimento,
+    procedimentoCadastro,
   );
 
   const quantidade =
@@ -753,14 +807,14 @@ export async function registrarProducaoOdontologiaPlanoItem({
     );
 
   const valorTabelaUnitario =
-    item.procedimento
+    procedimentoCadastro
       ?.valorPadrao !==
       undefined &&
-    item.procedimento
+    procedimentoCadastro
       ?.valorPadrao !==
       null
       ? Number(
-          item.procedimento
+          procedimentoCadastro
             .valorPadrao,
         )
       : Number(
@@ -783,7 +837,7 @@ export async function registrarProducaoOdontologiaPlanoItem({
   const repasse =
     calcularRepasse({
       procedimento:
-        item.procedimento,
+        procedimentoCadastro,
 
       quantidade,
 
@@ -857,7 +911,7 @@ export async function registrarProducaoOdontologiaPlanoItem({
           profissional.nome,
 
         procedimentoId:
-          item.procedimentoId,
+          item.procedimentoId ?? procedimentoCadastro?.id ?? null,
 
         procedimentoNome:
           item.procedimentoNome,

@@ -27,6 +27,7 @@ import type {
 
 import ProximoPasso from "../../components/FluxoModulos/ProximoPasso";
 import { urlAgendaPaciente } from "../../utils/contexto-fluxo";
+import { confirmarInterno } from "../../utils/dialogo-interno";
 import "./pacientes.css";
 
 const nomesStatus: Record<
@@ -668,10 +669,12 @@ dataUltimoContato:
       paciente.nome ||
       "este paciente";
 
-    const confirmou =
-      window.confirm(
-        `Tem certeza que deseja excluir ${nomePaciente}?`,
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir este paciente?",
+      texto: `Tem certeza que deseja excluir ${nomePaciente}?`,
+      confirmar: "Excluir paciente",
+      perigo: true,
+    });
 
     if (!confirmou) {
       return;
@@ -1038,7 +1041,7 @@ dataUltimoContato:
                       event.target.value,
                     )
                   }
-                  placeholder="Numero do RG"
+                  placeholder="Número do RG"
                 />
               </label>
 
@@ -1096,7 +1099,7 @@ dataUltimoContato:
                   </option>
 
                   <option value="Prefere nao informar">
-                    Prefere nao informar
+                    Prefere não informar
                   </option>
                 </select>
               </label>
@@ -1478,7 +1481,7 @@ dataUltimoContato:
                         event.target.value,
                       )
                     }
-                    placeholder="Informe por que o paciente esta inativo"
+                    placeholder="Informe por que o paciente está inativo"
                   />
                 </label>
               )}
@@ -1873,7 +1876,7 @@ dataUltimoContato:
               </label>
 
               <label className="field">
-                <span>Numero</span>
+                <span>Número</span>
 
                 <input
                   value={
@@ -1887,7 +1890,7 @@ dataUltimoContato:
                       event.target.value,
                     )
                   }
-                  placeholder="Numero"
+                  placeholder="Número"
                 />
               </label>
 
@@ -2386,11 +2389,11 @@ dataUltimoContato:
                 <tr>
                   <th>Paciente</th>
                   <th>Status</th>
-                  <th>Classificacao</th>
+                  <th>Classificação</th>
                   <th>Origem</th>
                   <th>Contato</th>
                   <th>Retorno</th>
-                  <th>Acoes</th>
+                  <th>Ações</th>
                 </tr>
               </thead>
 
@@ -2419,13 +2422,13 @@ dataUltimoContato:
                     <div className="patients-person-copy">
                         <strong>
                           {paciente.nome ||
-                            "Nome nao informado"}
+                            "Nome não informado"}
                         </strong>
 
                         <small>
                           {paciente.cidade ||
                             paciente.email ||
-                            "Sem localizacao informada"}
+                            "Sem localização informada"}
                         </small>
                       
                     </div>
@@ -2460,14 +2463,14 @@ dataUltimoContato:
                         {paciente
                           .origemPaciente
                           ?.nome ||
-                          "Nao informada"}
+                          "Não informada"}
                       </td>
 
                       <td>
                         {paciente.whatsapp ||
                           paciente.telefone ||
                           paciente.email ||
-                          "Nao informado"}
+                          "Não informado"}
                       </td>
 
                       <td>

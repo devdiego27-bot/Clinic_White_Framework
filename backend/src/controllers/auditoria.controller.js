@@ -113,6 +113,37 @@ function tratarErro(
     });
 }
 
+
+// Nome do registro afetado em linguagem da clínica, extraído do que
+// foi gravado (nomeRegistro/nome/pacienteNome/título/descrição ou o
+// nome entre aspas na descrição). ID interno nunca vira nome.
+export function extrairNomeRegistroAuditoria(registro) {
+  const dados = registro?.dadosNovos;
+  const candidatos = [
+    dados?.nomeRegistro,
+    dados?.nome,
+    dados?.pacienteNome,
+    dados?.profissionalNome,
+    dados?.procedimentoNome,
+    dados?.titulo,
+    dados?.referenteA,
+  ];
+  for (const candidato of candidatos) {
+    if (typeof candidato === "string" && candidato.trim()) {
+      return candidato.trim().slice(0, 160);
+    }
+  }
+  const entreAspas = String(registro?.descricao || "").match(/[“"]([^”"]{2,160})[”"]/);
+  return entreAspas ? entreAspas[1].trim() : null;
+}
+
+function enriquecerAuditoria(registro) {
+  return {
+    ...registro,
+    nomeRegistro: extrairNomeRegistroAuditoria(registro),
+  };
+}
+
 export async function listarAuditorias(
   request,
   response,
@@ -333,7 +364,7 @@ export async function listarAuditorias(
       ]);
 
     return response.json({
-      auditorias,
+      auditorias: auditorias.map(enriquecerAuditoria),
 
       paginacao: {
         pagina,
@@ -379,7 +410,7 @@ export async function buscarAuditoria(
     }
 
     return response.json(
-      auditoria,
+      enriquecerAuditoria(auditoria),
     );
   } catch (error) {
     return tratarErro(

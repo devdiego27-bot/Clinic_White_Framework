@@ -24,6 +24,7 @@ import type {
   TipoFormaPagamento,
 } from "../../types/formas-pagamento";
 
+import { confirmarInterno } from "../../utils/dialogo-interno";
 import "./formas-pagamento.css";
 
 const opcoesTipo:
@@ -771,10 +772,12 @@ function FormasPagamento() {
       return;
     }
 
-    const confirmou =
-      window.confirm(
-        `Tem certeza que deseja excluir a forma de pagamento “${item.nome}”?`,
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir esta forma de pagamento?",
+      texto: `Tem certeza que deseja excluir a forma de pagamento “${item.nome}”?`,
+      confirmar: "Excluir forma de pagamento",
+      perigo: true,
+    });
 
     if (
       !confirmou
@@ -1520,14 +1523,7 @@ function FormasPagamento() {
 
             <footer className="formas-pagamento-pagination">
               <span>
-                Página{" "}
-                <strong>
-                  {paginacao.pagina}
-                </strong>{" "}
-                de{" "}
-                <strong>
-                  {paginacao.totalPaginas}
-                </strong>
+                {`Página ${paginacao.pagina} de ${paginacao.totalPaginas}`}
               </span>
 
               <div>

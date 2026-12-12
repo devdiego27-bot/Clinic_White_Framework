@@ -25,6 +25,7 @@ export interface Fornecedor {
   observacoes: string | null;
 
   ativo: boolean;
+  areaSistema?: string | null;
 
   createdAt: string;
   updatedAt: string;
@@ -72,6 +73,7 @@ export interface DadosFornecedor {
   observacoes?: string | null;
 
   ativo: boolean;
+  areaSistema?: string | null;
 }
 
 export interface RespostaAlteracaoStatusFornecedor {

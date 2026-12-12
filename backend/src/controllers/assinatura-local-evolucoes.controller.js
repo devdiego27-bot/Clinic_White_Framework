@@ -63,7 +63,7 @@ function responderErro(
   response,
 ) {
   console.error(
-    "Erro na assinatura digital da evolucao:",
+    "Erro na assinatura digital da evolução:",
     {
       mensagem:
         erro?.message,
@@ -86,7 +86,7 @@ function responderErro(
     .json({
       erro:
         erro?.message ||
-        "Não foi possível concluir a assinatura da evolucao.",
+        "Não foi possível concluir a assinatura da evolução.",
 
       codigo:
         erro?.codigo ||
@@ -430,7 +430,7 @@ export async function registrarAssinaturaLocalEvolucao(
   try {
     if (!evolucaoId) {
       throw criarErro(
-        "O identificador da evolucao não foi informado.",
+        "O identificador da evolução não foi informado.",
         400,
         "EVOLUCAO_ID_INVALIDO",
       );
@@ -442,7 +442,7 @@ export async function registrarAssinaturaLocalEvolucao(
       )
     ) {
       throw criarErro(
-        "Já existe uma assinatura em andamento para esta evolucao.",
+        "Já existe uma assinatura em andamento para esta evolução.",
         409,
         "ASSINATURA_EM_ANDAMENTO",
       );
@@ -596,7 +596,7 @@ export async function registrarAssinaturaLocalEvolucao(
 
     if (!evolucao) {
       throw criarErro(
-        "Evolucao não encontrada.",
+        "Evolução não encontrada.",
         404,
         "EVOLUCAO_NAO_ENCONTRADA",
       );
@@ -633,7 +633,7 @@ export async function registrarAssinaturaLocalEvolucao(
       "ASSINADA"
     ) {
       throw criarErro(
-        "Esta evolucao já está assinada.",
+        "Esta evolução já está assinada.",
         409,
         "EVOLUCAO_JA_ASSINADA",
       );
@@ -644,7 +644,7 @@ export async function registrarAssinaturaLocalEvolucao(
       "CANCELADA"
     ) {
       throw criarErro(
-        "Uma evolucao cancelada não pode ser assinada.",
+        "Uma evolução cancelada não pode ser assinada.",
         409,
         "EVOLUCAO_CANCELADA",
       );
@@ -655,7 +655,7 @@ export async function registrarAssinaturaLocalEvolucao(
       "FINALIZADA"
     ) {
       throw criarErro(
-        "A evolucao precisa estar finalizada antes da assinatura.",
+        "A evolução precisa estar finalizada antes da assinatura.",
         409,
         "EVOLUCAO_NAO_FINALIZADA",
       );
@@ -886,7 +886,7 @@ export async function registrarAssinaturaLocalEvolucao(
 
     return response.json({
       mensagem:
-        "Evolucao assinada e registrada com sucesso.",
+        "Evolução assinada e registrada com sucesso.",
 
       nomeArquivo:
         nomeDownload,
@@ -954,7 +954,7 @@ export async function baixarPdfAssinadoEvolucao(
 
     if (!evolucao) {
       throw criarErro(
-        "Evolucao não encontrada.",
+        "Evolução não encontrada.",
         404,
         "EVOLUCAO_NAO_ENCONTRADA",
       );
@@ -965,7 +965,7 @@ export async function baixarPdfAssinadoEvolucao(
       "ASSINADA"
     ) {
       throw criarErro(
-        "Esta evolucao ainda não possui um PDF assinado.",
+        "Esta evolução ainda não possui um PDF assinado.",
         409,
         "EVOLUCAO_NAO_ASSINADA",
       );
@@ -993,7 +993,7 @@ export async function baixarPdfAssinadoEvolucao(
 
     if (!nomeInterno) {
       throw criarErro(
-        "O arquivo assinado não foi localizado no registro da evolucao.",
+        "O arquivo assinado não foi localizado no registro da evolução.",
         404,
         "ARQUIVO_NAO_REGISTRADO",
       );
@@ -1010,7 +1010,7 @@ export async function baixarPdfAssinadoEvolucao(
     if (!caminho) {
       const erroArquivo =
         new Error(
-          "Arquivo assinado nao encontrado.",
+          "Arquivo assinado não encontrado.",
         );
       erroArquivo.code =
         "ENOENT";
@@ -1025,7 +1025,7 @@ export async function baixarPdfAssinadoEvolucao(
     return response.download(
       caminho,
       evolucao.nomeArquivo ||
-        "evolucao-assinada.pdf",
+        "evolução-assinada.pdf",
     );
   }
   catch (erro) {

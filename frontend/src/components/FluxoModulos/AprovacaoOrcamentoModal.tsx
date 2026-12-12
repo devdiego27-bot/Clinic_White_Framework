@@ -222,10 +222,12 @@ function AprovacaoOrcamentoModal({
                   ))}
                   {formaPagamento &&
                   !formas.some((forma) => forma.nome === formaPagamento) ? (
-                    <option value={formaPagamento}>{formaPagamento}</option>
+                    <option value={formaPagamento}>
+                      {formaPagamento} (forma combinada)
+                    </option>
                   ) : null}
                 </select>
-                {formas.length === 0 ? (
+                {formas.length === 0 && !formaPagamento ? (
                   <small>
                     Nenhuma forma cadastrada ativa encontrada; cadastre em
                     Formas de Pagamento.

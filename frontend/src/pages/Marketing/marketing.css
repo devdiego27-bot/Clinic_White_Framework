@@ -88,9 +88,14 @@
   cursor: pointer;
 }
 
-.marketing-primary-button:disabled {
-  opacity: .55;
+.marketing-primary-button:disabled,
+.marketing-primary-button.is-disabled {
+  opacity: .45;
   cursor: not-allowed;
+  background: #8a8f98;
+  border-color: #8a8f98;
+  filter: grayscale(.6);
+  box-shadow: none;
 }
 
 .marketing-error,

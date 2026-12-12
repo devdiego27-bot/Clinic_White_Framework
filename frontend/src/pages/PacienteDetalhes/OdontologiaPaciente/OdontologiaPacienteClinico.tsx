@@ -31,6 +31,7 @@ import type {
 
 import OdontogramaAnatomico from "./OdontogramaAnatomico";
 
+import { confirmarInterno } from "../../../utils/dialogo-interno";
 import "./odontologia-paciente.css";
 
 interface OdontologiaPacienteProps {
@@ -966,12 +967,15 @@ async function alterarStatusOdontograma(
       status ===
       "FINALIZADO";
 
-    const confirmado =
-      window.confirm(
-        finalizando
-          ? "Finalizar este odontograma? Depois da finalização, ele ficará somente para leitura."
-          : "Arquivar este odontograma finalizado? O documento continuará preservado no histórico.",
-      );
+    const confirmado = await confirmarInterno({
+      titulo: finalizando
+        ? "Finalizar este odontograma?"
+        : "Arquivar este odontograma finalizado?",
+      texto: finalizando
+        ? "Depois da finalização, ele ficará somente para leitura."
+        : "O documento continuará preservado no histórico.",
+      confirmar: finalizando ? "Finalizar odontograma" : "Arquivar odontograma",
+    });
 
     if (!confirmado) {
       return;
@@ -1051,10 +1055,12 @@ async function alterarStatusOdontograma(
       return;
     }
 
-    const confirmado =
-      window.confirm(
+    const confirmado = await confirmarInterno({
+      titulo: "Criar uma nova versão do odontograma?",
+      texto:
         "Criar uma nova versão em branco com a mesma dentição? A versão atual continuará preservada.",
-      );
+      confirmar: "Criar nova versão",
+    });
 
     if (!confirmado) {
       return;

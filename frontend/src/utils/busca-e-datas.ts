@@ -36,3 +36,38 @@ export function formatarDataPura(valor: unknown): string {
   const [ano, mes, dia] = pura.split("-");
   return `${dia}/${mes}/${ano}`;
 }
+
+// Data/hora de um instante real, sempre no fuso de Brasília (não no
+// fuso do aparelho de quem abre a tela).
+export function formatarDataHoraBrasilia(valor: unknown): string {
+  if (valor === null || valor === undefined || valor === "") {
+    return "Não informada";
+  }
+  const data = new Date(String(valor));
+  if (Number.isNaN(data.getTime())) return "Não informada";
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "America/Sao_Paulo",
+  }).format(data);
+}
+
+// Pagamento é data pura de calendário gravada como marcador
+// (meio-dia UTC, meio-dia em Brasília ou meia-noite UTC legada):
+// exibir a hora desse marcador mostrava "09:00" para lançamento da
+// tarde. Marcador vira só a data; instante real mostra data e hora
+// de Brasília.
+export function formatarDataPagamento(valor: unknown): string {
+  if (valor === null || valor === undefined || valor === "") {
+    return "Não informada";
+  }
+  const texto = String(valor).trim();
+  const marcador =
+    /^\d{4}-\d{2}-\d{2}$/.test(texto) ||
+    /T(12:00:00(\.000)?Z|15:00:00(\.000)?Z|00:00:00(\.000)?Z)$/.test(texto);
+  if (marcador) return formatarDataPura(texto).replace(
+    "Não informado",
+    "Não informada",
+  );
+  return formatarDataHoraBrasilia(texto);
+}

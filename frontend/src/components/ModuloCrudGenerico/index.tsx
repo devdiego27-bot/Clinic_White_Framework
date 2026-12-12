@@ -21,6 +21,7 @@ import {
   formatarDataPura,
 } from "../../utils/busca-e-datas";
 
+import { confirmarInterno } from "../../utils/dialogo-interno";
 import "./modulo-crud-generico.css";
 
 export type PerfilModuloCrud =
@@ -68,6 +69,9 @@ export interface CampoModuloCrud {
   escala?: number;
   placeholder?: string;
   somenteLeitura?: boolean;
+  // Valor inicial do formulário de cadastro (ex.: grupo/área padrão
+  // conforme o ambiente ativo). Edição usa o valor do registro.
+  valorPadrao?: string | boolean;
   relacao?: {
     modelo: string;
     campoValor: string;
@@ -329,6 +333,10 @@ function criarFormularioInicial(
     campos
   ) {
     if (campo.somenteLeitura) {
+      continue;
+    }
+    if (campo.valorPadrao !== undefined) {
+      formulario[campo.nome] = campo.valorPadrao;
       continue;
     }
     if (
@@ -1233,7 +1241,15 @@ function ModuloCrudGenerico({
       }
       if (valor !== "" && valor !== null && valor !== undefined) entrada[campo.nome] = valor;
     }
-    if (acao.confirmacao && !window.confirm(acao.confirmacao)) return;
+    if (acao.confirmacao) {
+      const confirmouAcao = await confirmarInterno({
+        titulo: "Confirmar esta ação?",
+        texto: acao.confirmacao,
+        confirmar: "Confirmar",
+      });
+
+      if (!confirmouAcao) return;
+    }
     try {
       setExecutandoAcao(true);
       limparAvisos();
@@ -1730,10 +1746,12 @@ function ModuloCrudGenerico({
           )
         : "este registro";
 
-    const confirmou =
-      window.confirm(
-        `Tem certeza que deseja excluir “${identificacao}”?`,
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir este registro?",
+      texto: `Tem certeza que deseja excluir “${identificacao}”?`,
+      confirmar: "Excluir registro",
+      perigo: true,
+    });
 
     if (
       !confirmou
@@ -2696,14 +2714,7 @@ function ModuloCrudGenerico({
                 .paginacao && (
                 <footer className="modulo-crud-pagination">
                   <span>
-                    Página{" "}
-                    <strong>
-                      {paginacao.pagina}
-                    </strong>{" "}
-                    de{" "}
-                    <strong>
-                      {paginacao.totalPaginas}
-                    </strong>
+                    {`Página ${paginacao.pagina} de ${paginacao.totalPaginas}`}
                   </span>
 
                   <div>

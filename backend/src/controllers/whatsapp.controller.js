@@ -544,8 +544,9 @@ export async function atualizarModeloMensagem(request, response) {
   }
 }
 
-// DELETE /whatsapp/modelos/:id — modelos do sistema não podem ser
-// excluídos (só desativados); modelos da clínica, sim.
+// DELETE /whatsapp/modelos/:id — qualquer modelo pode ser excluído,
+// inclusive o padrão do sistema (gestão completa pela clínica; o
+// histórico mantém as mensagens, modeloId vira null).
 export async function excluirModeloMensagem(request, response) {
   try {
     const modelo = await prisma.modeloMensagemWhatsApp.findUnique({
@@ -554,12 +555,6 @@ export async function excluirModeloMensagem(request, response) {
 
     if (!modelo) {
       throw criarErro("Modelo não encontrado.", 404);
-    }
-
-    if (modelo.sistema) {
-      throw criarErro(
-        "Modelos padrão do sistema não podem ser excluídos. Desative o modelo se não quiser mais usá-lo.",
-      );
     }
 
     await prisma.modeloMensagemWhatsApp.delete({

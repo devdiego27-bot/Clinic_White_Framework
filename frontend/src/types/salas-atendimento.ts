@@ -10,6 +10,7 @@ export interface SalaAtendimento {
   corAgenda: string | null;
   observacoes: string | null;
   ativo: boolean;
+  areaSistema?: string | null;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;

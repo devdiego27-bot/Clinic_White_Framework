@@ -26,7 +26,7 @@ export async function buscarConfiguracaoClinica(
   }
   catch (error) {
     console.error(
-      "Erro ao buscar configuracao da clinica:",
+      "Erro ao buscar configuração da clínica:",
       error,
     );
 
@@ -34,7 +34,7 @@ export async function buscarConfiguracaoClinica(
       .status(500)
       .json({
         erro:
-          "Nao foi possivel carregar a configuracao da clinica.",
+          "Não foi possível carregar a configuração da clínica.",
       });
   }
 }

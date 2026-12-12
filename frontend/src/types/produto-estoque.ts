@@ -5,6 +5,8 @@ export interface ProdutoEstoque {
   estoqueMinimo: number;
   custoMedio: number;
   ultimaMovimentacaoEm: string | null;
+  areaSistema?: string;
+  status?: "EM_ESTOQUE" | "ESTOQUE_BAIXO" | "SEM_ESTOQUE";
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;

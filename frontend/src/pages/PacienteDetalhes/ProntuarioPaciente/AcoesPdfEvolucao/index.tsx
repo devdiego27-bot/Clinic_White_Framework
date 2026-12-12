@@ -48,6 +48,8 @@ import {
   visualizarBlobEvolucao,
 } from "../gerar-pdf-evolucao";
 
+import { confirmarInterno } from "../../../../utils/dialogo-interno";
+
 /*
  * ACOES_PDF_ASSINATURA_EVOLUCAO
  */
@@ -530,18 +532,11 @@ function AcoesPdfEvolucao({
         return;
       }
 
-      const confirmou =
-        window.confirm(
-          [
-            "Assinar esta evolução clínica digitalmente?",
-            "",
-            `Certificado: ${certificado.titular}`,
-            "",
-            "Depois da assinatura, o PDF assinado será armazenado como documento definitivo.",
-          ].join(
-            "\n",
-          ),
-        );
+      const confirmou = await confirmarInterno({
+        titulo: "Assinar esta evolução clínica digitalmente?",
+        texto: `Certificado: ${certificado.titular}. Depois da assinatura, o PDF assinado será armazenado como documento definitivo.`,
+        confirmar: "Assinar evolução",
+      });
 
       if (
         !confirmou

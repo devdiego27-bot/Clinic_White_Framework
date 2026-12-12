@@ -161,7 +161,7 @@ function normalizarArea(
   ) {
     const erro =
       new Error(
-        "Area clinica invalida para armazenamento da foto.",
+        "Area clinica inválida para armazenamento da foto.",
       );
 
     erro.statusCode =
@@ -229,7 +229,7 @@ async function resolverCaminhoFotoLocal(
   ) {
     const erro =
       new Error(
-        "Referencia de arquivo invalida.",
+        "Referencia de arquivo inválida.",
       );
 
     erro.code =
@@ -454,7 +454,7 @@ async function apagarArquivoSilenciosamente(
         "ENOENT"
     ) {
       console.error(
-        "Nao foi possivel apagar o arquivo clinico:",
+        "Não foi possível apagar o arquivo clinico:",
         {
           codigo:
             error?.codigo ||
@@ -568,7 +568,7 @@ function tratarErro(
         error?.statusCode &&
         error.statusCode < 500
           ? error.message
-          : "Nao foi possivel processar a foto.",
+          : "Não foi possível processar a foto.",
     });
 }
 
@@ -692,7 +692,7 @@ export async function baixarArquivoFotoPaciente(
         )
         .json({
           erro:
-            "Foto nao encontrada.",
+            "Foto não encontrada.",
         });
     }
 
@@ -720,7 +720,7 @@ export async function baixarArquivoFotoPaciente(
             )
             .json({
               erro:
-                "Arquivo da foto nao encontrado.",
+                "Arquivo da foto não encontrado.",
             });
         }
 
@@ -737,7 +737,7 @@ export async function baixarArquivoFotoPaciente(
         if (!caminho) {
           const erroArquivo =
             new Error(
-              "Arquivo da foto nao encontrado.",
+              "Arquivo da foto não encontrado.",
             );
           erroArquivo.code =
             "ENOENT";
@@ -760,7 +760,7 @@ export async function baixarArquivoFotoPaciente(
             )
             .json({
               erro:
-                "Arquivo da foto nao encontrado.",
+                "Arquivo da foto não encontrado.",
             });
         }
 
@@ -817,7 +817,7 @@ export async function baixarArquivoFotoPaciente(
         )
         .json({
           erro:
-            "Arquivo da foto nao encontrado.",
+            "Arquivo da foto não encontrado.",
         });
     }
 

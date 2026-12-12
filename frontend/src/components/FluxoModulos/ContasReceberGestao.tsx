@@ -113,7 +113,9 @@ function ContasReceberGestao({
     const saldoParcela = Math.max(0, parcela.valor - (parcela.valorPago || 0));
     setBaixa({ conta, parcela });
     setValorBaixa(String(saldoParcela));
-    setFormaBaixa(conta.formaPagamento || "");
+    // Forma combinada na conta já vale: não pede a forma de novo.
+    // O select só serve para trocar, se o recebimento foi diferente.
+    setFormaBaixa("");
     setDataBaixa(hojeLocal());
     setErro("");
   }
@@ -123,6 +125,12 @@ function ContasReceberGestao({
     const valor = Number(String(valorBaixa).replace(",", "."));
     if (!Number.isFinite(valor) || valor <= 0) {
       setErro("Informe um valor recebido maior que zero.");
+      return;
+    }
+    if (!formaBaixa && !baixa.conta.formaPagamento) {
+      setErro(
+        "Esta conta não tem forma combinada: selecione a forma do recebimento.",
+      );
       return;
     }
     try {
@@ -350,7 +358,11 @@ function ContasReceberGestao({
                   value={formaBaixa}
                   onChange={(evento) => setFormaBaixa(evento.target.value)}
                 >
-                  <option value="">Forma combinada na conta</option>
+                  <option value="">
+                    {baixa.conta.formaPagamento
+                      ? `Forma combinada na conta: ${baixa.conta.formaPagamento}`
+                      : "Selecione a forma do recebimento"}
+                  </option>
                   {formas.map((forma) => (
                     <option key={forma.id} value={forma.nome}>
                       {forma.nome}

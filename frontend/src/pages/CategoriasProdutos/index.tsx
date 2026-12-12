@@ -1,4 +1,6 @@
+import { useMemo } from "react";
 import ModuloCrudGenerico from "../../components/ModuloCrudGenerico";
+import { useAuth } from "../../contexts/AuthContext";
 
 import type {
   ConfiguracaoModuloCrud,
@@ -51,6 +53,28 @@ const configuracao = {
         "Equipamentos",
         "Material administrativo",
         "Outro"
+      ]
+    },
+    {
+      "nome": "areaSistema",
+      "rotulo": "Área",
+      "tipo": "selecao",
+      "obrigatorio": false,
+      "unico": false,
+      "exibirNaListagem": true,
+      "permitirFiltro": false,
+      "permitirPesquisa": false,
+      "placeholder": "Selecione a área",
+      "formatarValorListagem": (valor: unknown) =>
+        valor === "ODONTOLOGIA"
+          ? "Odontologia"
+          : valor === "HARMONIZACAO"
+            ? "Harmonização"
+            : "Ambas",
+      "opcoes": [
+        { "valor": "ODONTOLOGIA", "rotulo": "Odontologia" },
+        { "valor": "HARMONIZACAO", "rotulo": "Harmonização" },
+        { "valor": "AMBAS", "rotulo": "Ambas (compartilhada)" }
       ]
     },
     {
@@ -137,11 +161,29 @@ const configuracao = {
 } satisfies ConfiguracaoModuloCrud;
 
 function CategoriasProdutos() {
+  const { areaAtiva } = useAuth();
+  // Grupo padrão e área padrão = ambiente ativo: categoria criada na
+  // Harmonização não nasce como "Odontologia" nem vaza para lá.
+  const configuracaoArea = useMemo<ConfiguracaoModuloCrud>(() => ({
+    ...configuracao,
+    campos: configuracao.campos.map((campo) => {
+      if (campo.nome === "grupo") {
+        return {
+          ...campo,
+          valorPadrao:
+            areaAtiva === "ODONTOLOGIA" ? "Odontologia" : "Harmonização facial",
+        };
+      }
+      if (campo.nome === "areaSistema") {
+        return { ...campo, valorPadrao: areaAtiva || "AMBAS" };
+      }
+      return campo;
+    }),
+  }), [areaAtiva]);
   return (
     <ModuloCrudGenerico
-      configuracao={
-        configuracao
-      }
+      key={areaAtiva || "sem-area"}
+      configuracao={configuracaoArea}
     />
   );
 }

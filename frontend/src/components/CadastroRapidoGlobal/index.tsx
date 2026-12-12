@@ -17,6 +17,7 @@ import {
 } from "react-icons/fi";
 
 import api from "../../services/api";
+import { obterAreaAtivaArmazenada } from "../../services/auth-storage";
 
 import "./cadastro-rapido-global.css";
 
@@ -2206,13 +2207,18 @@ function CadastroRapidoGlobal() {
       iniciais[
         campo.nome
       ] =
-        campo.valorInicial ??
-        (
-          campo.tipo ===
-          "booleano"
-            ? false
-            : ""
-        );
+        // Grupo padrão da categoria = área ativa.
+        configuracao.id === "categoria-produto" && campo.nome === "grupo"
+          ? obterAreaAtivaArmazenada() === "ODONTOLOGIA"
+            ? "Odontologia"
+            : "Harmonização facial"
+          : campo.valorInicial ??
+            (
+              campo.tipo ===
+              "booleano"
+                ? false
+                : ""
+            );
     }
 
     setValores(

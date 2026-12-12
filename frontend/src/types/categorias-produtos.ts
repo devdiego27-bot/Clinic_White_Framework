@@ -6,6 +6,7 @@ export interface CategoriaProduto {
   controlaLote: boolean;
   controlaValidade: boolean;
   permiteEstoqueNegativo: boolean;
+  areaSistema?: string | null;
   descricao: string | null;
   ativo: boolean;
   deletedAt: string | null;

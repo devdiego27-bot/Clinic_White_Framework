@@ -63,6 +63,7 @@ import AssinaturaPlanoTratamentoOdontologico from "./AssinaturaPlanoTratamentoOd
 
 import FechamentoProcedimentosFinanceiro from "../FinanceiroPaciente/FechamentoProcedimentos";
 
+import { confirmarInterno } from "../../../utils/dialogo-interno";
 import "./plano-tratamento-odontologico.css";
 
 interface PlanoTratamentoOdontologicoProps {
@@ -865,11 +866,15 @@ function PlanoTratamentoOdontologicoView({
       return;
     }
 
-    if (
-      !window.confirm(
+    const confirmado = await confirmarInterno({
+      titulo: "Cancelar a conclusão deste procedimento?",
+      texto:
         "Cancelar a conclusão e estornar o consumo de estoque deste procedimento?",
-      )
-    ) {
+      confirmar: "Cancelar conclusão",
+      perigo: true,
+    });
+
+    if (!confirmado) {
       return;
     }
 
@@ -1574,10 +1579,12 @@ function PlanoTratamentoOdontologicoView({
       return;
     }
 
-    const confirmado =
-      window.confirm(
-        `Remover "${procedimentoNome}" deste plano?`,
-      );
+    const confirmado = await confirmarInterno({
+      titulo: "Remover este item do plano?",
+      texto: `Remover "${procedimentoNome}" deste plano?`,
+      confirmar: "Remover item",
+      perigo: true,
+    });
 
     if (
       !confirmado

@@ -19,6 +19,7 @@ import type {
   SugestaoReposicao,
 } from "../../types/compras";
 import { formatarDataPura, textoCorrespondeBusca } from "../../utils/busca-e-datas";
+import { rotuloPedidoCompra } from "../../utils/texto-legivel";
 import "./pedidos-compra.css";
 
 const ROTULOS_STATUS: Record<string, string> = {
@@ -83,6 +84,15 @@ export default function PedidosCompra() {
     erro: string;
     salvando: boolean;
   } | null>(null);
+  // Confirmação em diálogo interno (sem confirm nativo) para
+  // enviar/aprovar/cancelar, com feedback imediato na lista.
+  const [confirmacaoAcao, setConfirmacaoAcao] = useState<{
+    pedido: PedidoCompra;
+    nome: "enviar" | "aprovar" | "cancelar";
+    salvando: boolean;
+    erro: string;
+  } | null>(null);
+  const [aviso, setAviso] = useState("");
   const [estorno, setEstorno] = useState<{
     pedido: PedidoCompra;
     recebimentoId: string;
@@ -155,12 +165,63 @@ export default function PedidosCompra() {
     }
   };
 
-  const acao = async (pedido: PedidoCompra, nome: "enviar" | "aprovar" | "cancelar") => {
+  const ROTULOS_ACAO = {
+    enviar: {
+      titulo: "Enviar pedido para aprovação?",
+      texto: "O pedido sai de rascunho e fica aguardando aprovação.",
+      botao: "Enviar para aprovação",
+      novoStatus: "PENDENTE_APROVACAO",
+      sucesso: "Pedido enviado para aprovação.",
+    },
+    aprovar: {
+      titulo: "Aprovar pedido de compra?",
+      texto: "Depois de aprovado, o pedido pode ser recebido no estoque.",
+      botao: "Aprovar pedido",
+      novoStatus: "APROVADO",
+      sucesso: "Pedido aprovado. Já pode registrar o recebimento.",
+    },
+    cancelar: {
+      titulo: "Cancelar pedido de compra?",
+      texto: "O pedido será cancelado e não poderá ser recebido.",
+      botao: "Cancelar pedido",
+      novoStatus: "CANCELADO",
+      sucesso: "Pedido cancelado.",
+    },
+  } as const;
+
+  const acao = (pedido: PedidoCompra, nome: "enviar" | "aprovar" | "cancelar") => {
+    setAviso("");
+    setConfirmacaoAcao({ pedido, nome, salvando: false, erro: "" });
+  };
+
+  const confirmarAcao = async () => {
+    if (!confirmacaoAcao || confirmacaoAcao.salvando) return;
+    const { pedido, nome } = confirmacaoAcao;
+    const rotulos = ROTULOS_ACAO[nome];
+    setConfirmacaoAcao({ ...confirmacaoAcao, salvando: true, erro: "" });
+    // Feedback imediato: o status muda na lista antes da recarga.
+    setPedidos((atuais) =>
+      atuais.map((item) =>
+        item.id === pedido.id ? { ...item, status: rotulos.novoStatus } : item,
+      ),
+    );
     try {
       await acaoPedidoCompra(pedido.id, nome);
+      setConfirmacaoAcao(null);
+      setAviso(rotulos.sucesso);
       await carregar();
     } catch (e: any) {
-      await erroPt("Operação bloqueada", e.response?.data?.erro || e.message);
+      // Reverte o status otimista e mostra o erro no próprio diálogo.
+      setPedidos((atuais) =>
+        atuais.map((item) =>
+          item.id === pedido.id ? { ...item, status: pedido.status } : item,
+        ),
+      );
+      setConfirmacaoAcao({
+        ...confirmacaoAcao,
+        salvando: false,
+        erro: e.response?.data?.erro || e.message || "Não foi possível concluir a operação.",
+      });
     }
   };
 
@@ -287,6 +348,12 @@ export default function PedidosCompra() {
           <button onClick={() => setFormAberto(true)}>Novo pedido</button>
         </div>
       </header>
+
+      {aviso && (
+        <p className="compras-aviso" role="status">
+          {aviso}
+        </p>
+      )}
 
       {formAberto && (
         <section className="compra-form">
@@ -420,7 +487,7 @@ export default function PedidosCompra() {
         {pedidos.map((p) => (
           <article key={p.id}>
             <div>
-              <strong>{p.numero}</strong>
+              <strong>{rotuloPedidoCompra(p.numero, p.dataPedido)}</strong>
               <span>{p.fornecedor?.nomeFantasia || "Sem fornecedor"}</span>
               <small>
                 {new Date(p.dataPedido).toLocaleDateString("pt-BR")} · {p.itens.length} item(ns)
@@ -481,10 +548,39 @@ export default function PedidosCompra() {
         ))}
       </section>
 
+      {confirmacaoAcao && (
+        <div className="compra-modal-fundo" role="dialog" aria-modal="true" aria-label={ROTULOS_ACAO[confirmacaoAcao.nome].titulo}>
+          <section className="compra-modal">
+            <h2>{ROTULOS_ACAO[confirmacaoAcao.nome].titulo}</h2>
+            <p>
+              {rotuloPedidoCompra(confirmacaoAcao.pedido.numero, confirmacaoAcao.pedido.dataPedido)}
+              {confirmacaoAcao.pedido.fornecedor?.nomeFantasia
+                ? ` · ${confirmacaoAcao.pedido.fornecedor.nomeFantasia}`
+                : ""}{" "}
+              · {moeda(confirmacaoAcao.pedido.valorTotal)}.{" "}
+              {ROTULOS_ACAO[confirmacaoAcao.nome].texto}
+            </p>
+            {confirmacaoAcao.erro && (
+              <p className="compra-modal-erro">{confirmacaoAcao.erro}</p>
+            )}
+            <div className="compra-modal-acoes">
+              <button onClick={() => setConfirmacaoAcao(null)} disabled={confirmacaoAcao.salvando}>
+                Voltar
+              </button>
+              <button onClick={confirmarAcao} disabled={confirmacaoAcao.salvando}>
+                {confirmacaoAcao.salvando
+                  ? "Aguarde..."
+                  : ROTULOS_ACAO[confirmacaoAcao.nome].botao}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {recebimento && (
         <div className="compra-modal-fundo" role="dialog" aria-modal="true" aria-label="Receber pedido">
           <section className="compra-modal">
-            <h2>Receber pedido {recebimento.pedido.numero}</h2>
+            <h2>Receber {rotuloPedidoCompra(recebimento.pedido.numero, recebimento.pedido.dataPedido).toLowerCase()}</h2>
             <p>
               Confira a quantidade de cada produto. Lote e validade entram no
               estoque da área {rotuloArea}.
@@ -561,7 +657,7 @@ export default function PedidosCompra() {
           <section className="compra-modal">
             <h2>Estornar recebimento?</h2>
             <p>
-              Pedido {estorno.pedido.numero}: {estorno.resumo}. O estoque e o
+              {rotuloPedidoCompra(estorno.pedido.numero, estorno.pedido.dataPedido)}: {estorno.resumo}. O estoque e o
               pedido voltam ao estado anterior ao recebimento.
             </p>
             <label>

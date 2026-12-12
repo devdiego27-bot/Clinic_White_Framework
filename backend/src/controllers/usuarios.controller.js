@@ -909,13 +909,30 @@ export async function listarUsuarios(
           },
         }),
 
+        // Profissional é quem atende: perfil PROFISSIONAL ou
+        // profissão clínica (dentista/biomédico/harmonizador),
+        // mesmo com perfil ADMIN/RECEPCAO. Contar só o perfil
+        // subcontava quem é profissional e administrador.
         prisma.usuario.count({
           where: {
-            perfil:
-              "PROFISSIONAL",
-
             ativo:
               true,
+
+            OR: [
+              {
+                perfil:
+                  "PROFISSIONAL",
+              },
+              {
+                profissao: {
+                  in: [
+                    "DENTISTA",
+                    "BIOMEDICO",
+                    "HARMONIZADOR",
+                  ],
+                },
+              },
+            ],
           },
         }),
 

@@ -69,6 +69,7 @@ import type {
 } from "../../types/laboratorio-protese";
 
 import { formatarDataPura } from "../../utils/busca-e-datas";
+import { confirmarInterno } from "../../utils/dialogo-interno";
 import "./laboratorio-protese.css";
 
 interface AvisoTela {
@@ -724,9 +725,12 @@ function PaginaLaboratorioProtese() {
   async function excluirPedidoAtual() {
     if (!detalhe) return;
 
-    const confirmado = window.confirm(
-      "Excluir este pedido de prótese e todo o histórico dele?",
-    );
+    const confirmado = await confirmarInterno({
+      titulo: "Excluir este pedido de prótese?",
+      texto: "Excluir este pedido de prótese e todo o histórico dele?",
+      confirmar: "Excluir pedido",
+      perigo: true,
+    });
 
     if (!confirmado) return;
 

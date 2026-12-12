@@ -1,8 +1,9 @@
 // Guias passo a passo por tela (decisão do Diego, 2026-12-12): cada tela
 // principal explica a si mesma na primeira abertura, com Avançar/Pular.
-// Textos curtos, na linguagem da clínica. `seletor` é opcional: quando o
-// elemento existe na tela, ele ganha realce; quando não existe, o cartão
-// explicativo aparece sem destacar nada (nunca quebra a tela).
+// Textos curtos, na linguagem da clínica. `seletor` aponta para o alvo
+// real do passo (botão/campo/lista, nunca só o título); a ordem da lista
+// é a prioridade. Passo com seletor cujo alvo não existe na tela é
+// pulado automaticamente. Passo sem seletor é conceitual e sempre entra.
 
 export interface PassoGuia {
   titulo: string;
@@ -29,17 +30,19 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "O resumo da clínica",
         texto:
           "Aqui você bate o olho no movimento: quanto foi contratado, quanto entrou e quanto ainda está a receber no período. Próximo clique: Avançar para ver como trocar o período.",
-        seletor: ".dashboard-kpi-grid",
+        seletor: ".dashboard-kpi-grid:not(.dashboard-stock-alerts)",
       },
       {
         titulo: "Período",
         texto:
           "Troque o período para comparar semanas ou meses. Os números e o gráfico acompanham o recorte escolhido.",
+        seletor: ".dashboard-period-filter",
       },
       {
         titulo: "A receber e vencido",
         texto:
           "O valor vencido merece atenção primeiro: são parcelas que já passaram do prazo e pedem cobrança.",
+        seletor: ".dashboard-kpi.overdue",
       },
       {
         titulo: "Cada coisa no seu lugar",
@@ -62,7 +65,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Cadastrar paciente",
         texto:
           "Paciente novo entra pelo cadastro rápido: nome, telefone (copia para o WhatsApp), CPF e nascimento. O cadastro completo continua acessível e o complemento pode vir depois. Ao salvar, o próximo passo já oferece Agendar.",
-        seletor: ".patients-create-plus",
+        seletor: "button:has(.patients-create-plus)",
       },
       {
         titulo: "A ficha do paciente",
@@ -84,18 +87,19 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "A semana da clínica",
         texto:
           "Os compromissos aparecem na grade por dia e horário. Próximo clique: Avançar para ver onde criar um agendamento.",
-        seletor: ".fc, .agenda-calendar, main .fc-view-harness",
+        seletor: ".agenda-calendar-card .fc-toolbar",
       },
       {
         titulo: "Novo agendamento",
         texto:
           "Use o botão de novo agendamento, escolha o paciente e busque o procedimento no cadastro: título, duração e término vêm dele, e o término recalcula ao mudar o início. Concluiu o atendimento, o próximo passo registra a evolução pré-preenchida.",
-        seletor: ".agenda-button.primary",
+        seletor: ".agenda-header-actions .agenda-button.primary",
       },
       {
         titulo: "Confirmar e atender",
         texto:
           "Ao confirmar a presença e depois marcar como atendido, o histórico do paciente fica certo e as confirmações se organizam sozinhas.",
+        seletor: ".agenda-upcoming-card",
       },
       {
         titulo: "Conflito de horário",
@@ -112,7 +116,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Quem precisa confirmar",
         texto:
           "Esta tela junta os agendamentos que ainda esperam confirmação do paciente, para a recepção não caçar um por um na agenda.",
-        seletor: ".central-search-field, .confirmation-card-actions",
+        seletor: ".central-search-field",
       },
       {
         titulo: "Chamar no WhatsApp",
@@ -142,6 +146,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Montar o orçamento",
         texto:
           "Próximo clique: o botão Novo orçamento, no topo. Nas duas áreas: escolha o paciente e busque os procedimentos cadastrados (nome, valor e duração). O profissional padrão é você, e a forma de pagamento vem da lista cadastrada.",
+        seletor: ".orcamentos-page-header .fluxo-botao--principal",
       },
       {
         titulo: "Aprovar gera a conta",
@@ -163,12 +168,13 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Contas a receber e a pagar",
         texto:
           "Aqui mora o dinheiro da clínica: o que os pacientes devem, o que a clínica deve e o que já foi baixado.",
-        seletor: ".accounts-filter-search, .financial-tabs",
+        seletor: ".financial-tabs",
       },
       {
         titulo: "Registrar recebimento",
         texto:
           "Na aba Receber, filtre por paciente, vencimento e status e baixe a parcela informando valor e forma de pagamento. São os mesmos dados do financeiro do paciente, e a parcela baixada sai de Atrasada na hora.",
+        seletor: ".accounts-filter-search",
       },
       {
         titulo: "Nova conta",
@@ -180,6 +186,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Vencidos",
         texto:
           "Filtre pelos vencidos para cobrar pacientes e não atrasar fornecedor. O dashboard resume o mesmo cenário.",
+        seletor: ".accounts-filters",
       },
     ],
   },
@@ -191,16 +198,19 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "A tabela da clínica",
         texto:
           "Procedimentos com preço e duração cadastrados aqui alimentam agenda, orçamentos e o financeiro. Cadastre uma vez, use em todo lugar.",
+        seletor: ".modulo-crud-search, .modulo-crud-table-wrapper",
       },
       {
         titulo: "Preço e duração",
         texto:
           "A duração define o tamanho do bloco na agenda; o preço é o ponto de partida do orçamento, sempre ajustável caso a caso.",
+        seletor: ".modulo-crud-button--primary",
       },
       {
         titulo: "Insumos por procedimento",
         texto:
           "Se quiser, ligue insumos ao procedimento para o estoque baixar sozinho quando ele for realizado.",
+        seletor: ".procedimento-insumos__lista",
       },
     ],
   },
@@ -235,11 +245,13 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Entradas e saídas",
         texto:
           "Toda entrada e saída de material fica registrada aqui, com responsável e data. É o extrato do estoque.",
+        seletor: ".modulo-crud-search, .modulo-crud-table-wrapper",
       },
       {
         titulo: "Registrar entrada",
         texto:
           "Chegou compra do fornecedor? Registre a entrada e o saldo do produto sobe na hora.",
+        seletor: ".modulo-crud-button--primary",
       },
       {
         titulo: "Registrar saída",
@@ -256,6 +268,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Saldo de cada área",
         texto:
           "Veja quanto de cada material existe em Odontologia e em Harmonização, sem misturar os saldos.",
+        seletor: ".modulo-crud-search, .modulo-crud-table-wrapper",
       },
       {
         titulo: "Conferência rápida",
@@ -339,7 +352,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Modelos de mensagem",
         texto:
           "Próximo clique: abra a aba Modelos de mensagem e clique em Novo modelo. A prévia mostra o texto já com nome, data e hora preenchidos.",
-        seletor: ".whatsapp-new-model-button",
+        seletor: ".whatsapp-new-model-button, .whatsapp-tabs",
       },
     ],
   },
@@ -351,11 +364,13 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Produção de cada profissional",
         texto:
           "O que cada profissional produziu no período, a partir dos procedimentos realizados e pagos.",
+        seletor: ".producao-repasse-filtros",
       },
       {
         titulo: "Repasse",
         texto:
           "Com a porcentagem de cada um definida, o valor do repasse sai calculado, sem planilha paralela.",
+        seletor: ".producao-repasse-kpis",
       },
     ],
   },
@@ -367,11 +382,13 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         titulo: "Números para decidir",
         texto:
           "Relatórios de faturamento, pacientes e procedimentos no período que você escolher.",
+        seletor: ".management-reports-filter",
       },
       {
         titulo: "Exportar",
         texto:
           "Quando precisar levar para o contador ou para uma reunião, exporte o relatório em arquivo.",
+        seletor: ".management-reports-export-actions",
       },
     ],
   },
@@ -455,7 +472,7 @@ export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
       titulo: "Tudo do paciente num lugar",
       texto:
         "A ficha reúne cadastro, anamnese, prontuário, plano de tratamento, documentos e financeiro deste paciente.",
-      seletor: ".patient-tabs",
+      seletor: ".patient-tabs, .odontologia-controles",
     },
     {
       titulo: "Evolução de cada sessão",
@@ -478,7 +495,7 @@ export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
       titulo: "Tudo do paciente num lugar",
       texto:
         "A ficha reúne cadastro, anamnese, evolução das sessões, fotos, documentos e financeiro deste paciente.",
-      seletor: ".patient-tabs",
+      seletor: ".patient-tabs, .odontologia-controles",
     },
     {
       titulo: "Evolução de cada sessão",

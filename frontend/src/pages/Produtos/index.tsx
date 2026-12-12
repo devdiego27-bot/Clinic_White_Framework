@@ -83,6 +83,7 @@ interface FormularioProduto {
   controlaValidade: boolean;
   ativo: boolean;
   observacoes: string;
+  areaSistema: string;
 }
 
 const formularioInicial:
@@ -130,6 +131,9 @@ const formularioInicial:
       true,
 
     observacoes:
+      "",
+
+    areaSistema:
       "",
   };
 
@@ -652,6 +656,39 @@ function Produtos() {
           ...unidades,
         ]
       : unidades;
+  // Marca/fornecedor atuais sempre presentes no select, mesmo
+  // inativos ou fora da primeira página: sem isso o campo parecia
+  // limpo ao editar e o vínculo "sumia" ao salvar.
+  const marcasFormulario =
+    formulario.marcaId &&
+    !marcas.some((marca) => marca.id === formulario.marcaId)
+      ? [
+          {
+            id: formulario.marcaId,
+            nome:
+              produtoEmEdicao?.marcaCadastro?.nome ||
+              produtoEmEdicao?.fabricante ||
+              "Marca atual",
+            complemento: "atual",
+          },
+          ...marcas,
+        ]
+      : marcas;
+  const fornecedoresFormulario =
+    formulario.fornecedorId &&
+    !fornecedores.some((fornecedor) => fornecedor.id === formulario.fornecedorId)
+      ? [
+          {
+            id: formulario.fornecedorId,
+            nome:
+              produtoEmEdicao?.fornecedorCadastro?.nomeFantasia ||
+              produtoEmEdicao?.fornecedor ||
+              "Fornecedor atual",
+            complemento: "atual",
+          },
+          ...fornecedores,
+        ]
+      : fornecedores;
   const categoriasFormulario =
     formulario.categoriaId &&
     !categorias.some((categoria) => categoria.id === formulario.categoriaId)
@@ -814,6 +851,9 @@ function Produtos() {
       observacoes:
         produto.observacoes ||
         "",
+
+      areaSistema:
+        produto.areaSistema || "AMBAS",
     });
 
     window.scrollTo({
@@ -955,6 +995,9 @@ function Produtos() {
           textoOuNull(
             formulario.observacoes,
           ),
+
+        areaSistema:
+          formulario.areaSistema || areaAtiva || "AMBAS",
       };
 
     try {
@@ -1332,6 +1375,27 @@ function Produtos() {
 
           <label>
             <span>
+              Área do produto
+            </span>
+
+            <select
+              value={formulario.areaSistema || areaAtiva || "AMBAS"}
+              onChange={(evento) =>
+                atualizarCampo("areaSistema", evento.target.value)
+              }
+            >
+              <option value="ODONTOLOGIA">Somente Odontologia</option>
+              <option value="HARMONIZACAO">Somente Harmonização</option>
+              <option value="AMBAS">Ambas (compartilhado)</option>
+            </select>
+            <small>
+              Produto de uma área só não aparece na outra. O saldo é
+              sempre separado por área.
+            </small>
+          </label>
+
+          <label>
+            <span>
               Categoria *
             </span>
 
@@ -1393,7 +1457,7 @@ function Produtos() {
                 Sem marca
               </option>
 
-              {marcas.map(
+              {marcasFormulario.map(
                 (
                   marca,
                 ) => (
@@ -1434,7 +1498,7 @@ function Produtos() {
                 Sem fornecedor
               </option>
 
-              {fornecedores.map(
+              {fornecedoresFormulario.map(
                 (
                   fornecedor,
                 ) => (
@@ -1471,6 +1535,9 @@ function Produtos() {
                 )
               }
               required
+              disabled={Boolean(
+                produtoEmEdicao?.temMovimentacaoEstoque,
+              )}
             >
               <option value="">
                 Selecione
@@ -1498,6 +1565,13 @@ function Produtos() {
             </select>
           </label>
 
+          {produtoEmEdicao?.temMovimentacaoEstoque && (
+            <p>
+              Unidade travada: este produto já tem movimentações de
+              estoque, então a unidade não pode ser trocada.
+            </p>
+          )}
+
           <label>
             <span>
               Custo unitário
@@ -1522,7 +1596,9 @@ function Produtos() {
 
           <label>
             <span>
-              Estoque atual ({rotuloAreaAtiva})
+              {produtoEmEdicao
+                ? `Estoque atual (${rotuloAreaAtiva})`
+                : `Estoque inicial (${rotuloAreaAtiva})`}
             </span>
 
             <input
@@ -1539,7 +1615,13 @@ function Produtos() {
               }
               inputMode="decimal"
               placeholder="0"
+              readOnly={Boolean(produtoEmEdicao)}
             />
+            <small>
+              {produtoEmEdicao
+                ? "O saldo não se edita aqui: use Movimentações de Estoque (entrada, saída ou ajuste de inventário) para o histórico ficar correto."
+                : "Saldo inicial entra no estoque desta área ao cadastrar."}
+            </small>
           </label>
 
           <label>

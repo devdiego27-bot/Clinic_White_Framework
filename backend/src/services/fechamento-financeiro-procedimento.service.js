@@ -1,4 +1,7 @@
 import prisma from "../lib/prisma-multiarea.js";
+import {
+  calcularRepasseProcedimento,
+} from "./repasse-procedimento.js";
 
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
@@ -363,7 +366,7 @@ async function buscarItem({
 
   if (!item) {
     throw criarErro(
-      "O procedimento nao foi encontrado para este paciente.",
+      "O procedimento não foi encontrado para este paciente.",
       404,
       "PROCEDIMENTO_FINANCEIRO_NAO_ENCONTRADO",
     );
@@ -396,7 +399,7 @@ async function resolverProfissional({
 
   if (!profissionalId) {
     throw criarErro(
-      "Selecione o profissional responsavel pelo procedimento para fechar financeiramente.",
+      "Selecione o profissional responsável pelo procedimento para fechar financeiramente.",
       422,
       "PROFISSIONAL_FECHAMENTO_NAO_INFORMADO",
     );
@@ -440,7 +443,7 @@ async function resolverProfissional({
 
   if (!profissional) {
     throw criarErro(
-      "O profissional selecionado nao esta ativo com acesso a Odontologia. Escolha um profissional ativo.",
+      "O profissional selecionado não está ativo com acesso à Odontologia. Escolha um profissional ativo.",
       422,
       "PROFISSIONAL_FECHAMENTO_INVALIDO",
     );
@@ -466,7 +469,7 @@ function validarPermissaoProfissional({
     profissional.id
   ) {
     throw criarErro(
-      "O profissional somente pode fechar procedimentos atribuidos a ele.",
+      "O profissional somente pode fechar procedimentos atribuídos a ele.",
       403,
       "PROFISSIONAL_NAO_RESPONSAVEL_PELO_PROCEDIMENTO",
     );
@@ -600,62 +603,51 @@ function normalizarCustos({
   );
 }
 
-function calcularRepasseExistente({
+// Repasse no fechamento: produção PREVISTA usa a regra ATUAL do
+// procedimento cadastrado (30% configurado depois da conclusão do
+// item não pode continuar "Sem repasse"); produção já liberada
+// preserva o snapshot da liberação.
+function calcularRepasseFechamento({
   producao,
+  procedimento,
   valorCobrado,
   quantidade,
+  valorTabela,
 }) {
-  const base =
-    producao
-      .baseCalculoRepasseAplicada ===
-    "VALOR_TABELA"
-      ? Number(
-          producao.valorTabela,
-        )
-      : valorCobrado;
-
-  let valorRepasse =
-    0;
-
-  if (
-    producao
-      .tipoRepasseAplicado ===
-    "PERCENTUAL"
-  ) {
-    valorRepasse =
-      base *
-      (
-        Number(
-          producao
-            .percentualRepasseAplicado,
-        ) /
-        100
-      );
+  if (producao && producao.statusRepasse !== "PREVISTO") {
+    const base =
+      producao.baseCalculoRepasseAplicada === "VALOR_TABELA"
+        ? Number(producao.valorTabela)
+        : valorCobrado;
+    let valorRepasse = 0;
+    if (producao.tipoRepasseAplicado === "PERCENTUAL") {
+      valorRepasse = base * (Number(producao.percentualRepasseAplicado) / 100);
+    }
+    if (producao.tipoRepasseAplicado === "VALOR_FIXO") {
+      valorRepasse = Number(producao.valorFixoRepasseAplicado) * quantidade;
+    }
+    return {
+      tipoRepasseAplicado: producao.tipoRepasseAplicado,
+      percentualRepasseAplicado: producao.percentualRepasseAplicado,
+      valorFixoRepasseAplicado: producao.valorFixoRepasseAplicado,
+      baseCalculoRepasseAplicada: producao.baseCalculoRepasseAplicada,
+      valorBaseRepasse: arredondarMoeda(base),
+      valorRepasse: arredondarMoeda(valorRepasse),
+    };
   }
-
-  if (
-    producao
-      .tipoRepasseAplicado ===
-    "VALOR_FIXO"
-  ) {
-    valorRepasse =
-      Number(
-        producao
-          .valorFixoRepasseAplicado,
-      ) *
-      quantidade;
-  }
-
+  const repasse = calcularRepasseProcedimento({
+    procedimento,
+    quantidade,
+    valorTabela,
+    valorCobrado,
+  });
   return {
-    valorBaseRepasse:
-      arredondarMoeda(
-        base,
-      ),
-
-    valorRepasse:
-      arredondarMoeda(
-        valorRepasse,
-      ),
+    tipoRepasseAplicado: repasse.tipo,
+    percentualRepasseAplicado: repasse.percentual,
+    valorFixoRepasseAplicado: repasse.valorFixo,
+    baseCalculoRepasseAplicada: repasse.baseCalculo,
+    valorBaseRepasse: repasse.valorBase,
+    valorRepasse: repasse.valorRepasse,
   };
 }
 
@@ -865,7 +857,7 @@ export async function fecharFinanceiroProcedimento({
 }) {
   if (!usuario?.id) {
     throw criarErro(
-      "Usuario autenticado nao identificado.",
+      "Usuário autenticado não identificado.",
       401,
       "USUARIO_FECHAMENTO_NAO_IDENTIFICADO",
     );
@@ -886,7 +878,7 @@ export async function fecharFinanceiroProcedimento({
     "CANCELADO"
   ) {
     throw criarErro(
-      "Nao e possivel fechar financeiramente um procedimento cancelado.",
+      "Não é possível fechar financeiramente um procedimento cancelado.",
       409,
       "PROCEDIMENTO_CANCELADO",
     );
@@ -898,7 +890,7 @@ export async function fecharFinanceiroProcedimento({
     "FECHADO"
   ) {
     throw criarErro(
-      "Este procedimento ja possui fechamento financeiro.",
+      "Este procedimento já possui fechamento financeiro.",
       409,
       "PROCEDIMENTO_FINANCEIRO_JA_FECHADO",
     );
@@ -1044,7 +1036,7 @@ export async function fecharFinanceiroProcedimento({
       )
     ) {
       throw criarErro(
-        "Informe uma forma de pagamento valida.",
+        "Informe uma forma de pagamento válida.",
         422,
         "FORMA_PAGAMENTO_FECHAMENTO_INVALIDA",
       );
@@ -1120,7 +1112,7 @@ export async function fecharFinanceiroProcedimento({
 
       if (!itemAtual) {
         throw criarErro(
-          "O procedimento nao foi encontrado durante o fechamento financeiro.",
+          "O procedimento não foi encontrado durante o fechamento financeiro.",
           404,
           "PROCEDIMENTO_FINANCEIRO_NAO_ENCONTRADO",
         );
@@ -1149,7 +1141,7 @@ export async function fecharFinanceiroProcedimento({
 
       if (contaExistente) {
         throw criarErro(
-          "Ja existe uma conta a receber vinculada a este procedimento.",
+          "Já existe uma conta a receber vinculada a este procedimento.",
           409,
           "CONTA_PROCEDIMENTO_JA_EXISTENTE",
         );
@@ -1466,24 +1458,103 @@ export async function fecharFinanceiroProcedimento({
         producao.statusRepasse !== "PREVISTO"
       ) {
         throw criarErro(
-          "O repasse deste procedimento ja foi liberado para outro profissional e nao pode ser transferido no fechamento.",
+          "O repasse deste procedimento já foi liberado para outro profissional e não pode ser transferido no fechamento.",
           409,
           "REPASSE_JA_LIBERADO_OUTRO_PROFISSIONAL",
         );
       }
 
+      // Procedimento cadastrado (vínculo do item ou pelo nome na
+      // área): é dele que sai a regra de repasse atual.
+      let procedimentoCadastro = itemInicial.procedimento ?? null;
+      if (!procedimentoCadastro && itemAtual.procedimentoNome) {
+        procedimentoCadastro = await cliente.procedimento.findFirst({
+          where: {
+            nome: itemAtual.procedimentoNome,
+            areaSistema: AREA_ODONTOLOGIA,
+            ativo: true,
+            deletedAt: null,
+          },
+        }).catch(() => null);
+      }
+      const quantidadeItem = Number(itemAtual.quantidade) || 1;
+      const valorTabela = arredondarMoeda(
+        (procedimentoCadastro?.valorPadrao != null
+          ? Number(procedimentoCadastro.valorPadrao)
+          : valorUnitario) * quantidadeItem,
+      );
+
+      if (!producao) {
+        // Produção nasce do fechamento financeiro quando o item foi
+        // fechado antes de concluído (antes o fechamento só
+        // atualizava produção existente e o repasse não nascia).
+        const repasseNovo = calcularRepasseFechamento({
+          producao: null,
+          procedimento: procedimentoCadastro,
+          valorCobrado: valorFinal,
+          quantidade: quantidadeItem,
+          valorTabela,
+        });
+        producaoAtualizada = await cliente.producaoProfissional.create({
+          data: {
+            areaSistema: AREA_ODONTOLOGIA,
+            pacienteId,
+            pacienteNome: itemInicial.plano.prontuario.paciente.nome,
+            profissionalId: profissional.id,
+            profissionalNome: profissional.nome,
+            procedimentoId: procedimentoCadastro?.id ?? null,
+            procedimentoNome: itemAtual.procedimentoNome,
+            origem: ORIGEM_ODONTOLOGIA,
+            origemRegistroId: itemId,
+            contaReceberId: contaReceber?.id ?? null,
+            valorTabela,
+            valorCobrado: valorFinal,
+            ...repasseNovo,
+            valorCustosProfissionais: totalCustos,
+            valorRepasseLiquido: arredondarMoeda(
+              repasseNovo.valorRepasse - totalCustos,
+            ),
+            statusRepasse: "PREVISTO",
+            produzidoEm: agora,
+            dadosSnapshot: {
+              origem: ORIGEM_ODONTOLOGIA,
+              planoId: itemInicial.plano.id,
+              itemId,
+              contaReceberId: contaReceber?.id ?? null,
+              pacienteId,
+              profissionalId: profissional.id,
+              procedimentoId: procedimentoCadastro?.id ?? null,
+              procedimentoNome: itemAtual.procedimentoNome,
+              quantidade: quantidadeItem,
+              valorTabela,
+              valorCobrado: valorFinal,
+              tipoRepasse: repasseNovo.tipoRepasseAplicado,
+              percentualRepasse: repasseNovo.percentualRepasseAplicado,
+              valorRepasse: repasseNovo.valorRepasse,
+              nascimento: "FECHAMENTO_FINANCEIRO",
+            },
+          },
+        });
+        await cliente.custoProfissionalProcedimento.updateMany({
+          where: {
+            itemPlanoId: itemId,
+            status: { not: "CANCELADO" },
+          },
+          data: { producaoId: producaoAtualizada.id },
+        });
+      }
+
       if (producao) {
         const repasse =
-          calcularRepasseExistente({
+          calcularRepasseFechamento({
             producao,
-
+            procedimento: procedimentoCadastro,
             valorCobrado:
               valorFinal,
 
             quantidade:
-              Number(
-                itemAtual.quantidade,
-              ),
+              quantidadeItem,
+            valorTabela,
           });
 
         const valorRepasseLiquido =
@@ -1517,6 +1588,26 @@ export async function fecharFinanceiroProcedimento({
 
                 valorCobrado:
                   valorFinal,
+
+                procedimentoId:
+                  producao.procedimentoId ?? procedimentoCadastro?.id ?? null,
+
+                valorTabela:
+                  producao.statusRepasse === "PREVISTO"
+                    ? valorTabela
+                    : producao.valorTabela,
+
+                tipoRepasseAplicado:
+                  repasse.tipoRepasseAplicado,
+
+                percentualRepasseAplicado:
+                  repasse.percentualRepasseAplicado,
+
+                valorFixoRepasseAplicado:
+                  repasse.valorFixoRepasseAplicado,
+
+                baseCalculoRepasseAplicada:
+                  repasse.baseCalculoRepasseAplicada,
 
                 valorBaseRepasse:
                   repasse

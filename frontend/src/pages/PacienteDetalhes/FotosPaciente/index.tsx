@@ -19,6 +19,7 @@ import type {
   TipoFotoPaciente,
 } from "../../../types/foto-paciente";
 
+import { confirmarInterno } from "../../../utils/dialogo-interno";
 import "./fotos-paciente.css";
 
 interface FotosPacienteProps {
@@ -873,15 +874,14 @@ function FotosPaciente({
   async function excluirFoto(
     foto: FotoPaciente,
   ) {
-    const confirmou =
-      window.confirm(
-        `Tem certeza que deseja excluir a foto "${
-          foto.titulo ||
-          nomesTipos[
-            foto.tipo
-          ]
-        }"?`,
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir esta foto?",
+      texto: `Tem certeza que deseja excluir a foto "${
+        foto.titulo || nomesTipos[foto.tipo]
+      }"?`,
+      confirmar: "Excluir foto",
+      perigo: true,
+    });
 
     if (!confirmou) {
       return;

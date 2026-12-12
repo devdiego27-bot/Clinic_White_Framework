@@ -21,6 +21,7 @@ export interface AuditoriaRegistro {
 
   entidade: string | null;
   entidadeId: string | null;
+  nomeRegistro?: string | null;
 
   descricao: string;
 

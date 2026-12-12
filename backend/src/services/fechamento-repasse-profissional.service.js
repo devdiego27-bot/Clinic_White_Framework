@@ -40,7 +40,7 @@ function exigirPermissao(
     )
   ) {
     throw criarErro(
-      "Seu perfil nao possui permissao para fechar repasses profissionais.",
+      "Seu perfil não possui permissão para fechar repasses profissionais.",
       403,
       "PERFIL_SEM_PERMISSAO",
     );
@@ -96,7 +96,7 @@ function converterDataPeriodo(
 
   if (!texto) {
     throw criarErro(
-      `${campo} e obrigatoria.`,
+      `${campo} é obrigatória.`,
       400,
       "PERIODO_OBRIGATORIO",
     );
@@ -131,7 +131,7 @@ function converterDataPeriodo(
     )
   ) {
     throw criarErro(
-      `${campo} e invalida.`,
+      `${campo} é inválida.`,
       400,
       "PERIODO_INVALIDO",
     );
@@ -163,7 +163,7 @@ function normalizarPeriodo({
     fim.getTime()
   ) {
     throw criarErro(
-      "A data inicial nao pode ser posterior a data final.",
+      "A data inicial não pode ser posterior à data final.",
       400,
       "PERIODO_INVALIDO",
     );
@@ -413,7 +413,7 @@ async function buscarProfissional(
 
   if (!id) {
     throw criarErro(
-      "O profissional e obrigatorio.",
+      "O profissional é obrigatório.",
       400,
       "PROFISSIONAL_OBRIGATORIO",
     );
@@ -424,8 +424,13 @@ async function buscarProfissional(
       where: {
         id,
 
-        perfil:
-          "PROFISSIONAL",
+        // Quem produz nem sempre é PROFISSIONAL: ADMIN (dona da
+        // clínica) também produz, libera e fecha repasse. Exigir só
+        // PROFISSIONAL fazia a simulação responder "Profissional
+        // ativo não encontrado" para profissional ativo de verdade.
+        perfil: {
+          in: ["PROFISSIONAL", "ADMIN"],
+        },
 
         ativo:
           true,
@@ -448,7 +453,7 @@ async function buscarProfissional(
 
   if (!profissional) {
     throw criarErro(
-      "Profissional ativo nao encontrado.",
+      "Profissional ativo não encontrado. Confira se o profissional está ativo no cadastro da equipe.",
       404,
       "PROFISSIONAL_NAO_ENCONTRADO",
     );
@@ -922,7 +927,7 @@ export async function fecharRepasseProfissional({
           !simulacao.podeFechar
         ) {
           throw criarErro(
-            "Nao existem producoes liberadas e disponiveis para este profissional no periodo informado.",
+            "Não existem produções liberadas e disponíveis para este profissional no período informado.",
             409,
             "SEM_PRODUCOES_LIBERADAS",
           );

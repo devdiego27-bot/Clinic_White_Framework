@@ -127,7 +127,7 @@ function converterDataConsulta(
     )
   ) {
     throw criarErroValidacao(
-      `${nomeCampo} invalida.`,
+      `${nomeCampo} inválida.`,
     );
   }
 
@@ -334,7 +334,7 @@ function criarMesesPeriodo(
       36
     ) {
       throw criarErroValidacao(
-        "O periodo maximo permitido para o relatorio e de 36 meses.",
+        "O período máximo permitido para o relatório é de 36 meses.",
       );
     }
   }
@@ -350,7 +350,7 @@ function incrementarMapa(
   const nome =
     nomeOuPadrao(
       chave,
-      "Nao informado",
+      "Não informado",
     );
 
   mapa.set(
@@ -371,7 +371,7 @@ function incrementarMapaValor(
   const nome =
     nomeOuPadrao(
       chave,
-      "Nao informado",
+      "Não informado",
     );
 
   mapa.set(
@@ -528,7 +528,7 @@ function tratarErro(
   response,
 ) {
   console.error(
-    "Erro em relatorios gerenciais:",
+    "Erro em relatórios gerenciais:",
     error,
   );
 
@@ -540,7 +540,7 @@ function tratarErro(
     .json({
       erro:
         error.message ||
-        "Nao foi possivel gerar os relatorios gerenciais.",
+        "Não foi possível gerar os relatórios gerenciais.",
     });
 }
 
@@ -797,7 +797,7 @@ export async function obterRelatoriosGerenciais(
       dataFim.getTime()
     ) {
       throw criarErroValidacao(
-        "A data inicial nao pode ser posterior a data final.",
+        "A data inicial não pode ser posterior a data final.",
       );
     }
 
@@ -1983,7 +1983,7 @@ export async function obterRelatoriosGerenciais(
         nomeOuPadrao(
           agendamento.procedimento ||
             agendamento.titulo,
-          "Procedimento nao informado",
+          "Procedimento não informado",
         );
 
       const chave =
@@ -2018,7 +2018,7 @@ export async function obterRelatoriosGerenciais(
       const nome =
         nomeOuPadrao(
           item.procedimento,
-          "Procedimento nao informado",
+          "Procedimento não informado",
         );
 
       const chave =
@@ -2458,7 +2458,7 @@ export async function obterRelatoriosGerenciais(
           ),
       },
 
-      evolucaoMensal:
+      evoluçãoMensal:
         meses,
 
       financeiro: {
@@ -3072,7 +3072,7 @@ export async function obterRelatoriosGerenciais(
           limite,
 
         observacao:
-          "A margem por procedimento e estimada a partir do valor padrao e do custo estimado do cadastro.",
+          "A margem por procedimento e estimada a partir do valor padrão e do custo estimado do cadastro.",
       },
 
       estoque: {
@@ -3153,7 +3153,7 @@ export async function obterRelatoriosGerenciais(
           false,
 
         observacao:
-          "O modelo atual possui saldo de estoque, mas ainda nao possui uma tabela de historico de movimentacoes.",
+          "O modelo atual possui saldo de estoque, mas ainda não possui uma tabela de histórico de movimentações.",
       },
 
       aplicacaoFiltros: {

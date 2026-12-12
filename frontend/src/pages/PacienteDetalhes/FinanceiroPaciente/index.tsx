@@ -14,6 +14,7 @@ import {
   useAuth,
 } from "../../../contexts/AuthContext";
 
+import { formatarDataPagamento } from "../../../utils/busca-e-datas";
 import api from "../../../services/api";
 
 import {
@@ -54,6 +55,7 @@ import FechamentoProcedimentosFinanceiro from "./FechamentoProcedimentos";
 
 import ProximoPasso from "../../../components/FluxoModulos/ProximoPasso";
 import { urlReceberGestao } from "../../../utils/contexto-fluxo";
+import { confirmarInterno } from "../../../utils/dialogo-interno";
 import "./financeiro-paciente.css";
 
 interface FinanceiroPacienteProps {
@@ -255,24 +257,11 @@ function formatarData(
 }
 
 function formatarDataHora(
-  data:
-    | string
-    | null
-    | undefined,
+  valor: string | null | undefined,
 ) {
-  if (!data) {
-    return "Não informada";
-  }
-
-  return new Intl.DateTimeFormat(
-    "pt-BR",
-    {
-      dateStyle: "short",
-      timeStyle: "short",
-    },
-  ).format(
-    new Date(data),
-  );
+  // Pagamento é data pura: sem hora fictícia do marcador UTC;
+  // instante real sai no fuso de Brasília.
+  return formatarDataPagamento(valor);
 }
 
 function extrairMensagemErro(
@@ -1601,10 +1590,12 @@ function FinanceiroPaciente({
   async function excluirConta(
     conta: ContaReceber,
   ) {
-    const confirmou =
-      window.confirm(
-        `Tem certeza que deseja excluir a conta "${conta.descricao}"?`,
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir esta conta?",
+      texto: `Tem certeza que deseja excluir a conta "${conta.descricao}"?`,
+      confirmar: "Excluir conta",
+      perigo: true,
+    });
 
     if (
       !confirmou

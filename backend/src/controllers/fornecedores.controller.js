@@ -1,5 +1,10 @@
 import prisma from "../lib/prisma.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import {
+  escopoVisivelNaArea,
+  resolverEscopoArea,
+  whereEscopoArea,
+} from "../lib/escopo-area.js";
 
 const selecaoFornecedor = {
   id: true,
@@ -19,6 +24,7 @@ const selecaoFornecedor = {
   contatoResponsavel: true,
   observacoes: true,
   ativo: true,
+  areaSistema: true,
   createdAt: true,
   updatedAt: true,
 
@@ -266,7 +272,10 @@ async function buscarFornecedorOuFalhar(
         selecaoFornecedor,
     });
 
-  if (!fornecedor) {
+  if (
+    !fornecedor ||
+    !escopoVisivelNaArea(fornecedor.areaSistema, obterAreaAtivaContexto())
+  ) {
     throw criarErro(
       "Fornecedor não encontrado.",
       404,
@@ -408,7 +417,8 @@ export async function listarFornecedores(
           )
         : null;
 
-    const where = {};
+    const escopo = whereEscopoArea(obterAreaAtivaContexto());
+    const where = escopo.OR ? { AND: [escopo] } : {};
 
     if (busca) {
       const digitosBusca =
@@ -540,10 +550,11 @@ export async function listarFornecedores(
           ],
         }),
 
-        prisma.fornecedor.count(),
+        prisma.fornecedor.count({ where: escopo }),
 
         prisma.fornecedor.count({
           where: {
+            ...escopo,
             ativo:
               true,
           },
@@ -551,6 +562,7 @@ export async function listarFornecedores(
 
         prisma.fornecedor.count({
           where: {
+            ...escopo,
             contasPagar: {
               some: {},
             },
@@ -776,6 +788,11 @@ export async function criarFornecedor(
           contatoResponsavel,
           observacoes,
           ativo,
+          areaSistema: resolverEscopoArea({
+            entrada: request.body,
+            areaAtiva: obterAreaAtivaContexto(),
+            criacao: true,
+          }),
         },
 
         select:
@@ -1055,6 +1072,12 @@ export async function atualizarFornecedor(
           contatoResponsavel,
           observacoes,
           ativo,
+          areaSistema: resolverEscopoArea({
+            entrada: request.body,
+            areaAtiva: obterAreaAtivaContexto(),
+            escopoAtual: fornecedorAtual.areaSistema ?? null,
+            criacao: false,
+          }),
         },
 
         select:

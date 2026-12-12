@@ -1254,3 +1254,71 @@
     grid-template-columns: 1fr;
   }
 }
+/* Modal centralizado na área de conteúdo (fora da barra lateral). */
+@media (min-width: 901px) {
+  .auditoria-modal-backdrop {
+    padding-left: calc(260px + 24px);
+    box-sizing: border-box;
+  }
+}
+
+/* Tabela responsiva (varredura 3): em telas estreitas cada operação
+   vira um cartão com rótulo por campo, sem rolagem horizontal. */
+@media (max-width: 900px) {
+  .auditoria-table-wrapper {
+    overflow-x: visible;
+  }
+
+  .auditoria-table thead {
+    display: none;
+  }
+
+  .auditoria-table,
+  .auditoria-table tbody,
+  .auditoria-table tr,
+  .auditoria-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .auditoria-table tr {
+    padding: 10px 14px;
+    border-bottom: 1px solid #eee8df;
+  }
+
+  .auditoria-table td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 6px 0;
+    border-bottom: 0;
+  }
+
+  .auditoria-table td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: #877e73;
+    font-size: 8px;
+    font-weight: 850;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding-top: 3px;
+  }
+
+  .auditoria-date-cell,
+  .auditoria-user-cell,
+  .auditoria-description-cell,
+  .auditoria-origin-cell {
+    min-width: 0;
+  }
+
+  .auditoria-description-cell {
+    max-width: none;
+    text-align: right;
+  }
+
+  .auditoria-description-cell span {
+    white-space: normal;
+  }
+}

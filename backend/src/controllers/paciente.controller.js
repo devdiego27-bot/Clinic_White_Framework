@@ -138,7 +138,7 @@ function obterAreaPaciente(
     )
   ) {
     throw criarErroPaciente(
-      "Nao foi possivel identificar o ambiente ativo da requisicao.",
+      "Não foi possível identificar o ambiente ativo da requisição.",
       400,
     );
   }
@@ -216,7 +216,7 @@ function normalizarAreasPaciente(
       )
     ) {
       throw criarErroPaciente(
-        "Area de atendimento invalida.",
+        "Área de atendimento inválida.",
         400,
       );
     }
@@ -750,7 +750,7 @@ export async function buscarPaciente(
         .status(404)
         .json({
           erro:
-            "Paciente nao encontrado neste ambiente.",
+            "Paciente não encontrado neste ambiente.",
         });
     }
 
@@ -855,7 +855,7 @@ export async function atualizarPaciente(
 
     if (!existente) {
       throw criarErroPaciente(
-        "Paciente nao encontrado neste ambiente.",
+        "Paciente não encontrado neste ambiente.",
         404,
       );
     }

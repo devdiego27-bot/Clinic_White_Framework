@@ -876,7 +876,7 @@ function DashboardPacientes() {
         />
 
         <CardKpi
-          titulo="Novos no periodo"
+          titulo="Novos no período"
           valor={
             formatarNumero(
               dashboard
@@ -922,7 +922,7 @@ function DashboardPacientes() {
         />
 
         <CardKpi
-          titulo="Receita do periodo"
+          titulo="Receita do período"
           valor={
             formatarMoeda(
               dashboard

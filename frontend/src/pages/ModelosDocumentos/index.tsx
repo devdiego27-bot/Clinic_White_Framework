@@ -290,13 +290,13 @@ const parametrosDocumento: ParametroDocumento[] = [
     grupo: "Documento",
     chave: "documento.data",
     rotulo: "Data atual",
-    exemplo: "21/07/2026",
+    exemplo: "data de hoje",
   },
   {
     grupo: "Documento",
     chave: "documento.data_extenso",
     rotulo: "Data por extenso",
-    exemplo: "Formosa, 21 de julho de 2026",
+    exemplo: "cidade, data de hoje por extenso",
   },
   {
     grupo: "Documento",
@@ -341,6 +341,26 @@ const parametrosDocumento: ParametroDocumento[] = [
     exemplo: "Espaço da assinatura",
   },
 ];
+
+// Exemplo da prévia: data atual de Brasília, nunca data fixa.
+function exemploParametro(parametro: ParametroDocumento): string {
+  const agora = new Date();
+  if (parametro.chave === "documento.data") {
+    return new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+    }).format(agora);
+  }
+  if (parametro.chave === "documento.data_extenso") {
+    const extenso = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(agora);
+    return `Formosa, ${extenso}`;
+  }
+  return parametro.exemplo;
+}
 
 function obterMensagemErro(erro: unknown) {
   if (axios.isAxiosError(erro)) {
@@ -751,7 +771,7 @@ function ModelosDocumentos() {
         parametrosDocumento.map(
           (parametro) => [
             parametro.chave,
-            parametro.exemplo,
+            exemploParametro(parametro),
           ],
         ),
       ) as Record<string, string>;
@@ -1195,7 +1215,7 @@ function ModelosDocumentos() {
                     key={parametro.chave}
                     type="button"
                     draggable
-                    title={`Exemplo: ${parametro.exemplo}`}
+                    title={`Exemplo: ${exemploParametro(parametro)}`}
                     onDragStart={(evento) =>
                       iniciarArraste(
                         evento,

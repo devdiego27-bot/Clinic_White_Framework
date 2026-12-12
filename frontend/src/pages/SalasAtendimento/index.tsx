@@ -1,4 +1,6 @@
+import { useMemo } from "react";
 import ModuloCrudGenerico from "../../components/ModuloCrudGenerico";
+import { useAuth } from "../../contexts/AuthContext";
 
 import type {
   ConfiguracaoModuloCrud,
@@ -31,6 +33,28 @@ const configuracao = {
       "permitirFiltro": false,
       "permitirPesquisa": true,
       "placeholder": "Ex.: SALA-01"
+    },
+    {
+      "nome": "areaSistema",
+      "rotulo": "Área",
+      "tipo": "selecao",
+      "obrigatorio": false,
+      "unico": false,
+      "exibirNaListagem": true,
+      "permitirFiltro": false,
+      "permitirPesquisa": false,
+      "placeholder": "Selecione a área",
+      "formatarValorListagem": (valor: unknown) =>
+        valor === "ODONTOLOGIA"
+          ? "Odontologia"
+          : valor === "HARMONIZACAO"
+            ? "Harmonização"
+            : "Ambas",
+      "opcoes": [
+        { "valor": "ODONTOLOGIA", "rotulo": "Odontologia" },
+        { "valor": "HARMONIZACAO", "rotulo": "Harmonização" },
+        { "valor": "AMBAS", "rotulo": "Ambas (compartilhada)" }
+      ]
     },
     {
       "nome": "tipo",
@@ -160,11 +184,19 @@ const configuracao = {
 } satisfies ConfiguracaoModuloCrud;
 
 function SalasAtendimento() {
+  const { areaAtiva } = useAuth();
+  const configuracaoArea = useMemo<ConfiguracaoModuloCrud>(() => ({
+    ...configuracao,
+    campos: configuracao.campos.map((campo) =>
+      campo.nome === "areaSistema"
+        ? { ...campo, valorPadrao: areaAtiva || "AMBAS" }
+        : campo,
+    ),
+  }), [areaAtiva]);
   return (
     <ModuloCrudGenerico
-      configuracao={
-        configuracao
-      }
+      key={areaAtiva || "sem-area"}
+      configuracao={configuracaoArea}
     />
   );
 }

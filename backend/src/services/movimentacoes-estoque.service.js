@@ -2,6 +2,9 @@ import {
   ErroCrudGenerico,
   criarCrudGenerico,
 } from "../modules/construtor-ia/runtime/crud-generico.js";
+import prisma from "../lib/prisma.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 const crud =
   criarCrudGenerico(
@@ -21,7 +24,10 @@ const crud =
                 "modelo": "Produto",
                 "campoValor": "id",
                 "campoRotulo": "nome",
-                "rota": "produtos"
+                "rota": "produtos",
+                "escopoArea": true,
+                "somenteAtivos": true,
+                "exclusaoLogica": true
             }
         },
         {
@@ -194,13 +200,13 @@ const crud =
     },
     "camposRelacaoAcoes": [
         {
-            "nome": "produtoId",
+            "nome": "movimentacaoId",
             "tipo": "relacao",
             "relacao": {
-                "modelo": "Produto",
+                "modelo": "MovimentacaoEstoque",
                 "campoValor": "id",
-                "campoRotulo": "nome",
-                "rota": "produtos"
+                "campoRotulo": "numeroLote",
+                "rota": "movimentacoes-estoque"
             }
         },
         {
@@ -210,7 +216,10 @@ const crud =
                 "modelo": "Produto",
                 "campoValor": "id",
                 "campoRotulo": "nome",
-                "rota": "produtos"
+                "rota": "produtos",
+                "escopoArea": true,
+                "somenteAtivos": true,
+                "exclusaoLogica": true
             }
         },
         {
@@ -220,7 +229,23 @@ const crud =
                 "modelo": "Produto",
                 "campoValor": "id",
                 "campoRotulo": "nome",
-                "rota": "produtos"
+                "rota": "produtos",
+                "escopoArea": true,
+                "somenteAtivos": true,
+                "exclusaoLogica": true
+            }
+        },
+        {
+            "nome": "produtoId",
+            "tipo": "relacao",
+            "relacao": {
+                "modelo": "Produto",
+                "campoValor": "id",
+                "campoRotulo": "nome",
+                "rota": "produtos",
+                "escopoArea": true,
+                "somenteAtivos": true,
+                "exclusaoLogica": true
             }
         }
     ]
@@ -273,10 +298,53 @@ export function excluirMovimentacaoEstoque(
   );
 }
 
+const ROTULOS_TIPO_MOVIMENTACAO = {
+  SALDO_INICIAL: "Saldo inicial",
+  ENTRADA: "Entrada",
+  SAIDA: "Saída",
+  CONSUMO: "Consumo",
+  AJUSTE_POSITIVO: "Ajuste positivo",
+  AJUSTE_NEGATIVO: "Ajuste negativo",
+  TRANSFERENCIA_SAIDA: "Transferência (saída)",
+  TRANSFERENCIA_ENTRADA: "Transferência (entrada)",
+};
+
+// Estorno por busca legível (produto, tipo, quantidade, lote, data),
+// sem exigir o ID interno da movimentação. Só movimentações da área
+// ativa ainda não estornadas (estorno de estorno não entra).
+export async function listarOpcoesMovimentacaoParaEstorno(busca = "", limite = 20) {
+  const areaSistema = obterAreaAtivaContexto();
+  const limiteSeguro = Math.min(50, Math.max(1, Number(limite) || 20));
+  const movimentacoes = await prisma.movimentacaoEstoque.findMany({
+    where: {
+      ...(areaSistema ? { areaSistema } : {}),
+      estornadaEm: null,
+      tipoMovimentacao: { not: "ESTORNO" },
+    },
+    include: { produto: { select: { nome: true, unidadeMedida: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+  });
+  const opcoes = movimentacoes.map((movimentacao) => {
+    const data = new Date(movimentacao.createdAt).toLocaleDateString("pt-BR");
+    const tipo = ROTULOS_TIPO_MOVIMENTACAO[movimentacao.tipoMovimentacao] || movimentacao.tipoMovimentacao;
+    const lote = movimentacao.numeroLote ? ` · lote ${movimentacao.numeroLote}` : "";
+    return {
+      valor: movimentacao.id,
+      rotulo: `${movimentacao.produto?.nome || "Produto"} — ${tipo} de ${Number(movimentacao.quantidade)} ${movimentacao.produto?.unidadeMedida || ""} em ${data}${lote}`,
+    };
+  });
+  return filtrarPorBuscaSemAcento(opcoes, String(busca || "").trim(), ["rotulo"])
+    .slice(0, limiteSeguro);
+}
+
 export function listarOpcoesRelacao(
   campo,
   busca,
   limite,
 ) {
+  if (campo === "movimentacaoId") {
+    return listarOpcoesMovimentacaoParaEstorno(busca, limite);
+  }
   return crud.listarOpcoesRelacao(campo, busca, limite);
 }

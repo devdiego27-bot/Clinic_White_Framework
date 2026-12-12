@@ -2,6 +2,40 @@ import { Prisma } from "@prisma/client";
 import prisma from "../lib/prisma.js";
 import { estornarEntradaCompraEstoque, registrarEntradaEstoqueComMetadados } from "../modules/estoque/handlers-movimentacao-estoque.js";
 import { converterDataCalendario } from "../utils/data-calendario.js";
+import { escopoVisivelNaArea } from "../lib/escopo-area.js";
+
+// Pedido de compra é de uma área: fornecedor/produto de outra área
+// (escopo preenchido) não entra; compartilhado (null) entra nas duas.
+async function validarEscopoPedido({ areaSistema, fornecedorId, itens }) {
+  if (fornecedorId) {
+    const fornecedor = await prisma.fornecedor.findUnique({
+      where: { id: fornecedorId },
+      select: { id: true, ativo: true, areaSistema: true },
+    });
+    if (!fornecedor || !escopoVisivelNaArea(fornecedor.areaSistema, areaSistema)) {
+      throw erro("fornecedor_outra_area", "O fornecedor selecionado pertence à outra área.");
+    }
+  }
+  const produtoIds = [...new Set((itens || []).map((item) => String(item.produtoId)))];
+  if (produtoIds.length) {
+    const produtos = await prisma.produto.findMany({
+      where: { id: { in: produtoIds }, deletedAt: null },
+      select: { id: true, nome: true, areaSistema: true },
+    });
+    const foraDaArea = produtos.find(
+      (produto) => !escopoVisivelNaArea(produto.areaSistema, areaSistema),
+    );
+    if (foraDaArea) {
+      throw erro(
+        "produto_outra_area",
+        `O produto ${foraDaArea.nome} pertence à outra área e não entra neste pedido.`,
+      );
+    }
+    if (produtos.length !== produtoIds.length) {
+      throw erro("produto_invalido", "Um dos produtos do pedido não foi encontrado.", 404);
+    }
+  }
+}
 
 // Datas puras do pedido (previsão, vencimento, validade do lote):
 // meio-dia UTC, sem -1 dia em America/Sao_Paulo.
@@ -74,9 +108,10 @@ async function gerarContaPagarRecebimento(tx, { pedido, recebimentoId, completo 
   const primeiroVencimento = pedido.primeiroVencimento || new Date();
   return tx.contaPagar.create({ data: {
     areaSistema: pedido.areaSistema, categoriaId: categoria?.id || null, fornecedorId: pedido.fornecedorId,
-    descricao: `Compra ${pedido.numero}`, dataCompetencia: recebimento.recebidoEm, dataEmissao: pedido.dataPedido,
+    // Sem código interno na conta: descrição legível para o financeiro.
+    descricao: `Compra de materiais — ${pedido.numero}`, dataCompetencia: recebimento.recebidoEm, dataEmissao: pedido.dataPedido,
     valorTotal: valor, numeroParcelas: pedido.numeroParcelas, status: "PENDENTE", origem: "COMPRA",
-    numeroDocumento: pedido.numero, pedidoCompraId: pedido.id, recebimentoCompraId: recebimentoId,
+    numeroDocumento: null, pedidoCompraId: pedido.id, recebimentoCompraId: recebimentoId,
     observacoes: "Gerada automaticamente pelo recebimento do pedido de compra.",
     parcelas: { create: gerarParcelasCompra(valor, pedido.numeroParcelas, primeiroVencimento, pedido.intervaloParcelasDias) },
   } });
@@ -116,8 +151,13 @@ export async function obterPedidoCompra({ id, areaSistema }) {
 
 export async function criarPedidoCompra({ areaSistema, usuario, dados }) {
   if (!Array.isArray(dados.itens) || !dados.itens.length) throw erro("itens_obrigatorios", "Adicione ao menos um item.");
+  await validarEscopoPedido({ areaSistema, fornecedorId: dados.fornecedorId, itens: dados.itens });
   const calculo = calcularTotaisPedido(dados.itens, dados.desconto, dados.frete);
-  const numero = `PC-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  // Número legível (antes era código interno com timestamp):
+  // "Pedido 12/12/2026-4831". Pedidos antigos mantêm o número antigo
+  // no banco, mas a interface não o exibe como código (ver frontend).
+  const hoje = new Date();
+  const numero = `Pedido ${hoje.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}-${Math.floor(1000 + Math.random() * 9000)}`;
   const pagamento = validarCondicaoPagamentoCompra(dados);
   return prisma.pedidoCompra.create({ data: {
     numero, areaSistema, fornecedorId: dados.fornecedorId || null, previsaoEntrega: dataPura(dados.previsaoEntrega, "previsao_entrega"),
@@ -129,6 +169,7 @@ export async function criarPedidoCompra({ areaSistema, usuario, dados }) {
 export async function atualizarPedidoCompra({ id, areaSistema, dados }) {
   const atual = await obterPedidoCompra({ id, areaSistema });
   if (atual.status !== "RASCUNHO") throw erro("pedido_nao_editavel", "Somente pedidos em rascunho podem ser alterados.", 409);
+  await validarEscopoPedido({ areaSistema, fornecedorId: dados.fornecedorId, itens: dados.itens });
   const calculo = calcularTotaisPedido(dados.itens, dados.desconto, dados.frete);
   const pagamento = validarCondicaoPagamentoCompra(dados, atual);
   return prisma.$transaction(async (tx) => {
@@ -177,7 +218,7 @@ export async function receberPedidoCompra({ id, areaSistema, usuario, chaveIdemp
       if (total.gt(pendente)) throw erro("quantidade_excede_pendente", "Quantidade recebida excede o saldo pendente do item.", 409);
       for (const lote of lotes) {
         const quantidade = positivo(lote.quantidade, "quantidade", 3);
-        const resultado = await registrarEntradaEstoqueComMetadados({ prisma: tx, areaSistema, usuario, entrada: { produtoId: item.produtoId, quantidade, custoUnitario: item.valorUnitario, numeroLote: lote.numeroLote, dataValidade: lote.dataValidade, observacao: `Recebimento do pedido ${pedido.numero}` } }, { origem: "COMPRA", observacaoPrefixo: `Pedido ${pedido.numero}` });
+        const resultado = await registrarEntradaEstoqueComMetadados({ prisma: tx, areaSistema, usuario, entrada: { produtoId: item.produtoId, quantidade, custoUnitario: item.valorUnitario, numeroLote: lote.numeroLote, dataValidade: lote.dataValidade, observacao: "Recebimento de pedido de compra." } }, { origem: "COMPRA", observacaoPrefixo: "Recebimento de compra" });
         await tx.recebimentoCompraItem.create({ data: { recebimentoCompraId: recebimento.id, pedidoCompraItemId: item.id, quantidade, valorUnitario: item.valorUnitario, numeroLote: lote.numeroLote || null, dataValidade: dataPura(lote.dataValidade, "data_validade"), movimentacaoEstoqueId: resultado.movimentacao.id } });
       }
       await tx.pedidoCompraItem.update({ where: { id: item.id }, data: { quantidadeRecebida: { increment: total } } });

@@ -253,6 +253,22 @@ const todasAreas:
     "ODONTOLOGIA",
   ];
 
+// E-mail interno gerado para profissional sem login: nunca aparece
+// na tela (lista nem formulário de edição).
+function emailInternoSemLogin(email: string | null | undefined) {
+  return /@interno\.local$/i.test(String(email ?? "").trim());
+}
+
+function emailExibicaoUsuario(usuario: {
+  email: string;
+  acessoSistema?: boolean;
+}) {
+  return usuario.acessoSistema === false ||
+    emailInternoSemLogin(usuario.email)
+    ? "Profissional sem login"
+    : usuario.email;
+}
+
 function obterProfissoesPerfil(
   perfil:
     PerfilUsuario,
@@ -857,7 +873,9 @@ function Usuarios() {
         usuario.nome,
 
       email:
-        usuario.email,
+        emailInternoSemLogin(usuario.email)
+          ? ""
+          : usuario.email,
 
       senha:
         "",
@@ -1386,10 +1404,10 @@ function Usuarios() {
                 .trim(),
 
             email:
-              formulario
-                .email
-                .trim()
-                .toLowerCase(),
+              formulario.email.trim().toLowerCase() ||
+              (emailInternoSemLogin(usuarioEmEdicao.email)
+                ? usuarioEmEdicao.email
+                : ""),
 
             perfil:
               formulario
@@ -2324,7 +2342,7 @@ function Usuarios() {
                             </strong>
 
                             <small>
-                              {usuario.email}
+                              {emailExibicaoUsuario(usuario)}
                             </small>
                           </div>
                         </div>

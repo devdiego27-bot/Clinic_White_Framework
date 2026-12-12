@@ -48,6 +48,8 @@ import {
   gerarPdfPlanoTratamentoOdontologico,
 } from "./gerar-pdf-plano-tratamento-odontologico";
 
+import { confirmarInterno } from "../../../utils/dialogo-interno";
+
 interface AssinaturaPlanoTratamentoOdontologicoProps {
   pacienteId: string;
 
@@ -463,18 +465,11 @@ function AssinaturaPlanoTratamentoOdontologico({
         return;
       }
 
-      const confirmou =
-        window.confirm(
-          [
-            "Assinar este plano de tratamento odontológico digitalmente?",
-            "",
-            `Certificado: ${certificado.titular}`,
-            "",
-            "O PDF assinado será armazenado como documento profissional definitivo.",
-          ].join(
-            "\n",
-          ),
-        );
+      const confirmou = await confirmarInterno({
+        titulo: "Assinar este plano de tratamento odontológico digitalmente?",
+        texto: `Certificado: ${certificado.titular}. O PDF assinado será armazenado como documento profissional definitivo.`,
+        confirmar: "Assinar plano",
+      });
 
       if (
         !confirmou

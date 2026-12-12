@@ -1094,6 +1094,11 @@ model CategoriaFinanceira {
 model Fornecedor {
   id String @id @default(cuid())
 
+  // Escopo de área (varredura 3): null = compartilhado entre
+  // Odontologia e Harmonização (legado ou escolha "Ambas");
+  // preenchido = só aparece naquela área.
+  areaSistema AreaSistema?
+
   nomeFantasia String
   razaoSocial  String?
 
@@ -1128,6 +1133,7 @@ model Fornecedor {
   @@index([nomeFantasia])
   @@index([razaoSocial])
   @@index([ativo])
+  @@index([areaSistema])
 }
 
 model ContaPagar {
@@ -1398,6 +1404,9 @@ model Procedimento {
 
 // CONSTRUTOR_IA_MODELO_Produto_INICIO
 model Produto {
+  // Escopo de área: null = compartilhado (saldo continua separado
+  // por área em ProdutoEstoque); preenchido = só naquela área.
+  areaSistema      AreaSistema?
   id               String    @id @default(cuid())
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -1436,6 +1445,7 @@ model Produto {
   itensPedidoCompra                        PedidoCompraItem[]
   pontosAplicacaoEvolucao                  EvolucaoPontoAplicacao[]
 
+  @@index([areaSistema])
   @@index([categoriaId])
   @@index([marcaId])
   @@index([fornecedorId])
@@ -1447,6 +1457,7 @@ model Produto {
 
 // CONSTRUTOR_IA_MODELO_CategoriaProduto_INICIO
 model CategoriaProduto {
+  areaSistema            AreaSistema?
   id                     String    @id @default(cuid())
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
@@ -1461,6 +1472,7 @@ model CategoriaProduto {
   ativo                  Boolean   @default(true)
   produtos               Produto[]
 
+  @@index([areaSistema])
   @@map("categorias_produtos")
 }
 
@@ -1510,6 +1522,7 @@ model UnidadeMedida {
 
 // CONSTRUTOR_IA_MODELO_SalaAtendimento_INICIO
 model SalaAtendimento {
+  areaSistema        AreaSistema?
   id                 String    @id @default(cuid())
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -1525,6 +1538,7 @@ model SalaAtendimento {
   observacoes        String?
   ativo              Boolean   @default(true)
 
+  @@index([areaSistema])
   @@map("salas_atendimento")
 }
 

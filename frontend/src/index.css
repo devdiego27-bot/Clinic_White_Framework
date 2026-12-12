@@ -93,3 +93,14 @@ input[type="checkbox"],
 input[type="radio"] {
   accent-color: var(--primary);
 }
+
+/* Diálogos internos (SweetAlert2) acima de qualquer modal da clínica
+   e sempre opacos — antes o CSS só existia na Gestão Financeira e o
+   diálogo podia abrir atrás do modal em outras telas. */
+.swal2-container {
+  z-index: 3000 !important;
+}
+
+.swal2-popup {
+  opacity: 1 !important;
+}

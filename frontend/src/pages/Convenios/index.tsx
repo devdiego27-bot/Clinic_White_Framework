@@ -23,6 +23,7 @@ import type {
   PaginacaoConvenios,
 } from "../../types/convenios";
 
+import { confirmarInterno } from "../../utils/dialogo-interno";
 import "./convenios.css";
 
 const formularioInicial: ConvenioFormData = {
@@ -607,10 +608,12 @@ function Convenios() {
       return;
     }
 
-    const confirmou =
-      window.confirm(
-        `Tem certeza que deseja excluir o convênio “${convenio.nome}”?`,
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Excluir este convênio?",
+      texto: `Tem certeza que deseja excluir o convênio “${convenio.nome}”?`,
+      confirmar: "Excluir convênio",
+      perigo: true,
+    });
 
     if (!confirmou) {
       return;
@@ -1234,14 +1237,7 @@ function Convenios() {
 
             <footer className="convenios-pagination">
               <span>
-                Página{" "}
-                <strong>
-                  {paginacao.pagina}
-                </strong>{" "}
-                de{" "}
-                <strong>
-                  {paginacao.totalPaginas}
-                </strong>
+                {`Página ${paginacao.pagina} de ${paginacao.totalPaginas}`}
               </span>
 
               <div>

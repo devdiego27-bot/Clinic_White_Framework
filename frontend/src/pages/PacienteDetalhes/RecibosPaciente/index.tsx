@@ -43,6 +43,10 @@ import type {
 
 import ReciboDocumentoAcoes from "./ReciboDocumentoAcoes";
 
+import {
+  confirmarInterno,
+} from "../../../utils/dialogo-interno";
+
 import "./recibos-paciente.css";
 
 interface RecibosPacienteProps {
@@ -258,8 +262,10 @@ function formatarData(
   return new Intl.DateTimeFormat(
     "pt-BR",
     {
+      // Data pura de pagamento: parte literal, sem voltar um dia
+      // no fuso local (marcador meio-dia/meia-noite UTC).
       timeZone:
-        "America/Sao_Paulo",
+        "UTC",
     },
   ).format(
     new Date(
@@ -347,6 +353,8 @@ function RecibosPaciente({
     useState(
       "",
     );
+
+  const [reciboParaBaixarPdf, setReciboParaBaixarPdf] = useState("");
 
   const [
     erro,
@@ -653,10 +661,12 @@ function RecibosPaciente({
       return;
     }
 
-    const confirmou =
-      window.confirm(
-        "Emitir este recibo? Após a emissão ele receberá numeração oficial e não poderá ser editado.",
-      );
+    const confirmou = await confirmarInterno({
+      titulo: "Emitir este recibo?",
+      texto:
+        "Após a emissão ele receberá numeração oficial, não poderá ser editado e o PDF será gerado e baixado em seguida.",
+      confirmar: "Emitir e baixar PDF",
+    });
 
     if (
       !confirmou
@@ -686,8 +696,11 @@ function RecibosPaciente({
         resultado.recibo,
       );
 
+      // Gera e baixa o PDF na mesma ação, nas duas áreas.
+      setReciboParaBaixarPdf(resultado.recibo.id);
+
       setSucesso(
-        `Recibo ${resultado.recibo.numero || ""} emitido com sucesso (status: ${resultado.recibo.status}${resultado.recibo.emitidoEm ? `, em ${new Date(resultado.recibo.emitidoEm).toLocaleString("pt-BR")}` : ""}). Use "Gerar PDF" no recibo para baixar o documento.`.replace("  ", " "),
+        `Recibo ${resultado.recibo.numero || ""} emitido com sucesso (status: ${resultado.recibo.status}${resultado.recibo.emitidoEm ? `, em ${new Date(resultado.recibo.emitidoEm).toLocaleString("pt-BR")}` : ""}). Gerando o PDF para download...`.replace("  ", " "),
       );
     } catch (
       error
@@ -1030,6 +1043,8 @@ function RecibosPaciente({
                     <ReciboDocumentoAcoes
                       recibo={recibo}
                       onAtualizado={substituirRecibo}
+                      baixarPdfAoEmitir={reciboParaBaixarPdf === recibo.id}
+                      onPdfProcessado={() => setReciboParaBaixarPdf("")}
                     />
                       <button
                         type="button"

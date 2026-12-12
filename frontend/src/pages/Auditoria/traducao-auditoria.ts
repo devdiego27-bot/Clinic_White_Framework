@@ -10,6 +10,7 @@ export interface RegistroAuditoriaTraduzivel {
   entidade: string | null;
   descricao: string;
   usuarioNome: string | null;
+  nomeRegistro?: string | null;
 }
 
 const ENTIDADES: Record<string, string> = {
@@ -44,9 +45,38 @@ const ENTIDADES: Record<string, string> = {
   usuario: "usuário da equipe",
   usuarios: "usuário da equipe",
   whatsapp: "mensagem de WhatsApp",
+  recibopagamento: "recibo",
+  contareceber: "conta a receber",
+  contasreceber: "conta a receber",
+  contapagar: "conta a pagar",
+  contaspagar: "conta a pagar",
+  movimentacaofinanceira: "movimentação financeira",
+  producaoprofissional: "produção e repasse",
+  producaorepasse: "produção e repasse",
+  fechamentoprocedimento: "fechamento de procedimento",
+  fechamentorepasse: "fechamento de repasse",
+  formapagamento: "forma de pagamento",
+  formasdepagamento: "forma de pagamento",
+  planotratamentoodontologico: "plano de tratamento odontológico",
+  evolucaoclinica: "evolução clínica",
+  anamneseodontologica: "anamnese odontológica",
+  pedidocompra: "pedido de compra",
+  pedidolaboratorio: "pedido de laboratório de prótese",
+  laboratorio: "pedido de laboratório de prótese",
+  ortodontia: "tratamento ortodôntico",
+  sala: "sala de atendimento",
+  equipamento: "equipamento",
+  modelodocumento: "modelo de documento",
 };
 
 const VERBOS_ACAO: Record<string, string> = {
+  APROVAR: "aprovou",
+  EMITIR: "emitiu",
+  FECHAR: "fechou",
+  FINALIZAR: "finalizou",
+  LIBERAR: "liberou o repasse de",
+  REGISTRAR_ACEITE: "registrou o aceite de",
+  REABRIR: "reabriu",
   ALTERAR_SENHA: "alterou a senha",
   ATIVAR: "ativou",
   CANCELAR: "cancelou",
@@ -66,12 +96,18 @@ export function traduzirEntidadeAuditoria(
   entidade: string | null | undefined,
 ): string | null {
   if (!entidade) return null;
-  const chave = entidade.trim().toLowerCase();
+  const bruto = entidade.trim();
+  // Entidade já em linguagem da clínica (gravada pelo backend novo).
+  if (/\s/.test(bruto) && !/[/_]/.test(bruto)) return bruto.toLowerCase();
+  // Normaliza PascalCase/snake_case/hífen: ReciboPagamento,
+  // contas-receber e conta_receber caem na mesma chave.
+  const chave = bruto.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (ENTIDADES[chave]) return ENTIDADES[chave];
-  // Entidade desconhecida: só mostra se parecer nome legível, nunca
-  // código/rota/ID.
-  if (/^[a-z_]+$/.test(chave)) {
-    return formatarRotuloClinica(entidade).toLowerCase();
+  if (/^[a-z_]+$/.test(bruto.toLowerCase())) {
+    return formatarRotuloClinica(bruto).toLowerCase();
+  }
+  if (/^[A-Z][A-Za-z]+$/.test(bruto)) {
+    return formatarRotuloClinica(bruto).toLowerCase();
   }
   return null;
 }
@@ -105,7 +141,10 @@ export function traduzirDescricaoAuditoria(
     return `${quem} ${verbo}.`;
   }
   if (entidade) {
-    return `${quem} ${verbo} ${entidade} em ${modulo}.`;
+    const nome = registro.nomeRegistro?.trim();
+    return nome
+      ? `${quem} ${verbo} ${entidade} “${nome}”.`
+      : `${quem} ${verbo} ${entidade} em ${modulo}.`;
   }
   return `${quem} ${verbo} um registro em ${modulo}.`;
 }

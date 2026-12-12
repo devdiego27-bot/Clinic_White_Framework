@@ -17,6 +17,10 @@ import {
   registrarAceitePlanoTratamentoPaciente,
 } from "../../../services/plano-tratamento-odontologico";
 
+import {
+  confirmarInterno,
+} from "../../../utils/dialogo-interno";
+
 import type {
   MetodoAceitePlanoTratamento,
   PlanoTratamentoOdontologico,
@@ -205,6 +209,15 @@ function AceitePlanoTratamentoOdontologico({
       plano.aceitePacienteEm,
     );
 
+  // Quem registrou o aceite fica gravado no snapshot do plano
+  // (registradoPor) junto com data/hora do aceite.
+  const registradoPorNome = (() => {
+    const snapshot = plano.dadosSnapshot as
+      | { registradoPor?: { nome?: string | null } | null }
+      | null;
+    return snapshot?.registradoPor?.nome || null;
+  })();
+
   if (
     aceiteRegistrado
   ) {
@@ -276,6 +289,16 @@ function AceitePlanoTratamentoOdontologico({
               {formatarDataHora(
                 plano.aceitePacienteEm,
               )}
+            </strong>
+          </div>
+
+          <div>
+            <span>
+              Registrado por
+            </span>
+
+            <strong>
+              {registradoPorNome || "Equipe da clínica"}
             </strong>
           </div>
         </div>
@@ -367,10 +390,12 @@ function AceitePlanoTratamentoOdontologico({
       return;
     }
 
-    const confirmouOperacao =
-      window.confirm(
-        "Registrar o aceite deste plano? Depois dessa confirmação, procedimentos, valores e demais dados estruturais não poderão ser alterados.",
-      );
+    const confirmouOperacao = await confirmarInterno({
+      titulo: "Registrar o aceite deste plano?",
+      texto:
+        `Aceite de ${nomeNormalizado}. Depois dessa confirmação, procedimentos, valores e demais dados estruturais não poderão ser alterados. A data, a hora e quem registrou ficam gravados no plano.`,
+      confirmar: "Registrar aceite",
+    });
 
     if (!confirmouOperacao) {
       setErroLocal("");
@@ -423,7 +448,13 @@ function AceitePlanoTratamentoOdontologico({
       const registradoEm = planoAtualizado.aceitePacienteEm
         ? formatarDataHora(planoAtualizado.aceitePacienteEm)
         : "";
-      const mensagemSucesso = `Aceite do paciente registrado${registradoEm ? ` em ${registradoEm}` : ""}. O plano foi aprovado e sua composição está protegida.`;
+      const responsavel = (() => {
+        const snapshot = planoAtualizado.dadosSnapshot as
+          | { registradoPor?: { nome?: string | null } | null }
+          | null;
+        return snapshot?.registradoPor?.nome || null;
+      })();
+      const mensagemSucesso = `Aceite do paciente registrado${registradoEm ? ` em ${registradoEm}` : ""}${responsavel ? ` por ${responsavel}` : ""}. O plano foi aprovado e sua composição está protegida.`;
       setSucessoLocal(mensagemSucesso);
       onSucesso(mensagemSucesso);
     }

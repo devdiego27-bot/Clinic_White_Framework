@@ -258,7 +258,7 @@ export async function autenticarUsuario(
         .status(400)
         .json({
           erro:
-            "A area informada na requisicao e invalida.",
+            "A area informada na requisicao e inválida.",
         });
     }
 
@@ -270,7 +270,7 @@ export async function autenticarUsuario(
     ) {
       return responderProibido(
         response,
-        "Voce nao possui acesso ao ambiente informado.",
+        "Voce não possui acesso ao ambiente informado.",
       );
     }
 

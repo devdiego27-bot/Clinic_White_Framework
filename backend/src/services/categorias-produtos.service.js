@@ -4,6 +4,12 @@ import {
 } from "../modules/construtor-ia/runtime/crud-generico.js";
 import prisma from "../lib/prisma.js";
 import { encontrarNomeDuplicado } from "../utils/normalizacao-texto.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import {
+  areaDoGrupoCategoria,
+  escopoVisivelNaArea,
+  grupoPadraoCategoria,
+} from "../lib/escopo-area.js";
 
 // Duplicidade de nome com comparação normalizada (trim, caixa e acentos):
 // o @unique do banco é exato, então "Resina", "resina " e "Résina"
@@ -97,6 +103,18 @@ const crud =
             ]
         },
         {
+            "nome": "areaSistema",
+            "rotulo": "Área",
+            "tipo": "selecao",
+            "obrigatorio": false,
+            "unico": false,
+            "opcoes": [
+                "ODONTOLOGIA",
+                "HARMONIZACAO",
+                "AMBAS"
+            ]
+        },
+        {
             "nome": "controlaLote",
             "rotulo": "Controlar lote",
             "tipo": "booleano",
@@ -151,7 +169,10 @@ const crud =
         "ativo"
     ],
     "exclusaoLogica": true,
-    "campoOrdenacao": "nome"
+    "campoOrdenacao": "nome",
+    "multiArea": {
+        "modo": "ESCOPO"
+    }
 },
   );
 
@@ -159,20 +180,44 @@ export {
   ErroCrudGenerico,
 };
 
-export function listarCategoriasProdutos(
-  parametros,
-) {
-  return crud.listar(
-    parametros,
-  );
+// Categoria legada (sem escopo gravado) com grupo de uma área só
+// ("Odontologia"/"Harmonização facial") não aparece na outra área:
+// era o texto "Odontologia" vazando na Harmonização. Grupo genérico
+// (Medicamentos, descartáveis...) continua compartilhado.
+function categoriaVisivelNaAreaAtiva(categoria) {
+  if (!categoria) return false;
+  const areaAtiva = obterAreaAtivaContexto();
+  if (!escopoVisivelNaArea(categoria.areaSistema, areaAtiva)) return false;
+  if (categoria.areaSistema) return true;
+  return escopoVisivelNaArea(areaDoGrupoCategoria(categoria.grupo), areaAtiva);
 }
 
-export function buscarCategoriaProdutoPorId(
+export async function listarCategoriasProdutos(
+  parametros,
+) {
+  const resultado = await crud.listar(
+    parametros,
+  );
+  const itens = resultado.itens.filter(categoriaVisivelNaAreaAtiva);
+  // A paginação do CRUD contou também as legadas da outra área;
+  // corrige o total pelo que foi removido nesta página.
+  const removidos = resultado.itens.length - itens.length;
+  return {
+    itens,
+    paginacao: {
+      ...resultado.paginacao,
+      total: Math.max(resultado.paginacao.total - removidos, itens.length),
+    },
+  };
+}
+
+export async function buscarCategoriaProdutoPorId(
   id,
 ) {
-  return crud.buscarPorId(
+  const categoria = await crud.buscarPorId(
     id,
   );
+  return categoriaVisivelNaAreaAtiva(categoria) ? categoria : null;
 }
 
 export async function criarCategoriaProduto(
@@ -182,8 +227,19 @@ export async function criarCategoriaProduto(
     entrada?.nome,
   );
 
+  const dados = { ...(entrada || {}) };
+  // Grupo padrão = área ativa (a tela já sugere; aqui é a trava).
+  if (!String(dados.grupo ?? "").trim()) {
+    dados.grupo = grupoPadraoCategoria(obterAreaAtivaContexto());
+  }
+  // Grupo de uma área só define o escopo quando ele não foi escolhido.
+  if (!Object.prototype.hasOwnProperty.call(dados, "areaSistema")) {
+    const areaDoGrupo = areaDoGrupoCategoria(dados.grupo);
+    if (areaDoGrupo) dados.areaSistema = areaDoGrupo;
+  }
+
   return crud.criar(
-    entrada,
+    dados,
   );
 }
 

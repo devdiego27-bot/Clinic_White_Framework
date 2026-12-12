@@ -61,18 +61,18 @@ function configurado() {
   );
 }
 
-// O que falta no servidor para o OAuth (só os NOMES das variáveis,
-// nunca valores): é isso que desabilitava o botão "Conectar Meta"
-// sem explicação nenhuma na tela.
+// O que falta no servidor para o OAuth, em linguagem da clínica
+// (nunca nomes de variáveis internas na tela): é isso que
+// desabilitava o botão "Conectar Meta" sem explicação nenhuma.
 function requisitosMeta() {
   const c = config();
   const faltantes = [];
-  if (!c.appId) faltantes.push("META_APP_ID");
-  if (!c.appSecret) faltantes.push("META_APP_SECRET");
-  if (!c.loginConfigId) faltantes.push("META_LOGIN_CONFIG_ID");
-  if (!c.encryptionKey) faltantes.push("META_TOKEN_ENCRYPTION_KEY");
-  if (!c.stateSecret) faltantes.push("META_OAUTH_STATE_SECRET");
-  if (!c.redirectUri) faltantes.push("META_OAUTH_REDIRECT_URI");
+  if (!c.appId) faltantes.push("identificação do aplicativo da Meta");
+  if (!c.appSecret) faltantes.push("chave secreta do aplicativo da Meta");
+  if (!c.loginConfigId) faltantes.push("configuração de login da Meta");
+  if (!c.encryptionKey) faltantes.push("chave de proteção dos tokens");
+  if (!c.stateSecret) faltantes.push("chave de segurança da conexão");
+  if (!c.redirectUri) faltantes.push("endereço de retorno da conexão");
   return {
     oauthConfigurado: faltantes.length === 0,
     faltantes,
@@ -95,7 +95,7 @@ function chaveCriptografia() {
 
   if (!segredo) {
     throw new Error(
-      "META_TOKEN_ENCRYPTION_KEY não configurada no servidor.",
+      "A chave de proteção dos tokens não está configurada no servidor.",
     );
   }
 
@@ -157,7 +157,7 @@ function descriptografarToken(valor) {
     !dadosTexto
   ) {
     throw new Error(
-      "Formato do token Meta invalido.",
+      "Formato do token Meta inválido.",
     );
   }
 
@@ -242,7 +242,7 @@ function validarState(
 
   if (partes.length !== 2) {
     throw new Error(
-      "State OAuth invalido.",
+      "State OAuth inválido.",
     );
   }
 
@@ -280,7 +280,7 @@ function validarState(
     )
   ) {
     throw new Error(
-      "Assinatura OAuth invalida.",
+      "Assinatura OAuth inválida.",
     );
   }
 

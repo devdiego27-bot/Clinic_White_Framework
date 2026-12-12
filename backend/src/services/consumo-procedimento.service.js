@@ -215,7 +215,7 @@ export async function consumirEstoqueDoProcedimento({
               quantidade: transferir,
               areaOrigem: outraArea,
               areaDestino: areaSistema,
-              observacao: `Transferência automática entre áreas para a baixa do procedimento ${procedimento.nome} (${origemTipo}:${origemRegistroId}): saldo estava em ${rotuloArea(outraArea)}.${rotuloPaciente}`,
+              observacao: `Transferência automática entre áreas para a baixa do procedimento ${procedimento.nome}: saldo estava em ${rotuloArea(outraArea)}.${rotuloPaciente}`,
             },
           });
           for (const movimentacaoTransferencia of [
@@ -254,7 +254,7 @@ export async function consumirEstoqueDoProcedimento({
         entrada: {
           produtoId: insumo.produtoId,
           quantidade: quantidadeBaixa,
-          observacao: `Baixa automática do procedimento ${procedimento.nome} (${origemTipo}:${origemRegistroId}).${rotuloPaciente}${parcial ? " Baixa parcial por saldo insuficiente." : ""}`,
+          observacao: `Baixa automática do procedimento ${procedimento.nome}.${rotuloPaciente}${parcial ? " Baixa parcial por saldo insuficiente." : ""}`,
         },
       });
       movimentacoes.push(resultado.movimentacao);
@@ -371,7 +371,7 @@ export async function estornarEstoqueDoProcedimento({
       usuario,
       entrada: {
         movimentacaoId: vinculo.movimentacaoEstoqueId,
-        observacao: observacao || `Estorno automático do procedimento ${origemTipo}:${origemRegistroId}.`,
+        observacao: observacao || "Estorno automático da baixa do procedimento.",
       },
     }));
     estornos.push(resultado.movimentacao);

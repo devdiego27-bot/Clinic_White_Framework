@@ -56,7 +56,7 @@ function obterAreaDashboardPacientes(
     )
   ) {
     throw criarErroValidacao(
-      "Nao foi possivel identificar o ambiente ativo para o Dashboard de Pacientes.",
+      "Não foi possível identificar o ambiente ativo para o Dashboard de Pacientes.",
       400,
     );
   }
@@ -147,7 +147,7 @@ function converterDataConsulta(
     )
   ) {
     throw criarErroValidacao(
-      `${nomeCampo} invalida.`,
+      `${nomeCampo} inválida.`,
     );
   }
 
@@ -515,7 +515,7 @@ export async function obterDashboardPacientes(
       dataFim.getTime()
     ) {
       throw criarErroValidacao(
-        "A data inicial nao pode ser posterior a data final.",
+        "A data inicial não pode ser posterior a data final.",
       );
     }
 
@@ -1104,7 +1104,7 @@ export async function obterDashboardPacientes(
                     item.origemPacienteId,
                   ) ||
                   "Origem removida"
-                : "Nao informada",
+                : "Não informada",
 
             quantidade:
               item._count._all,
@@ -1133,7 +1133,7 @@ export async function obterDashboardPacientes(
               normalizarCidade(
                 item.cidade,
               ) ||
-              "Nao informada",
+              "Não informada",
 
             quantidade:
               item._count._all,

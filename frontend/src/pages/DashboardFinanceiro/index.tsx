@@ -33,6 +33,8 @@ import {
   Link,
 } from "react-router-dom";
 
+import { formatarDataPagamento } from "../../utils/busca-e-datas";
+import { limparCodigosInternos } from "../../utils/texto-legivel";
 import api from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import {
@@ -153,24 +155,11 @@ function formatarData(
 }
 
 function formatarDataHora(
-  valor:
-    | string
-    | null
-    | undefined,
+  valor: string | null | undefined,
 ) {
-  if (!valor) {
-    return "Não informada";
-  }
-
-  return new Intl.DateTimeFormat(
-    "pt-BR",
-    {
-      dateStyle: "short",
-      timeStyle: "short",
-    },
-  ).format(
-    new Date(valor),
-  );
+  // Pagamento é data pura: sem hora fictícia do marcador UTC;
+  // instante real sai no fuso de Brasília.
+  return formatarDataPagamento(valor);
 }
 
 function extrairMensagemErro(
@@ -1350,9 +1339,7 @@ function ParcelaFinanceiraItem({
         </Link>
 
         <strong>
-          {
-            parcela.descricao
-          }
+          {limparCodigosInternos(parcela.descricao)}
         </strong>
 
         <span>
@@ -1432,9 +1419,7 @@ function PagamentoRecenteLinha({
 
       <td>
         <strong className="dashboard-table-description">
-          {
-            pagamento.descricao
-          }
+          {limparCodigosInternos(pagamento.descricao)}
         </strong>
 
         <small className="dashboard-table-detail">

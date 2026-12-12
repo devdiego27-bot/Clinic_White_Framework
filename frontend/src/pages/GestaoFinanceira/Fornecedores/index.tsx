@@ -38,6 +38,7 @@ import type {
   ResumoFornecedores,
 } from "../../../types/fornecedores";
 
+import { useAuth } from "../../../contexts/AuthContext";
 import "./fornecedores.css";
 
 const estados = [
@@ -91,6 +92,7 @@ interface FormularioFornecedor {
   observacoes: string;
 
   ativo: boolean;
+  areaSistema: string;
 }
 
 const formularioInicial: FormularioFornecedor = {
@@ -141,6 +143,9 @@ const formularioInicial: FormularioFornecedor = {
 
   ativo:
     true,
+
+  areaSistema:
+    "",
 };
 
 const resumoInicial: ResumoFornecedores = {
@@ -395,6 +400,9 @@ function converterFornecedorEmFormulario(
 
     ativo:
       fornecedor.ativo,
+
+    areaSistema:
+      fornecedor.areaSistema || "AMBAS",
   };
 }
 
@@ -483,6 +491,9 @@ function montarDadosFornecedor(
 
     ativo:
       formulario.ativo,
+
+    areaSistema:
+      formulario.areaSistema || undefined,
   };
 }
 
@@ -491,6 +502,7 @@ function Fornecedores({
 }: {
   aoAlterar?: () => void | Promise<void>;
 } = {}) {
+  const { areaAtiva } = useAuth();
   const [
     fornecedores,
     setFornecedores,
@@ -651,6 +663,9 @@ function Fornecedores({
 
     [
       filtrosAplicados,
+      // Trocar de ambiente recarrega: fornecedor de uma área só
+      // não aparece na outra.
+      areaAtiva,
     ],
   );
 
@@ -1141,6 +1156,23 @@ function Fornecedores({
               placeholder="Ex.: Distribuidora Saúde"
               required
             />
+          </label>
+
+          <label>
+            <span>
+              Área do fornecedor
+            </span>
+
+            <select
+              value={formulario.areaSistema || areaAtiva || "AMBAS"}
+              onChange={(evento) =>
+                atualizarCampo("areaSistema", evento.target.value)
+              }
+            >
+              <option value="ODONTOLOGIA">Somente Odontologia</option>
+              <option value="HARMONIZACAO">Somente Harmonização</option>
+              <option value="AMBAS">Ambas (compartilhado)</option>
+            </select>
           </label>
 
           <label>
