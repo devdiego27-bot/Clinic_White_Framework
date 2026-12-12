@@ -24,11 +24,32 @@ const router = Router();
 // clínica cadastrada é recusado: aprovar qualquer *.DOMINIO_BASE
 // permitiria a terceiros forçar emissão de certificados em massa e
 // queimar o rate-limit da Let's Encrypt do domínio.
+// O Precifica (outro sistema da Dm na mesma VPS) tem painel em
+// precifica.DOMINIO_BASE e clientes em <slug>.precifica.DOMINIO_BASE.
+// Quem autoriza certificado desses hosts é o registro do Precifica:
+// aqui só delegamos a pergunta ao app dele (stack separada, ouvindo em
+// 127.0.0.1:3200 no host). Sem resposta dele, recusa (404).
+async function consultarRegistroPrecifica(host) {
+  const urlBase =
+    process.env.PRECIFICA_ASK_URL ||
+    "http://host.docker.internal:3200/api/public/caddy-permitir-dominio";
+  try {
+    const resposta = await fetch(
+      `${urlBase}?domain=${encodeURIComponent(host)}`,
+      { signal: AbortSignal.timeout(3000) },
+    );
+    return resposta.status === 200;
+  } catch {
+    return false;
+  }
+}
+
 export async function avaliarPermissaoCertificado({
   hostBruto,
   dominioBase,
   buscarTenant = buscarTenantPorHost,
   registroAtivo = registroConfigurado,
+  consultarPrecifica = consultarRegistroPrecifica,
 } = {}) {
   const host = normalizarHost(hostBruto || "");
 
@@ -37,6 +58,11 @@ export async function avaliarPermissaoCertificado({
   const base = normalizarHost(dominioBase || "");
 
   if (base && host === base) return 200;
+
+  // Hosts do Precifica: autorização é do registro dele, não do das clínicas.
+  if (base && (host === `precifica.${base}` || host.endsWith(`.precifica.${base}`))) {
+    return (await consultarPrecifica(host)) ? 200 : 404;
+  }
 
   if (!registroAtivo()) return 404;
 

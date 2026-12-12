@@ -287,6 +287,30 @@ test("certificado sob demanda: aprova domínio base e hosts cadastrados", async 
   assert.equal(await avaliarCertificado("www.clinica-exemplo.com.br"), 200);
 });
 
+test("certificado sob demanda: hosts do Precifica delegam ao registro dele", async () => {
+  const consultarPrecifica = async (host) =>
+    host === "precifica.dmsolucoes.digital" ||
+    host === "clinica-demo.precifica.dmsolucoes.digital";
+  // Painel do dono do Precifica e cliente cadastrado lá: aprova.
+  assert.equal(
+    await avaliarCertificado("precifica.dmsolucoes.digital", { consultarPrecifica }),
+    200,
+  );
+  assert.equal(
+    await avaliarCertificado("clinica-demo.precifica.dmsolucoes.digital", {
+      consultarPrecifica,
+    }),
+    200,
+  );
+  // Cliente do Precifica não cadastrado: recusa, sem consultar clínicas.
+  assert.equal(
+    await avaliarCertificado("naoexiste.precifica.dmsolucoes.digital", {
+      consultarPrecifica,
+    }),
+    404,
+  );
+});
+
 test("certificado sob demanda: recusa subdomínio não cadastrado e host ausente", async () => {
   // Subdomínio do domínio base sem clínica: não pode forçar emissão
   // de certificado (abuso/rate-limit da Let's Encrypt).

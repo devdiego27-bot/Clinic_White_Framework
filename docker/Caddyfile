@@ -35,6 +35,22 @@ clinic.{$DOMINIO_BASE} {
 	encode gzip
 }
 
+# Precifica (outro sistema da Dm, stack própria ouvindo em
+# 127.0.0.1:3200 no host): painel do dono no endereço base dele e
+# clientes em <slug>.precifica.DOMINIO_BASE, com certificado individual
+# sob demanda autorizado pelo registro do Precifica (o backend das
+# clínicas delega a pergunta no endpoint caddy-permitir-dominio).
+precifica.{$DOMINIO_BASE} {
+	reverse_proxy host.docker.internal:3200
+}
+
+*.precifica.{$DOMINIO_BASE} {
+	tls {
+		on_demand
+	}
+	reverse_proxy host.docker.internal:3200
+}
+
 # Subdomínios das clínicas (<slug>.DOMINIO_BASE) e domínios
 # personalizados (www.clinica.com.br, com DNS apontado para a VPS):
 # qualquer host que o REGISTRO reconhecer ganha certificado individual

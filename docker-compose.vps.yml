@@ -23,6 +23,11 @@ services:
       - ./landing-dmclinic:/srv/dmclinic:ro
       - caddy-data:/data
       - caddy-config:/config
+    # host.docker.internal: alcançar o app do Precifica (127.0.0.1:3200
+    # no host) para repassar precifica.* e *.precifica.*.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
     depends_on:
       frontend:
         condition: service_started
@@ -35,6 +40,10 @@ services:
     ports: []
   backend:
     ports: []
+    # Consultar o registro do Precifica ao autorizar certificado de
+    # cliente dele (caddy-permitir-dominio delega hosts precifica.*).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
 volumes:
   caddy-data:
