@@ -4,9 +4,14 @@
 .guia-tela-botao-ver {
   position: fixed;
   /* Fora da área de ação: o JS escolhe o canto com menos botões de
-     ação visíveis por baixo; este é só o padrão antes do cálculo. */
+     ação visíveis por baixo; este é só o padrão antes do cálculo.
+     Nunca declarar bottom/right aqui: o JS posiciona com left/top e,
+     com top+bottom (ou left+right) ao mesmo tempo, o elemento fixo
+     estica pela altura/largura toda da tela (defeito da varredura 4). */
   left: 278px;
-  bottom: 18px;
+  top: calc(100vh - 56px);
+  width: fit-content;
+  height: fit-content;
   z-index: 900;
   display: inline-flex;
   align-items: center;
@@ -30,9 +35,13 @@
 .guia-tela-cartao {
   position: fixed;
   /* left/top vêm do JS (canto que menos cobre alvo e botões de ação);
-     este é só o padrão antes do cálculo. */
-  right: 18px;
-  bottom: 18px;
+     este é só o padrão antes do cálculo. Sem right/bottom, pelo mesmo
+     motivo do botão: left+right e top+bottom esticam o cartão. */
+  left: max(18px, calc(100vw - 398px));
+  top: calc(100vh - 280px);
+  height: fit-content;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
   z-index: 901;
   width: min(380px, calc(100vw - 36px));
   padding: 18px;
