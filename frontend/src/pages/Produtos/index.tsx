@@ -1384,8 +1384,14 @@ function Produtos() {
                 atualizarCampo("areaSistema", evento.target.value)
               }
             >
-              <option value="ODONTOLOGIA">Somente Odontologia</option>
-              <option value="HARMONIZACAO">Somente Harmonização</option>
+{/* Área travada no ambiente ativo: só área atual ou Ambas. */}
+              {areaAtiva && (
+                <option value={areaAtiva}>
+                  {areaAtiva === "ODONTOLOGIA"
+                    ? "Somente Odontologia"
+                    : "Somente Harmonização"}
+                </option>
+              )}
               <option value="AMBAS">Ambas (compartilhado)</option>
             </select>
             <small>

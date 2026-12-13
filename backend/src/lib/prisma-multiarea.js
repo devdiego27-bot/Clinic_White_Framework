@@ -35,6 +35,34 @@ const modelosComAreaDireta =
     "contaPagar",
   ]);
 
+/*
+ * Modelos com escopo de área (varreduras 3 e 4): `areaSistema`
+ * anulável — null = "Ambas" (compartilhado, aparece nas duas áreas),
+ * preenchido = só naquela área. Diferente dos modelos de área direta
+ * (estritos), aqui a leitura lista área ativa + compartilhados, a
+ * criação sem área informada nasce na área ativa (área explícita,
+ * inclusive null/Ambas, é respeitada) e a edição sem área informada
+ * NÃO move o registro. É a rede de segurança de todas as consultas
+ * que alimentam dropdowns; serviços com filtro próprio continuam
+ * valendo (o AND abaixo soma, não substitui).
+ */
+const modelosComEscopoArea =
+  new Set([
+    "produto",
+    "categoriaProduto",
+    "fornecedor",
+    "salaAtendimento",
+    "marcaProduto",
+    "unidadeMedida",
+    "formaPagamento",
+    "equipamento",
+    "origemPaciente",
+    "tipoDocumento",
+    "categoriaFinanceira",
+    "modeloMensagemWhatsApp",
+    "bloqueioAgenda",
+  ]);
+
 const modelosFilhosContaReceber =
   new Set([
     "parcelaReceber",
@@ -570,6 +598,65 @@ function transformarModeloDireto({
       ...argumentos.slice(
         1,
       ),
+    ];
+  }
+
+  return argumentos;
+}
+
+function adicionarEscopoNoWhere(where, areaSistema) {
+  const whereAtual = { ...(where || {}) };
+  return {
+    ...whereAtual,
+    AND: [
+      ...normalizarCondicoesAnd(whereAtual.AND),
+      { OR: [{ areaSistema }, { areaSistema: null }] },
+    ],
+  };
+}
+
+function dadosCriacaoEscopo(dados, areaSistema) {
+  const aplicar = (item) =>
+    item &&
+    typeof item === "object" &&
+    !Object.prototype.hasOwnProperty.call(item, "areaSistema")
+      ? { ...item, areaSistema }
+      : item;
+  return Array.isArray(dados) ? dados.map(aplicar) : aplicar(dados || {});
+}
+
+function transformarModeloEscopo({ operacao, argumentos, areaSistema }) {
+  const parametrosAtuais = argumentos[0] || {};
+
+  if (operacoesCriacao.has(operacao)) {
+    return [
+      {
+        ...parametrosAtuais,
+        data: dadosCriacaoEscopo(parametrosAtuais.data, areaSistema),
+      },
+      ...argumentos.slice(1),
+    ];
+  }
+
+  if (operacao === "upsert") {
+    return [
+      {
+        ...parametrosAtuais,
+        where: adicionarEscopoNoWhere(parametrosAtuais.where, areaSistema),
+        create: dadosCriacaoEscopo(parametrosAtuais.create, areaSistema),
+        // update sem areaSistema mantém o escopo atual.
+      },
+      ...argumentos.slice(1),
+    ];
+  }
+
+  if (operacoesComFiltro.has(operacao)) {
+    return [
+      {
+        ...parametrosAtuais,
+        where: adicionarEscopoNoWhere(parametrosAtuais.where, areaSistema),
+      },
+      ...argumentos.slice(1),
     ];
   }
 
@@ -1126,6 +1213,13 @@ function criarProxyDelegate({
                 areaSistema,
               });
           }
+          else if (modelosComEscopoArea.has(modelo)) {
+            argumentosFinais = transformarModeloEscopo({
+              operacao,
+              argumentos,
+              areaSistema,
+            });
+          }
           else if (
             modelosFilhosContaReceber.has(
               modelo,
@@ -1263,6 +1357,7 @@ export function criarClienteMultiarea(
             modelosComAreaDireta.has(
               nomePropriedade,
             ) ||
+            modelosComEscopoArea.has(nomePropriedade) ||
             modelosFilhosContaReceber.has(
               nomePropriedade,
             ) ||

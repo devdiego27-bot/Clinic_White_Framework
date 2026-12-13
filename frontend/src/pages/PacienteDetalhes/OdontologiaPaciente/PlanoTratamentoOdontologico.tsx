@@ -1518,6 +1518,13 @@ function PlanoTratamentoOdontologicoView({
       return;
     }
 
+    if (planoSelecionado.aceitePacienteEm) {
+      setErro(
+        "O paciente já registrou o aceite deste plano: o status dos itens não pode ser alterado por aqui.",
+      );
+      return;
+    }
+
     try {
       setOperacao(
         `status-${itemId}`,
@@ -1576,6 +1583,13 @@ function PlanoTratamentoOdontologicoView({
     if (
       !planoSelecionado
     ) {
+      return;
+    }
+
+    if (planoSelecionado.aceitePacienteEm) {
+      setErro(
+        "O paciente já registrou o aceite deste plano: os itens aceitos não podem ser removidos.",
+      );
       return;
     }
 
@@ -3406,12 +3420,18 @@ function PlanoTratamentoOdontologicoView({
                                 <footer>
                                   <select
                                     aria-label="Status do procedimento"
+                                    title={
+                                      planoSelecionado.aceitePacienteEm
+                                        ? "Aceite registrado: status do item bloqueado"
+                                        : undefined
+                                    }
                                     value={
                                       item.status
                                     }
                                     disabled={
                                       operacao !==
-                                      ""
+                                        "" ||
+                                      Boolean(planoSelecionado.aceitePacienteEm)
                                     }
                                     className={
                                       obterClasseStatus(
@@ -3488,9 +3508,15 @@ function PlanoTratamentoOdontologicoView({
                                   <button
                                     type="button"
                                     className="plano-tratamento-remover"
+                                    title={
+                                      planoSelecionado.aceitePacienteEm
+                                        ? "Aceite registrado: item não pode ser removido"
+                                        : undefined
+                                    }
                                     disabled={
                                       operacao !==
-                                      ""
+                                        "" ||
+                                      Boolean(planoSelecionado.aceitePacienteEm)
                                     }
                                     onClick={() =>
                                       void removerItem(

@@ -6,6 +6,19 @@ import prisma from "../lib/prisma.js";
 import prismaMultiarea from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
+  escopoVisivelNaArea,
+  resolverEscopoArea,
+  whereEscopoArea,
+} from "../lib/escopo-area.js";
+
+// Bloqueio com área definida só aparece/conflita naquela área;
+// "Ambas" (null: clínica toda, férias de profissional das duas
+// áreas) vale nos dois ambientes.
+function andEscopoBloqueio() {
+  const escopo = whereEscopoArea(obterAreaAtivaContexto());
+  return escopo.OR ? { AND: [escopo] } : {};
+}
+import {
   formatarDataHoraSaoPaulo,
   formatarHoraSaoPaulo,
   rotuloArea,
@@ -439,7 +452,7 @@ async function validarProfissional(
   profissionalId,
 ) {
   if (!profissionalId) {
-    return;
+    return null;
   }
 
   const profissional =
@@ -454,6 +467,7 @@ async function validarProfissional(
 
       select: {
         id: true,
+        areasPermitidas: true,
       },
     });
 
@@ -463,6 +477,16 @@ async function validarProfissional(
       404,
     );
   }
+
+  return profissional;
+}
+
+// Escopo do bloqueio novo sem escolha explícita: clínica toda ou
+// profissional das duas áreas = Ambas (férias vale nos dois);
+// profissional de uma área só = aquela área.
+function escopoBloqueioNovo(profissional) {
+  const areas = profissional?.areasPermitidas || [];
+  return areas.length === 1 ? areas[0] : null;
 }
 
 // No conflito, busca os ocupados dos próximos dias (mesmos filtros
@@ -588,6 +612,8 @@ export async function verificarDisponibilidadeAgendamento({
   }
 
   const whereBloqueio = {
+    ...andEscopoBloqueio(),
+
     inicio: {
       lt:
         fim,
@@ -768,6 +794,8 @@ async function verificarDisponibilidadeBloqueio({
   }
 
   const whereBloqueio = {
+    ...andEscopoBloqueio(),
+
     inicio: {
       lt:
         fim,
@@ -1223,6 +1251,21 @@ function prepararDadosBloqueio(
       "#7B746A",
     );
 
+  const areaSistema =
+    propriedadeExiste(
+      body,
+      "areaSistema",
+    )
+      ? resolverEscopoArea({
+          entrada: body,
+          areaAtiva: obterAreaAtivaContexto(),
+          escopoAtual: registroAtual?.areaSistema ?? null,
+          criacao: !registroAtual,
+        })
+      : registroAtual
+        ? (registroAtual.areaSistema ?? null)
+        : undefined;
+
   return {
     profissionalId,
     titulo,
@@ -1231,6 +1274,8 @@ function prepararDadosBloqueio(
     diaInteiro,
     motivo,
     cor,
+    // undefined na criação = decidir pelo profissional (criarBloqueio).
+    areaSistema,
   };
 }
 
@@ -1424,6 +1469,8 @@ async function listarAgendaInterna(
     }
 
     const whereBloqueio = {
+      ...andEscopoBloqueio(),
+
       inicio: {
         lt:
           fim,
@@ -2034,9 +2081,13 @@ export async function criarBloqueioAgenda(
         request.body,
       );
 
-    await validarProfissional(
+    const profissional = await validarProfissional(
       dados.profissionalId,
     );
+
+    if (dados.areaSistema === undefined) {
+      dados.areaSistema = escopoBloqueioNovo(profissional);
+    }
 
     await verificarDisponibilidadeBloqueio({
       inicio:
@@ -2084,7 +2135,10 @@ export async function atualizarBloqueioAgenda(
         },
       });
 
-    if (!registroAtual) {
+    if (
+      !registroAtual ||
+      !escopoVisivelNaArea(registroAtual.areaSistema, obterAreaAtivaContexto())
+    ) {
       throw criarErroValidacao(
         "Bloqueio não encontrado.",
         404,
@@ -2145,6 +2199,18 @@ export async function excluirBloqueioAgenda(
   response,
 ) {
   try {
+    const registroAtual = await prisma.bloqueioAgenda.findUnique({
+      where: { id: request.params.id },
+      select: { id: true, areaSistema: true },
+    });
+
+    if (
+      !registroAtual ||
+      !escopoVisivelNaArea(registroAtual.areaSistema, obterAreaAtivaContexto())
+    ) {
+      throw criarErroValidacao("Bloqueio não encontrado.", 404);
+    }
+
     await prisma.bloqueioAgenda.delete({
       where: {
         id:

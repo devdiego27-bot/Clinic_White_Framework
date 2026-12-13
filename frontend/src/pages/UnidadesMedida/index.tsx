@@ -1,4 +1,6 @@
+import { useMemo } from "react";
 import ModuloCrudGenerico from "../../components/ModuloCrudGenerico";
+import { useAuth } from "../../contexts/AuthContext";
 
 import type {
   ConfiguracaoModuloCrud,
@@ -85,6 +87,28 @@ const configuracao = {
       "placeholder": "Informações adicionais sobre a utilização desta unidade"
     },
     {
+      "nome": "areaSistema",
+      "rotulo": "Área",
+      "tipo": "selecao",
+      "obrigatorio": false,
+      "unico": false,
+      "exibirNaListagem": true,
+      "permitirFiltro": false,
+      "permitirPesquisa": false,
+      "placeholder": "Selecione a área",
+      "formatarValorListagem": (valor: unknown) =>
+        valor === "ODONTOLOGIA"
+          ? "Odontologia"
+          : valor === "HARMONIZACAO"
+            ? "Harmonização"
+            : "Ambas",
+      "opcoes": [
+        { "valor": "ODONTOLOGIA", "rotulo": "Odontologia" },
+        { "valor": "HARMONIZACAO", "rotulo": "Harmonização" },
+        { "valor": "AMBAS", "rotulo": "Ambas (compartilhada)" }
+      ]
+    },
+    {
       "nome": "ativo",
       "rotulo": "Unidade ativa",
       "tipo": "booleano",
@@ -126,12 +150,47 @@ const configuracao = {
   }
 } satisfies ConfiguracaoModuloCrud;
 
+
+function configuracaoComArea(
+  areaAtiva: string | null | undefined,
+): ConfiguracaoModuloCrud {
+  // Campo Área travado no ambiente ativo: só a área atual ou Ambas,
+  // nunca cadastrar/mover para a outra área a partir daqui.
+  return {
+    ...configuracao,
+    campos: configuracao.campos.map((campo) =>
+      campo.nome === "areaSistema"
+        ? {
+            ...campo,
+            valorPadrao: areaAtiva || "AMBAS",
+            opcoes: areaAtiva
+              ? [
+                  {
+                    valor: areaAtiva,
+                    rotulo:
+                      areaAtiva === "ODONTOLOGIA"
+                        ? "Odontologia"
+                        : "Harmonização",
+                  },
+                  { valor: "AMBAS", rotulo: "Ambas (compartilhada)" },
+                ]
+              : campo.opcoes,
+          }
+        : campo,
+    ),
+  };
+}
+
 function UnidadesMedida() {
+  const { areaAtiva } = useAuth();
+  const configuracaoArea = useMemo(
+    () => configuracaoComArea(areaAtiva),
+    [areaAtiva],
+  );
   return (
     <ModuloCrudGenerico
-      configuracao={
-        configuracao
-      }
+      key={areaAtiva || "sem-area"}
+      configuracao={configuracaoArea}
     />
   );
 }

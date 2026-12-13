@@ -12,7 +12,9 @@ import ProximoPasso from "../../../components/FluxoModulos/ProximoPasso";
 import {
   buscarProcedimentosArea,
   listarInsumosProcedimento,
+  listarProfissionaisReais,
   type ProcedimentoBusca,
+  type ProfissionalReal,
 } from "../../../services/fluxo-modulos";
 import { obterAreaAtivaArmazenada } from "../../../services/auth-storage";
 import {
@@ -144,6 +146,8 @@ function criarFormularioVazio():
     proximoRetorno:
       "",
 
+    profissionalId: "",
+
     pontosAplicacao: [],
   };
 }
@@ -210,6 +214,16 @@ function formatarDataHora(
   return data.toLocaleString(
     "pt-BR",
   );
+}
+
+// Observações antigas podem trazer o código interno da origem
+// (ex.: "ODONTOLOGIA_EVOLUCAO: ..."): na tela vai só o texto clínico.
+function limparTextoInterno(valor: string | null | undefined) {
+  return String(valor || "")
+    .replace(/\b(ODONTOLOGIA|HARMONIZACAO)_EVOLUCAO\s*:\s*/gi, "")
+    .replace(/\bRECIBO_PAGAMENTO\b/g, "recibo de pagamento")
+    .replace(/\bdataValidade\b/g, "data de validade")
+    .trim();
 }
 
 function extrairMensagemErro(
@@ -280,6 +294,21 @@ function ProntuarioPaciente({
 
   const [procedimentoSelecionado, setProcedimentoSelecionado] =
     useState<ProcedimentoBusca | null>(null);
+  const [profissionais, setProfissionais] = useState<ProfissionalReal[]>([]);
+  useEffect(() => {
+    if (!ehHarmonizacao) return;
+    listarProfissionaisReais()
+      .then(({ itens, profissionalPadraoId }) => {
+        setProfissionais(itens);
+        setFormulario((atual) =>
+          atual.profissionalId
+            ? atual
+            : { ...atual, profissionalId: profissionalPadraoId || "" },
+        );
+      })
+      .catch(() => setProfissionais([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ehHarmonizacao]);
   const [tituloEditadoManualmente, setTituloEditadoManualmente] =
     useState(false);
   const [conferenciaBaixa, setConferenciaBaixa] = useState<
@@ -530,6 +559,17 @@ function ProntuarioPaciente({
     }
 
     if (
+      ehHarmonizacao &&
+      formulario.tipo === "PROCEDIMENTO" &&
+      !formulario.profissionalId
+    ) {
+      setErro(
+        "Selecione o profissional que realizou o procedimento.",
+      );
+      return;
+    }
+
+    if (
       formulario
         .descricao
         .trim()
@@ -691,8 +731,9 @@ function ProntuarioPaciente({
         "",
 
       observacoes:
-        evolucao.observacoes ||
-        "",
+        limparTextoInterno(evolucao.observacoes),
+
+      profissionalId: evolucao.profissionalId || "",
 
       proximoRetorno:
         evolucao.proximoRetorno
@@ -1296,6 +1337,29 @@ function ProntuarioPaciente({
                 </select>
               </label>
 
+              {ehHarmonizacao && (
+                <label>
+                  <span>Profissional que realizou *</span>
+                  <select
+                    required={formulario.tipo === "PROCEDIMENTO"}
+                    value={formulario.profissionalId || ""}
+                    onChange={(evento) =>
+                      alterarCampo("profissionalId", evento.target.value)
+                    }
+                  >
+                    <option value="">Selecione o profissional</option>
+                    {profissionais.map((profissional) => (
+                      <option key={profissional.id} value={profissional.id}>
+                        {profissional.nome}
+                        {profissional.profissao
+                          ? ` — ${profissional.profissao}`
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
               <label>
                 <span>
                   Título
@@ -1431,7 +1495,7 @@ function ProntuarioPaciente({
               <FiShield />
 
               <span>
-                Depois de finalizado, o registro recebe snapshot e hash de integridade.
+                Depois de finalizado, o registro fica protegido e não pode ser alterado.
               </span>
             </div>
 
@@ -1791,16 +1855,14 @@ function ProntuarioPaciente({
                         </div>
                       )}
 
-                      {evolucao.observacoes && (
+                      {limparTextoInterno(evolucao.observacoes) && (
                         <div className="evolucao-v2__detalhe">
                           <span>
                             Observações
                           </span>
 
                           <strong>
-                            {
-                              evolucao.observacoes
-                            }
+                            {limparTextoInterno(evolucao.observacoes)}
                           </strong>
                         </div>
                       )}
@@ -1838,20 +1900,6 @@ function ProntuarioPaciente({
                               )}
                             </span>
 
-                            {evolucao.hashDocumento && (
-                              <code
-                                title={
-                                  evolucao.hashDocumento
-                                }
-                              >
-                                Hash:{" "}
-                                {evolucao.hashDocumento.slice(
-                                  0,
-                                  20,
-                                )}
-                                ...
-                              </code>
-                            )}
                           </div>
                         </div>
                       )}

@@ -1,4 +1,6 @@
 import prisma from "../lib/prisma.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import { whereEscopoArea } from "../lib/escopo-area.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 const statusPermitidos = new Set([
@@ -583,6 +585,11 @@ export async function listarOpcoesPaciente(
           where: {
             deletedAt: null,
             ativo: true,
+            // Dropdown de origem não vaza entre áreas.
+            ...(() => {
+              const escopo = whereEscopoArea(obterAreaAtivaContexto());
+              return escopo.OR ? { AND: [escopo] } : {};
+            })(),
           },
 
           select: {

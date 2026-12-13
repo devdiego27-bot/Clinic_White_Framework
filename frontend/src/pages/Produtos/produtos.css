@@ -337,3 +337,5 @@
     flex-wrap: wrap;
   }
 }
+/* Varredura 4: cabeçalho não fica sob o topo fixo */
+.produtos-relacionados,.produtos-relacionados h1,.produtos-relacionados section{scroll-margin-top:84px}

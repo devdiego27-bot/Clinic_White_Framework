@@ -27,6 +27,8 @@ export interface FormaPagamento {
 
   ativo: boolean;
 
+  areaSistema: string | null;
+
   deletedAt:
     | string
     | null;
@@ -42,6 +44,7 @@ export interface FormaPagamentoFormData {
   prazoRecebimentoDias: string;
   observacoes: string;
   ativo: boolean;
+  areaSistema: string;
 }
 
 export interface ListarFormasPagamentoParametros {

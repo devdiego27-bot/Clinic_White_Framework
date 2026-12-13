@@ -68,6 +68,7 @@ function SeletorProdutoPonto({ ponto, onAlterar }: SeletorProdutoPontoProps) {
   const [opcoes, setOpcoes] = useState<ProdutoBusca[]>([]);
   const [aberto, setAberto] = useState(false);
   const temporizador = useRef<number | null>(null);
+  const sequenciaBusca = useRef(0);
 
   useEffect(() => {
     setBusca(ponto.produtoNome);
@@ -75,13 +76,16 @@ function SeletorProdutoPonto({ ponto, onAlterar }: SeletorProdutoPontoProps) {
 
   function buscar(texto: string) {
     if (temporizador.current) window.clearTimeout(temporizador.current);
+    const sequencia = ++sequenciaBusca.current;
     temporizador.current = window.setTimeout(() => {
       buscarProdutosEstoque(texto)
         .then((itens) => {
+          if (sequencia !== sequenciaBusca.current) return;
           setOpcoes(itens);
           setAberto(true);
         })
         .catch(() => {
+          if (sequencia !== sequenciaBusca.current) return;
           setOpcoes([]);
           setAberto(true);
         });
@@ -124,6 +128,11 @@ function SeletorProdutoPonto({ ponto, onAlterar }: SeletorProdutoPontoProps) {
                 className="fluxo-seletor-item"
                 onMouseDown={(evento) => evento.preventDefault()}
                 onClick={() => {
+                  // Fecha de vez: cancela busca pendente que reabriria
+                  // a lista por cima dos campos seguintes (validade/lote).
+                  if (temporizador.current)
+                    window.clearTimeout(temporizador.current);
+                  sequenciaBusca.current += 1;
                   onAlterar({
                     produtoId: produto.id,
                     produtoNome: produto.nome,

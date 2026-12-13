@@ -22,6 +22,8 @@ import {
 
 import Swal from "sweetalert2";
 
+import { useAuth } from "../../../contexts/AuthContext";
+
 import {
   atualizarCategoriaFinanceira,
   criarCategoriaFinanceira,
@@ -53,6 +55,7 @@ interface FormularioCategoria {
   tipo: TipoCategoriaFinanceira;
   natureza: NaturezaCategoriaFinanceira;
   categoriaPaiId: string;
+  areaSistema: string;
 }
 
 const formularioInicial: FormularioCategoria = {
@@ -61,6 +64,7 @@ const formularioInicial: FormularioCategoria = {
   tipo: "DESPESA",
   natureza: "VARIAVEL",
   categoriaPaiId: "",
+  areaSistema: "",
 };
 
 const nomesNatureza: Record<
@@ -137,6 +141,7 @@ function CategoriaFinanceiraModal({
   aoFechar,
   aoSalva,
 }: CategoriaFinanceiraModalProps) {
+  const { areaAtiva } = useAuth();
   const [
     formulario,
     setFormulario,
@@ -168,6 +173,7 @@ function CategoriaFinanceiraModal({
           natureza: categoria.natureza,
           categoriaPaiId:
             categoria.categoriaPaiId ?? "",
+          areaSistema: categoria.areaSistema || "AMBAS",
         });
       } else {
         setFormulario(
@@ -351,6 +357,9 @@ function CategoriaFinanceiraModal({
         categoriaPaiId:
           formulario.categoriaPaiId ||
           null,
+
+        areaSistema:
+          formulario.areaSistema || areaAtiva || "AMBAS",
       };
 
     try {
@@ -540,6 +549,28 @@ function CategoriaFinanceiraModal({
                     </option>
                   ),
                 )}
+              </select>
+            </label>
+
+            <label className="category-modal-field">
+              <span>
+                Área
+              </span>
+
+              <select
+                value={formulario.areaSistema || areaAtiva || "AMBAS"}
+                onChange={(event) =>
+                  alterarCampo("areaSistema", event.target.value)
+                }
+              >
+                {areaAtiva && (
+                  <option value={areaAtiva}>
+                    {areaAtiva === "ODONTOLOGIA"
+                      ? "Somente Odontologia"
+                      : "Somente Harmonização"}
+                  </option>
+                )}
+                <option value="AMBAS">Ambas (compartilhada)</option>
               </select>
             </label>
 

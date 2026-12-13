@@ -339,9 +339,8 @@ function descricaoOrigem(producao: {
         : producao.origem === "MANUAL"
           ? "Lançamento manual"
           : "Origem não registrada";
-  return producao.origemRegistroId
-    ? `${origem} #${producao.origemRegistroId.slice(-6)}`
-    : origem;
+  // Sem hash/ID interno na simulação: só a origem legível.
+  return origem;
 }
 
 function descricaoRegraItem(producao: {
@@ -352,7 +351,10 @@ function descricaoRegraItem(producao: {
   valorBaseRepasse?: number;
 }) {
   if (producao.tipoRepasseAplicado === "PERCENTUAL") {
-    return `${producao.percentualRepasseAplicado ?? 0}% sobre ${
+    return `${Number(producao.percentualRepasseAplicado ?? 0).toLocaleString(
+      "pt-BR",
+      { minimumFractionDigits: 0, maximumFractionDigits: 2 },
+    )}% sobre ${
       producao.baseCalculoRepasseAplicada === "VALOR_TABELA"
         ? "valor de tabela"
         : "valor cobrado"

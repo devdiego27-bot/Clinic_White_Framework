@@ -853,7 +853,7 @@ function DashboardPacientes() {
                 .totalPacientes,
             )
           }
-          descricao="Base completa cadastrada"
+          descricao="Cadastrados nesta área (mesma base da lista de pacientes)"
           Icone={
             FiUsers
           }
@@ -890,7 +890,7 @@ function DashboardPacientes() {
               ? `Crescimento de ${formatarPercentual(
                   crescimento,
                 )}`
-              : `Reducao de ${formatarPercentual(
+              : `Redução de ${formatarPercentual(
                   Math.abs(
                     crescimento,
                   ),
@@ -902,20 +902,25 @@ function DashboardPacientes() {
         />
 
         <CardKpi
-          titulo="NPS medio"
+          titulo="NPS médio"
           valor={
             dashboard
               .resumo
               .npsMedio ===
             null
               ? "--"
-              : `${dashboard.resumo.npsMedio}/10`
+              : `${Number(dashboard.resumo.npsMedio).toLocaleString("pt-BR", {
+                  minimumFractionDigits: 1,
+                  maximumFractionDigits: 1,
+                })}/10`
           }
           descricao={`${formatarNumero(
             dashboard
               .resumo
               .avaliacoesNps,
-          )} avaliacao(oes)`}
+          )} ${
+            dashboard.resumo.avaliacoesNps === 1 ? "avaliação" : "avaliações"
+          }`}
           Icone={
             FiStar
           }
@@ -938,7 +943,7 @@ function DashboardPacientes() {
         />
 
         <CardKpi
-          titulo="Ticket medio"
+          titulo="Ticket médio"
           valor={
             formatarMoeda(
               dashboard

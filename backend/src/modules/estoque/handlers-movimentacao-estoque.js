@@ -132,12 +132,13 @@ async function bloquearProdutoArea(prisma, produtoId, areaSistema) {
   await prisma.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${chave}, 0))`;
 }
 
-async function buscarProdutoAtivo(prisma, produtoId) {
+async function buscarProdutoAtivo(prisma, produtoId, areaSistema = null) {
   const produto = await prisma.produto.findFirst({
     where: { id: produtoId, ativo: true, deletedAt: null },
     select: {
       id: true,
       nome: true,
+      areaSistema: true,
       estoqueMinimo: true,
       custoUnitario: true,
       controlaValidade: true,
@@ -150,6 +151,15 @@ async function buscarProdutoAtivo(prisma, produtoId) {
   });
   if (!produto) {
     throw erroEstoque("produto_ativo_nao_encontrado", "O produto informado nao existe ou esta inativo.", 404);
+  }
+  // Produto com área definida não movimenta na outra área;
+  // "Ambas" (null) movimenta nas duas, com saldo separado.
+  if (areaSistema && produto.areaSistema && produto.areaSistema !== areaSistema) {
+    throw erroEstoque(
+      "produto_outra_area",
+      "Este produto pertence à outra área e não pode ser movimentado neste ambiente.",
+      422,
+    );
   }
   return produto;
 }
@@ -286,7 +296,7 @@ export async function registrarEntradaEstoqueComMetadados(
   const custoUnitario = decimalComEscala(entrada.custoUnitario, "custoUnitario", ESCALA_CUSTO, { naoNegativo: true });
 
   await bloquearProdutoArea(prisma, produtoId, areaSistema);
-  const produto = await buscarProdutoAtivo(prisma, produtoId);
+  const produto = await buscarProdutoAtivo(prisma, produtoId, areaSistema);
   const controles = controlesLote(produto);
   const numeroLote = controles.controlaLote
     ? textoObrigatorio(entrada.numeroLote, "numeroLote")
@@ -295,7 +305,7 @@ export async function registrarEntradaEstoqueComMetadados(
     ? dataOpcional(entrada.dataValidade, "dataValidade")
     : dataOpcional(entrada.dataValidade, "dataValidade");
   if (controles.controlaValidade && !dataValidade) {
-    throw erroEstoque("data_validade_obrigatoria", "Informe o campo \"dataValidade\" para o produto controlado por validade.");
+    throw erroEstoque("data_validade_obrigatoria", "Informe a data de validade do produto controlado por validade.");
   }
   if (!numeroLote && await produtoTemLoteComSaldo(prisma, produtoId, areaSistema)) {
     throw erroEstoque(
@@ -390,7 +400,7 @@ async function registrarSaidaEstoqueComMetadados(
   const quantidade = decimalComEscala(entrada.quantidade, "quantidade", ESCALA_QUANTIDADE, { positivo: true });
 
   await bloquearProdutoArea(prisma, produtoId, areaSistema);
-  const produto = await buscarProdutoAtivo(prisma, produtoId);
+  const produto = await buscarProdutoAtivo(prisma, produtoId, areaSistema);
   const controles = controlesLote(produto);
   const estoque = await buscarSaldo(prisma, produtoId, areaSistema);
   if (!estoque) throw erroEstoque("produto_estoque_nao_encontrado", "Não existe saldo operacional para este produto na área ativa.", 404);
@@ -491,7 +501,7 @@ export async function ajustarInventarioEstoque(contexto) {
   const observacao = textoObrigatorio(entrada.observacao, "observacao");
 
   await bloquearProdutoArea(prisma, produtoId, areaSistema);
-  const produto = await buscarProdutoAtivo(prisma, produtoId);
+  const produto = await buscarProdutoAtivo(prisma, produtoId, areaSistema);
   const controles = controlesLote(produto);
   const estoque = await buscarSaldo(prisma, produtoId, areaSistema);
   if (!estoque) throw erroEstoque("produto_estoque_nao_encontrado", "Não existe saldo operacional para este produto na área ativa.", 404);

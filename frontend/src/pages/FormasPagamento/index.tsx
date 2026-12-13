@@ -111,6 +111,9 @@ const formularioInicial:
 
     ativo:
       true,
+
+    areaSistema:
+      "",
   };
 
 const paginacaoInicial:
@@ -249,6 +252,7 @@ function obterMensagemErro(
 function FormasPagamento() {
   const {
     usuario,
+    areaAtiva,
   } =
     useAuth();
 
@@ -646,12 +650,18 @@ function FormasPagamento() {
 
       limparAvisos();
 
+      const dadosFormulario = {
+        ...formulario,
+        areaSistema:
+          formulario.areaSistema || areaAtiva || "AMBAS",
+      };
+
       if (
         itemEmEdicao
       ) {
         await atualizarFormaPagamento(
           itemEmEdicao,
-          formulario,
+          dadosFormulario,
         );
 
         setMensagem(
@@ -659,7 +669,7 @@ function FormasPagamento() {
         );
       } else {
         await criarFormaPagamento(
-          formulario,
+          dadosFormulario,
         );
 
         setMensagem(
@@ -738,6 +748,9 @@ function FormasPagamento() {
 
       ativo:
         item.ativo,
+
+      areaSistema:
+        item.areaSistema || "AMBAS",
     });
 
     window.setTimeout(
@@ -1098,6 +1111,38 @@ function FormasPagamento() {
                       </option>
                     ),
                   )}
+                </select>
+              </label>
+
+              <label className="formas-pagamento-field">
+                <span>
+                  Área
+                </span>
+
+                <select
+                  value={
+                    formulario.areaSistema || areaAtiva || "AMBAS"
+                  }
+                  onChange={(
+                    event,
+                  ) =>
+                    alterarCampo(
+                      "areaSistema",
+                      event.target
+                        .value,
+                    )
+                  }
+                >
+                  {areaAtiva && (
+                    <option value={areaAtiva}>
+                      {areaAtiva === "ODONTOLOGIA"
+                        ? "Somente Odontologia"
+                        : "Somente Harmonização"}
+                    </option>
+                  )}
+                  <option value="AMBAS">
+                    Ambas (compartilhada)
+                  </option>
                 </select>
               </label>
 

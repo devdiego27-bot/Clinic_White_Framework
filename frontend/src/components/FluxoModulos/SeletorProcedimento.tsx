@@ -29,30 +29,58 @@ function SeletorProcedimento({
   const [aberto, setAberto] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const temporizador = useRef<number | null>(null);
+  const sequenciaBusca = useRef(0);
 
   useEffect(() => {
-    if (procedimentoSelecionado) {
-      setBusca(procedimentoSelecionado.nome);
-    } else if (nomeInicial) {
-      setBusca(nomeInicial);
-    }
+    // Sem procedimento e sem nome inicial, o campo limpa: o modal
+    // novo não retém o procedimento/título do agendamento anterior.
+    setBusca(procedimentoSelecionado?.nome || nomeInicial || "");
+    if (!procedimentoSelecionado && !nomeInicial) setAberto(false);
   }, [procedimentoSelecionado?.id, nomeInicial]);
 
   function buscar(texto: string) {
     if (temporizador.current) window.clearTimeout(temporizador.current);
+    const sequencia = ++sequenciaBusca.current;
     temporizador.current = window.setTimeout(() => {
       setCarregando(true);
       buscarProcedimentosArea(texto)
         .then((itens) => {
-          setOpcoes(itens);
+          // Resposta antiga não sobrescreve o filtro atual.
+          if (sequencia !== sequenciaBusca.current) return;
+          const termo = texto
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .trim();
+          setOpcoes(
+            termo
+              ? itens.filter((item) =>
+                  `${item.nome} ${item.categoria || ""}`
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .toLowerCase()
+                    .includes(termo),
+                )
+              : itens,
+          );
           setAberto(true);
         })
         .catch(() => {
+          if (sequencia !== sequenciaBusca.current) return;
           setOpcoes([]);
           setAberto(true);
         })
-        .finally(() => setCarregando(false));
+        .finally(() => {
+          if (sequencia === sequenciaBusca.current) setCarregando(false);
+        });
     }, 250);
+  }
+
+  function fecharLista() {
+    if (temporizador.current) window.clearTimeout(temporizador.current);
+    sequenciaBusca.current += 1;
+    setAberto(false);
+    setCarregando(false);
   }
 
   return (
@@ -83,9 +111,10 @@ function SeletorProcedimento({
               ? ` • ${procedimentoSelecionado.duracaoMinutos} min`
               : ""}
           </span>
-          <button
+            <button
             type="button"
             onClick={() => {
+              fecharLista();
               onSelecionar(null);
               setBusca("");
             }}
@@ -114,9 +143,9 @@ function SeletorProcedimento({
                 className="fluxo-seletor-item"
                 onMouseDown={(evento) => evento.preventDefault()}
                 onClick={() => {
+                  fecharLista();
                   onSelecionar(procedimento);
                   setBusca(procedimento.nome);
-                  setAberto(false);
                 }}
               >
                 <span>

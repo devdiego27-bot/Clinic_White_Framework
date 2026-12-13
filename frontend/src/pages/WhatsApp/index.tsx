@@ -223,7 +223,7 @@ async function copiarTexto(texto: string) {
 }
 
 function PaginaWhatsApp() {
-  const { contextoTenant } = useAuth();
+  const { contextoTenant, areaAtiva } = useAuth();
   // Prévia com o nome real da clínica, não "sua clínica".
   const nomeClinica = nomeClinicaExibicao(contextoTenant);
   const [aba, setAba] = useState<AbaWhatsApp>("confirmacoes");
@@ -253,6 +253,7 @@ function PaginaWhatsApp() {
     tipo: TipoMensagemWhatsApp;
     conteudo: string;
     ativo: boolean;
+    areaSistema: string;
   } | null>(null);
 
   const carregarTudo = useCallback(async () => {
@@ -611,6 +612,7 @@ function PaginaWhatsApp() {
             tipo: modelo.tipo,
             conteudo: modelo.conteudo,
             ativo: modelo.ativo,
+            areaSistema: modelo.areaSistema || "AMBAS",
           }
         : {
             id: null,
@@ -618,6 +620,7 @@ function PaginaWhatsApp() {
             tipo: "GERAL",
             conteudo: "",
             ativo: true,
+            areaSistema: "",
           },
     );
   }
@@ -636,6 +639,7 @@ function PaginaWhatsApp() {
         tipo: editorModelo.tipo,
         conteudo: editorModelo.conteudo,
         ativo: editorModelo.ativo,
+        areaSistema: editorModelo.areaSistema || areaAtiva || "AMBAS",
       };
 
       if (editorModelo.id) {
@@ -1261,6 +1265,32 @@ function PaginaWhatsApp() {
                             {ROTULOS_TIPO[tipo]}
                           </option>
                         ))}
+                      </select>
+                    </label>
+
+                    <label>
+                      Área
+                      <select
+                        value={
+                          editorModelo.areaSistema || areaAtiva || "AMBAS"
+                        }
+                        onChange={(event) =>
+                          setEditorModelo({
+                            ...editorModelo,
+                            areaSistema: event.target.value,
+                          })
+                        }
+                      >
+                        {areaAtiva && (
+                          <option value={areaAtiva}>
+                            {areaAtiva === "ODONTOLOGIA"
+                              ? "Somente Odontologia"
+                              : "Somente Harmonização"}
+                          </option>
+                        )}
+                        <option value="AMBAS">
+                          Ambas (compartilhado)
+                        </option>
                       </select>
                     </label>
 

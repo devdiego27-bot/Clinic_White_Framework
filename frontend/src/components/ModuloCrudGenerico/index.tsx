@@ -1682,10 +1682,13 @@ function ModuloCrudGenerico({
       novoFormulario[
         campo.nome
       ] =
-        converterDataParaFormulario(
-          valor,
-          campo.tipo,
-        );
+        // Escopo de área: null no banco = "Ambas" no formulário.
+        campo.nome === "areaSistema" && !valor
+          ? "AMBAS"
+          : converterDataParaFormulario(
+              valor,
+              campo.tipo,
+            );
     }
 
     limparAvisos();

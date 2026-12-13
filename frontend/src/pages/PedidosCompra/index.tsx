@@ -159,6 +159,7 @@ export default function PedidosCompra() {
       });
       setFormAberto(false);
       setItens([{ ...vazio }]);
+      setAviso("Pedido de compra criado em rascunho.");
       await carregar();
     } catch (e: any) {
       await erroPt("Pedido não criado", e.response?.data?.erro || e.message);
@@ -284,6 +285,9 @@ export default function PedidosCompra() {
         crypto.randomUUID(),
       );
       setRecebimento(null);
+      setAviso(
+        "Recebimento registrado: estoque e pedido foram atualizados.",
+      );
       await carregar();
     } catch (e: any) {
       setRecebimento({
@@ -386,7 +390,13 @@ export default function PedidosCompra() {
                   setItens((v) =>
                     v.map((x, i) =>
                       i === idx
-                        ? { ...x, produtoId: e.target.value, valorUnitario: String(p?.custoUnitario || 0) }
+                        ? {
+                            ...x,
+                            produtoId: e.target.value,
+                            // Custo em centavos: total do pedido fecha
+                            // com o valor exibido (sem 5,7143 cru).
+                            valorUnitario: Number(p?.custoUnitario || 0).toFixed(2),
+                          }
                         : x,
                     ),
                   );
@@ -417,7 +427,7 @@ export default function PedidosCompra() {
               <input
                 aria-label="Valor unitário"
                 type="number"
-                step="0.0001"
+                step="0.01"
                 value={item.valorUnitario}
                 onChange={(e) =>
                   setItens((v) => v.map((x, i) => (i === idx ? { ...x, valorUnitario: e.target.value } : x)))

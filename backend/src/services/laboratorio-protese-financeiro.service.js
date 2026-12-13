@@ -61,7 +61,11 @@ export function contaTemBaixa(conta) {
 
 async function garantirCategoriaLaboratorio(tx) {
   const existente = await tx.categoriaFinanceira.findFirst({
-    where: { nome: NOME_CATEGORIA_LABORATORIO, tipo: "DESPESA" },
+    where: {
+      nome: NOME_CATEGORIA_LABORATORIO,
+      tipo: "DESPESA",
+      OR: [{ areaSistema: "ODONTOLOGIA" }, { areaSistema: null }],
+    },
     select: { id: true, ativa: true },
   });
   if (existente) {
@@ -81,6 +85,7 @@ async function garantirCategoriaLaboratorio(tx) {
       tipo: "DESPESA",
       natureza: "VARIAVEL",
       ativa: true,
+      areaSistema: "ODONTOLOGIA",
     },
     select: { id: true },
   });

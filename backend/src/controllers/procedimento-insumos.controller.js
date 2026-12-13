@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import { whereEscopoArea } from "../lib/escopo-area.js";
 
 function falha(mensagem, statusCode = 422) {
   return Object.assign(new Error(mensagem), { statusCode });
@@ -46,10 +47,17 @@ export async function salvarInsumosProcedimento(request, response) {
 
     const itens = await prisma.$transaction(async (cliente) => {
       await validarProcedimento(cliente, request.params.id, areaSistema);
+      const escopoProduto = whereEscopoArea(areaSistema);
       const produtos = await cliente.produto.findMany({
-        where: { id: { in: normalizados.map((item) => item.produtoId) }, ativo: true, deletedAt: null }, select: { id: true },
+        where: {
+          id: { in: normalizados.map((item) => item.produtoId) },
+          ativo: true,
+          deletedAt: null,
+          ...(escopoProduto.OR ? { AND: [escopoProduto] } : {}),
+        },
+        select: { id: true },
       });
-      if (produtos.length !== normalizados.length) throw falha("Existe produto inexistente ou inativo na configuração.");
+      if (produtos.length !== normalizados.length) throw falha("Existe produto inexistente, inativo ou de outra área na configuração.");
       await cliente.procedimentoInsumo.deleteMany({
         where: { procedimentoId: request.params.id, areaSistema,
           ...(normalizados.length ? { produtoId: { notIn: normalizados.map((item) => item.produtoId) } } : {}) },

@@ -8,11 +8,12 @@
 //   - valor -> só aparece naquela área (listas, selects, pedidos de
 //              compra e financeiro).
 // Cadastro novo nasce na área ativa, salvo escolha explícita de
-// "Ambas" (AMBAS / vazio enviado de propósito) ou da outra área.
-// Marcas e unidades de medida seguem compartilhadas por desenho:
-// não têm saldo nem vínculo com o atendimento. O saldo do produto
-// continua separado por área em ProdutoEstoque, mesmo quando o
-// cadastro do produto é compartilhado.
+// "Ambas" (AMBAS / vazio enviado de propósito). O campo Área é
+// travado na área ativa (varredura 4): não dá para cadastrar nem
+// mover um registro para a outra área a partir deste ambiente —
+// só área ativa ou Ambas. O saldo do produto continua separado
+// por área em ProdutoEstoque, mesmo quando o cadastro do produto
+// é compartilhado.
 
 export const AREAS_SISTEMA = ["HARMONIZACAO", "ODONTOLOGIA"];
 
@@ -41,6 +42,16 @@ export function resolverEscopoArea({ entrada, areaAtiva, escopoAtual, criacao })
     return null;
   }
   const area = normalizarAreaSistema(entrada.areaSistema);
+  const ativa = normalizarAreaSistema(areaAtiva);
+  if (area && ativa && area !== ativa) {
+    const erro = new Error(
+      "A área fica travada no ambiente ativo: escolha a área atual ou Ambas.",
+    );
+    erro.status = 422;
+    erro.statusCode = 422;
+    erro.codigo = "area_sistema_outra_area";
+    throw erro;
+  }
   if (!area) {
     const erro = new Error("Área inválida: escolha Odontologia, Harmonização ou Ambas.");
     erro.status = 422;

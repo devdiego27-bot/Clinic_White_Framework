@@ -1443,8 +1443,9 @@ function OrcamentosPaciente({
         limparFormulario();
       }
 
+      setUltimoAprovado(null);
       setMensagem(
-        "Orçamento excluído com sucesso.",
+        `Orçamento "${orcamento.titulo || "sem título"}" excluído. O histórico foi atualizado.`,
       );
 
       await carregarOrcamentos(
@@ -1506,8 +1507,11 @@ function OrcamentosPaciente({
         },
       );
 
+      setUltimoAprovado(null);
       setMensagem(
-        "Status atualizado com sucesso.",
+        `Status do orçamento "${orcamento.titulo || "sem título"}" atualizado para ${
+          statusDisponiveis.find((item) => item.valor === status)?.nome || status
+        }. O histórico foi atualizado.`,
       );
 
       await carregarOrcamentos(
@@ -2774,7 +2778,17 @@ function OrcamentosPaciente({
                       <span>
                         Conta gerada: {formatarMoeda(orcamento.contaReceber.valorTotal)}{" "}
                         em {orcamento.contaReceber.numeroParcelas}x —{" "}
-                        {orcamento.contaReceber.status}
+                        {({
+                          ABERTA: "em aberto",
+                          PARCIALMENTE_PAGA: "parcialmente paga",
+                          PAGA: "paga",
+                          PAGO: "paga",
+                          QUITADA: "quitada",
+                          VENCIDA: "vencida",
+                          CANCELADA: "cancelada",
+                        } as Record<string, string>)[
+                          String(orcamento.contaReceber.status || "").toUpperCase()
+                        ] || "registrada"}
                       </span>
                     </div>
                   )}
@@ -2782,7 +2796,10 @@ function OrcamentosPaciente({
                   <div className="budget-history-actions">
                     {!["APROVADO", "CONCLUIDO", "CANCELADO", "RECUSADO"].includes(
                       orcamento.status,
-                    ) && (
+                    ) &&
+                      !["PAGA", "PAGO", "QUITADA", "QUITADO"].includes(
+                        String(orcamento.contaReceber?.status || "").toUpperCase(),
+                      ) && (
                     <button
                       type="button"
                       className="primary"

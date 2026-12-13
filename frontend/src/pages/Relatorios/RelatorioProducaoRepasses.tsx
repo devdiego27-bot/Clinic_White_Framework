@@ -29,20 +29,24 @@ function numero(valor: number) {
   );
 }
 
-function data(valor: string | null) {
+function data(valor: string | null | undefined) {
   if (!valor) {
+    return "--";
+  }
+
+  const dataConvertida = new Date(valor);
+
+  if (Number.isNaN(dataConvertida.getTime())) {
     return "--";
   }
 
   return new Intl.DateTimeFormat(
     "pt-BR",
-  ).format(
-    new Date(valor),
-  );
+  ).format(dataConvertida);
 }
 
-function status(valor: string) {
-  return valor
+function status(valor: string | null | undefined) {
+  return (valor || "SEM_STATUS")
     .replaceAll(
       "_",
       " ",
@@ -228,10 +232,14 @@ export default function RelatorioProducaoRepasses({
                   chave,
                   titulo,
                 ]) => {
-                  const item =
-                    dados.porStatus[
-                      chave
-                    ];
+                  const item = dados.porStatus?.[chave] ?? {
+                    quantidade: 0,
+                    valorCobrado: 0,
+                    valorBaseRepasse: 0,
+                    valorRepasse: 0,
+                    valorCustosProfissionais: 0,
+                    valorRepasseLiquido: 0,
+                  };
 
                   return (
                     <tr key={chave}>
@@ -300,7 +308,7 @@ export default function RelatorioProducaoRepasses({
             </thead>
 
             <tbody>
-              {dados.porProfissional.map(
+              {(dados.porProfissional ?? []).map(
                 (item) => (
                   <tr
                     key={
@@ -377,7 +385,7 @@ export default function RelatorioProducaoRepasses({
             </thead>
 
             <tbody>
-              {dados.porProcedimento.map(
+              {(dados.porProcedimento ?? []).map(
                 (item) => (
                   <tr
                     key={
@@ -442,13 +450,13 @@ export default function RelatorioProducaoRepasses({
 
           <strong className="management-report-count">
             {numero(
-              dados.fechamentos.total,
+              dados.fechamentos?.total ?? 0,
             )}
           </strong>
         </div>
 
         <p className="management-report-observation">
-          {dados.fechamentos.observacao}
+          {dados.fechamentos?.observacao}
         </p>
 
         <div className="management-report-table-wrapper">
@@ -467,7 +475,7 @@ export default function RelatorioProducaoRepasses({
             </thead>
 
             <tbody>
-              {dados.fechamentos.itens.map(
+              {(dados.fechamentos?.itens ?? []).map(
                 (item) => (
                   <tr
                     key={
@@ -561,7 +569,7 @@ export default function RelatorioProducaoRepasses({
             </thead>
 
             <tbody>
-              {dados.producoes.map(
+              {(dados.producoes ?? []).map(
                 (item) => (
                   <tr
                     key={

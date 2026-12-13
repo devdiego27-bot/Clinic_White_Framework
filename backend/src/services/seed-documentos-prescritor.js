@@ -17,6 +17,8 @@ export const CODIGO_TIPO_RECEITUARIO = "RECEITUARIO_ODONTOLOGICO";
 export const NOME_MODELO_RECEITUARIO = "Receituário Odontológico Padrão";
 
 const DADOS_TIPO_RECEITUARIO = {
+  areaSistema: "ODONTOLOGIA",
+
   nome:
     "Receituário Odontológico",
 

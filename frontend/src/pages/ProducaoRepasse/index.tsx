@@ -262,10 +262,12 @@ function descricaoRegraRepasse(
     producao.tipoRepasseAplicado ===
     "PERCENTUAL"
   ) {
-    return `${
-      producao.percentualRepasseAplicado ??
-      0
-    }% sobre ${
+    return `${Number(
+      producao.percentualRepasseAplicado ?? 0,
+    ).toLocaleString("pt-BR", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    })}% sobre ${
       producao.baseCalculoRepasseAplicada ===
       "VALOR_TABELA"
         ? "valor de tabela"

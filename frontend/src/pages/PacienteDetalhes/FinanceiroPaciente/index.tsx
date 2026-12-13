@@ -260,8 +260,31 @@ function formatarDataHora(
   valor: string | null | undefined,
 ) {
   // Pagamento é data pura: sem hora fictícia do marcador UTC;
-  // instante real sai no fuso de Brasília.
+  // instante real sai no fuso de Brasília. Pagamentos antigos
+  // gravados à meia-noite (UTC ou Brasília) também são só data.
+  if (valor) {
+    const data = new Date(valor);
+    if (
+      !Number.isNaN(data.getTime()) &&
+      data.getUTCMinutes() === 0 &&
+      data.getUTCSeconds() === 0 &&
+      [0, 3, 12, 15].includes(data.getUTCHours())
+    ) {
+      return formatarData(valor);
+    }
+  }
   return formatarDataPagamento(valor);
+}
+
+// Observações podem trazer código interno da origem
+// (ODONTOLOGIA_EVOLUCAO:/HARMONIZACAO_EVOLUCAO:/RECIBO_PAGAMENTO):
+// na tela vai só o texto legível.
+function limparTextoInterno(valor: string | null | undefined) {
+  return String(valor || "")
+    .replace(/\b(ODONTOLOGIA|HARMONIZACAO)_EVOLUCAO\s*:\s*/gi, "")
+    .replace(/\bRECIBO_PAGAMENTO\b/g, "recibo de pagamento")
+    .replace(/\bdataValidade\b/g, "data de validade")
+    .trim();
 }
 
 function extrairMensagemErro(
@@ -2269,12 +2292,7 @@ function FinanceiroPaciente({
                         </span>
 
                         <div className="finance-account-title">
-                          <span>
-                            Conta #
-                            {conta.id
-                              .slice(-8)
-                              .toUpperCase()}
-                          </span>
+                          <span>Conta a receber</span>
 
                           <h3>
                             {
@@ -2289,16 +2307,7 @@ function FinanceiroPaciente({
                             )}
 
                             {conta.orcamento && (
-                              <>
-                                {" • "}
-                                Orçamento{" "}
-                                #
-                                {conta.orcamento.id
-                                  .slice(
-                                    -6,
-                                  )
-                                  .toUpperCase()}
-                              </>
+                              <>{" • "}Vinculada a orçamento aprovado</>
                             )}
                           </p>
                         </div>
@@ -2350,9 +2359,10 @@ function FinanceiroPaciente({
                         </span>
 
                         <span>
-                          {percentualPago.toFixed(
-                            0,
-                          )}
+                          {percentualPago.toLocaleString("pt-BR", {
+                            minimumFractionDigits: 1,
+                            maximumFractionDigits: 1,
+                          })}
                           % pago
                         </span>
                       </div>
@@ -2411,7 +2421,7 @@ function FinanceiroPaciente({
                           </div>
                         </div>
 
-                        {conta.observacoes && (
+                        {limparTextoInterno(conta.observacoes) && (
                           <div className="finance-account-observation">
                             <strong>
                               Observações
@@ -2419,7 +2429,7 @@ function FinanceiroPaciente({
 
                             <p>
                               {
-                                conta.observacoes
+                                limparTextoInterno(conta.observacoes)
                               }
                             </p>
                           </div>
@@ -2870,16 +2880,14 @@ function FinanceiroPaciente({
                 </strong>
               </div>
 
-              {reciboVisualizado
-                .observacoes && (
+              {limparTextoInterno(reciboVisualizado.observacoes) && (
                 <div className="finance-receipt-details__full">
                   <span>
                     Observações
                   </span>
 
                   <strong>
-                    {reciboVisualizado
-                      .observacoes}
+                    {limparTextoInterno(reciboVisualizado.observacoes)}
                   </strong>
                 </div>
               )}

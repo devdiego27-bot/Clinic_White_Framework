@@ -407,6 +407,16 @@ function PacienteDetalhes() {
     void carregarDados();
   }, [id]);
 
+  // Fechamento financeiro avisa a ficha: recarrega paciente,
+  // anamneses e evoluções sem recarregar a página.
+  useEffect(() => {
+    const atualizar = () => void carregarDados(false);
+    window.addEventListener("dm-clinic:ficha-atualizar", atualizar);
+    return () =>
+      window.removeEventListener("dm-clinic:ficha-atualizar", atualizar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
   function formatarData(
     data:
       | string

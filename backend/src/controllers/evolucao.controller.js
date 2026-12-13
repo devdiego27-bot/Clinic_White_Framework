@@ -12,6 +12,7 @@ import {
   registrarFinanceiroEProducaoHarmonizacao,
 } from "../services/producao-profissional.service.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import { validarProfissionalOrcamento } from "../services/orcamento-unificado.service.js";
 import { converterDataCalendario } from "../utils/data-calendario.js";
 
 /*
@@ -178,6 +179,19 @@ function obterProfissional(
       request.usuario?.perfil ||
       null,
   };
+}
+
+// Profissional que realizou (varredura 4): a tela de harmonização
+// escolhe; sem escolha, vale o usuário logado. Valida existência,
+// perfil de atendimento e acesso à área (mesma regra do orçamento).
+async function resolverProfissionalEvolucao(cliente, request, profissionalIdInformado, areaSistema) {
+  const informado = textoOpcional(profissionalIdInformado);
+  if (!informado) return obterProfissional(request);
+  const validado = await validarProfissionalOrcamento(cliente, informado, {
+    areaSistema,
+    usuarioLogado: request.usuario,
+  });
+  return { id: validado.id, nome: validado.nome, perfil: null };
 }
 
 function prepararDados(
@@ -615,13 +629,13 @@ export async function criarEvolucao(request, response) {
     if (!pacienteId) throw criarErro("O paciente não foi informado.", 400, "PACIENTE_NAO_INFORMADO");
     const paciente = await prisma.paciente.findUnique({ where: { id: pacienteId }, select: { id: true } });
     if (!paciente) throw criarErro("Paciente não encontrado.", 404, "PACIENTE_NAO_ENCONTRADO");
-    const profissional = obterProfissional(request);
     const dados = prepararDados(request.body);
     const pontos = prepararPontosAplicacao(request.body?.pontosAplicacao);
     const finalizar = request.body?.finalizar === true;
 
     const resultado = await prisma.$transaction(async (cliente) => {
       const areaSistema = obterAreaAtivaContexto() || "HARMONIZACAO";
+      const profissional = await resolverProfissionalEvolucao(cliente, request, request.body?.profissionalId, areaSistema);
       await validarProcedimentoEvolucao(cliente, dados.procedimentoId, areaSistema);
       const pontosResolvidos = await resolverPontosAplicacao(cliente, pontos);
       const evolucao = await cliente.evolucaoClinica.create({
@@ -674,6 +688,11 @@ export async function atualizarEvolucao(request, response) {
       }
       if (possuiPropriedade(dados, "procedimentoId")) {
         await validarProcedimentoEvolucao(cliente, dados.procedimentoId, atual.areaSistema);
+      }
+      if (possuiPropriedade(request.body, "profissionalId") && textoOpcional(request.body.profissionalId)) {
+        const profissional = await resolverProfissionalEvolucao(cliente, request, request.body.profissionalId, atual.areaSistema);
+        dados.profissionalId = profissional.id;
+        dados.profissionalNome = profissional.nome;
       }
       if (Object.keys(dados).length) {
         const atualizacao = await cliente.evolucaoClinica.updateMany({
@@ -784,7 +803,7 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
 
   // Salvar + finalizar: aplica os campos enviados antes de fechar.
   if (dadosSalvar && Object.keys(dadosSalvar).length) {
-    const { pontosAplicacao, ajustesBaixa: _ajustesBaixaIgnorado, ...campos } = dadosSalvar;
+    const { pontosAplicacao, ajustesBaixa: _ajustesBaixaIgnorado, profissionalId: profissionalIdSalvar, ...campos } = dadosSalvar;
     let dados = {};
     try {
       dados = prepararDados(campos, { parcial: true });
@@ -793,6 +812,11 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
     }
     if (possuiPropriedade(dados, "procedimentoId")) {
       await validarProcedimentoEvolucao(cliente, dados.procedimentoId, evolucao.areaSistema);
+    }
+    if (textoOpcional(profissionalIdSalvar)) {
+      const profissional = await resolverProfissionalEvolucao(cliente, request, profissionalIdSalvar, evolucao.areaSistema);
+      dados.profissionalId = profissional.id;
+      dados.profissionalNome = profissional.nome;
     }
     if (Object.keys(dados).length) {
       await cliente.evolucaoClinica.updateMany({
@@ -816,7 +840,9 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
   if (texto(evolucao.descricao).length < 3) {
     throw criarErro("A evolução não possui uma descrição clínica válida.", 400, "DESCRICAO_EVOLUCAO_INVALIDA");
   }
-  const profissional = obterProfissional(request);
+  const profissional = evolucao.profissionalId
+    ? await resolverProfissionalEvolucao(cliente, request, evolucao.profissionalId, evolucao.areaSistema)
+    : obterProfissional(request);
   if (evolucao.tipo === "PROCEDIMENTO") {
     if (!evolucao.procedimentoId) {
       throw criarErro("Selecione o procedimento realizado antes de finalizar a evolução.", 422, "PROCEDIMENTO_OBRIGATORIO");

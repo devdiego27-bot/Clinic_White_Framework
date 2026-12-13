@@ -951,6 +951,9 @@ model Agendamento {
 }
 
 model BloqueioAgenda {
+  // Escopo de área (varredura 4): null = Ambas/compartilhado;
+  // preenchido = só aparece naquela área.
+  areaSistema AreaSistema?
   id String @id @default(cuid())
 
   profissionalId String?
@@ -975,6 +978,8 @@ model BloqueioAgenda {
   @@index([fim])
   @@index([profissionalId, inicio])
   @@index([inicio, fim])
+
+  @@index([areaSistema])
 }
 
 model Auditoria {
@@ -1064,6 +1069,9 @@ enum PeriodicidadeFinanceira {
 }
 
 model CategoriaFinanceira {
+  // Escopo de área (varredura 4): null = Ambas/compartilhado;
+  // preenchido = só aparece naquela área.
+  areaSistema AreaSistema?
   id String @id @default(cuid())
 
   nome      String
@@ -1089,6 +1097,8 @@ model CategoriaFinanceira {
   @@index([natureza])
   @@index([categoriaPaiId])
   @@index([ativa])
+
+  @@index([areaSistema])
 }
 
 model Fornecedor {
@@ -1292,6 +1302,9 @@ model Convenio {
 
 // CONSTRUTOR_IA_MODELO_FormaPagamento_INICIO
 model FormaPagamento {
+  // Escopo de área (varredura 4): null = Ambas/compartilhado;
+  // preenchido = só aparece naquela área.
+  areaSistema AreaSistema?
   id                   String    @id @default(cuid())
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
@@ -1302,6 +1315,7 @@ model FormaPagamento {
   prazoRecebimentoDias Int?
   observacoes          String?
   ativo                Boolean   @default(true)
+  @@index([areaSistema])
 
   @@map("formas_pagamento")
 }
@@ -1480,6 +1494,9 @@ model CategoriaProduto {
 
 // CONSTRUTOR_IA_MODELO_MarcaProduto_INICIO
 model MarcaProduto {
+  // Escopo de área (varredura 4): null = Ambas/compartilhado;
+  // preenchido = só aparece naquela área.
+  areaSistema AreaSistema?
   id         String    @id @default(cuid())
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -1494,6 +1511,7 @@ model MarcaProduto {
   descricao  String?
   ativo      Boolean   @default(true)
   produtos   Produto[]
+  @@index([areaSistema])
 
   @@map("marcas_produtos")
 }
@@ -1502,6 +1520,9 @@ model MarcaProduto {
 
 // CONSTRUTOR_IA_MODELO_UnidadeMedida_INICIO
 model UnidadeMedida {
+  // Escopo de área (varredura 4): null = Ambas/compartilhado;
+  // preenchido = só aparece naquela área.
+  areaSistema AreaSistema?
   id                   String    @id @default(cuid())
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
@@ -1514,6 +1535,7 @@ model UnidadeMedida {
   descricao            String?
   ativo                Boolean   @default(true)
   produtos             Produto[]
+  @@index([areaSistema])
 
   @@map("unidades_medida")
 }
@@ -1546,6 +1568,9 @@ model SalaAtendimento {
 
 // CONSTRUTOR_IA_MODELO_Equipamento_INICIO
 model Equipamento {
+  // Escopo de área (varredura 4): null = Ambas/compartilhado;
+  // preenchido = só aparece naquela área.
+  areaSistema AreaSistema?
   id                          String    @id @default(cuid())
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
@@ -1567,6 +1592,7 @@ model Equipamento {
   statusEquipamento           String
   observacoes                 String?
   ativo                       Boolean   @default(true)
+  @@index([areaSistema])
 
   @@map("equipamentos")
 }
@@ -1575,6 +1601,9 @@ model Equipamento {
 
 // CONSTRUTOR_IA_MODELO_OrigemPaciente_INICIO
 model OrigemPaciente {
+  // Escopo de área (varredura 4): null = Ambas/compartilhado;
+  // preenchido = só aparece naquela área.
+  areaSistema AreaSistema?
   id                          String    @id @default(cuid())
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
@@ -1590,6 +1619,7 @@ model OrigemPaciente {
   ativo                       Boolean   @default(true)
 
   pacientes Paciente[]
+  @@index([areaSistema])
 
   @@map("origens_pacientes")
 }
@@ -1724,6 +1754,9 @@ model PrescricaoOdontologicaItem {
 
 // CONSTRUTOR_IA_MODELO_TipoDocumento_INICIO
 model TipoDocumento {
+  // Escopo de área (varredura 4): null = Ambas/compartilhado;
+  // preenchido = só aparece naquela área.
+  areaSistema AreaSistema?
   id                       String    @id @default(cuid())
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
@@ -1745,6 +1778,7 @@ model TipoDocumento {
 
   modelosDocumento   ModeloDocumento[]
   documentosEmitidos DocumentoEmitido[]
+  @@index([areaSistema])
 
   @@map("tipos_documentos")
 }
@@ -3187,6 +3221,9 @@ enum StatusMensagemWhatsApp {
 }
 
 model ModeloMensagemWhatsApp {
+  // Escopo de área (varredura 4): null = Ambas/compartilhado;
+  // preenchido = só aparece naquela área.
+  areaSistema AreaSistema?
   id String @id @default(cuid())
 
   nome     String
@@ -3218,6 +3255,8 @@ model ModeloMensagemWhatsApp {
 
   @@index([tipo])
   @@index([ativo])
+
+  @@index([areaSistema])
 }
 
 model MensagemWhatsApp {

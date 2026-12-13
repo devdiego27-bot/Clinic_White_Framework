@@ -1462,12 +1462,8 @@ function Usuarios() {
 
           text:
             "As informações e permissões foram atualizadas com sucesso.",
-
-          timer:
-            2200,
-
-          showConfirmButton:
-            false,
+          confirmButtonText:
+            "OK",
         });
       }
       else {
@@ -1537,12 +1533,8 @@ function Usuarios() {
 
           text:
             "O novo usuário foi cadastrado com sucesso.",
-
-          timer:
-            2200,
-
-          showConfirmButton:
-            false,
+          confirmButtonText:
+            "OK",
         });
       }
 
@@ -1648,12 +1640,8 @@ function Usuarios() {
         text:
           response.data
             .mensagem,
-
-        timer:
-          2000,
-
-        showConfirmButton:
-          false,
+          confirmButtonText:
+            "OK",
       });
 
       await carregarUsuarios();
@@ -1951,7 +1939,17 @@ function Usuarios() {
             </span>
 
             <strong>
-              {resumo.profissionais}
+              {Math.max(
+                resumo.profissionais,
+                usuarios.filter(
+                  (usuario) =>
+                    usuario.ativo &&
+                    (usuario.perfil === "PROFISSIONAL" ||
+                      ["DENTISTA", "BIOMEDICO", "HARMONIZADOR"].includes(
+                        String(usuario.profissao || ""),
+                      )),
+                ).length,
+              )}
             </strong>
           </div>
 

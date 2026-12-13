@@ -150,5 +150,8 @@ export interface EvolucaoFormData {
 
   proximoRetorno: string;
 
+  // Profissional que realizou (escolha na evolução de harmonização).
+  profissionalId?: string;
+
   pontosAplicacao?: PontoAplicacaoFormData[];
 }

@@ -70,6 +70,11 @@ const ENTIDADES: Record<string, string> = {
 };
 
 const VERBOS_ACAO: Record<string, string> = {
+  ENVIAR: "enviou para aprovação",
+  RECEBER: "registrou o recebimento de",
+  CRIACAO: "cadastrou",
+  ATUALIZACAO: "atualizou",
+  CADASTRO: "cadastrou",
   APROVAR: "aprovou",
   EMITIR: "emitiu",
   FECHAR: "fechou",

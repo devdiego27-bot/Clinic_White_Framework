@@ -1,4 +1,15 @@
 import prisma from "../lib/prisma.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import {
+  escopoVisivelNaArea,
+  resolverEscopoArea,
+  whereEscopoArea,
+} from "../lib/escopo-area.js";
+
+function andEscopo() {
+  const escopo = whereEscopoArea(obterAreaAtivaContexto());
+  return escopo.OR ? { AND: [escopo] } : {};
+}
 
 const tiposPermitidos =
   new Set([
@@ -19,6 +30,7 @@ const naturezasPermitidas =
 
 const selecaoCategoria = {
   id: true,
+  areaSistema: true,
   nome: true,
   descricao: true,
   tipo: true,
@@ -47,9 +59,13 @@ const selecaoCategoria = {
       natureza: true,
       categoriaPaiId: true,
       ativa: true,
+      areaSistema: true,
       createdAt: true,
       updatedAt: true,
     },
+
+    // Subcategoria de outra área não vaza dentro da principal.
+    where: andEscopo(),
 
     orderBy: {
       nome: "asc",
@@ -191,9 +207,10 @@ async function buscarCategoriaOuFalhar(
   id,
 ) {
   const categoria =
-    await prisma.categoriaFinanceira.findUnique({
+    await prisma.categoriaFinanceira.findFirst({
       where: {
         id,
+        ...andEscopo(),
       },
 
       select:
@@ -219,6 +236,7 @@ async function verificarDuplicidade({
   const categoriaExistente =
     await prisma.categoriaFinanceira.findFirst({
       where: {
+        ...andEscopo(),
         nome: {
           equals: nome,
 
@@ -286,8 +304,19 @@ async function validarCategoriaPai({
         tipo: true,
         categoriaPaiId: true,
         ativa: true,
+        areaSistema: true,
       },
     });
+
+  if (
+    categoriaPai &&
+    !escopoVisivelNaArea(categoriaPai.areaSistema, obterAreaAtivaContexto())
+  ) {
+    throw criarErro(
+      "A categoria principal informada pertence à outra área.",
+      422,
+    );
+  }
 
   if (!categoriaPai) {
     throw criarErro(
@@ -467,7 +496,7 @@ export async function listarCategoriasFinanceiras(
           )
         : null;
 
-    const where = {};
+    const where = { ...andEscopo() };
 
     if (busca) {
       where.OR = [
@@ -567,10 +596,11 @@ export async function listarCategoriasFinanceiras(
           ],
         }),
 
-        prisma.categoriaFinanceira.count(),
+        prisma.categoriaFinanceira.count({ where: andEscopo() }),
 
         prisma.categoriaFinanceira.count({
           where: {
+            ...andEscopo(),
             ativa:
               true,
           },
@@ -578,6 +608,7 @@ export async function listarCategoriasFinanceiras(
 
         prisma.categoriaFinanceira.count({
           where: {
+            ...andEscopo(),
             tipo:
               "DESPESA",
 
@@ -588,6 +619,7 @@ export async function listarCategoriasFinanceiras(
 
         prisma.categoriaFinanceira.count({
           where: {
+            ...andEscopo(),
             tipo:
               "RECEITA",
 
@@ -718,6 +750,11 @@ export async function criarCategoriaFinanceira(
           natureza,
           categoriaPaiId,
           ativa,
+          areaSistema: resolverEscopoArea({
+            entrada: request.body || {},
+            areaAtiva: obterAreaAtivaContexto(),
+            criacao: true,
+          }),
         },
 
         select:
@@ -869,6 +906,16 @@ export async function atualizarCategoriaFinanceira(
           natureza,
           categoriaPaiId,
           ativa,
+          ...(propriedadeExiste(request.body, "areaSistema")
+            ? {
+                areaSistema: resolverEscopoArea({
+                  entrada: request.body,
+                  areaAtiva: obterAreaAtivaContexto(),
+                  escopoAtual: categoriaAtual.areaSistema ?? null,
+                  criacao: false,
+                }),
+              }
+            : {}),
         },
 
         select:

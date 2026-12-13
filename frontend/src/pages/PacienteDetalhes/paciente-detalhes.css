@@ -1581,3 +1581,6 @@ button {
     flex: 1;
   }
 }
+
+/* Varredura 4: cabeçalho não fica sob o topo fixo */
+.patient-profile-page,.patient-profile-page h1,.patient-profile-page section{scroll-margin-top:84px}

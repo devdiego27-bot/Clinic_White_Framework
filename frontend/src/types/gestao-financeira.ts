@@ -74,6 +74,7 @@ export interface CategoriaFinanceiraResumo {
 
 export interface CategoriaFinanceira {
   id: string;
+  areaSistema?: string | null;
   nome: string;
   descricao: string | null;
   tipo: TipoCategoriaFinanceira;
@@ -227,6 +228,7 @@ export interface DadosCategoriaFinanceira {
   natureza: NaturezaCategoriaFinanceira;
   categoriaPaiId?: string | null;
   ativa?: boolean;
+  areaSistema?: string;
 }
 
 export interface FiltrosCategoriasFinanceiras {

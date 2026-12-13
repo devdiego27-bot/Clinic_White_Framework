@@ -59,12 +59,19 @@ const VERBOS_ACAO = {
   CRIAR: "cadastrou",
   EDITAR: "editou",
   EXCLUIR: "excluiu",
+  ENVIAR: "enviou para aprovação",
+  APROVAR: "aprovou",
+  RECEBER: "registrou o recebimento de",
 };
 
 // Sub-rotas de ação têm verbo próprio (liberar repasse, aprovar
 // orçamento, emitir recibo...), mais claro que o método HTTP.
 const ACOES_POR_SUBROTA = [
   [/\/liberar$/, "LIBERAR", "liberou o repasse de"],
+  // Pedido de compra: enviar/aprovar/receber são operações distintas
+  // na auditoria (antes as três viravam "cadastrou").
+  [/\/enviar$/, "ENVIAR", "enviou para aprovação"],
+  [/\/receber$/, "RECEBER", "registrou o recebimento de"],
   [/\/aprovar$/, "APROVAR", "aprovou"],
   [/\/emitir$/, "EMITIR", "emitiu"],
   [/\/cancelar$/, "CANCELAR", "cancelou"],

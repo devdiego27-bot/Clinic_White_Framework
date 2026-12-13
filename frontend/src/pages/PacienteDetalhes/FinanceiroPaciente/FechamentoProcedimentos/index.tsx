@@ -25,6 +25,7 @@ import {
   listarFechamentosProcedimentos,
 } from "../../../../services/fechamento-financeiro-procedimento";
 
+import { obterAreaAtivaArmazenada } from "../../../../services/auth-storage";
 import "./fechamento-procedimentos.css";
 
 interface Props {
@@ -854,7 +855,7 @@ function FechamentoProcedimentosFinanceiro({
     if (!formulario.profissionalId) {
       setErro(
         profissionaisAtivos.length === 0
-          ? "Nenhum profissional ativo com acesso à Odontologia. Ative/cadastre um profissional em Usuários para fechar o procedimento."
+          ? `Nenhum profissional ativo com acesso à ${obterAreaAtivaArmazenada() === "HARMONIZACAO" ? "Harmonização" : "Odontologia"}. Ative/cadastre um profissional em Usuários para fechar o procedimento.`
           : "Selecione o profissional ativo que realizou o procedimento e receberá o repasse.",
       );
 
@@ -1076,6 +1077,13 @@ function FechamentoProcedimentosFinanceiro({
       ) {
         await onFechado();
       }
+      // A ficha do paciente (cabeçalho/contadores) atualiza sem
+      // recarregar a página.
+      window.dispatchEvent(
+        new CustomEvent("dm-clinic:ficha-atualizar", {
+          detail: { pacienteId },
+        }),
+      );
     }
     catch (
       error
@@ -1117,7 +1125,9 @@ function FechamentoProcedimentosFinanceiro({
         <div className="finance-close-header">
           <div>
             <span className="finance-close-eyebrow">
-              Odontologia
+              {obterAreaAtivaArmazenada() === "HARMONIZACAO"
+                ? "Harmonização"
+                : "Odontologia"}
             </span>
 
             <h3>

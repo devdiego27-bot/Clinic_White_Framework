@@ -960,3 +960,6 @@
     box-sizing: border-box;
   }
 }
+
+/* Varredura 4: cabeçalho não fica sob o topo fixo */
+.users-page,.users-page h1,.users-page section{scroll-margin-top:84px}

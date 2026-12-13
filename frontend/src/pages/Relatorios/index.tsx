@@ -51,6 +51,10 @@ import type {
 } from "../../types/relatorios-gerenciais";
 
 import RelatorioProducaoRepasses from "./RelatorioProducaoRepasses";
+import {
+  normalizarOpcoesRelatorios,
+  normalizarRelatorioGerencial,
+} from "./normalizar-relatorio";
 import "./relatorios.css";
 
 type AbaRelatorio =
@@ -150,7 +154,7 @@ function criarFiltrosIniciais():
 }
 
 function formatarMoeda(
-  valor: number,
+  valor: number | null | undefined,
 ) {
   return new Intl.NumberFormat(
     "pt-BR",
@@ -158,18 +162,18 @@ function formatarMoeda(
       style: "currency",
       currency: "BRL",
     },
-  ).format(valor);
+  ).format(Number(valor) || 0);
 }
 
 function formatarNumero(
-  valor: number,
+  valor: number | null | undefined,
 ) {
   return new Intl.NumberFormat(
     "pt-BR",
     {
       maximumFractionDigits: 3,
     },
-  ).format(valor);
+  ).format(Number(valor) || 0);
 }
 
 function formatarPercentual(
@@ -181,7 +185,7 @@ function formatarPercentual(
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
     },
-  ).format(valor)}%`;
+  ).format(Number(valor) || 0)}%`;
 }
 
 function formatarData(
@@ -194,14 +198,18 @@ function formatarData(
     return "Não informada";
   }
 
+  const data = new Date(valor);
+
+  if (Number.isNaN(data.getTime())) {
+    return "Não informada";
+  }
+
   return new Intl.DateTimeFormat(
     "pt-BR",
     {
       timeZone: "UTC",
     },
-  ).format(
-    new Date(valor),
-  );
+  ).format(data);
 }
 
 function formatarDataHora(
@@ -219,9 +227,9 @@ function formatarEnum(
 
 function classeStatus(
   status:
-    string,
+    string | null | undefined,
 ) {
-  return status
+  return (status || "sem-status")
     .toLowerCase()
     .replaceAll(
       "_",
@@ -338,7 +346,7 @@ function Relatorios() {
       );
 
     setOpcoes(
-      response.data,
+      normalizarOpcoesRelatorios(response.data),
     );
   }
 
@@ -418,8 +426,12 @@ function Relatorios() {
           },
         );
 
+      // Normaliza antes do render: o backend devolve
+      // "evoluçãoMensal" (com acento) e listas podem vir
+      // ausentes; sem isso o useMemo do gráfico lançava
+      // TypeError e a tela ficava branca (varredura 4).
       setRelatorio(
-        response.data,
+        normalizarRelatorioGerencial(response.data),
       );
     } catch (error) {
       console.error(error);
@@ -641,16 +653,16 @@ function Relatorios() {
           categories:
             relatorio
               ?.evolucaoMensal
-              .map(
+              ?.map(
                 (
                   item,
                 ) =>
                   `${nomesMeses[
                     item.mes - 1
-                  ]}/${String(
+                  ] ?? ""}/${String(
                     item.ano,
                   ).slice(-2)}`,
-              ) ||
+              ) ??
             [],
 
           labels: {
@@ -750,13 +762,13 @@ function Relatorios() {
           categories:
             relatorio
               ?.financeiro
-              .despesasPorCategoria
-              .map(
+              ?.despesasPorCategoria
+              ?.map(
                 (
                   item,
                 ) =>
                   item.nome,
-              ) ||
+              ) ??
             [],
 
           labels: {
@@ -815,15 +827,15 @@ function Relatorios() {
         labels:
           relatorio
             ?.pacientes
-            .porStatus
-            .map(
+            ?.porStatus
+            ?.map(
               (
                 item,
               ) =>
                 formatarEnum(
                   item.nome,
                 ),
-            ) ||
+            ) ??
           [],
 
         colors: [
@@ -1859,7 +1871,8 @@ function Relatorios() {
                             <td>
                               {item
                                 .paciente
-                                .nome}
+                                ?.nome ||
+                                "Não informado"}
                             </td>
 
                             <td>
@@ -2135,7 +2148,8 @@ function Relatorios() {
                           <td>
                             {item
                               .paciente
-                              .nome}
+                              ?.nome ||
+                              "Não informado"}
                           </td>
 
                           <td>
@@ -2238,7 +2252,8 @@ function Relatorios() {
                           <td>
                             {item
                               .paciente
-                              .nome}
+                              ?.nome ||
+                              "Não informado"}
                           </td>
 
                           <td>

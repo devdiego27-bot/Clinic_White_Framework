@@ -303,3 +303,6 @@
 .orcamentos-pagination span {
   color: var(--hatch-widget-muted, #6b7280);
 }
+
+/* Varredura 4: cabeçalho não fica sob o topo fixo */
+.orcamentos-page,.orcamentos-page h1,.orcamentos-page section{scroll-margin-top:84px}

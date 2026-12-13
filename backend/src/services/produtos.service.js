@@ -736,6 +736,34 @@ async function prepararDados(
   }
   if (
     areaAtivaRelacionamentos &&
+    relacionamentos.marca &&
+    !escopoVisivelNaArea(
+      relacionamentos.marca.areaSistema,
+      areaAtivaRelacionamentos,
+    ) &&
+    !(produtoAtual && produtoAtual.marcaId === marcaId)
+  ) {
+    throw new ErroCrudGenerico(
+      "A marca selecionada pertence à outra área.",
+      { status: 422, codigo: "marca_outra_area" },
+    );
+  }
+  if (
+    areaAtivaRelacionamentos &&
+    relacionamentos.unidade &&
+    !escopoVisivelNaArea(
+      relacionamentos.unidade.areaSistema,
+      areaAtivaRelacionamentos,
+    ) &&
+    !(produtoAtual && produtoAtual.unidadeMedidaId === unidadeMedidaId)
+  ) {
+    throw new ErroCrudGenerico(
+      "A unidade de medida selecionada pertence à outra área.",
+      { status: 422, codigo: "unidade_outra_area" },
+    );
+  }
+  if (
+    areaAtivaRelacionamentos &&
     relacionamentos.fornecedor &&
     !escopoVisivelNaArea(
       relacionamentos.fornecedor.areaSistema,

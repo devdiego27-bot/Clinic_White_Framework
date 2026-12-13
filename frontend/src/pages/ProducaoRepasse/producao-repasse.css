@@ -756,3 +756,7 @@
 .producao-repasse-acao svg {
   flex: 0 0 auto;
 }
+
+/* Varredura 4: cabeçalho não fica sob o topo fixo */
+.producao-repasse-page,.producao-repasse-page h1,.producao-repasse-page section{scroll-margin-top:84px}
+.producao-repasse-tabela-wrapper{max-width:100%;overflow-x:auto}

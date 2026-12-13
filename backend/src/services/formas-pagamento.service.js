@@ -1,4 +1,9 @@
 import prisma from "../lib/prisma.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import {
+  resolverEscopoArea,
+  whereEscopoArea,
+} from "../lib/escopo-area.js";
 
 const tiposFormaPagamento =
   new Set([
@@ -462,9 +467,12 @@ export async function listarFormasPagamento({
       ativo,
     );
 
+  const escopo = whereEscopoArea(obterAreaAtivaContexto());
   const where = {
     deletedAt:
       null,
+
+    ...(escopo.OR ? { AND: [escopo] } : {}),
 
     ...(tipoNormalizado
       ? {
@@ -585,6 +593,7 @@ export async function listarFormasPagamento({
 export function buscarFormaPagamentoPorId(
   id,
 ) {
+  const escopo = whereEscopoArea(obterAreaAtivaContexto());
   return prisma
     .formaPagamento
     .findFirst({
@@ -593,6 +602,8 @@ export function buscarFormaPagamentoPorId(
 
         deletedAt:
           null,
+
+        ...(escopo.OR ? { AND: [escopo] } : {}),
       },
     });
 }
@@ -606,6 +617,11 @@ export async function criarFormaPagamento(
         entrada,
       ),
     );
+  dados.areaSistema = resolverEscopoArea({
+    entrada: entrada || {},
+    areaAtiva: obterAreaAtivaContexto(),
+    criacao: true,
+  });
 
   try {
     return await prisma
@@ -635,6 +651,25 @@ export async function atualizarFormaPagamento(
           true,
       },
     );
+
+  const existente = await buscarFormaPagamentoPorId(id);
+  if (!existente) {
+    throw new ErroFormaPagamento(
+      "A forma de pagamento não foi encontrada.",
+      { status: 404, codigo: "forma_pagamento_nao_encontrada" },
+    );
+  }
+  if (
+    entrada &&
+    Object.prototype.hasOwnProperty.call(entrada, "areaSistema")
+  ) {
+    dados.areaSistema = resolverEscopoArea({
+      entrada,
+      areaAtiva: obterAreaAtivaContexto(),
+      escopoAtual: existente.areaSistema ?? null,
+      criacao: false,
+    });
+  }
 
   if (
     Object.keys(
@@ -672,6 +707,13 @@ export async function atualizarFormaPagamento(
 export async function excluirFormaPagamento(
   id,
 ) {
+  const existente = await buscarFormaPagamentoPorId(id);
+  if (!existente) {
+    throw new ErroFormaPagamento(
+      "A forma de pagamento não foi encontrada.",
+      { status: 404, codigo: "forma_pagamento_nao_encontrada" },
+    );
+  }
   try {
     return await prisma
       .formaPagamento

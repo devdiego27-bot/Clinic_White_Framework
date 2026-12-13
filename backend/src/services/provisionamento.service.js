@@ -26,6 +26,7 @@ import {
 import { obterClientePrisma } from "../lib/prisma-tenant.js";
 import { garantirPastaClinica } from "../lib/arquivos-clinica.js";
 import { garantirEstruturaReceituario } from "./seed-documentos-prescritor.js";
+import { garantirEstruturaRecibo } from "./seed-documentos-recibo.js";
 import { criarHashSenha } from "../utils/senha.js";
 import {
   MODULOS_BASE,
@@ -282,6 +283,10 @@ export async function provisionarClinica({
     // emissão de receitas da clínica nova falha com 422.
     await registrarLog(registro, tenant.id, "seed_documentos", "ok", "Tipo e modelo do Receituário Odontológico");
     await garantirEstruturaReceituario(clienteClinica);
+
+    // Idem para o Recibo de Pagamento (tipo + modelo padrão nas duas
+    // áreas): sem ele, o PDF do recibo da clínica nova falha com 422.
+    await garantirEstruturaRecibo(clienteClinica);
 
     await registro.$transaction([
       registro.dominio.create({

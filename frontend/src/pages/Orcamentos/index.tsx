@@ -620,6 +620,12 @@ function Orcamentos() {
                       </td>
 
                       <td>
+                        {!["APROVADO", "CONCLUIDO", "CANCELADO", "RECUSADO"].includes(
+                          orcamento.status,
+                        ) &&
+                          !["PAGA", "PAGO", "QUITADA", "QUITADO"].includes(
+                            String(orcamento.contaReceber?.status || "").toUpperCase(),
+                          ) && (
                         <button
                           type="button"
                           className="orcamentos-open-button"
@@ -643,7 +649,8 @@ function Orcamentos() {
                           {orcamento.contaReceber
                             ? "Sincronizar conta"
                             : "Aprovar e gerar conta"}
-                        </button>{" "}
+                        </button>
+                        )}{" "}
                         <button
                           type="button"
                           className="orcamentos-open-button"

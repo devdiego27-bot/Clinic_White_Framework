@@ -52,6 +52,8 @@ import {
 } from "../../utils/contexto-fluxo";
 
 import api from "../../services/api";
+import { listarSalasAtendimento } from "../../services/salas-atendimento";
+import type { SalaAtendimento } from "../../types/salas-atendimento";
 
 import {
   useAuth,
@@ -1072,7 +1074,7 @@ function Agenda() {
       ],
     );
 
-  const proximosAgendamentos =
+  const proximosTodos =
     useMemo(
       () => {
         const agora =
@@ -1085,7 +1087,7 @@ function Agenda() {
             ) =>
               new Date(
                 agendamento.fim,
-              ).getTime() >=
+              ).getTime() >
                 agora &&
               ![
                 "CANCELADO",
@@ -1106,16 +1108,16 @@ function Agenda() {
               new Date(
                 agendamentoB.inicio,
               ).getTime(),
-          )
-          .slice(
-            0,
-            8,
           );
       },
       [
         agenda,
       ],
     );
+
+  // Lista mostra os 8 primeiros; o contador do card é o total real
+  // de próximos no período (antes mostrava 8 mesmo havendo mais).
+  const proximosAgendamentos = proximosTodos.slice(0, 8);
 
   function limparAvisos() {
     setMensagem("");
@@ -1177,6 +1179,18 @@ function Agenda() {
   const contextoFluxoAgenda = lerContextoFluxo(parametrosBuscaAgenda);
   const [procedimentoAgenda, setProcedimentoAgenda] =
     useState<ProcedimentoBusca | null>(null);
+  const [salas, setSalas] = useState<SalaAtendimento[]>([]);
+  useEffect(() => {
+    listarSalasAtendimento({ limite: 100 })
+      .then((resposta) =>
+        setSalas(
+          (resposta.itens ?? []).filter(
+            (sala) => sala.ativo && sala.permiteAgendamento,
+          ),
+        ),
+      )
+      .catch(() => setSalas([]));
+  }, []);
   const [proximoPassoAgenda, setProximoPassoAgenda] = useState<{
     pacienteId: string;
     pacienteNome?: string;
@@ -1226,7 +1240,9 @@ function Agenda() {
   ) {
     setProcedimentoAgenda(procedimento);
     setFormularioAgendamento((atual) => {
-      const duracao = procedimento?.duracaoMinutos || atual.duracaoMinutos;
+      const duracao = procedimento
+        ? procedimento.duracaoMinutos || 30
+        : 30;
       const inicio = new Date(atual.inicio);
       const fim = Number.isNaN(inicio.getTime())
         ? atual.fim
@@ -1237,7 +1253,12 @@ function Agenda() {
         ...atual,
         procedimentoId: procedimento?.id || "",
         procedimento: procedimento?.nome || "",
-        titulo: procedimento?.nome || atual.titulo,
+        // Sem procedimento, o título anterior não fica retido.
+        titulo: procedimento
+          ? procedimento.nome
+          : atual.titulo === atual.procedimento
+            ? ""
+            : atual.titulo,
         tipo: procedimento ? "PROCEDIMENTO" : atual.tipo,
         duracaoMinutos: duracao,
         fim,
@@ -1259,6 +1280,7 @@ function Agenda() {
       null,
     );
 
+    setProcedimentoAgenda(null);
     setFormularioAgendamento(
       criarFormularioAgendamento(
         inicio,
@@ -1530,6 +1552,8 @@ function Agenda() {
     setBloqueioEmEdicao(
       null,
     );
+
+    setProcedimentoAgenda(null);
   }
 
   function alterarCampoAgendamento(
@@ -1558,6 +1582,32 @@ function Agenda() {
                 inicio.getTime() +
                   estadoAtual.duracaoMinutos * 60 * 1000,
               ),
+            );
+          }
+        }
+
+        // Duração e término sempre consistentes: mudar o término
+        // recalcula a duração; mudar a duração recalcula o término.
+        if (campo === "fim") {
+          const inicio = new Date(estadoAtual.inicio);
+          const fim = new Date(valor as string);
+          if (
+            !Number.isNaN(inicio.getTime()) &&
+            !Number.isNaN(fim.getTime()) &&
+            fim > inicio
+          ) {
+            novoEstado.duracaoMinutos = Math.round(
+              (fim.getTime() - inicio.getTime()) / 60000,
+            );
+          }
+        }
+        if (campo === "duracaoMinutos") {
+          const duracao = Number(valor);
+          novoEstado.duracaoMinutos = duracao;
+          const inicio = new Date(estadoAtual.inicio);
+          if (duracao > 0 && !Number.isNaN(inicio.getTime())) {
+            novoEstado.fim = converterParaInputDataHora(
+              new Date(inicio.getTime() + duracao * 60 * 1000),
             );
           }
         }
@@ -2854,10 +2904,7 @@ function Agenda() {
             </div>
 
             <strong>
-              {
-                proximosAgendamentos
-                  .length
-              }
+              {proximosTodos.length}
             </strong>
           </div>
 
@@ -3199,12 +3246,25 @@ function Agenda() {
                       placeholder="Digite para buscar — define título, duração e término"
                       onSelecionar={aplicarProcedimentoAgenda}
                     />
-                    {formularioAgendamento.duracaoMinutos ? (
+                    <label>
+                      <span>Duração (minutos)</span>
+                      <input
+                        type="number"
+                        min={5}
+                        step={5}
+                        value={formularioAgendamento.duracaoMinutos || ""}
+                        onChange={(event) =>
+                          alterarCampoAgendamento(
+                            "duracaoMinutos",
+                            event.target.value as never,
+                          )
+                        }
+                      />
                       <small>
-                        Duração: {formularioAgendamento.duracaoMinutos} min —
-                        o término recalcula ao mudar o início.
+                        Vem do cadastro do procedimento; mudar aqui
+                        recalcula o término.
                       </small>
-                    ) : null}
+                    </label>
                   </div>
 
                   <label className="agenda-field">
@@ -3286,22 +3346,34 @@ function Agenda() {
                       Sala
                     </span>
 
-                    <input
-                      value={
-                        formularioAgendamento
-                          .sala
+                    <select
+                      value={formularioAgendamento.sala}
+                      onChange={(event) =>
+                        alterarCampoAgendamento("sala", event.target.value)
                       }
-                      onChange={(
-                        event,
-                      ) =>
-                        alterarCampoAgendamento(
-                          "sala",
-                          event.target
-                            .value,
-                        )
-                      }
-                      placeholder="Ex.: Sala 1"
-                    />
+                    >
+                      <option value="">Sem sala definida</option>
+                      {salas.map((sala) => (
+                        <option key={sala.id} value={sala.nome}>
+                          {sala.nome}
+                          {sala.localizacao ? ` — ${sala.localizacao}` : ""}
+                        </option>
+                      ))}
+                      {formularioAgendamento.sala &&
+                        !salas.some(
+                          (sala) => sala.nome === formularioAgendamento.sala,
+                        ) && (
+                          <option value={formularioAgendamento.sala}>
+                            {formularioAgendamento.sala} (cadastro anterior)
+                          </option>
+                        )}
+                    </select>
+                    {salas.length === 0 && (
+                      <small>
+                        Nenhuma sala ativa no cadastro de salas de
+                        atendimento.
+                      </small>
+                    )}
                   </label>
 
                   <label className="agenda-field">

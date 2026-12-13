@@ -194,7 +194,12 @@ export async function garantirModelosPadrao(prisma) {
   if (existentes > 0) return 0;
 
   await prisma.modeloMensagemWhatsApp.createMany({
-    data: MODELOS_PADRAO_WHATSAPP,
+    // Modelo padrão do sistema é das duas áreas (null = Ambas),
+    // mesmo semeado a partir de um ambiente só.
+    data: MODELOS_PADRAO_WHATSAPP.map((modelo) => ({
+      ...modelo,
+      areaSistema: null,
+    })),
   });
 
   return MODELOS_PADRAO_WHATSAPP.length;

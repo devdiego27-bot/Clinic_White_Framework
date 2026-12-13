@@ -22,6 +22,15 @@ import {
   type PassoGuia,
 } from "./guias";
 
+import {
+  escolherPosicaoLivre,
+  posicaoLivre,
+  type AreaUtil,
+  type Posicao,
+  type Retangulo,
+  type Tamanho,
+} from "./colocacao";
+
 import "./guia-tela.css";
 
 // Guia passo a passo por tela (decisão do Diego, 2026-12-12; varredura 3):
@@ -30,12 +39,63 @@ import "./guia-tela.css";
 // - O alvo real do passo ganha realce visível e a tela rola até ele.
 // - Passo cujo alvo não existe na tela (aba fechada, lista vazia, módulo
 //   sem aquele botão) é pulado automaticamente: nem aparece no progresso.
-// - O cartão escolhe o canto que menos cobre o alvo e os botões de ação
-//   visíveis; o botão "Ver guia" faz o mesmo fora da área de ação.
+// - O cartão e o botão "Ver guia" NUNCA cobrem botão/campo/link visível
+//   (varredura 4, frente C): a posição sai de uma busca exata de vão
+//   livre entre todos os elementos interativos da tela (colocacao.ts).
+//   Sem vão para o tamanho cheio, o elemento recolhe (botão vira ícone,
+//   depois aba lateral mínima; cartão estreita e o texto rola dentro
+//   dele) e, se nem recolhido couber, some até abrir espaço — cobrir
+//   uma ação real (Próxima, Salvar, Cancelar, Excluir…) não é opção.
+// - A posição é reavaliada ao rolar, redimensionar e quando a tela muda
+//   sem rolar (troca de passo de assistente, aba, lista que carrega).
 // - Com modal aberto na tela, guia e botão somem (nunca por cima do modal).
 // Concluir ou pular registra por usuário+tela+ambiente no localStorage.
 
 const PREFIXO_CHAVE = "guia-tela-visto";
+
+// Respiro entre o guia e qualquer elemento interativo.
+const FOLGA = 8;
+
+// Escada de recolhimento do botão "Ver guia": completo → só ícone →
+// aba lateral mínima → oculto (até abrir um vão).
+type ModoBotao = "completo" | "compacto" | "aba";
+const MODOS_BOTAO: ModoBotao[] = ["completo", "compacto", "aba"];
+const TAMANHO_BOTAO_RECOLHIDO: Record<
+  Exclude<ModoBotao, "completo">,
+  Tamanho
+> = {
+  compacto: { largura: 44, altura: 44 },
+  aba: { largura: 36, altura: 108 },
+};
+// Antes da primeira medição real (fonte ainda carregando, botão
+// oculto): estimativa conservadora, maior que o botão renderizado.
+const TAMANHO_BOTAO_ESTIMADO: Tamanho = { largura: 140, altura: 46 };
+
+type EstadoBotao =
+  | { modo: ModoBotao; left: number; top: number }
+  | { modo: "oculto" };
+
+// Escada de recolhimento do cartão: cada nível estreita e limita a
+// altura (o texto rola dentro do cartão, Avançar/Pular sempre
+// visíveis). O nível 0 é o cartão cheio, altura natural medida.
+const NIVEIS_CARTAO: Array<{
+  largura: number;
+  alturaMaxima: number | null;
+}> = [
+  { largura: 380, alturaMaxima: null },
+  { largura: 340, alturaMaxima: 240 },
+  { largura: 300, alturaMaxima: 200 },
+  { largura: 264, alturaMaxima: 168 },
+  { largura: 240, alturaMaxima: 132 },
+];
+// Altura presumida do cartão cheio quando ele ainda não foi medido
+// nesse tamanho (primeira abertura, troca de passo vindo de nível
+// recolhido): conservadora, para nunca presumir menor que o real.
+const ALTURA_CARTAO_ESTIMADA = 320;
+
+type EstadoCartao =
+  | { oculto: false; nivel: number; left: number; top: number }
+  | { oculto: true };
 
 function chaveGuiaVisto(
   usuarioId: string,
@@ -64,8 +124,18 @@ function marcarGuiaVisto(chave: string) {
 function elementoVisivel(elemento: HTMLElement) {
   const caixa = elemento.getBoundingClientRect();
   if (caixa.width <= 0 || caixa.height <= 0) return false;
+  if (typeof elemento.checkVisibility === "function") {
+    return elemento.checkVisibility({
+      checkOpacity: true,
+      checkVisibilityCSS: true,
+    });
+  }
   const estilo = window.getComputedStyle(elemento);
-  return estilo.display !== "none" && estilo.visibility !== "hidden";
+  return (
+    estilo.display !== "none" &&
+    estilo.visibility !== "hidden" &&
+    estilo.opacity !== "0"
+  );
 }
 
 // Resolve o alvo respeitando a ORDEM dos seletores: o primeiro seletor da
@@ -92,94 +162,126 @@ function resolverAlvo(seletor?: string): HTMLElement | null {
   return null;
 }
 
-interface Retangulo {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
+// Área onde o guia pode pousar: depois da barra lateral (medida pelo
+// conteúdo principal, não por número fixo) e abaixo do cabeçalho fixo,
+// com margem das bordas da janela.
+function areaUtil(): AreaUtil {
+  const margem = 14;
+  const principal = document.querySelector("main");
+  const esquerdaConteudo = principal
+    ? principal.getBoundingClientRect().left
+    : window.innerWidth > 900
+      ? 260
+      : 0;
+
+  let topo = margem;
+  for (const seletor of [
+    ".app-environment-header",
+    ".app-mobile-header",
+  ]) {
+    const cabecalho =
+      document.querySelector<HTMLElement>(seletor);
+    if (cabecalho && elementoVisivel(cabecalho)) {
+      topo = Math.max(
+        topo,
+        cabecalho.getBoundingClientRect().bottom + 10,
+      );
+    }
+  }
+  if (topo === margem) topo = window.innerWidth > 900 ? 86 : 80;
+
+  return {
+    left: Math.max(margem, esquerdaConteudo + margem),
+    top: topo,
+    right: window.innerWidth - margem,
+    bottom: window.innerHeight - margem,
+  };
 }
 
-function areaSobreposta(a: Retangulo, b: Retangulo) {
-  const largura =
-    Math.min(a.left + a.width, b.left + b.width) -
-    Math.max(a.left, b.left);
-  const altura =
-    Math.min(a.top + a.height, b.top + b.height) -
-    Math.max(a.top, b.top);
-  return largura > 0 && altura > 0 ? largura * altura : 0;
-}
+// Tudo que a pessoa pode clicar ou preencher e está visível na janela:
+// botões, links, campos, selects, abas, interruptores… dentro ou fora
+// do conteúdo principal (rodapé fixo de assistente, gaveta, menu
+// aberto). É contra esses retângulos que o guia prova que não cobre
+// nada — a versão anterior só olhava botões/links do <main> e só nos
+// 4 cantos, e cobria campo e botão de rodapé.
+const SELETOR_INTERATIVO = [
+  "button",
+  "a[href]",
+  "input:not([type='hidden'])",
+  "select",
+  "textarea",
+  "summary",
+  "iframe",
+  "[role='button']",
+  "[role='tab']",
+  "[role='checkbox']",
+  "[role='radio']",
+  "[role='switch']",
+  "[role='menuitem']",
+  "[role='option']",
+  "[contenteditable]:not([contenteditable='false'])",
+  "[tabindex]",
+].join(", ");
 
-// Botões/links de ação visíveis na área de conteúdo (fora da barra
-// lateral e do próprio guia): o cartão e o "Ver guia" evitam cobri-los.
-function retangulosDeAcao(): Retangulo[] {
-  const limiteEsquerda = window.innerWidth > 900 ? 260 : 0;
-  return Array.from(
-    document.querySelectorAll<HTMLElement>(
-      "main button, main a[href], main [role='button']",
-    ),
-  )
-    .filter(
-      (item) =>
-        elementoVisivel(item) &&
-        !item.closest(".guia-tela-cartao, .guia-tela-botao-ver"),
-    )
-    .map((item) => item.getBoundingClientRect())
-    .filter(
-      (caixa) =>
-        caixa.left >= limiteEsquerda &&
-        caixa.bottom > 0 &&
-        caixa.top < window.innerHeight &&
-        caixa.right > 0 &&
-        caixa.left < window.innerWidth,
-    )
-    .map((caixa) => ({
+function obstaculosInterativos(
+  area: AreaUtil,
+  alvo: HTMLElement | null,
+): Retangulo[] {
+  const obstaculos: Retangulo[] = [];
+
+  for (const item of document.querySelectorAll<HTMLElement>(
+    SELETOR_INTERATIVO,
+  )) {
+    if (item.closest(".guia-tela-cartao, .guia-tela-botao-ver")) {
+      continue;
+    }
+    if (item.closest("[aria-hidden='true']")) continue;
+    const tabindex = item.getAttribute("tabindex");
+    if (tabindex !== null && Number(tabindex) < 0) continue;
+
+    const caixa = item.getBoundingClientRect();
+    if (caixa.width <= 0 || caixa.height <= 0) continue;
+    // Fora da área útil não bloqueia posição nenhuma dentro dela.
+    if (
+      caixa.right <= area.left ||
+      caixa.left >= area.right ||
+      caixa.bottom <= area.top ||
+      caixa.top >= area.bottom
+    ) {
+      continue;
+    }
+    if (!elementoVisivel(item)) continue;
+
+    obstaculos.push({
       left: caixa.left,
       top: caixa.top,
       width: caixa.width,
       height: caixa.height,
-    }));
-}
+    });
+  }
 
-// Canto (abaixo do cabeçalho fixo, depois da barra lateral) com a menor
-// sobreposição ao alvo (peso alto) e aos botões de ação visíveis.
-function melhorCanto(
-  largura: number,
-  altura: number,
-  alvo: Retangulo | null,
-): { left: number; top: number } {
-  const margem = 18;
-  const esquerda =
-    window.innerWidth > 900 ? 260 + margem : margem;
-  const direita = Math.max(
-    margem,
-    window.innerWidth - largura - margem,
-  );
-  const cima = 86;
-  const baixo = Math.max(
-    cima,
-    window.innerHeight - altura - margem,
-  );
-  const candidatos = [
-    { left: direita, top: baixo },
-    { left: esquerda, top: baixo },
-    { left: direita, top: cima },
-    { left: esquerda, top: cima },
-  ];
-  const acoes = retangulosDeAcao();
-  let melhor = candidatos[0];
-  let menorCusto = Number.POSITIVE_INFINITY;
-  for (const candidato of candidatos) {
-    const retangulo = { ...candidato, width: largura, height: altura };
-    let custo = alvo ? areaSobreposta(retangulo, alvo) * 10 : 0;
-    for (const acao of acoes) {
-      custo += areaSobreposta(retangulo, acao);
-    }
-    if (custo < menorCusto) {
-      menorCusto = custo;
-      melhor = candidato;
+  // O alvo destacado também não pode ficar sob o cartão (com respiro
+  // extra para o contorno do realce). Alvo que é um contêiner grande
+  // (grade, tabela) não entra inteiro: os interativos dentro dele já
+  // são obstáculos, e bloquear o contêiner todo esconderia o cartão
+  // sem necessidade.
+  if (alvo) {
+    const caixa = alvo.getBoundingClientRect();
+    const areaAlvo = caixa.width * caixa.height;
+    const areaJanela =
+      (area.right - area.left) * (area.bottom - area.top);
+    if (caixa.width > 0 && areaAlvo <= areaJanela * 0.3) {
+      const respiro = 6;
+      obstaculos.push({
+        left: caixa.left - respiro,
+        top: caixa.top - respiro,
+        width: caixa.width + respiro * 2,
+        height: caixa.height + respiro * 2,
+      });
     }
   }
-  return melhor;
+
+  return obstaculos;
 }
 
 function modalAbertoNaTela() {
@@ -188,6 +290,18 @@ function modalAbertoNaTela() {
       "[class*='modal-backdrop'], [class*='modal-overlay']",
     ),
   ).some(elementoVisivel);
+}
+
+// Mudança na tela fora do próprio guia (passo de assistente, aba,
+// lista que carregou): reposicionar. Mudança só dentro do guia é o
+// nosso próprio reposicionamento — ignorar evita laço.
+function mutacaoForaDoGuia(mutacoes: MutationRecord[]) {
+  return mutacoes.some((mutacao) => {
+    const alvo = mutacao.target as Element;
+    return !alvo.closest?.(
+      ".guia-tela-cartao, .guia-tela-botao-ver",
+    );
+  });
 }
 
 function GuiaTela() {
@@ -214,20 +328,64 @@ function GuiaTela() {
   // passo conceitual sem seletor); o progresso conta só esses.
   const [passos, setPassos] = useState<PassoGuia[]>([]);
   const [passoAtual, setPassoAtual] = useState(0);
-  const [posicaoCartao, setPosicaoCartao] = useState<{
-    left: number;
-    top: number;
-  } | null>(null);
-  const [posicaoBotao, setPosicaoBotao] = useState<{
-    left: number;
-    top: number;
-  } | null>(null);
+  // null = ainda não calculado (elemento renderizado invisível, só
+  // para medir); "oculto" = não há vão livre nem recolhido.
+  const [estadoCartao, setEstadoCartao] =
+    useState<EstadoCartao | null>(null);
+  const [estadoBotao, setEstadoBotao] =
+    useState<EstadoBotao | null>(null);
   const [modalAberto, setModalAberto] = useState(false);
 
   const elementoDestacado = useRef<HTMLElement | null>(null);
   const cartaoRef = useRef<HTMLElement | null>(null);
   const botaoRef = useRef<HTMLButtonElement | null>(null);
   const geracaoAbertura = useRef(0);
+  // Espelhos para o cálculo de posição ler o estado atual sem depender
+  // de fechamento velho nos ouvintes de rolagem/mutação.
+  const estadoBotaoRef = useRef<EstadoBotao | null>(null);
+  const estadoCartaoRef = useRef<EstadoCartao | null>(null);
+  const medidaBotaoCompleto = useRef<Tamanho>(
+    TAMANHO_BOTAO_ESTIMADO,
+  );
+  // Nível de recolhimento do cartão neste passo: só encolhe enquanto o
+  // passo está aberto (crescer de volta a cada rolagem faria o cartão
+  // piscar de tamanho); volta ao cheio na troca de passo/abertura.
+  const nivelCartaoRef = useRef(0);
+
+  const aplicarEstadoBotao = useCallback(
+    (novo: EstadoBotao) => {
+      const atual = estadoBotaoRef.current;
+      const igual =
+        atual !== null &&
+        atual.modo === novo.modo &&
+        (novo.modo === "oculto" ||
+          (atual.modo !== "oculto" &&
+            Math.abs(atual.left - novo.left) < 0.5 &&
+            Math.abs(atual.top - novo.top) < 0.5));
+      if (igual) return;
+      estadoBotaoRef.current = novo;
+      setEstadoBotao(novo);
+    },
+    [],
+  );
+
+  const aplicarEstadoCartao = useCallback(
+    (novo: EstadoCartao) => {
+      const atual = estadoCartaoRef.current;
+      const igual =
+        atual !== null &&
+        atual.oculto === novo.oculto &&
+        (novo.oculto ||
+          (!atual.oculto &&
+            atual.nivel === novo.nivel &&
+            Math.abs(atual.left - novo.left) < 0.5 &&
+            Math.abs(atual.top - novo.top) < 0.5));
+      if (igual) return;
+      estadoCartaoRef.current = novo;
+      setEstadoCartao(novo);
+    },
+    [],
+  );
 
   const limparDestaque = useCallback(() => {
     if (elementoDestacado.current) {
@@ -236,26 +394,134 @@ function GuiaTela() {
     }
   }, []);
 
-  const posicionarCartao = useCallback((alvo: HTMLElement | null) => {
-    const cartao = cartaoRef.current;
-    const largura = cartao?.offsetWidth || Math.min(380, window.innerWidth - 36);
-    const altura = cartao?.offsetHeight || 220;
-    const caixaAlvo = alvo?.getBoundingClientRect();
-    setPosicaoCartao(
-      melhorCanto(
-        largura,
-        altura,
-        caixaAlvo
+  // Botão "Ver guia": maior modo que couber num vão livre, preferindo
+  // o canto inferior direito (aba: borda direita, meio da altura).
+  // Se a posição atual continua livre, fica nela — o botão não pula
+  // de lugar a cada rolagem.
+  const posicionarBotao = useCallback(() => {
+    const botao = botaoRef.current;
+    const atual = estadoBotaoRef.current;
+    if (botao && (!atual || atual.modo === "completo")) {
+      medidaBotaoCompleto.current = {
+        largura: Math.max(
+          botao.offsetWidth,
+          TAMANHO_BOTAO_ESTIMADO.largura,
+        ),
+        altura: Math.max(
+          botao.offsetHeight,
+          TAMANHO_BOTAO_ESTIMADO.altura,
+        ),
+      };
+    }
+
+    const area = areaUtil();
+    const obstaculos = obstaculosInterativos(area, null);
+
+    for (const modo of MODOS_BOTAO) {
+      const tamanho =
+        modo === "completo"
+          ? medidaBotaoCompleto.current
+          : TAMANHO_BOTAO_RECOLHIDO[modo];
+
+      if (
+        atual &&
+        atual.modo === modo &&
+        posicaoLivre(atual, tamanho, area, obstaculos, FOLGA)
+      ) {
+        return;
+      }
+
+      const ancora: Posicao =
+        modo === "aba"
           ? {
-              left: caixaAlvo.left,
-              top: caixaAlvo.top,
-              width: caixaAlvo.width,
-              height: caixaAlvo.height,
+              left: area.right - tamanho.largura,
+              top:
+                (area.top + area.bottom) / 2 - tamanho.altura / 2,
             }
-          : null,
-      ),
-    );
-  }, []);
+          : {
+              left: area.right - tamanho.largura,
+              top: area.bottom - tamanho.altura,
+            };
+      const posicao = escolherPosicaoLivre({
+        tamanho,
+        area,
+        obstaculos,
+        folga: FOLGA,
+        ancora,
+        pesoVertical: modo === "aba" ? 0.3 : 2,
+      });
+      if (posicao) {
+        aplicarEstadoBotao({ modo, ...posicao });
+        return;
+      }
+    }
+
+    aplicarEstadoBotao({ modo: "oculto" });
+  }, [aplicarEstadoBotao]);
+
+  // Cartão do passo: mesmo princípio, descendo a escada de tamanhos
+  // até caber sem cobrir interativo nem o alvo destacado.
+  const posicionarCartao = useCallback(
+    (alvo: HTMLElement | null) => {
+      const area = areaUtil();
+      const obstaculos = obstaculosInterativos(area, alvo);
+      const atual = estadoCartaoRef.current;
+      const cartao = cartaoRef.current;
+
+      for (
+        let nivel = nivelCartaoRef.current;
+        nivel < NIVEIS_CARTAO.length;
+        nivel += 1
+      ) {
+        const definicao = NIVEIS_CARTAO[nivel];
+        const largura = Math.min(
+          definicao.largura,
+          window.innerWidth - 36,
+        );
+        // Altura presumida nunca menor que a real: nível recolhido
+        // presume o teto dele; nível cheio usa a medição quando o
+        // cartão já está renderizado cheio, senão a estimativa.
+        const altura =
+          definicao.alturaMaxima ??
+          (atual && !atual.oculto && atual.nivel === 0 && cartao
+            ? cartao.offsetHeight
+            : ALTURA_CARTAO_ESTIMADA);
+        const tamanho: Tamanho = { largura, altura };
+
+        if (
+          atual &&
+          !atual.oculto &&
+          atual.nivel === nivel &&
+          posicaoLivre(atual, tamanho, area, obstaculos, FOLGA)
+        ) {
+          nivelCartaoRef.current = nivel;
+          return;
+        }
+
+        const posicao = escolherPosicaoLivre({
+          tamanho,
+          area,
+          obstaculos,
+          folga: FOLGA,
+        });
+        if (posicao) {
+          nivelCartaoRef.current = nivel;
+          aplicarEstadoCartao({
+            oculto: false,
+            nivel,
+            ...posicao,
+          });
+          return;
+        }
+      }
+
+      // Nem o menor cartão cabe: some (o realce do alvo fica) e a
+      // próxima rolagem/mudança tenta de novo do tamanho cheio.
+      nivelCartaoRef.current = 0;
+      aplicarEstadoCartao({ oculto: true });
+    },
+    [aplicarEstadoCartao],
+  );
 
   // Abre resolvendo os alvos: espera a tela carregar (até ~1,8s) e pula
   // os passos cujo alvo não existir. Sem nenhum passo válido, não abre.
@@ -278,9 +544,9 @@ function GuiaTela() {
         return;
       }
       if (validos.length === 0) return;
+      nivelCartaoRef.current = 0;
       setPassos(validos);
       setPassoAtual(0);
-      setPosicaoCartao(null);
       setAberto(true);
     };
 
@@ -290,12 +556,18 @@ function GuiaTela() {
   }, [location.pathname, areaEfetiva, usuario?.id]);
 
   // Primeira abertura da tela (por usuário e ambiente): abre sozinho.
-  // Trocar de tela/ambiente fecha qualquer guia aberto e reavalia.
+  // Trocar de tela/ambiente fecha qualquer guia aberto e reavalia; a
+  // posição da tela anterior não vale para a nova.
   useEffect(() => {
     geracaoAbertura.current += 1;
     setAberto(false);
     setPassos([]);
     setPassoAtual(0);
+    nivelCartaoRef.current = 0;
+    estadoBotaoRef.current = null;
+    setEstadoBotao(null);
+    estadoCartaoRef.current = null;
+    setEstadoCartao(null);
     limparDestaque();
 
     if (!guia || !chavePersistencia) return;
@@ -321,7 +593,8 @@ function GuiaTela() {
   }, [location.pathname]);
 
   // Realce + rolagem até o alvo real; cartão reposicionado depois da
-  // rolagem e a cada rolagem/redimensionamento (sem rolar de novo).
+  // rolagem, a cada rolagem/redimensionamento e quando a tela muda
+  // sem rolar (sem rolar de novo).
   useEffect(() => {
     limparDestaque();
     if (!aberto || modalAberto) return;
@@ -342,6 +615,7 @@ function GuiaTela() {
       return;
     }
 
+    nivelCartaoRef.current = 0;
     if (alvo) {
       alvo.classList.add("guia-tela-destaque");
       elementoDestacado.current = alvo;
@@ -360,6 +634,15 @@ function GuiaTela() {
       capture: true,
     });
     window.addEventListener("resize", reposicionar);
+    const observador = new MutationObserver((mutacoes) => {
+      if (mutacaoForaDoGuia(mutacoes)) reposicionar();
+    });
+    observador.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "style"],
+    });
 
     return () => {
       window.clearTimeout(depoisDaRolagem);
@@ -368,6 +651,7 @@ function GuiaTela() {
         capture: true,
       } as EventListenerOptions);
       window.removeEventListener("resize", reposicionar);
+      observador.disconnect();
       limparDestaque();
     };
   }, [
@@ -379,19 +663,14 @@ function GuiaTela() {
     posicionarCartao,
   ]);
 
-  // "Ver guia" fora da área de ação: canto com menos botões por baixo,
-  // reavaliado ao rolar/redimensionar/trocar de tela.
+  // "Ver guia" num vão livre, reavaliado ao rolar/redimensionar, ao
+  // trocar de tela e quando a tela muda sem rolar.
   useEffect(() => {
     if (aberto || modalAberto || !guia || !usuario) return;
     let quadro = 0;
     const reposicionar = () => {
       cancelAnimationFrame(quadro);
-      quadro = requestAnimationFrame(() => {
-        const botao = botaoRef.current;
-        setPosicaoBotao(
-          melhorCanto(botao?.offsetWidth || 120, botao?.offsetHeight || 38, null),
-        );
-      });
+      quadro = requestAnimationFrame(posicionarBotao);
     };
     reposicionar();
     window.addEventListener("scroll", reposicionar, {
@@ -399,14 +678,31 @@ function GuiaTela() {
       capture: true,
     });
     window.addEventListener("resize", reposicionar);
+    const observador = new MutationObserver((mutacoes) => {
+      if (mutacaoForaDoGuia(mutacoes)) reposicionar();
+    });
+    observador.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "style"],
+    });
     return () => {
       cancelAnimationFrame(quadro);
       window.removeEventListener("scroll", reposicionar, {
         capture: true,
       } as EventListenerOptions);
       window.removeEventListener("resize", reposicionar);
+      observador.disconnect();
     };
-  }, [aberto, modalAberto, guia, usuario, location.pathname]);
+  }, [
+    aberto,
+    modalAberto,
+    guia,
+    usuario,
+    location.pathname,
+    posicionarBotao,
+  ]);
 
   if (!guia || !usuario || passosDaTela.length === 0 || modalAberto) {
     return null;
@@ -434,34 +730,54 @@ function GuiaTela() {
     setPassoAtual((atual) => Math.max(0, atual - 1));
   }
 
+  const modoBotao =
+    estadoBotao && estadoBotao.modo !== "oculto"
+      ? estadoBotao.modo
+      : "completo";
+  const nivelCartao =
+    estadoCartao && !estadoCartao.oculto ? estadoCartao.nivel : 0;
+  const definicaoCartao = NIVEIS_CARTAO[nivelCartao];
+
   return (
     <>
-      {!aberto && (
+      {!aberto && estadoBotao?.modo !== "oculto" && (
         <button
           ref={botaoRef}
           type="button"
-          className="guia-tela-botao-ver"
+          className={`guia-tela-botao-ver guia-tela-botao-ver--${modoBotao}`}
           style={
-            posicaoBotao
-              ? { left: posicaoBotao.left, top: posicaoBotao.top }
-              : undefined
+            estadoBotao && "left" in estadoBotao
+              ? { left: estadoBotao.left, top: estadoBotao.top }
+              : // Ainda sem posição provada livre: invisível, nunca
+                // pousado sobre um botão/campo "provisoriamente".
+                { visibility: "hidden" }
           }
           onClick={abrirGuia}
           title={`Ver o guia da tela ${guia.titulo}`}
+          aria-label={`Ver o guia da tela ${guia.titulo}`}
         >
           <FiHelpCircle />
-          Ver guia
+          <span className="guia-tela-botao-texto">Ver guia</span>
         </button>
       )}
 
-      {aberto && passo && (
+      {aberto && passo && !estadoCartao?.oculto && (
         <section
           ref={cartaoRef}
           className="guia-tela-cartao"
           style={
-            posicaoCartao
-              ? { left: posicaoCartao.left, top: posicaoCartao.top }
-              : undefined
+            estadoCartao && !estadoCartao.oculto
+              ? {
+                  left: estadoCartao.left,
+                  top: estadoCartao.top,
+                  width:
+                    nivelCartao > 0
+                      ? definicaoCartao.largura
+                      : undefined,
+                  maxHeight:
+                    definicaoCartao.alturaMaxima ?? undefined,
+                }
+              : { visibility: "hidden" }
           }
           role="dialog"
           aria-label={`Guia da tela ${guia.titulo}`}

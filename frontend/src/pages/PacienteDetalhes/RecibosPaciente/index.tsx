@@ -274,6 +274,16 @@ function formatarData(
   );
 }
 
+function limparMensagemInterna(mensagem: string) {
+  // Código interno nunca aparece para a clínica.
+  if (/RECIBO_PAGAMENTO/.test(mensagem)) {
+    return "O recibo de pagamento ainda não está configurado nesta clínica. Avise o administrador para concluir a configuração.";
+  }
+  return mensagem
+    .replace(/\b(ODONTOLOGIA|HARMONIZACAO)_EVOLUCAO\s*:\s*/gi, "")
+    .replace(/\bdataValidade\b/g, "data de validade");
+}
+
 function extrairErro(
   error: unknown,
   fallback: string,
@@ -292,7 +302,7 @@ function extrairErro(
         "string" &&
       mensagem.trim()
     ) {
-      return mensagem;
+      return limparMensagemInterna(mensagem);
     }
   }
 
@@ -300,7 +310,7 @@ function extrairErro(
     error instanceof Error &&
     error.message
   ) {
-    return error.message;
+    return limparMensagemInterna(error.message);
   }
 
   return fallback;

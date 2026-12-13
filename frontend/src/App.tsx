@@ -6,11 +6,14 @@ import {
 import {
   BrowserRouter,
   Navigate,
+  Outlet,
   Route,
   Routes,
+  useLocation,
 } from "react-router-dom";
 
 import AuthorizedRoute from "./components/AuthorizedRoute";
+import ErrorBoundary from "./components/ErrorBoundary";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 import AuthProvider, {
@@ -85,6 +88,21 @@ function RedirecionamentoInicial() {
   );
 }
 
+/**
+ * Envolve as telas internas: exceção de render em qualquer página
+ * mostra mensagem com "Tentar novamente" (mantendo menu e topo),
+ * em vez de página branca. Trocar de rota limpa o erro.
+ */
+function FronteiraDeErroDaRota() {
+  const { pathname } = useLocation();
+
+  return (
+    <ErrorBoundary resetKey={pathname}>
+      <Outlet />
+    </ErrorBoundary>
+  );
+}
+
 function AppRoutes() {
   const construtorIaHabilitado =
     import.meta.env
@@ -97,7 +115,9 @@ function AppRoutes() {
         <Route
           path="/login"
           element={
-            <Login />
+            <ErrorBoundary>
+              <Login />
+            </ErrorBoundary>
           }
         />
 
@@ -106,14 +126,18 @@ function AppRoutes() {
         <Route
           path="/painel-dono"
           element={
-            <PainelDono />
+            <ErrorBoundary>
+              <PainelDono />
+            </ErrorBoundary>
           }
         />
 
         <Route
           path="/painel-dono/tenants/:id"
           element={
-            <PainelDono />
+            <ErrorBoundary>
+              <PainelDono />
+            </ErrorBoundary>
           }
         />
 
@@ -125,6 +149,11 @@ function AppRoutes() {
           <Route
             element={
               <AppLayout />
+            }
+          >
+          <Route
+            element={
+              <FronteiraDeErroDaRota />
             }
           >
             <Route
@@ -434,6 +463,7 @@ function AppRoutes() {
                 />
               )}
             </Route>
+          </Route>
           </Route>
         </Route>
 

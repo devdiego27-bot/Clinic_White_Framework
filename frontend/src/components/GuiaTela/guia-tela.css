@@ -1,15 +1,18 @@
-/* Guia passo a passo por tela: cartão no canto inferior, sem bloquear a
-   tela, e realce do elemento explicado. */
+/* Guia passo a passo por tela: cartão e botão "Ver guia" pousam só em
+   vão livre provado contra os elementos interativos da tela (o JS em
+   colocacao.ts escolhe a posição; sem vão, recolhem ou somem). Nunca
+   declarar bottom/right aqui: o JS posiciona com left/top e, com
+   top+bottom (ou left+right) ao mesmo tempo, o elemento fixo estica
+   pela altura/largura toda da tela (defeito da varredura 4). Antes do
+   primeiro cálculo o JS mantém o elemento invisível — os left/top
+   abaixo são só um ponto de partida para medição, nunca exibidos
+   sobre a tela. */
 
 .guia-tela-botao-ver {
   position: fixed;
-  /* Fora da área de ação: o JS escolhe o canto com menos botões de
-     ação visíveis por baixo; este é só o padrão antes do cálculo.
-     Nunca declarar bottom/right aqui: o JS posiciona com left/top e,
-     com top+bottom (ou left+right) ao mesmo tempo, o elemento fixo
-     estica pela altura/largura toda da tela (defeito da varredura 4). */
   left: 278px;
   top: calc(100vh - 56px);
+  box-sizing: border-box;
   width: fit-content;
   height: fit-content;
   z-index: 900;
@@ -32,18 +35,52 @@
   border-color: rgba(15, 23, 42, 0.3);
 }
 
+/* Recolhido nível 1: só o ícone (44x44 exatos, é o tamanho que o
+   cálculo de colisão presume). */
+.guia-tela-botao-ver--compacto {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 1.15rem;
+}
+
+.guia-tela-botao-ver--compacto .guia-tela-botao-texto {
+  display: none;
+}
+
+/* Recolhido nível 2: aba lateral mínima (36x108 exatos), texto na
+   vertical. É o último tamanho antes de sumir até abrir um vão. */
+.guia-tela-botao-ver--aba {
+  width: 36px;
+  height: 108px;
+  padding: 8px 0;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+.guia-tela-botao-ver--aba svg {
+  display: none;
+}
+
+.guia-tela-botao-ver--aba .guia-tela-botao-texto {
+  writing-mode: vertical-rl;
+}
+
 .guia-tela-cartao {
   position: fixed;
-  /* left/top vêm do JS (canto que menos cobre alvo e botões de ação);
-     este é só o padrão antes do cálculo. Sem right/bottom, pelo mesmo
-     motivo do botão: left+right e top+bottom esticam o cartão. */
   left: max(18px, calc(100vw - 398px));
   top: calc(100vh - 280px);
-  height: fit-content;
-  max-height: calc(100vh - 104px);
-  overflow-y: auto;
+  box-sizing: border-box;
   z-index: 901;
   width: min(380px, calc(100vw - 36px));
+  max-width: calc(100vw - 36px);
+  max-height: calc(100vh - 104px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: 18px;
   border-radius: 16px;
   background: #ffffff;
@@ -53,6 +90,7 @@
 }
 
 .guia-tela-cabecalho {
+  flex: none;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -76,6 +114,7 @@
 }
 
 .guia-tela-barra {
+  flex: none;
   height: 5px;
   border-radius: 999px;
   background: #e2e8f0;
@@ -92,12 +131,18 @@
 }
 
 .guia-tela-titulo {
+  flex: none;
   margin: 0 0 6px;
   font-size: 1.05rem;
   line-height: 1.3;
 }
 
+/* Nos níveis recolhidos do cartão é o texto que rola; cabeçalho,
+   progresso e Avançar/Pular/Voltar ficam sempre visíveis. */
 .guia-tela-texto {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   margin: 0;
   font-size: 0.92rem;
   line-height: 1.55;
@@ -105,6 +150,7 @@
 }
 
 .guia-tela-acoes {
+  flex: none;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -189,4 +235,3 @@
     left: 12px;
   }
 }
-

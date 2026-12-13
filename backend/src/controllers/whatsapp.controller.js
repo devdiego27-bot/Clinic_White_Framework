@@ -17,6 +17,8 @@
 //          existia.
 
 import prisma from "../lib/prisma-multiarea.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import { resolverEscopoArea } from "../lib/escopo-area.js";
 
 import {
   STATUS_MENSAGEM_WHATSAPP,
@@ -122,6 +124,7 @@ function serializarModelo(modelo) {
     conteudo: modelo.conteudo,
     ativo: modelo.ativo,
     sistema: modelo.sistema,
+    areaSistema: modelo.areaSistema || null,
     templateMetaNome: modelo.templateMetaNome || null,
     templateMetaIdioma: modelo.templateMetaIdioma || "pt_BR",
     createdAt: modelo.createdAt,
@@ -473,6 +476,11 @@ export async function criarModeloMensagem(request, response) {
         nome,
         tipo,
         conteudo,
+        areaSistema: resolverEscopoArea({
+          entrada: request.body || {},
+          areaAtiva: obterAreaAtivaContexto(),
+          criacao: true,
+        }),
         ativo: request.body?.ativo !== false,
         sistema: false,
         templateMetaNome: normalizarTemplateMetaNome(
@@ -527,6 +535,14 @@ export async function atualizarModeloMensagem(request, response) {
       dados.templateMetaIdioma = normalizarTemplateMetaIdioma(
         request.body.templateMetaIdioma,
       );
+    }
+
+    if (request.body?.areaSistema !== undefined) {
+      dados.areaSistema = resolverEscopoArea({
+        entrada: request.body,
+        areaAtiva: obterAreaAtivaContexto(),
+        criacao: false,
+      });
     }
 
     if (Object.keys(dados).length === 0) {

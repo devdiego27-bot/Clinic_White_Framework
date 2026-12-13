@@ -189,7 +189,23 @@ function SalasAtendimento() {
     ...configuracao,
     campos: configuracao.campos.map((campo) =>
       campo.nome === "areaSistema"
-        ? { ...campo, valorPadrao: areaAtiva || "AMBAS" }
+        ? {
+            ...campo,
+            valorPadrao: areaAtiva || "AMBAS",
+            // Área travada no ambiente ativo: só área atual ou Ambas.
+            opcoes: areaAtiva
+              ? [
+                  {
+                    valor: areaAtiva,
+                    rotulo:
+                      areaAtiva === "ODONTOLOGIA"
+                        ? "Odontologia"
+                        : "Harmonização",
+                  },
+                  { valor: "AMBAS", rotulo: "Ambas (compartilhada)" },
+                ]
+              : campo.opcoes,
+          }
         : campo,
     ),
   }), [areaAtiva]);

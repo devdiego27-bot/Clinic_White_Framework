@@ -189,6 +189,42 @@ const nomesAcao:
 
     PAGAR:
       "Pagamento",
+
+    CRIACAO:
+      "Criação",
+
+    ATUALIZACAO:
+      "Atualização",
+
+    CADASTRO:
+      "Cadastro",
+
+    ENVIAR:
+      "Envio para aprovação",
+
+    APROVAR:
+      "Aprovação",
+
+    RECEBER:
+      "Recebimento",
+
+    LIBERAR:
+      "Liberação de repasse",
+
+    FECHAR:
+      "Fechamento",
+
+    FINALIZAR:
+      "Finalização",
+
+    EMITIR:
+      "Emissão",
+
+    REGISTRAR_ACEITE:
+      "Registro de aceite",
+
+    REABRIR:
+      "Reabertura",
   };
 
 const modulosDisponiveis = [
@@ -223,6 +259,13 @@ const acoesDisponiveis = [
   "CANCELAR",
   "PAGAR",
   "ESTORNAR",
+  "ENVIAR",
+  "APROVAR",
+  "RECEBER",
+  "LIBERAR",
+  "FECHAR",
+  "FINALIZAR",
+  "EMITIR",
 ];
 
 function extrairMensagemErro(

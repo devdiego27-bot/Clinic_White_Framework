@@ -11,6 +11,10 @@ import {
   normalizarNomeSistemaExibicao,
 } from "../utils/nome-sistema.js";
 
+import {
+  garantirEstruturaRecibo,
+} from "./seed-documentos-recibo.js";
+
 const PROFISSOES_ASSINANTES =
   new Set([
     "DENTISTA",
@@ -1115,6 +1119,19 @@ export async function prepararDocumentoRecibo({
       profissionalId,
       area,
     );
+
+  // Garante tipo + modelo padrão do recibo antes de procurar:
+  // clínicas provisionadas sem esse seed falhavam aqui com 422
+  // TIPO_RECIBO_NAO_CONFIGURADO e o PDF do recibo não gerava.
+  // Só a área ativa: o cliente multi-área força a área da requisição
+  // em modeloDocumento; a outra área é garantida na primeira emissão
+  // dela (e as duas, no provisionamento).
+  await garantirEstruturaRecibo(
+    prisma,
+    [
+      area,
+    ],
+  );
 
   const tipoDocumento =
     await prisma.tipoDocumento.findFirst({

@@ -2458,7 +2458,7 @@ export async function obterRelatoriosGerenciais(
           ),
       },
 
-      evoluçãoMensal:
+      evolucaoMensal:
         meses,
 
       financeiro: {

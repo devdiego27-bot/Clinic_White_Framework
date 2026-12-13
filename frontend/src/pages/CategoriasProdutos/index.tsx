@@ -175,7 +175,23 @@ function CategoriasProdutos() {
         };
       }
       if (campo.nome === "areaSistema") {
-        return { ...campo, valorPadrao: areaAtiva || "AMBAS" };
+        return {
+          ...campo,
+          valorPadrao: areaAtiva || "AMBAS",
+          // Área travada no ambiente ativo: só área atual ou Ambas.
+          opcoes: areaAtiva
+            ? [
+                {
+                  valor: areaAtiva,
+                  rotulo:
+                    areaAtiva === "ODONTOLOGIA"
+                      ? "Odontologia"
+                      : "Harmonização",
+                },
+                { valor: "AMBAS", rotulo: "Ambas (compartilhada)" },
+              ]
+            : campo.opcoes,
+        };
       }
       return campo;
     }),

@@ -50,6 +50,7 @@ export interface ModeloMensagemWhatsApp {
   conteudo: string;
   ativo: boolean;
   sistema: boolean;
+  areaSistema: string | null;
   // Template da Meta (Cloud API): quando preenchido, o envio usa o
   // template aprovado em vez de texto livre (e funciona fora da janela
   // de 24h). Sem ele, o envio automático usa texto livre.

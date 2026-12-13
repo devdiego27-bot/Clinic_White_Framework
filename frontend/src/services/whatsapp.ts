@@ -102,6 +102,7 @@ export async function criarModeloWhatsApp(dados: {
   tipo: TipoMensagemWhatsApp;
   conteudo: string;
   ativo?: boolean;
+  areaSistema?: string;
   templateMetaNome?: string | null;
   templateMetaIdioma?: string;
 }): Promise<ModeloMensagemWhatsApp> {
@@ -120,6 +121,7 @@ export async function atualizarModeloWhatsApp(
     tipo: TipoMensagemWhatsApp;
     conteudo: string;
     ativo: boolean;
+    areaSistema: string;
     templateMetaNome: string | null;
     templateMetaIdioma: string;
   }>,
