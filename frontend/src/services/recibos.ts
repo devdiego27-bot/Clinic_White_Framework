@@ -6,6 +6,46 @@ import type {
   RespostaRecibosPaciente,
 } from "../types/recibos";
 
+import { deduplicarPorIdENumero } from "./area-e-forma-pagamento";
+
+// Resposta idempotente defensiva (varredura 7): o POST pode devolver
+// o recibo já existente com qualquer flag/aviso — normaliza tudo
+// para jaExistia + aviso, sem a tela precisar conhecer o formato.
+interface RespostaReciboIdempotente {
+  recibo: ReciboPagamento;
+  jaExistia?: boolean;
+  reciboExistente?: boolean;
+  idempotente?: boolean;
+  aviso?: string | null;
+  mensagem?: string | null;
+}
+
+function normalizarRespostaRecibo(
+  dados: RespostaReciboIdempotente,
+): ReciboPagamento {
+  const recibo = dados.recibo;
+  const jaExistia = Boolean(
+    dados.jaExistia ||
+      dados.reciboExistente ||
+      dados.idempotente ||
+      recibo?.jaExistia ||
+      recibo?.reciboExistente,
+  );
+  const aviso =
+    (typeof dados.aviso === "string" && dados.aviso.trim()
+      ? dados.aviso.trim()
+      : null) ??
+    (typeof recibo?.aviso === "string" && recibo.aviso.trim()
+      ? recibo.aviso.trim()
+      : null) ??
+    (jaExistia &&
+    typeof dados.mensagem === "string" &&
+    dados.mensagem.trim()
+      ? dados.mensagem.trim()
+      : null);
+  return { ...recibo, jaExistia, aviso };
+}
+
 function normalizarReferenteA(
   valor: string | null | undefined,
 ) {
@@ -34,7 +74,12 @@ export async function listarRecibosPaciente(
       )}`,
     );
 
-  return resposta.data;
+  // Lista sem duplicar id/número: contador e valor ativo coerentes
+  // mesmo se a API devolver o mesmo recibo duas vezes.
+  return {
+    ...resposta.data,
+    recibos: deduplicarPorIdENumero(resposta.data.recibos ?? []),
+  };
 }
 
 export async function buscarRecibo(
@@ -58,12 +103,7 @@ export async function criarReciboManual(
     NovoReciboManual,
 ) {
   const resposta =
-    await api.post<{
-      recibo:
-        ReciboPagamento;
-      jaExistia?: boolean;
-      idempotente?: boolean;
-    }>(
+    await api.post<RespostaReciboIdempotente>(
       "/recibos/manual",
       {
         ...dados,
@@ -74,10 +114,7 @@ export async function criarReciboManual(
       },
     );
 
-  return {
-    ...resposta.data.recibo,
-    jaExistia: Boolean(resposta.data.jaExistia),
-  };
+  return normalizarRespostaRecibo(resposta.data);
 }
 
 export async function criarReciboPorPagamento(
@@ -88,10 +125,7 @@ export async function criarReciboPorPagamento(
   },
 ) {
   const resposta =
-    await api.post<{
-      recibo:
-        ReciboPagamento;
-    }>(
+    await api.post<RespostaReciboIdempotente>(
       `/recibos/pagamentos/${encodeURIComponent(
         pagamentoId,
       )}`,
@@ -110,7 +144,7 @@ export async function criarReciboPorPagamento(
         : {},
     );
 
-  return resposta.data.recibo;
+  return normalizarRespostaRecibo(resposta.data);
 }
 
 export async function emitirRecibo(

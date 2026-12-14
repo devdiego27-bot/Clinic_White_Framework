@@ -27,19 +27,18 @@ import {
   listarFormasPagamento,
 } from "../../../services/formas-pagamento";
 
+import { obterFormaPagamentoPadrao } from "../../../utils/formas-pagamento-opcoes";
 import {
-  montarOpcoesFormaPagamento,
-  obterFormaPagamentoPadrao,
-} from "../../../utils/formas-pagamento-opcoes";
+  deduplicarPorIdENumero,
+  montarOpcoesFormaPagamentoDaArea,
+  rotuloFormaPagamento,
+  type OpcaoFormaPagamentoArea,
+} from "../../../services/area-e-forma-pagamento";
 import { limparCodigosInternos, tituloLegivel } from "../../../utils/texto-legivel";
 
-import type {
-  OpcaoFormaPagamento,
-} from "../../../utils/formas-pagamento-opcoes";
 
 import type {
   ContaReceber,
-  FormaPagamentoFinanceiro,
   OrcamentoFinanceiro,
   PagamentoReceber,
   ParcelaReceber,
@@ -111,23 +110,6 @@ const nomesStatus: Record<
   CANCELADA: "Cancelada",
 };
 
-const nomesFormaPagamento: Record<
-  FormaPagamentoFinanceiro,
-  string
-> = {
-  DINHEIRO: "Dinheiro",
-  PIX: "Pix",
-  CARTAO_CREDITO:
-    "Cartão de crédito",
-  CARTAO_DEBITO:
-    "Cartão de débito",
-  BOLETO: "Boleto",
-  TRANSFERENCIA:
-    "Transferência",
-  CHEQUE: "Cheque",
-  MISTO: "Pagamento misto",
-  OUTRO: "Outro",
-};
 
 
 const filtrosStatus: Array<{
@@ -412,7 +394,7 @@ function FinanceiroPaciente({
     setOpcoesFormaPagamento,
   ] =
     useState<
-      OpcaoFormaPagamento[]
+      OpcaoFormaPagamentoArea[]
     >(
       [],
     );
@@ -723,13 +705,14 @@ function FinanceiroPaciente({
             await listarFormasPagamento({
               ativo: true,
               limite: 100,
-              todasAreas: true,
             });
 
           if (!cancelado) {
+            // Só área da ficha + Ambas (selo); outra área nunca vaza.
             setOpcoesFormaPagamento(
-              montarOpcoesFormaPagamento(
+              montarOpcoesFormaPagamentoDaArea(
                 resposta.itens,
+                area ?? areaAtiva,
               ),
             );
           }
@@ -749,7 +732,7 @@ function FinanceiroPaciente({
         cancelado = true;
       };
     },
-    [],
+    [area, areaAtiva],
   );
 
   // Sem forçar primeira forma/Pix: padrão só combinada ou única cadastrada.
@@ -1202,20 +1185,15 @@ function FinanceiroPaciente({
   function atualizarReciboLocal(
     recibo: ReciboPagamento,
   ) {
-    setRecibosPagamento(
-      (
-        atuais,
-      ) => [
+    setRecibosPagamento((atuais) =>
+      deduplicarPorIdENumero([
         recibo,
-
         ...atuais.filter(
-          (
-            item,
-          ) =>
-            item.id !==
-            recibo.id,
+          (item) =>
+            item.id !== recibo.id &&
+            !(recibo.numero && item.numero === recibo.numero),
         ),
-      ],
+      ]),
     );
 
     setReciboVisualizado(
@@ -1271,9 +1249,12 @@ function FinanceiroPaciente({
       );
 
       setMensagem(
-        resultado.recibo.numero
-          ? `Recibo ${resultado.recibo.numero} gerado com sucesso.`
-          : "Recibo gerado com sucesso.",
+        criado.jaExistia && criado.status !== "RASCUNHO"
+          ? criado.aviso ||
+            `Este pagamento já possuía o recibo ${resultado.recibo.numero || ""}: o existente foi mantido, sem duplicar.`
+          : resultado.recibo.numero
+            ? `Recibo ${resultado.recibo.numero} ${criado.jaExistia ? "já existia em rascunho e foi emitido" : "gerado"} com sucesso.`
+            : "Recibo gerado com sucesso.",
       );
     } catch (
       error
@@ -2589,11 +2570,7 @@ function FinanceiroPaciente({
                                               </strong>
 
                                               <span>
-                                                {
-                                                  nomesFormaPagamento[
-                                                    pagamento.formaPagamento
-                                                  ]
-                                                }
+                                                {rotuloFormaPagamento(pagamento)}
                                                 {" • "}
                                                 {formatarDataHora(
                                                   pagamento.dataPagamento,
@@ -2849,12 +2826,7 @@ function FinanceiroPaciente({
                 </span>
 
                 <strong>
-                  {
-                    nomesFormaPagamento[
-                      reciboVisualizado
-                        .formaPagamento
-                    ]
-                  }
+                  {rotuloFormaPagamento(reciboVisualizado)}
                 </strong>
               </div>
 

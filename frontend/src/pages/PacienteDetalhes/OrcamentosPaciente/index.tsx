@@ -57,6 +57,7 @@ import {
 } from "../../../utils/contexto-fluxo";
 
 import "./Orcamentos-formulario.css";
+import { ehAreaAmbas, registroDaArea } from "../../../services/area-e-forma-pagamento";
 
 interface OrcamentosPacienteProps {
   paciente: Paciente;
@@ -257,8 +258,8 @@ function criarFormularioOrcamento(): OrcamentoFormData {
     obterDataLocalAtual();
 
   return {
-    titulo:
-      "Planejamento de tratamento",
+    // Sem título presumido: nasce vazio (placeholder exemplifica).
+    titulo: "",
 
     data: dataAtual,
 
@@ -278,8 +279,8 @@ function criarFormularioOrcamento(): OrcamentoFormData {
     primeiroVencimento: dataAtual,
     profissionalId: "",
 
-    observacoes:
-      "Planejamento sujeito à avaliação clínica no dia do procedimento.",
+    // Sem observação presumida: nasce vazia.
+    observacoes: "",
 
     itens: [criarItem(1)],
 
@@ -480,27 +481,32 @@ function OrcamentosPaciente({
   >({});
 
   useEffect(() => {
-    listarFormasPagamentoCadastradas()
+    listarFormasPagamentoCadastradas(areaAtiva)
       .then((itens) => {
         setFormasPagamento(itens);
-        // Só pré-seleciona se houver uma única forma cadastrada.
-        setFormulario((atual) =>
-          atual.formaPagamento || itens.length !== 1
-            ? atual
-            : { ...atual, formaPagamento: itens[0].nome },
-        );
+        // Sem pré-seleção (varredura 7): forma é escolha explícita.
       })
       .catch(() => setFormasPagamento([]));
     listarProfissionaisReais()
       .then(({ itens, profissionalPadraoId }) => {
-        setProfissionais(itens);
+        // Nunca listar demo/Outro nem profissional só da outra área.
+        const filtrados = itens.filter(
+          (profissional) =>
+            !/\bdemo\b|demonstra[cç][aã]o|\bteste\b|^outro$/i.test(
+              profissional.nome || "",
+            ) &&
+            (!(profissional.areasPermitidas?.length) ||
+              profissional.areasPermitidas.includes(areaAtiva ?? "") ||
+              profissional.areasPermitidas.includes("AMBAS")),
+        );
+        setProfissionais(filtrados);
         setFormulario((atual) =>
           atual.profissionalId
             ? atual
             : {
                 ...atual,
                 profissionalId: obterProfissionalPadraoId(
-                  itens,
+                  filtrados,
                   profissionalPadraoId,
                   areaAtiva,
                   contextoFluxo.profissionalId || paciente.responsavelAtendimentoId,
@@ -1878,7 +1884,10 @@ function OrcamentosPaciente({
                                   linha.localId === item.localId
                                     ? {
                                         ...linha,
-                                        procedimento: procedimento?.nome || "",
+                                        // Nome livre aceito: desvincular
+                                        // não apaga o nome digitado.
+                                        procedimento:
+                                          procedimento?.nome || linha.procedimento,
                                         procedimentoId: procedimento?.id || "",
                                         duracaoMinutos:
                                           procedimento?.duracaoMinutos ?? null,
@@ -1893,6 +1902,22 @@ function OrcamentosPaciente({
                           />
                           {item.duracaoMinutos ? (
                             <small>Duração: {item.duracaoMinutos} min</small>
+                          ) : null}
+                          {!item.procedimentoId ? (
+                            <label className="profile-field">
+                              <span>Nome livre do item (sem vincular procedimento)</span>
+                              <input
+                                value={item.procedimento}
+                                onChange={(event) =>
+                                  alterarItem(item.localId, "procedimento", event.target.value)
+                                }
+                                placeholder="Ex.: Pacote promocional de avaliação"
+                              />
+                              <small>
+                                Aceito sem cadastro: o nome livre vai completo
+                                no orçamento e na cobrança.
+                              </small>
+                            </label>
                           ) : null}
                         </div>
 
@@ -1947,7 +1972,7 @@ function OrcamentosPaciente({
                           </span>
 
                           <textarea
-                            rows={2}
+                            rows={4}
                             value={
                               item.descricao
                             }
@@ -2046,11 +2071,14 @@ function OrcamentosPaciente({
                   }
                 >
                   <option value="">Selecione a forma cadastrada</option>
-                  {formasPagamento.map((forma) => (
-                    <option key={forma.id} value={forma.nome}>
-                      {forma.nome}
-                    </option>
-                  ))}
+                  {formasPagamento
+                    .filter((forma) => registroDaArea(forma.areaSistema, areaAtiva))
+                    .map((forma) => (
+                      <option key={forma.id} value={forma.nome}>
+                        {forma.nome}
+                        {ehAreaAmbas(forma.areaSistema) ? " · Ambas" : ""}
+                      </option>
+                    ))}
                   {formulario.formaPagamento &&
                   !formasPagamento.some(
                     (forma) => forma.nome === formulario.formaPagamento,
@@ -2105,7 +2133,7 @@ function OrcamentosPaciente({
                     alterarCampoGeral("profissionalId", event.target.value)
                   }
                 >
-                  <option value="">Usuário logado (padrão)</option>
+                  <option value="">Selecione o profissional responsável</option>
                   {profissionais.map((profissional) => (
                     <option key={profissional.id} value={profissional.id}>
                       {profissional.nome}

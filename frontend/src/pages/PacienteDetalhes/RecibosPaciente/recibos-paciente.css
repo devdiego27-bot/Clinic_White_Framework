@@ -569,3 +569,7 @@
     padding-right: 18px;
   }
 }
+
+/* Varredura 7 (baixos): nome longo quebra dentro da célula/cartão,
+   sem sobrepor a coluna vizinha. */
+table td, table th { overflow-wrap: anywhere; }

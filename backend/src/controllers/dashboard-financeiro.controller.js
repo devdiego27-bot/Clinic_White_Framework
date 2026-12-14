@@ -899,8 +899,13 @@ export async function obterDashboardFinanceiro(
             ),
 
           formaPagamento:
-            pagamento
-              .formaPagamento,
+            pagamento.formaPagamentoNome || pagamento.formaPagamento,
+
+          formaPagamentoNome:
+            pagamento.formaPagamentoNome || null,
+
+          formaPagamentoTipo:
+            pagamento.formaPagamento,
 
           numeroDocumento:
             pagamento

@@ -8,8 +8,8 @@ import {
   estornarEstoqueDoProcedimento,
 } from "../services/consumo-procedimento.service.js";
 import {
-  cancelarFinanceiroEProducaoHarmonizacao,
-  registrarFinanceiroEProducaoHarmonizacao,
+  cancelarFinanceiroEProducaoEvolucao,
+  registrarFinanceiroEProducaoEvolucao,
 } from "../services/producao-profissional.service.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { resolverProfissionalEfetivo } from "../lib/profissionais-area.js";
@@ -919,8 +919,15 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
   let baixaEstoque = null;
   let financeiro = null;
   if (evolucao.tipo === "PROCEDIMENTO") {
-    if (evolucao.areaSistema === "HARMONIZACAO") {
-      const producao = await registrarFinanceiroEProducaoHarmonizacao({ cliente, evolucao, profissional });
+    {
+      // Produção/repasse consistentes nas duas áreas (varredura 7),
+      // reutilizando conta de orçamento/manual da própria área.
+      const producao = await registrarFinanceiroEProducaoEvolucao({
+        cliente,
+        evolucao,
+        profissional,
+        areaSistema: evolucao.areaSistema,
+      });
       financeiro = {
         contaReceberId: producao?.contaReceberId || producao?.contaReceber?.id || null,
         orcamentoId: producao?.orcamentoVinculadoId || null,
@@ -987,6 +994,7 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
       transferencias: resultadoBaixa.transferencias || [],
       pendencias,
       idempotente: resultadoBaixa.idempotente,
+      mensagem: resultadoBaixa.mensagem || null,
     };
   }
 
@@ -1078,13 +1086,12 @@ export async function cancelarEvolucao(
         observacao: motivo,
       });
 
-      if (evolucao.areaSistema === "HARMONIZACAO") {
-        await cancelarFinanceiroEProducaoHarmonizacao({
-          cliente,
-          evolucaoId: evolucao.id,
-          motivo,
-        });
-      }
+      await cancelarFinanceiroEProducaoEvolucao({
+        cliente,
+        evolucaoId: evolucao.id,
+        motivo,
+        areaSistema: evolucao.areaSistema,
+      });
     }
 
     const resultado =

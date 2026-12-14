@@ -211,6 +211,7 @@ export async function registrarAuditoria({
           null,
 
         usuarioNome:
+          usuarioResponsavel?.nomeCompleto ||
           usuarioResponsavel?.nome ||
           null,
 

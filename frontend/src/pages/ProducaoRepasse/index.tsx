@@ -801,6 +801,10 @@ function ProducaoRepasse() {
       ?.porStatus
       .PAGO;
 
+  const emFechamento = resumo?.porStatus.EM_FECHAMENTO;
+  const compensado = resumo?.porStatus.COMPENSADO;
+  const cancelado = resumo?.porStatus.CANCELADO;
+
   return (
     <main className="producao-repasse-page">
       <header className="producao-repasse-header">
@@ -1339,6 +1343,31 @@ function ProducaoRepasse() {
         </article>
 
         <article>
+          <span className="icone liberado">
+            <FiClock />
+          </span>
+
+          <div>
+            <small>Em fechamento líquido</small>
+
+            <strong
+              className={
+                (emFechamento?.valorRepasseLiquido || 0) < 0
+                  ? "valor-negativo"
+                  : undefined
+              }
+            >
+              {formatarMoeda(emFechamento?.valorRepasseLiquido || 0)}
+            </strong>
+
+            <p>
+              {contagemLegivel(emFechamento?.quantidade, "produção", "produções")}
+              {" "}já incluída(s) em fechamento, ainda não paga(s)
+            </p>
+          </div>
+        </article>
+
+        <article>
           <span className="icone pago">
             <FiDollarSign />
           </span>
@@ -1372,6 +1401,19 @@ function ProducaoRepasse() {
           </div>
         </article>
       </section>
+      <p className="producao-repasse-definicao-contadores">
+        Como os cards somam: Previsto + Liberado + Em fechamento + Pago
+        {(compensado?.quantidade || 0) > 0
+          ? ` + Compensado (${formatarMoeda(compensado?.valorRepasseLiquido || 0)})`
+          : ""}
+        {(cancelado?.quantidade || 0) > 0
+          ? ` + Cancelado (${formatarMoeda(cancelado?.valorRepasseLiquido || 0)})`
+          : ""}{" "}
+        = Repasse líquido de {formatarMoeda(resumo?.valorRepasseLiquido || 0)}{" "}
+        em {contagemLegivel(resumo?.quantidade, "produção", "produções")} no
+        período e filtros atuais. “Em fechamento” já entrou num fechamento
+        e ainda não foi pago — por isso não está em Liberado nem em Pago.
+      </p>
       {podeGerenciarRepasse && (
         <FechamentosRepasseAdmin
           onFechamentoCriado={async () => {

@@ -1444,3 +1444,7 @@ tbody tr:hover {
 .cadastro-rapido-ativo .patient-form-section:not(.cadastro-rapido-campos) {
   display: none;
 }
+
+/* Varredura 7 (baixos): nome longo quebra dentro da célula/cartão,
+   sem sobrepor a coluna vizinha. */
+table td, table th { overflow-wrap: anywhere; }

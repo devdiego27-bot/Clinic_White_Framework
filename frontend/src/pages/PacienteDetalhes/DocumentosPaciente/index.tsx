@@ -74,10 +74,19 @@ import {
 
 
 import "./documentos-paciente.css";
+import { listarProfissionaisReais, type ProfissionalReal } from "../../../services/fluxo-modulos";
+import { ehAreaAmbas, registroDaArea } from "../../../services/area-e-forma-pagamento";
 
 interface DocumentosPacienteProps {
   paciente: Paciente;
+  // "receituario" = aba Receituário da Harmonização (equivalente ao
+  // prescritor da Odonto) usando Modelos/Documentos + emissão.
+  foco?: "documentos" | "receituario";
+  area?: "ODONTOLOGIA" | "HARMONIZACAO";
 }
+
+const PADRAO_RECEITUARIO =
+  /receita|prescri|atestado|exame|f[oó]rmula|medicament/i;
 
 /* FLUXO_ASSINATURA_EMISSAO_V5_TIPOS */
 interface AssinaturaPendenteEmissao {
@@ -1556,11 +1565,40 @@ function abrirVisualizacao(
 
 function DocumentosPaciente({
   paciente,
+  foco = "documentos",
+  area,
 }: DocumentosPacienteProps) {
   const {
     usuario,
     contextoTenant,
+    areaAtiva,
   } = useAuth();
+  const areaTela = area ?? areaAtiva;
+  const ehReceituario = foco === "receituario";
+  const [profissionais, setProfissionais] = useState<ProfissionalReal[]>([]);
+  const [profissionalId, setProfissionalId] = useState("");
+  useEffect(() => {
+    let cancelado = false;
+    listarProfissionaisReais()
+      .then(({ itens }) => {
+        if (cancelado) return;
+        // Sem demo/Outro e sem profissional só da outra área.
+        setProfissionais(
+          itens.filter(
+            (profissional) =>
+              !/\bdemo\b|demonstra[cç][aã]o|\bteste\b|^outro$/i.test(
+                profissional.nome || "",
+              ) &&
+              (!(profissional.areasPermitidas?.length) ||
+                !areaTela ||
+                profissional.areasPermitidas.includes(areaTela) ||
+                profissional.areasPermitidas.includes("AMBAS")),
+          ),
+        );
+      })
+      .catch(() => { if (!cancelado) setProfissionais([]); });
+    return () => { cancelado = true; };
+  }, [areaTela]);
 
   const [
     modelos,
@@ -1674,7 +1712,10 @@ function DocumentosPaciente({
         // Varredura 6: preview nunca usa o usuário logado como
         // profissional (demo—OUTRO). Só o responsável do paciente,
         // quando clínico; senão pede a escolha.
-        const responsavel = paciente.responsavelAtendimento;
+        const escolhido = profissionais.find((item) => item.id === profissionalId);
+        const responsavel = escolhido
+          ? { nome: escolhido.nome, email: escolhido.email, perfil: escolhido.perfil }
+          : paciente.responsavelAtendimento;
         const responsavelValido =
           responsavel &&
           (responsavel.perfil === "PROFISSIONAL" || responsavel.perfil === "ADMIN") &&
@@ -1768,7 +1809,7 @@ function DocumentosPaciente({
             "________________________________________",
         };
       },
-      [paciente],
+      [paciente, profissionais, profissionalId],
     );
 
   const parametrosPendentes =
@@ -1842,14 +1883,26 @@ function DocumentosPaciente({
       ]);
 
       setModelos(
-        respostaModelos.itens.filter(
-          (modelo) =>
-            modelo.ativo,
-        ),
+        respostaModelos.itens
+          .filter(
+            (modelo) =>
+              modelo.ativo &&
+              registroDaArea(modelo.areaSistema, areaTela) &&
+              registroDaArea(modelo.tipoDocumento?.areaSistema, areaTela) &&
+              (!ehReceituario ||
+                PADRAO_RECEITUARIO.test(
+                  `${modelo.nome} ${modelo.tipoDocumento?.nome ?? ""} ${modelo.tipoDocumento?.categoriaDocumento ?? ""}`,
+                )),
+          )
+          .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
       );
 
       setDocumentos(
-        respostaDocumentos,
+        ehReceituario
+          ? respostaDocumentos.filter((documento) =>
+              PADRAO_RECEITUARIO.test(documento.titulo || ""),
+            )
+          : respostaDocumentos,
       );
     }
     catch (erroCarregamento) {
@@ -2163,6 +2216,7 @@ function DocumentosPaciente({
               modeloParaEmissao.nome,
 
             camposAdicionais,
+            profissionalId: profissionalId || null,
           },
         );
 
@@ -2327,6 +2381,7 @@ function DocumentosPaciente({
               modeloParaEmissao.nome,
 
             camposAdicionais,
+            profissionalId: profissionalId || null,
           },
         );
 
@@ -2584,15 +2639,19 @@ function DocumentosPaciente({
       <header className="documentos-paciente__cabecalho">
         <div>
           <span>
-            Prontuário documental
+            {ehReceituario ? "Receituário" : "Prontuário documental"}
           </span>
 
           <h2>
-            Documentos do paciente
+            {ehReceituario
+              ? "Receituário do paciente"
+              : "Documentos do paciente"}
           </h2>
 
           <p>
-            Emita documentos usando os dados de{" "}
+            {ehReceituario
+              ? "Emita receita, prescrição, atestado ou pedido de exames a partir dos modelos da área, usando os dados de "
+              : "Emita documentos usando os dados de "}
             <strong>
               {paciente.nome ||
                 "Paciente sem nome"}
@@ -2638,7 +2697,7 @@ function DocumentosPaciente({
 
             <div>
               <h3>
-                Emitir novo documento
+                {ehReceituario ? "Emitir receita/documento" : "Emitir novo documento"}
               </h3>
 
               <p>
@@ -2679,9 +2738,34 @@ function DocumentosPaciente({
                         ? ` — ${modelo.tipoDocumento.nome}`
                         : ""}{" "}
                       (versão {modelo.versaoAtual})
+                      {ehAreaAmbas(modelo.areaSistema) ? " · Ambas" : ""}
                     </option>
                   ),
                 )}
+              </select>
+              {ehReceituario && modelos.length === 0 && (
+                <small>
+                  Nenhum modelo de receita/prescrição ativo nesta área.
+                  Crie um modelo do tipo Receita em Modelos de Documentos
+                  para emitir por aqui.
+                </small>
+              )}
+            </label>
+
+            <label>
+              <span>Profissional responsável</span>
+              <select
+                value={profissionalId}
+                onChange={(evento) => setProfissionalId(evento.target.value)}
+              >
+                <option value="">
+                  Selecione o profissional (ou vale o responsável do paciente)
+                </option>
+                {profissionais.map((profissional) => (
+                  <option key={profissional.id} value={profissional.id}>
+                    {profissional.nome}
+                  </option>
+                ))}
               </select>
             </label>
 
@@ -2897,7 +2981,7 @@ function DocumentosPaciente({
 
           <div>
             <h3>
-              Histórico de documentos
+              {ehReceituario ? "Histórico do receituário" : "Histórico de documentos"}
             </h3>
 
             <p>
@@ -2913,7 +2997,9 @@ function DocumentosPaciente({
           </div>
         ) : documentos.length === 0 ? (
           <div className="documentos-paciente__vazio">
-            Nenhum documento emitido para este paciente.
+            {ehReceituario
+              ? "Nenhuma receita/documento do receituário emitido para este paciente."
+              : "Nenhum documento emitido para este paciente."}
           </div>
         ) : (
           <div className="documentos-paciente__lista">

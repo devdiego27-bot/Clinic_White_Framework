@@ -78,6 +78,7 @@ import CategoriasFinanceiras from "./CategoriasFinanceiras";
 import EditarContaPagarModal from "./EditarContaPagarModal";
 import NovaContaPagarModal from "./NovaContaPagarModal";
 import RegistrarPagamentoModal from "./RegistrarPagamentoModal";
+import { rotuloFormaPagamento } from "../../services/area-e-forma-pagamento";
 import FluxoCaixa from "./FluxoCaixa";
 import DreGerencial from "./DreGerencial";
 import ContasReceberGestao from "../../components/FluxoModulos/ContasReceberGestao";
@@ -160,20 +161,6 @@ const nomesPeriodicidade: Record<
   ANUAL: "Anual",
 };
 
-const nomesFormaPagamento: Record<
-  PagamentoPagar["formaPagamento"],
-  string
-> = {
-  DINHEIRO: "Dinheiro",
-  PIX: "PIX",
-  CARTAO_CREDITO: "Cartão de crédito",
-  CARTAO_DEBITO: "Cartão de débito",
-  BOLETO: "Boleto",
-  TRANSFERENCIA: "Transferência",
-  CHEQUE: "Cheque",
-  MISTO: "Misto",
-  OUTRO: "Outro",
-};
 
 const abas = [
   {
@@ -871,11 +858,7 @@ function GestaoFinanceira() {
                   </span>
 
                   <strong>
-                    {
-                      nomesFormaPagamento[
-                        pagamento.formaPagamento
-                      ]
-                    }
+                    {rotuloFormaPagamento(pagamento)}
                   </strong>
                 </div>
 
@@ -1078,7 +1061,7 @@ function GestaoFinanceira() {
                 )
               }
             >
-              <option value="">Todas as situações</option>
+              <option value="">Status: todos</option>
               <option value="PENDENTE">
                 Pendente
               </option>

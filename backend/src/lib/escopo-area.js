@@ -153,6 +153,10 @@ const TERMOS_HARMONIZACAO = [
 export function inferirAreaInequivocaPorTexto(...textos) {
   const texto = normalizarTextoInferencao(textos.filter(Boolean).join(" "));
   if (!texto) return null;
+  // Anestésico (varredura 7): o de uso odontológico não aparece na
+  // Harmonização; anestésico tópico é da Harmonização.
+  if (/anestesico topico|anestesia topica/.test(texto)) return "HARMONIZACAO";
+  if (/\banestesico\b|\banestesia local\b/.test(texto)) return "ODONTOLOGIA";
   const odonto = TERMOS_ODONTOLOGIA.some((termo) => texto.includes(termo));
   const harmo = TERMOS_HARMONIZACAO.some((termo) => texto.includes(termo));
   if (odonto === harmo) return null; // nenhum ou os dois: ambíguo

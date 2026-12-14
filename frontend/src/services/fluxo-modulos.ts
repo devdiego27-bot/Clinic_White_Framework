@@ -1,4 +1,5 @@
 import api from "./api";
+import { registroDaArea } from "./area-e-forma-pagamento";
 
 // Contratos do pacote "fluxo por módulos" (2026-12-12), consumidos
 // exatamente como o backend entregou — ver
@@ -56,6 +57,7 @@ export interface FormaPagamentoCadastrada {
   nome: string;
   tipo: string;
   ativo: boolean;
+  areaSistema?: string | null;
 }
 
 // Sem forma cadastrada ativa, a lista é vazia (varredura 5): Pix/
@@ -71,16 +73,20 @@ export const formasPagamentoPadrao: FormaPagamentoCadastrada[] = [
   { id: "padrao-transferencia", nome: "Transferência", tipo: "TRANSFERENCIA", ativo: true },
 ];
 
-export async function listarFormasPagamentoCadastradas(): Promise<
-  FormaPagamentoCadastrada[]
-> {
+export async function listarFormasPagamentoCadastradas(
+  areaTela?: string | null,
+): Promise<FormaPagamentoCadastrada[]> {
   try {
     const resposta = await api.get<{ itens: FormaPagamentoCadastrada[] }>(
       "/formas-pagamento",
-      { params: { pagina: 1, limite: 100, ativo: true, todasAreas: true } },
+      { params: { pagina: 1, limite: 100, ativo: true } },
     );
-    const ativas = (resposta.data.itens ?? []).filter((item) => item.ativo);
-    return ativas;
+    // Só área da tela + Ambas; forma só da outra área nunca vaza,
+    // mesmo se a API devolver tudo.
+    const ativas = (resposta.data.itens ?? []).filter(
+      (item) => item.ativo && registroDaArea(item.areaSistema, areaTela),
+    );
+    return ativas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   } catch {
     return [];
   }
@@ -139,6 +145,7 @@ export interface ContaReceberResumo {
   numeroParcelas: number;
   status: string;
   formaPagamento: string | null;
+  formaPagamentoNome?: string | null;
 }
 
 export interface AprovacaoOrcamentoResultado {
@@ -195,6 +202,7 @@ export interface ParcelaReceberGestao {
     valor: number;
     dataPagamento: string;
     formaPagamento: string | null;
+    formaPagamentoNome?: string | null;
   }>;
 }
 

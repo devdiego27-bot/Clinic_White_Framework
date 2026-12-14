@@ -48,7 +48,7 @@
   place-items: center;
   border: 1px solid rgba(var(--primary-rgb), 0.25);
   border-radius: 13px;
-  color: #967a42;
+  color: var(--primary-active);
   background: rgba(var(--primary-rgb), 0.15);
 }
 
@@ -112,7 +112,7 @@
   top: 50%;
   right: 13px;
   transform: translateY(-50%);
-  color: #9a824f;
+  color: var(--primary-active);
   pointer-events: none;
 }
 
@@ -169,7 +169,7 @@
     border: 1px solid #dcd2c2;
     border-radius: 11px;
     background: #ffffff;
-    color: #74582c;
+    color: var(--primary-active);
     font-size: 20px;
   }
 
@@ -214,7 +214,7 @@
     top: 50%;
     right: 9px;
     transform: translateY(-50%);
-    color: #9a824f;
+    color: var(--primary-active);
     pointer-events: none;
   }
 

@@ -153,10 +153,12 @@ test(
       [
         {
           formaPagamento: "PIX",
+          formaPagamentoNome: "PIX",
           total: 125.5,
         },
         {
           formaPagamento: "DINHEIRO",
+          formaPagamentoNome: "DINHEIRO",
           total: 50,
         },
       ],
@@ -294,10 +296,12 @@ test(
       [
         {
           formaPagamento: "PIX",
+          formaPagamentoNome: "PIX",
           total: 1000,
         },
         {
           formaPagamento: "DINHEIRO",
+          formaPagamentoNome: "DINHEIRO",
           total: 500,
         },
       ],

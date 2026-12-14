@@ -1611,7 +1611,7 @@ export async function obterRelatoriosGerenciais(
 
       incrementarMapaValor(
         receitasPorForma,
-        recebimento.formaPagamento,
+        recebimento.formaPagamentoNome || recebimento.formaPagamento,
         valorCentavos,
       );
 
@@ -1644,7 +1644,7 @@ export async function obterRelatoriosGerenciais(
 
       incrementarMapaValor(
         despesasPorForma,
-        pagamento.formaPagamento,
+        pagamento.formaPagamentoNome || pagamento.formaPagamento,
         valorCentavos,
       );
 
@@ -2548,6 +2548,12 @@ export async function obterRelatoriosGerenciais(
                   ),
 
                 formaPagamento:
+                  recebimento.formaPagamentoNome || recebimento.formaPagamento,
+
+                formaPagamentoNome:
+                  recebimento.formaPagamentoNome || null,
+
+                formaPagamentoTipo:
                   recebimento.formaPagamento,
 
                 numeroDocumento:
@@ -2609,6 +2615,12 @@ export async function obterRelatoriosGerenciais(
                   ),
 
                 formaPagamento:
+                  pagamento.formaPagamentoNome || pagamento.formaPagamento,
+
+                formaPagamentoNome:
+                  pagamento.formaPagamentoNome || null,
+
+                formaPagamentoTipo:
                   pagamento.formaPagamento,
 
                 numeroDocumento:

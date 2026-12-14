@@ -698,7 +698,7 @@ function DashboardPacientes() {
           <FiAlertCircle />
 
           <strong>
-            {"Dashboard indisponivel"}
+            {"Dashboard indisponível"}
           </strong>
 
           <span>
@@ -857,7 +857,7 @@ function DashboardPacientes() {
                 .totalPacientes,
             )
           }
-          descricao="Cadastrados nesta área (mesma base da lista de pacientes)"
+          descricao="Cadastrados nesta área, sem o filtro de período (mesma base e mesmo corte da lista de pacientes)"
           Icone={
             FiUsers
           }
@@ -1534,6 +1534,9 @@ function DashboardPacientes() {
               <h2>
                 Aniversariantes
               </h2>
+              <p>
+                {dashboard.listas.aniversariantes.length} aniversariantes exibidos (lista completa devolvida para o período)
+              </p>
             </div>
 
             <FiGift />
@@ -1607,6 +1610,9 @@ function DashboardPacientes() {
               <h2>
                 Retornos previstos
               </h2>
+              <p>
+                {dashboard.listas.retornosProximos.length} retornos exibidos nos próximos 30 dias
+              </p>
             </div>
 
             <FiClock />
@@ -1619,7 +1625,7 @@ function DashboardPacientes() {
               .length ===
             0 ? (
               <div className="patients-dashboard-no-data">
-                Nenhum retorno previsto para os proximos 30 dias.
+                Nenhum retorno previsto para os próximos 30 dias.
               </div>
             ) : (
               dashboard
@@ -1687,6 +1693,9 @@ function DashboardPacientes() {
               <h2>
                 Retornos atrasados
               </h2>
+              <p>
+                {dashboard.listas.retornosAtrasados.length} retornos atrasados exibidos
+              </p>
             </div>
 
             <FiAlertCircle />
@@ -1763,6 +1772,9 @@ function DashboardPacientes() {
               <h2>
                 Ranking de pacientes
               </h2>
+              <p>
+                {dashboard.listas.rankingPacientes.length} pacientes exibidos no ranking do período filtrado
+              </p>
             </div>
 
             <FiDollarSign />
@@ -1775,7 +1787,7 @@ function DashboardPacientes() {
               .length ===
             0 ? (
               <div className="patients-dashboard-no-data">
-                Nenhum pagamento encontrado no periodo.
+                Nenhum pagamento encontrado no período.
               </div>
             ) : (
               dashboard
@@ -1838,6 +1850,9 @@ function DashboardPacientes() {
               <h2>
                 Novos pacientes
               </h2>
+              <p>
+                {dashboard.listas.novosPacientes.length} novos pacientes exibidos no período filtrado (o card “Novos no período” usa o mesmo período)
+              </p>
             </div>
 
             <FiUserPlus />
@@ -1850,7 +1865,7 @@ function DashboardPacientes() {
               .length ===
             0 ? (
               <div className="patients-dashboard-no-data">
-                Nenhum paciente cadastrado no periodo.
+                Nenhum paciente cadastrado no período.
               </div>
             ) : (
               dashboard

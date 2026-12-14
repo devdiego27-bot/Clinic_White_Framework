@@ -73,6 +73,8 @@ export interface PagamentoRecenteDashboard {
   formaPagamento:
     FormaPagamentoFinanceiro;
 
+  formaPagamentoNome?: string | null;
+
   numeroDocumento: string | null;
   observacoes: string | null;
 }

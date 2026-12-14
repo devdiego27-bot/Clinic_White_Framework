@@ -137,6 +137,7 @@ export interface RelatoriosGerenciais {
       dataPagamento: string;
       valor: number;
       formaPagamento: string;
+      formaPagamentoNome?: string | null;
       numeroDocumento: string | null;
       descricao: string;
       paciente:
@@ -148,6 +149,7 @@ export interface RelatoriosGerenciais {
       dataPagamento: string;
       valor: number;
       formaPagamento: string;
+      formaPagamentoNome?: string | null;
       numeroDocumento: string | null;
       descricao: string;
 
@@ -297,6 +299,7 @@ export interface RelatoriosGerenciais {
       status: string;
       titulo: string | null;
       formaPagamento: string | null;
+      formaPagamentoNome?: string | null;
       parcelas: number;
       valor: number;
       paciente:

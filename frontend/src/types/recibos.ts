@@ -36,6 +36,8 @@ export interface PagamentoReciboResumo {
   formaPagamento:
     FormaPagamentoFinanceiro;
 
+  formaPagamentoNome?: string | null;
+
   numeroDocumento: string | null;
   observacoes: string | null;
 
@@ -66,7 +68,11 @@ export interface UsuarioReciboResumo {
 }
 
 export interface ReciboPagamento {
+  // Resposta idempotente do POST (varredura 7): recibo já existia
+  // para a parcela/pagamento — a tela mostra o existente, sem duplicar.
   jaExistia?: boolean;
+  reciboExistente?: boolean;
+  aviso?: string | null;
   id: string;
 
   areaSistema:
@@ -86,6 +92,12 @@ export interface ReciboPagamento {
 
   pagamentoReceberId:
     string | null;
+
+  parcelaReceberId?: string | null;
+  contaReceberId?: string | null;
+
+  // Nome cadastrado da forma (varredura 7): exibido em vez do enum.
+  formaPagamentoNome?: string | null;
 
   documentoEmitidoId:
     string | null;

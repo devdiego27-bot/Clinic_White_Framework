@@ -1130,6 +1130,24 @@ export async function listarProducoesProfissionais({
         ),
 
       porStatus,
+
+      // Total "em fechamento" (varredura 7): pendente de liberação
+      // (PREVISTO) + liberado para fechar (LIBERADO). Ex.: 330+400=730.
+      // EM_FECHAMENTO já está num fechamento e vai separado.
+      emFechamento: {
+        quantidade:
+          porStatus.PREVISTO.quantidade + porStatus.LIBERADO.quantidade,
+        valorRepasse:
+          porStatus.PREVISTO.valorRepasse + porStatus.LIBERADO.valorRepasse,
+        valorRepasseLiquido:
+          porStatus.PREVISTO.valorRepasseLiquido +
+          porStatus.LIBERADO.valorRepasseLiquido,
+        pendenteLiberacao: porStatus.PREVISTO,
+        liberadoParaFechamento: porStatus.LIBERADO,
+        jaEmFechamento: porStatus.EM_FECHAMENTO,
+        definicao:
+          "Em fechamento = pendente de liberação (PREVISTO) + liberado para fechar (LIBERADO).",
+      },
     },
 
     paginacao: {
@@ -1180,6 +1198,7 @@ export async function listarOpcoesProducoesProfissionais({
 
   const origens = [
     "HARMONIZACAO_EVOLUCAO",
+    "ODONTOLOGIA_EVOLUCAO",
     "ODONTOLOGIA_PLANO_ITEM",
     "MANUAL",
   ];

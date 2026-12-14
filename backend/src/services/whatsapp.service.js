@@ -272,6 +272,9 @@ export function obterStatusConfirmacao(agendamento, mensagensDoAgendamento) {
 
   if (agendamento.status === "CANCELADO") return "cancelado";
 
+  // Atendido/faltou não é "sem mensagem": o atendimento já passou.
+  if (["ATENDIDO", "FALTOU"].includes(agendamento.status)) return "encerrado";
+
   if (agendamento.status === "CONFIRMADO") return "confirmado";
 
   if (ultimaMensagem?.status === "FALHOU") return "falhou";
@@ -288,3 +291,27 @@ export function obterStatusConfirmacao(agendamento, mensagensDoAgendamento) {
 }
 
 export { normalizarTelefoneWhatsApp };
+
+// "Sem mensagem" (varredura 7): agendamento ainda ativo/futuro, sem
+// confirmação, sem mensagem enviada e sem lembrete. Cancelado,
+// atendido, faltou e confirmado NÃO entram no contador.
+export function confirmacaoSemMensagem(agendamento, mensagensDoAgendamento) {
+  return obterStatusConfirmacao(agendamento, mensagensDoAgendamento) === "pendente";
+}
+
+export function resumirConfirmacoes(confirmacoes = []) {
+  const contar = (status) =>
+    confirmacoes.filter((item) => item.statusConfirmacao === status).length;
+  return {
+    total: confirmacoes.length,
+    semMensagem: contar("pendente"),
+    pendente: contar("pendente"),
+    enviado: contar("enviado"),
+    confirmado: contar("confirmado"),
+    falhou: contar("falhou"),
+    cancelado: contar("cancelado"),
+    encerrado: contar("encerrado"),
+    definicaoSemMensagem:
+      "Sem mensagem = agendamento ativo sem confirmação e sem mensagem/lembrete enviado (cancelado/atendido/faltou/confirmado fora).",
+  };
+}

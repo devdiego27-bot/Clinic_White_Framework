@@ -203,7 +203,7 @@ function normalizarVista(valor) {
   return vista;
 }
 
-function prepararItens(itens) {
+export function prepararItensOrcamento(itens) {
   if (
     !Array.isArray(itens) ||
     itens.length === 0
@@ -215,10 +215,14 @@ function prepararItens(itens) {
 
   return itens.map(
     (item, index) => {
+      // Item livre (varredura 7): nome livre sem procedimentoId é
+      // aceito — a tela pode enviar procedimento, nome, titulo ou
+      // descricao. Vincular procedimento cadastrado é opcional.
       const procedimento =
-        textoOuNull(
-          item.procedimento,
-        );
+        textoOuNull(item.procedimento) ||
+        textoOuNull(item.nome) ||
+        textoOuNull(item.titulo) ||
+        textoOuNull(item.descricao);
 
       if (!procedimento && !textoOuNull(item.procedimentoId)) {
         throw criarErroValidacao(
@@ -244,7 +248,9 @@ function prepararItens(itens) {
             : converterInteiroPositivo(item.duracaoMinutos, `Duração do item ${index + 1}`, 1),
 
         valorUnitarioInformado:
-          item.valorUnitario !== undefined && item.valorUnitario !== null && item.valorUnitario !== "",
+          (item.valorUnitario ?? item.valor ?? item.preco) !== undefined &&
+          (item.valorUnitario ?? item.valor ?? item.preco) !== null &&
+          (item.valorUnitario ?? item.valor ?? item.preco) !== "",
 
         descricao:
           textoOuNull(
@@ -263,7 +269,7 @@ function prepararItens(itens) {
 
         valorUnitario:
           converterDecimal(
-            item.valorUnitario,
+            item.valorUnitario ?? item.valor ?? item.preco,
             `Valor unitário do item ${index + 1}`,
             {
               valorPadrao: 0,
@@ -484,7 +490,7 @@ function prepararDados(body) {
     ),
 
     itens:
-      prepararItens(
+      prepararItensOrcamento(
         body.itens,
       ),
 
@@ -576,6 +582,7 @@ function serializarOrcamento(
     origem: "ORCAMENTO_UNIFICADO",
     tipoDocumento: orcamento.areaSistema === "ODONTOLOGIA" ? "PLANO_TRATAMENTO" : "ORCAMENTO",
     profissionalNome: orcamento.profissionalNome || orcamento.profissional?.nome || null,
+    formaPagamentoNome: orcamento.formaPagamento || null,
     contaReceber: orcamento.contaReceber
       ? {
           ...orcamento.contaReceber,
@@ -704,7 +711,9 @@ async function resolverItensOrcamento(cliente, itens, areaSistema) {
 // Valida forma e profissional (padrão: responsável do paciente; nunca o logado).
 async function resolverDadosOrcamento(cliente, dados, request, atual = null) {
   const areaSistema = atual?.areaSistema || obterAreaAtivaContexto() || "HARMONIZACAO";
-  const forma = await validarFormaPagamentoCadastrada(cliente, dados.formaPagamento);
+  const forma = await validarFormaPagamentoCadastrada(cliente, dados.formaPagamento, {
+    areaSistema,
+  });
   const profissional = await validarProfissionalOrcamento(
     cliente,
     dados.profissionalId ?? atual?.profissionalId,

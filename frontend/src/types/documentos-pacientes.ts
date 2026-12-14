@@ -68,6 +68,8 @@ export interface DocumentoEmitidoPaciente {
 export interface DadosEmissaoDocumento {
   modeloId: string;
   titulo: string;
+  // Profissional escolhido na tela (nunca presumido demo/Outro/logado).
+  profissionalId?: string | null;
 
   camposAdicionais:
     Record<string, string>;

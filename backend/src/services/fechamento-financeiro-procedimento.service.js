@@ -1039,10 +1039,15 @@ export async function fecharFinanceiroProcedimento({
     }
     // Forma cadastrada (nome ou tipo) validada, não só o enum genérico.
     try {
-      const forma = await validarFormaPagamentoCadastrada(prisma, formaInformada);
+      const forma = await validarFormaPagamentoCadastrada(prisma, formaInformada, {
+        areaSistema: AREA_ODONTOLOGIA,
+      });
       formaPagamentoNome = forma?.nome || null;
       formaPagamento = formaPagamentoParaEnum(forma?.tipo || forma?.nome || formaInformada);
     } catch (erro) {
+      if (erro?.codigo === "FORMA_PAGAMENTO_OUTRA_AREA") {
+        throw criarErro(erro.message, 422, erro.codigo);
+      }
       if (FORMAS_PAGAMENTO.has(formaInformada.toUpperCase()) && !erro.codigo) {
         formaPagamento = formaInformada.toUpperCase();
       } else {
@@ -1527,6 +1532,9 @@ export async function fecharFinanceiroProcedimento({
                   ? formaPagamento
                   : null,
 
+              formaPagamentoNomeFechamento:
+                valorFinal > 0 ? formaPagamentoNome : null,
+
               numeroParcelasFechamento:
                 valorFinal >
                   0
@@ -1652,10 +1660,13 @@ export async function fecharFinanceiroProcedimento({
           : valorUnitario) * quantidadeItem,
       );
 
-      if (!producao) {
-        // Produção nasce do fechamento financeiro quando o item foi
-        // fechado antes de concluído (antes o fechamento só
-        // atualizava produção existente e o repasse não nascia).
+      // Varredura 7: produção Odonto só nasce ao CONCLUIR o item do
+      // plano. Fechamento financeiro de item ainda não concluído gera
+      // conta/cobrança, mas nenhuma produção/repasse (nem liberado
+      // por conta paga); ao concluir, registrarProducaoOdontologia-
+      // PlanoItem cria a produção uma única vez com os custos.
+      const itemConcluido = itemAtual.status === "CONCLUIDO";
+      if (!producao && itemConcluido) {
         const repasseNovo = calcularRepasseFechamento({
           producao: null,
           procedimento: procedimentoCadastro,
@@ -1712,7 +1723,7 @@ export async function fecharFinanceiroProcedimento({
         });
       }
 
-      if (producao) {
+      if (producao && itemConcluido) {
         const repasse =
           calcularRepasseFechamento({
             producao,
@@ -1812,7 +1823,7 @@ export async function fecharFinanceiroProcedimento({
           });
       }
 
-      if (contaReceber?.status === "PAGA") {
+      if (contaReceber?.status === "PAGA" && producaoAtualizada && itemConcluido) {
         await liberarProducoesDaContaQuitada(cliente, contaReceber.id);
         producaoAtualizada = await cliente.producaoProfissional.findUnique({
           where: { id: producaoAtualizada.id },
@@ -1838,6 +1849,12 @@ export async function fecharFinanceiroProcedimento({
 
         producao:
           producaoAtualizada,
+
+        producaoPendenteConclusao: !itemConcluido,
+        formaPagamentoNome,
+        mensagemProducao: itemConcluido
+          ? null
+          : "Produção/repasse serão gerados ao concluir o item do plano.",
 
         resumo: {
           subtotal,

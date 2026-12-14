@@ -99,7 +99,7 @@ test("produção prevista acompanha a regra atual; liberada preserva snapshot", 
 
 test("auditoria com entidade e nome do registro em linguagem da clínica", () => {
   assert.deepEqual(identificarRotaAuditoria("/api/procedimentos"), {
-    modulo: "CADASTROS",
+    modulo: "PROCEDIMENTOS",
     entidade: "procedimento",
   });
   assert.equal(

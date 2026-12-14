@@ -48,6 +48,7 @@ export interface ProfissionalAgenda {
 
 export interface Agendamento {
   id: string;
+  areaSistema?: string | null;
 
   pacienteId: string;
   paciente: PacienteAgenda;
@@ -95,6 +96,7 @@ export interface Agendamento {
 
 export interface BloqueioAgenda {
   id: string;
+  areaSistema?: string | null;
 
   profissionalId: string | null;
   profissional: ProfissionalAgenda | null;

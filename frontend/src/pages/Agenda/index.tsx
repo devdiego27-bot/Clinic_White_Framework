@@ -78,6 +78,7 @@ import type {
 
 import { confirmarInterno } from "../../utils/dialogo-interno";
 import "./agenda.css";
+import { registroDaArea } from "../../services/area-e-forma-pagamento";
 
 type TipoModal =
   | "AGENDAMENTO"
@@ -102,9 +103,10 @@ interface FormularioAgendamento {
   procedimentoId: string;
   duracaoMinutos: number;
 
-  tipo: TipoAgendamento;
-  status: StatusAgendamento;
-  origem: OrigemAgendamento;
+  // "" = ainda não escolhido (sem tipo/status/origem presumidos).
+  tipo: TipoAgendamento | "";
+  status: StatusAgendamento | "";
+  origem: OrigemAgendamento | "";
 
   inicio: string;
   fim: string;
@@ -346,14 +348,14 @@ function criarFormularioAgendamento(
     pacienteId: "",
     profissionalId: profissionalPadraoId,
 
-    titulo: "Avaliação",
+    titulo: "",
     procedimento: "",
     procedimentoId: "",
     duracaoMinutos: 30,
 
-    tipo: "AVALIACAO",
-    status: "AGENDADO",
-    origem: "MANUAL",
+    tipo: "",
+    status: "",
+    origem: "",
 
     inicio:
       converterParaInputDataHora(
@@ -368,8 +370,8 @@ function criarFormularioAgendamento(
     sala: "", // sem sala legada pré-selecionada: escolha uma sala ativa cadastrada
     observacoes: "",
 
-    cor:
-      coresTipo.AVALIACAO,
+    // Cor neutra até o tipo ser escolhido (segue o tipo depois).
+    cor: "#7B746A",
 
     motivoCancelamento: "",
   };
@@ -395,7 +397,7 @@ function criarFormularioBloqueio(
 
   return {
     profissionalId: profissionalPadraoId,
-    titulo: "Horário bloqueado",
+    titulo: "",
 
     inicio:
       converterParaInputDataHora(
@@ -504,10 +506,32 @@ function extrairErroModal(
           (item: SugestaoHorarioLivre) => item?.inicio && item?.fim,
         )
       : [];
-    const mensagem = String(dados?.erro || mensagemPadrao).replace(
+    let mensagem = String(dados?.erro || mensagemPadrao).replace(
       /\s*Horários livres próximos[^.]*\./,
       "",
     );
+    // Conflito claro (varredura 7): profissional, horário e motivo
+    // quando a API os informa em detalhes — sem inventar o que falta.
+    const detalhes = dados?.detalhes ?? {};
+    const partes: string[] = [];
+    const profissional =
+      detalhes.profissionalNome || detalhes.profissional?.nome;
+    if (profissional && !mensagem.includes(String(profissional))) {
+      partes.push(`Profissional: ${profissional}`);
+    }
+    const horario =
+      detalhes.horarioConflitante ||
+      (detalhes.inicioLocal && detalhes.fimLocal
+        ? `${detalhes.inicioLocal} às ${detalhes.fimLocal}`
+        : null);
+    if (horario && !mensagem.includes(String(horario))) {
+      partes.push(`Horário ocupado: ${horario}`);
+    }
+    const motivo = detalhes.motivo || detalhes.razao;
+    if (motivo && !mensagem.includes(String(motivo))) {
+      partes.push(`Motivo: ${motivo}`);
+    }
+    if (partes.length) mensagem = `${mensagem} ${partes.join(" · ")}.`;
     return { mensagem, sugestoes };
   }
   return { mensagem: mensagemPadrao, sugestoes: [] };
@@ -755,7 +779,17 @@ function Agenda() {
       );
 
       setProfissionais(
-        profissionaisResponse.data,
+        (profissionaisResponse.data ?? []).filter(
+          (profissional) =>
+            !/\bdemo\b|demonstra[cç][aã]o|\bteste\b|^outro$/i.test(
+              profissional.nome || "",
+            ) &&
+            registroDaArea(profissional.areaSistema, areaAtiva) &&
+            (!(profissional.areasPermitidas?.length) ||
+              !areaAtiva ||
+              profissional.areasPermitidas.includes(areaAtiva) ||
+              profissional.areasPermitidas.includes("AMBAS")),
+        ),
       );
     } catch (error) {
       console.error(
@@ -814,9 +848,27 @@ function Agenda() {
       // sobrescreve a atual: contadores/próximos/bloqueios derivam
       // deste estado e ficavam desatualizados após salvar.
       if (sequencia !== sequenciaAgendaRef.current) return;
-      setAgenda(
-        response.data,
-      );
+      // Separação de áreas na tela: bloqueio/agendamento só da outra
+      // área nunca aparece aqui, mesmo se a API devolver tudo.
+      const daArea = <
+        T extends {
+          areaSistema?: string | null;
+          profissional?: { areaSistema?: string | null; areasPermitidas?: string[] | null } | null;
+        },
+      >(
+        item: T,
+      ) =>
+        registroDaArea(item.areaSistema, areaAtiva) &&
+        registroDaArea(item.profissional?.areaSistema, areaAtiva) &&
+        (!(item.profissional?.areasPermitidas?.length) ||
+          !areaAtiva ||
+          item.profissional.areasPermitidas.includes(areaAtiva) ||
+          item.profissional.areasPermitidas.includes("AMBAS"));
+      setAgenda({
+        ...response.data,
+        agendamentos: (response.data.agendamentos ?? []).filter(daArea),
+        bloqueios: (response.data.bloqueios ?? []).filter(daArea),
+      });
     } catch (error) {
       console.error(
         error,
@@ -1124,6 +1176,43 @@ function Agenda() {
 
   // Clique numa sugestão de horário livre: preenche início/término do
   // formulário aberto (agendamento ou bloqueio) e limpa o conflito.
+  // Sugestão só é oferecida se estiver livre de verdade na agenda
+  // carregada (agendamento/bloqueio do profissional escolhido).
+  function sugestoesRealmenteLivres(
+    sugestoes: SugestaoHorarioLivre[],
+    profissionalId: string,
+  ) {
+    const ocupados = [
+      ...agenda.agendamentos
+        .filter(
+          (item) =>
+            item.status !== "CANCELADO" &&
+            (!profissionalId || item.profissionalId === profissionalId),
+        )
+        .map((item) => ({ inicio: item.inicio, fim: item.fim })),
+      ...agenda.bloqueios
+        .filter(
+          (item) =>
+            !profissionalId ||
+            !item.profissionalId ||
+            item.profissionalId === profissionalId,
+        )
+        .map((item) => ({ inicio: item.inicio, fim: item.fim })),
+    ];
+    return sugestoes.filter((sugestao) => {
+      const inicio = new Date(sugestao.inicio).getTime();
+      const fim = new Date(sugestao.fim).getTime();
+      if (!Number.isFinite(inicio) || !Number.isFinite(fim) || fim <= inicio) {
+        return false;
+      }
+      return !ocupados.some(
+        (ocupado) =>
+          inicio < new Date(ocupado.fim).getTime() &&
+          fim > new Date(ocupado.inicio).getTime(),
+      );
+    });
+  }
+
   function aplicarSugestaoHorario(sugestao: SugestaoHorarioLivre) {
     const inicio = converterParaInputDataHora(sugestao.inicio);
     const fim = converterParaInputDataHora(sugestao.fim);
@@ -1614,14 +1703,13 @@ function Agenda() {
             valor as
             TipoAgendamento;
 
-          novoEstado.cor =
-            coresTipo[tipo];
-
-          if (
-            !agendamentoEmEdicao
-          ) {
-            novoEstado.titulo =
-              nomesTipo[tipo];
+          if (tipo) {
+            novoEstado.cor = coresTipo[tipo];
+          }
+          // Título só é sugerido se estiver vazio — nunca sobrescreve
+          // o que a pessoa digitou nem presume "Avaliação".
+          if (!agendamentoEmEdicao && tipo && !estadoAtual.titulo.trim()) {
+            novoEstado.titulo = nomesTipo[tipo];
           }
         }
 
@@ -1683,6 +1771,19 @@ function Agenda() {
           sugestoes: [],
         });
 
+        return;
+      }
+
+      if (
+        !formularioAgendamento.tipo ||
+        !formularioAgendamento.status ||
+        !formularioAgendamento.origem
+      ) {
+        setErroModal({
+          mensagem:
+            "Escolha o tipo, o status e a origem do agendamento (nada é presumido).",
+          sugestoes: [],
+        });
         return;
       }
 
@@ -3067,14 +3168,14 @@ function Agenda() {
                     <FiAlertTriangle />
                     <div>
                       <p>{erroModal.mensagem}</p>
-                      {erroModal.sugestoes.length > 0 && (
+                      {sugestoesRealmenteLivres(erroModal.sugestoes, formularioAgendamento.profissionalId || formularioBloqueio.profissionalId).length > 0 && (
                         <>
                           <span>
                             Horários livres próximos (horário de
                             Brasília) — clique para usar:
                           </span>
                           <div className="agenda-sugestoes-horarios">
-                            {erroModal.sugestoes.map((sugestao) => (
+                            {sugestoesRealmenteLivres(erroModal.sugestoes, formularioAgendamento.profissionalId || formularioBloqueio.profissionalId).map((sugestao) => (
                               <button
                                 key={sugestao.inicio}
                                 type="button"
@@ -3148,7 +3249,9 @@ function Agenda() {
                             TipoAgendamento,
                         )
                       }
+                      required
                     >
+                      <option value="">Selecione o tipo</option>
                       {tiposAgendamento.map(
                         (
                           tipo,
@@ -3188,7 +3291,9 @@ function Agenda() {
                             StatusAgendamento,
                         )
                       }
+                      required
                     >
+                      <option value="">Selecione o status</option>
                       {statusAgendamento.map(
                         (
                           status,
@@ -3392,7 +3497,9 @@ function Agenda() {
                             OrigemAgendamento,
                         )
                       }
+                      required
                     >
+                      <option value="">Selecione a origem</option>
                       {origensAgendamento.map(
                         (
                           origem,
@@ -3742,14 +3849,14 @@ function Agenda() {
                     <FiAlertTriangle />
                     <div>
                       <p>{erroModal.mensagem}</p>
-                      {erroModal.sugestoes.length > 0 && (
+                      {sugestoesRealmenteLivres(erroModal.sugestoes, formularioAgendamento.profissionalId || formularioBloqueio.profissionalId).length > 0 && (
                         <>
                           <span>
                             Horários livres próximos (horário de
                             Brasília) — clique para usar:
                           </span>
                           <div className="agenda-sugestoes-horarios">
-                            {erroModal.sugestoes.map((sugestao) => (
+                            {sugestoesRealmenteLivres(erroModal.sugestoes, formularioAgendamento.profissionalId || formularioBloqueio.profissionalId).map((sugestao) => (
                               <button
                                 key={sugestao.inicio}
                                 type="button"

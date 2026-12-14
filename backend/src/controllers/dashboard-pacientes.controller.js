@@ -450,13 +450,11 @@ export async function obterDashboardPacientes(
         },
       });
 
-    const idsPacientesArea =
-      vinculosPacienteArea.map(
-        (
-          vinculo,
-        ) =>
-          vinculo.pacienteId,
-      );
+    const idsPacientesArea = [
+      ...new Set(
+        vinculosPacienteArea.map((vinculo) => vinculo.pacienteId),
+      ),
+    ];
 
     /*
      * Usamos IDs escalares nas consultas abaixo
@@ -1629,6 +1627,10 @@ export async function obterDashboardPacientes(
 
       resumo: {
         totalPacientes,
+        // Mesmo critério da lista sem filtros; com filtro de status
+        // ATIVO na lista, o número comparável é pacientesAtivos.
+        pacientesNaListaSemFiltro: totalPacientes,
+        pacientesAtivosNaLista: mapaStatus.ATIVO || 0,
 
         pacientesAtivos:
           mapaStatus.ATIVO ||

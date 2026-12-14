@@ -18,10 +18,10 @@ function classificarValidade(valor: unknown) {
       Date.UTC(agora.getFullYear(), agora.getMonth(), agora.getDate())) /
       86_400_000,
   );
-  if (dias < 0) return { rotulo: "Vencido", tom: "danger" as const };
+  if (dias < 0) return { rotulo: "Validade vencida", tom: "danger" as const };
   if (dias <= 30) return { rotulo: "Vence em até 30 dias", tom: "warning" as const };
   if (dias <= 60) return { rotulo: "Vence em 31–60 dias", tom: "warning" as const };
-  return { rotulo: "Normal", tom: "success" as const };
+  return { rotulo: "Validade normal (mais de 60 dias)", tom: "success" as const };
 }
 
 const configuracao = {
@@ -119,11 +119,11 @@ const configuracao = {
     },
     {
       "nome": "ativo",
-      "rotulo": "Ativo",
+      "rotulo": "Lote ativo",
       "tipo": "booleano",
       "obrigatorio": true,
       "unico": false,
-      "exibirNaListagem": true,
+      "exibirNaListagem": false,
       "permitirFiltro": true,
       "permitirPesquisa": false,
       "somenteLeitura": true

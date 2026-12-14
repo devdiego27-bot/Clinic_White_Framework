@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "../../contexts/AuthContext";
 import { Link, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import {
@@ -51,6 +52,7 @@ function ContasReceberGestao({
   const contexto = lerContextoFluxo(parametros);
   const [resposta, setResposta] =
     useState<RespostaContasReceberGestao | null>(null);
+  const { areaAtiva } = useAuth();
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
@@ -104,10 +106,10 @@ function ContasReceberGestao({
   }, [mensagem, erro]);
 
   useEffect(() => {
-    listarFormasPagamentoCadastradas()
+    listarFormasPagamentoCadastradas(areaAtiva)
       .then(setFormas)
       .catch(() => setFormas([]));
-  }, []);
+  }, [areaAtiva]);
 
   function abrirBaixa(conta: ContaReceberGestao, parcela: ParcelaReceberGestao) {
     const saldoParcela = Math.max(0, parcela.valor - (parcela.valorPago || 0));

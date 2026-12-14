@@ -259,6 +259,13 @@ function emailInternoSemLogin(email: string | null | undefined) {
   return /@interno\.local$/i.test(String(email ?? "").trim());
 }
 
+function usuarioTemLogin(usuario: {
+  email: string;
+  acessoSistema?: boolean;
+}) {
+  return usuario.acessoSistema !== false && !emailInternoSemLogin(usuario.email);
+}
+
 function emailExibicaoUsuario(usuario: {
   email: string;
   acessoSistema?: boolean;
@@ -1661,6 +1668,8 @@ function Usuarios() {
     usuario:
       UsuarioSistema,
   ) {
+    // Profissional sem login não tem senha para redefinir.
+    if (!usuarioTemLogin(usuario)) return;
     const resultado =
       await Swal.fire<string>({
         title:
@@ -2410,6 +2419,7 @@ function Usuarios() {
                             <FiEdit3 />
                           </button>
 
+{usuarioTemLogin(usuario) && (
                           <button
                             type="button"
                             title="Redefinir senha"
@@ -2425,6 +2435,7 @@ function Usuarios() {
                           >
                             <FiKey />
                           </button>
+                          )}
 
                           <button
                             type="button"

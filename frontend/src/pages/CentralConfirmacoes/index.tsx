@@ -1516,6 +1516,13 @@ function CentralConfirmacoes() {
           <strong>
             {estatisticas.semMensagem}
           </strong>
+
+          <small>
+            Conta só agendamentos de hoje/amanhã ainda “Agendado” e sem
+            registro de mensagem de confirmação enviada. Lembrete enviado
+            não tira da conta; confirmado, cancelado e falta também não
+            entram.
+          </small>
         </article>
 
         <article className="central-summary-card confirmed">

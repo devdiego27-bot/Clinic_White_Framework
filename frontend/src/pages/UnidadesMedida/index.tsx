@@ -162,7 +162,7 @@ function configuracaoComArea(
       campo.nome === "areaSistema"
         ? {
             ...campo,
-            valorPadrao: areaAtiva || "AMBAS",
+            valorPadrao: areaAtiva || "",
             opcoes: areaAtiva
               ? [
                   {

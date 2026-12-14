@@ -10,9 +10,6 @@ import type {
   FormEvent,
 } from "react";
 
-import type {
-  FormaPagamentoFinanceiro,
-} from "../../../../types/financeiro";
 
 import type {
   ItemFechamentoFinanceiroProcedimento,
@@ -28,7 +25,8 @@ import {
 import { obterAreaAtivaArmazenada } from "../../../../services/auth-storage";
 import { confirmarInterno } from "../../../../utils/dialogo-interno";
 import { listarFormasPagamento } from "../../../../services/formas-pagamento";
-import { montarOpcoesFormaPagamento, obterFormaPagamentoPadrao, type OpcaoFormaPagamento } from "../../../../utils/formas-pagamento-opcoes";
+import { obterFormaPagamentoPadrao } from "../../../../utils/formas-pagamento-opcoes";
+import { montarOpcoesFormaPagamentoDaArea, rotuloFormaPagamento, type OpcaoFormaPagamentoArea } from "../../../../services/area-e-forma-pagamento";
 import "./fechamento-procedimentos.css";
 
 interface Props {
@@ -115,38 +113,6 @@ interface FormularioFechamento {
     string;
 }
 
-const nomesFormasPagamento:
-  Record<
-    FormaPagamentoFinanceiro,
-    string
-  > = {
-    DINHEIRO:
-      "Dinheiro",
-
-    PIX:
-      "PIX",
-
-    CARTAO_CREDITO:
-      "Cartão de crédito",
-
-    CARTAO_DEBITO:
-      "Cartão de débito",
-
-    BOLETO:
-      "Boleto",
-
-    TRANSFERENCIA:
-      "Transferência",
-
-    CHEQUE:
-      "Cheque",
-
-    MISTO:
-      "Pagamento misto",
-
-    OUTRO:
-      "Outro",
-  };
 
 const nomesTiposCusto:
   Record<
@@ -483,11 +449,11 @@ function FechamentoProcedimentosFinanceiro({
       false,
     );
 
-  const [opcoesFormaPagamento, setOpcoesFormaPagamento] = useState<OpcaoFormaPagamento[]>([]);
+  const [opcoesFormaPagamento, setOpcoesFormaPagamento] = useState<OpcaoFormaPagamentoArea[]>([]);
   useEffect(() => {
     let cancelado = false;
-    listarFormasPagamento({ ativo: true, limite: 100, todasAreas: true })
-      .then((resposta) => { if (!cancelado) setOpcoesFormaPagamento(montarOpcoesFormaPagamento(resposta.itens)); })
+    listarFormasPagamento({ ativo: true, limite: 100 })
+      .then((resposta) => { if (!cancelado) setOpcoesFormaPagamento(montarOpcoesFormaPagamentoDaArea(resposta.itens, obterAreaAtivaArmazenada())); })
       .catch(() => { if (!cancelado) setOpcoesFormaPagamento([]); });
     return () => { cancelado = true; };
   }, []);
@@ -1387,12 +1353,15 @@ function FechamentoProcedimentosFinanceiro({
 
                         <span>
                           {
-                            item
-                              .formaPagamentoFechamento
-                              ? nomesFormasPagamento[
-                                  item
-                                    .formaPagamentoFechamento
-                                ]
+                            item.formaPagamentoFechamento
+                              ? rotuloFormaPagamento({
+                                  formaPagamento: item.formaPagamentoFechamento,
+                                  formaPagamentoNome:
+                                    (item as { formaPagamentoFechamentoNome?: string | null })
+                                      .formaPagamentoFechamentoNome ??
+                                    (item as { formaPagamentoNome?: string | null })
+                                      .formaPagamentoNome,
+                                })
                               : "Sem cobrança"
                           }
                         </span>

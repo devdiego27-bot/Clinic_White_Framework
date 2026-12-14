@@ -250,6 +250,8 @@ export interface PagamentoContaPagarRepasse {
   formaPagamento:
     string;
 
+  formaPagamentoNome?: string | null;
+
   numeroDocumento:
     string | null;
 

@@ -293,7 +293,19 @@ async function calcularContadores() {
     porStatus[linha.status] = linha._count._all;
   }
 
-  return { total, atrasados, porStatus };
+  const aguardando = STATUS_AGUARDANDO_LABORATORIO.reduce(
+    (soma, status) => soma + (porStatus[status] || 0),
+    0,
+  );
+  return {
+    total,
+    atrasados,
+    aguardando,
+    aguardandoEnvio: porStatus.AGUARDANDO_ENVIO || 0,
+    porStatus,
+    definicaoAguardando:
+      "Aguardando laboratório = aguardando envio + enviado + em produção + refeito.",
+  };
 }
 
 // GET /laboratorio-protese?pacienteId=&status=&tipo=&laboratorio=&busca=

@@ -558,10 +558,11 @@ function PaginaLaboratorioProtese() {
       atrasados: contadores?.atrasados ?? 0,
       // "No laboratório" = já saiu da clínica: enviado, em produção ou
       // em retrabalho. Aguardando envio ainda está na clínica.
-      aguardando:
+      noLaboratorio:
         (contadores?.porStatus.ENVIADO ?? 0) +
         (contadores?.porStatus.EM_PRODUCAO ?? 0) +
         (contadores?.porStatus.REFEITO ?? 0),
+      aguardandoEnvio: contadores?.porStatus.AGUARDANDO_ENVIO ?? 0,
       recebidos: contadores?.porStatus.RECEBIDO ?? 0,
       instalados: contadores?.porStatus.INSTALADO ?? 0,
     }),
@@ -1306,8 +1307,14 @@ function PaginaLaboratorioProtese() {
               <strong>{resumo.total}</strong>
             </article>
             <article className="protese-summary-card">
+              <span>Aguardando envio</span>
+              <strong>{resumo.aguardandoEnvio}</strong>
+              <small>Pedidos criados que ainda estão na clínica, sem enviar ao laboratório.</small>
+            </article>
+            <article className="protese-summary-card">
               <span>No laboratório</span>
-              <strong>{resumo.aguardando}</strong>
+              <strong>{resumo.noLaboratorio}</strong>
+              <small>Enviados, em produção ou em retrabalho.</small>
             </article>
             <article
               className={`protese-summary-card ${resumo.atrasados > 0 ? "atrasados" : ""}`}

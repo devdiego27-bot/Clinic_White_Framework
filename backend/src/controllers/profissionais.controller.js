@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
+  comFlagsProfissional,
   escolherProfissionalPadrao,
   filtrarProfissionaisDaArea,
 } from "../lib/profissionais-area.js";
@@ -29,7 +30,7 @@ export async function listarProfissionais(request, response) {
     });
     const profissionais = filtrarProfissionaisDaArea(profissionaisBrutos, areaSistema)
       .map((profissional) => ({
-        ...profissional,
+        ...comFlagsProfissional(profissional, areaSistema),
         usuarioLogado: profissional.id === request.usuario?.id,
       }));
 

@@ -383,7 +383,10 @@ export function agruparPorFormaPagamento(
   for (
     const pagamento of pagamentos
   ) {
+    // Nome cadastrado manda no agrupamento (varredura 7): duas
+    // formas Pix diferentes não viram uma só, e nome não vira Outro.
     const forma =
+      pagamento.formaPagamentoNome ||
       pagamento.formaPagamento ||
       "OUTRO";
 
@@ -403,6 +406,7 @@ export function agruparPorFormaPagamento(
         centavos,
       ]) => ({
         formaPagamento,
+        formaPagamentoNome: formaPagamento,
         total:
           centavosParaNumero(
             centavos,
@@ -796,6 +800,7 @@ async function buscarPagamentosReceber(
       valor: true,
       dataPagamento: true,
       formaPagamento: true,
+      formaPagamentoNome: true,
     },
 
     orderBy: {
@@ -828,6 +833,7 @@ async function buscarPagamentosPagar(
       valor: true,
       dataPagamento: true,
       formaPagamento: true,
+      formaPagamentoNome: true,
 
       contaPagar: {
         select: {

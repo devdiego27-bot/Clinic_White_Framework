@@ -13,7 +13,11 @@ import {
   centavosDe as centavosDeConta,
   limparTextoFinanceiroVisivel,
 } from "./cobranca-unica.service.js";
-import { executarComAcessoEntreAreas } from "../lib/contexto-area-requisicao.js";
+import {
+  executarComAcessoEntreAreas,
+  obterAreaAtivaContexto,
+} from "../lib/contexto-area-requisicao.js";
+import { normalizarAreaSistema, rotuloAreaSistema } from "../lib/escopo-area.js";
 
 /*
  * Orçamento unificado (aprovado pelo Diego em 2026-12-12).
@@ -61,14 +65,19 @@ const ROTULOS_TIPO_FORMA = {
 // o tipo (PIX, CARTAO_CREDITO...) quando existe forma ativa daquele
 // tipo; grava sempre o nome cadastrado. Sem nenhuma forma cadastrada,
 // aceita somente os tipos conhecidos — texto livre não entra.
-export async function validarFormaPagamentoCadastrada(cliente, valor) {
+export async function validarFormaPagamentoCadastrada(cliente, valor, opcoes = {}) {
   const texto = String(valor ?? "").trim();
   if (!texto) return null;
-
-  // Forma de pagamento é cadastro financeiro da clínica: cadastrada
-  // numa área, vale nos dropdowns/pagamentos das duas (varredura 6).
-  // O proxy multi-área filtraria pela área ativa; a leitura aqui é
-  // explicitamente entre áreas (só leitura de cadastro, sem escrita).
+  // Varredura 7: forma "somente esta área" NÃO vaza para a outra.
+  // Vale a forma da área do lançamento ou Ambas (areaSistema null,
+  // escolha explícita/legado compartilhado com selo). A leitura é
+  // entre áreas só para distinguir "não cadastrada" de "cadastrada
+  // somente na outra área" e recusar com mensagem clara — nunca
+  // para aceitar a forma da outra área. Sem área conhecida
+  // (chamada interna legada), mantém o comportamento anterior.
+  const areaSistema = normalizarAreaSistema(
+    opcoes?.areaSistema ?? obterAreaAtivaContexto(),
+  );
   const formas = await executarComAcessoEntreAreas(() =>
     cliente.formaPagamento.findMany({
       where: { ativo: true, deletedAt: null },
@@ -76,25 +85,118 @@ export async function validarFormaPagamentoCadastrada(cliente, valor) {
       orderBy: { nome: "asc" },
     }),
   );
+  const visivel = (forma) =>
+    !areaSistema || !forma.areaSistema || forma.areaSistema === areaSistema;
+  const comSelo = (forma) => ({
+    id: forma.id,
+    nome: forma.nome,
+    tipo: forma.tipo,
+    areaSistema: forma.areaSistema ?? null,
+    compartilhadoAmbas: !forma.areaSistema,
+    areaSistemaRotulo: rotuloAreaSistema(forma.areaSistema),
+  });
+  const erroOutraArea = (forma) =>
+    erroOrcamentoUnificado(
+      `A forma de pagamento "${forma.nome}" é somente de ${rotuloAreaSistema(forma.areaSistema)} ` +
+        `e não pode ser usada em ${rotuloAreaSistema(areaSistema)}. ` +
+        "Escolha uma forma desta área ou uma forma Ambas.",
+      422,
+      "FORMA_PAGAMENTO_OUTRA_AREA",
+    );
+
+  // Id da forma cadastrada (dropdown pode enviar o id): nome exato
+  // gravado, sem depender de tipo/nome digitado.
+  const porId = formas.find((forma) => forma.id === texto);
+  if (porId) {
+    if (!visivel(porId)) throw erroOutraArea(porId);
+    return comSelo(porId);
+  }
 
   const chave = normalizarTextoComparacao(texto);
-  const porNome = formas.find((forma) => normalizarTextoComparacao(forma.nome) === chave);
-  if (porNome) return { id: porNome.id, nome: porNome.nome, tipo: porNome.tipo };
+  const porNome = formas.filter(
+    (forma) => normalizarTextoComparacao(forma.nome) === chave,
+  );
+  if (porNome.length) {
+    const escolhida =
+      porNome.find((forma) => forma.areaSistema === areaSistema) ||
+      porNome.find((forma) => visivel(forma));
+    if (!escolhida) throw erroOutraArea(porNome[0]);
+    return comSelo(escolhida);
+  }
 
   const tipo = texto.toUpperCase().replace(/[\s-]+/g, "_");
   if (TIPOS_FORMA_PAGAMENTO.has(tipo)) {
-    const porTipo = formas.find((forma) => forma.tipo === tipo);
-    if (porTipo) return { id: porTipo.id, nome: porTipo.nome, tipo: porTipo.tipo };
-    if (formas.length === 0) return { id: null, nome: ROTULOS_TIPO_FORMA[tipo], tipo };
+    const doTipo = formas.filter((forma) => forma.tipo === tipo);
+    // Tipo puro: prefere a forma da área ativa, depois Ambas. Com
+    // várias formas do mesmo tipo, o nome gravado é o dessa forma;
+    // para escolher outra do mesmo tipo, envie o nome ou o id.
+    const escolhida =
+      doTipo.find((forma) => forma.areaSistema === areaSistema) ||
+      doTipo.find((forma) => visivel(forma));
+    if (escolhida) return comSelo(escolhida);
+    if (doTipo.length && areaSistema) throw erroOutraArea(doTipo[0]);
+    if (formas.length === 0) {
+      return {
+        id: null,
+        nome: ROTULOS_TIPO_FORMA[tipo],
+        tipo,
+        areaSistema: null,
+        compartilhadoAmbas: true,
+        areaSistemaRotulo: "Ambas",
+      };
+    }
   }
 
+  const visiveis = formas.filter(visivel);
   throw erroOrcamentoUnificado(
-    formas.length
-      ? `Forma de pagamento não cadastrada: "${texto}". Cadastre a forma ou escolha uma das cadastradas (${formas.map((f) => f.nome).join(", ")}).`
+    visiveis.length
+      ? `Forma de pagamento não cadastrada nesta área: "${texto}". Cadastre a forma ou escolha uma das cadastradas (${visiveis.map((f) => f.nome).join(", ")}).`
       : `Forma de pagamento inválida: "${texto}". Informe um tipo conhecido (Pix, Dinheiro, Cartão de crédito...) ou cadastre as formas de pagamento.`,
     422,
     "FORMA_PAGAMENTO_NAO_CADASTRADA",
   );
+}
+
+export function rotuloTipoFormaPagamento(tipo) {
+  return ROTULOS_TIPO_FORMA[String(tipo || "").toUpperCase()] || null;
+}
+
+// Nome exibível da forma: nome cadastrado sempre que existe; nunca
+// só o tipo (e nunca "Outro") quando há nome gravado.
+export function nomeExibivelFormaPagamento(registro) {
+  if (!registro) return null;
+  const nome = String(
+    registro.formaPagamentoNome || registro.nome || "",
+  ).trim();
+  if (nome) return nome;
+  const forma = String(registro.formaPagamento || "").trim();
+  if (forma && !TIPOS_FORMA_PAGAMENTO.has(forma.toUpperCase())) return forma;
+  return rotuloTipoFormaPagamento(forma || registro.tipo);
+}
+
+// Descrição da conta do orçamento/plano com TODOS os itens
+// (varredura 7: antes só o título/primeiro item aparecia).
+export function descricaoContaOrcamento({ titulo = null, itens = [], pacienteNome = null } = {}) {
+  const nomes = (itens || [])
+    .map((item) => {
+      const nome = String(
+        item?.procedimento || item?.procedimentoNome || item?.nome || item?.descricao || "",
+      ).trim();
+      if (!nome) return null;
+      const quantidade = Number(item?.quantidade);
+      return Number.isFinite(quantidade) && quantidade !== 1
+        ? `${quantidade}x ${nome}`
+        : nome;
+    })
+    .filter(Boolean);
+  const base = String(titulo || "").trim();
+  if (nomes.length) {
+    const lista = nomes.join(" + ");
+    return base && !lista.toLowerCase().includes(base.toLowerCase())
+      ? `${base} — ${lista}`
+      : lista;
+  }
+  return base || `Orçamento aprovado — ${pacienteNome || "paciente"}`;
 }
 
 // Enum do PagamentoReceber a partir do nome/tipo gravado na conta.
@@ -440,7 +542,9 @@ async function sincronizarContaAprovacao(cliente, {
     );
   }
 
-  if (!mudouValor && !mudouParcelas && contaExistente.formaPagamento === formaPagamentoNome) {
+  const descricaoNova = limparTextoFinanceiroVisivel(descricao) || descricao;
+  if (!mudouValor && !mudouParcelas && contaExistente.formaPagamento === formaPagamentoNome
+      && contaExistente.descricao === descricaoNova) {
     return { conta: contaExistente, criada: false, sincronizada: false, adotada: contaAdotada };
   }
 
@@ -453,7 +557,7 @@ async function sincronizarContaAprovacao(cliente, {
   const conta = await cliente.contaReceber.update({
     where: { id: contaExistente.id },
     data: {
-      descricao: limparTextoFinanceiroVisivel(descricao) || descricao,
+      descricao: descricaoNova,
       valorTotal,
       numeroParcelas: parcelasNovas.length,
       formaPagamento: formaPagamentoNome,
@@ -505,6 +609,7 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
   const forma = await validarFormaPagamentoCadastrada(
     cliente,
     edicao.formaPagamento ?? orcamento.formaPagamento,
+    { areaSistema: orcamento.areaSistema },
   );
 
   const { adotavel, conflito, origemAdotavel } = await buscarContaAdotavelOrcamento(cliente, {
@@ -521,7 +626,11 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
     adotavel,
     pacienteId: orcamento.pacienteId,
     areaSistema: orcamento.areaSistema,
-    descricao: orcamento.titulo || `Orçamento aprovado — ${orcamento.paciente?.nome || "paciente"}`,
+    descricao: descricaoContaOrcamento({
+      titulo: orcamento.titulo,
+      itens: orcamento.itens,
+      pacienteNome: orcamento.paciente?.nome,
+    }),
     vinculo: { orcamentoId: orcamento.id },
     valorTotalCentavos,
     numeroParcelas,
@@ -645,7 +754,9 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
   }
   const numeroParcelas = Number(edicao.numeroParcelas) || 1;
   const primeiroVencimento = edicao.primeiroVencimento ?? new Date();
-  const forma = await validarFormaPagamentoCadastrada(cliente, edicao.formaPagamento);
+  const forma = await validarFormaPagamentoCadastrada(cliente, edicao.formaPagamento, {
+    areaSistema: plano.areaSistema,
+  });
 
   // Conta gerada na conclusão do plano (produções vinculadas) ou no
   // fechamento de item é adotada, não duplicada — inclusive plano
@@ -698,7 +809,11 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
     adotavel: adotavelPlano,
     pacienteId: plano.prontuario.pacienteId,
     areaSistema: plano.areaSistema,
-    descricao: plano.titulo || `Plano de tratamento aprovado — ${plano.prontuario.paciente?.nome || "paciente"}`,
+    descricao: descricaoContaOrcamento({
+      titulo: plano.titulo,
+      itens: plano.itens,
+      pacienteNome: plano.prontuario.paciente?.nome,
+    }),
     vinculo: { planoTratamentoOdontologicoId: plano.id },
     valorTotalCentavos,
     numeroParcelas,

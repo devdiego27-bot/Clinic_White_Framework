@@ -33,9 +33,11 @@ function quantidadePositiva(valor, campo) {
 // procedimento, baixa o que foi usado — sem travar a clínica. Saldo
 // insuficiente NÃO bloqueia: baixa o que existe (parcial) e registra o
 // faltante em pendenciasEstoque do consumo, visível para reposição.
-// Idempotência por origem (unique) e, com pacienteId, dedupe entre
-// origens no mesmo dia (evolução x item do plano do mesmo procedimento
-// e paciente não baixam duas vezes).
+// Idempotência SOMENTE por lançamento/origem (unique): repetir o
+// mesmo lançamento não baixa duas vezes, mas lançamento NOVO baixa
+// sempre. Varredura 7: o dedupe antigo por paciente+procedimento+
+// dia bloqueava a evolução vinculada a orçamento ("já registrada")
+// quando já havia consumo do mesmo procedimento naquele dia.
 const CODIGOS_SEM_SALDO = [
   "estoque_insuficiente",
   "estoque_lote_insuficiente",
@@ -46,16 +48,6 @@ const CODIGOS_SEM_SALDO = [
   "produto_ativo_nao_encontrado",
   "lote_nao_encontrado",
 ];
-
-function inicioFimDiaSaoPaulo(agora = new Date()) {
-  const partes = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(agora);
-  const valor = (tipo) => partes.find((p) => p.type === tipo).value;
-  const inicio = new Date(`${valor("year")}-${valor("month")}-${valor("day")}T03:00:00.000Z`);
-  return { inicio, fim: new Date(inicio.getTime() + 24 * 60 * 60 * 1000) };
-}
 
 export async function consumirEstoqueDoProcedimento({
   cliente,
@@ -86,20 +78,16 @@ export async function consumirEstoqueDoProcedimento({
     where: { areaSistema, origemTipo, origemRegistroId },
     include: { construtorIaConsumoEstoqueProcedimentoMovimentacaoConsumoEstoqueProcedimentoId: true },
   });
-  if (existente) return { consumo: existente, idempotente: true, movimentacoes: [], transferencias: [], pendencias: existente.pendenciasEstoque || [] };
-
-  if (pacienteId) {
-    const { inicio, fim } = inicioFimDiaSaoPaulo();
-    const mesmoDia = await cliente.consumoEstoqueProcedimento.findFirst({
-      where: {
-        areaSistema, pacienteId, procedimentoId, estornadoEm: null,
-        createdAt: { gte: inicio, lt: fim },
-        NOT: { origemTipo, origemRegistroId },
-      },
-    });
-    if (mesmoDia) {
-      return { consumo: mesmoDia, idempotente: true, duplicadoMesmoDia: true, movimentacoes: [], transferencias: [], pendencias: mesmoDia.pendenciasEstoque || [] };
-    }
+  if (existente && !existente.estornadoEm) {
+    return {
+      consumo: existente,
+      idempotente: true,
+      movimentacoes: [],
+      transferencias: [],
+      pendencias: existente.pendenciasEstoque || [],
+      mensagem:
+        "A baixa deste lançamento já estava registrada; nenhuma baixa nova foi feita.",
+    };
   }
 
   const procedimento = await cliente.procedimento.findFirst({
@@ -118,17 +106,54 @@ export async function consumirEstoqueDoProcedimento({
     throw erroConsumo("procedimento_invalido_para_area", "O procedimento não existe ou não pertence à área ativa.", 404);
   }
 
-  const consumo = await cliente.consumoEstoqueProcedimento.create({
-    data: {
-      areaSistema,
-      origemTipo,
-      origemRegistroId,
-      procedimentoId,
-      pacienteId,
-      quantidadeRealizada: quantidade,
-      estornadoEm: null,
-    },
-  });
+  let consumo;
+  if (existente?.estornadoEm) {
+    // Cancelamento reverteu a baixa; relançar o mesmo registro
+    // baixa de novo (unique por origem reaproveita a linha).
+    consumo = await cliente.consumoEstoqueProcedimento.update({
+      where: { id: existente.id },
+      data: {
+        procedimentoId,
+        pacienteId,
+        quantidadeRealizada: quantidade,
+        pendenciasEstoque: null,
+        estornadoEm: null,
+      },
+    });
+  } else {
+    try {
+      consumo = await cliente.consumoEstoqueProcedimento.create({
+        data: {
+          areaSistema,
+          origemTipo,
+          origemRegistroId,
+          procedimentoId,
+          pacienteId,
+          quantidadeRealizada: quantidade,
+          estornadoEm: null,
+        },
+      });
+    } catch (erro) {
+      // Corrida do mesmo lançamento: unique por origem, devolve o
+      // vencedor sem baixar duas vezes.
+      if (erro?.code !== "P2002") throw erro;
+      const vencedor = await cliente.consumoEstoqueProcedimento.findFirst({
+        where: { areaSistema, origemTipo, origemRegistroId },
+      });
+      if (vencedor && !vencedor.estornadoEm) {
+        return {
+          consumo: vencedor,
+          idempotente: true,
+          movimentacoes: [],
+          transferencias: [],
+          pendencias: vencedor.pendenciasEstoque || [],
+          mensagem:
+            "A baixa deste lançamento já estava registrada; nenhuma baixa nova foi feita.",
+        };
+      }
+      throw erro;
+    }
+  }
 
   const movimentacoes = [];
   const transferencias = [];

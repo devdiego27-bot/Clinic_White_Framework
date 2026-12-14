@@ -49,34 +49,15 @@ import type {
   ParcelaDashboardFinanceiro,
 } from "../../types/dashboard-financeiro";
 
-import type {
-  FormaPagamentoFinanceiro,
-} from "../../types/financeiro";
 
 import "./dashboard-financeiro.css";
+import { rotuloFormaPagamento } from "../../services/area-e-forma-pagamento";
 
 interface FiltroPeriodo {
   dataInicio: string;
   dataFim: string;
 }
 
-const nomesFormaPagamento: Record<
-  FormaPagamentoFinanceiro,
-  string
-> = {
-  DINHEIRO: "Dinheiro",
-  PIX: "Pix",
-  CARTAO_CREDITO:
-    "Cartão de crédito",
-  CARTAO_DEBITO:
-    "Cartão de débito",
-  BOLETO: "Boleto",
-  TRANSFERENCIA:
-    "Transferência",
-  CHEQUE: "Cheque",
-  MISTO: "Misto",
-  OUTRO: "Outro",
-};
 
 function obterDataLocal(
   data: Date,
@@ -1447,12 +1428,7 @@ function PagamentoRecenteLinha({
 
       <td>
         <span className="dashboard-payment-method">
-          {
-            nomesFormaPagamento[
-              pagamento
-                .formaPagamento
-            ]
-          }
+          {rotuloFormaPagamento(pagamento)}
         </span>
       </td>
 

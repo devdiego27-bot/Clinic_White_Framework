@@ -1696,7 +1696,7 @@ function Fornecedores({
                 )
               }
             >
-              <option value="">Todas as situações</option>
+              <option value="">Estado (UF): todos</option>
 
               {estados.map(
                 (
@@ -1745,7 +1745,7 @@ function Fornecedores({
                 )
               }
             >
-              <option value="">Todas as situações</option>
+              <option value="">Situação: todas (ativos e inativos)</option>
 
               <option value="true">
                 Ativos

@@ -14,7 +14,35 @@ export const MODULOS_AUDITORIA = [
   "ESTOQUE", "CADASTROS", "MARKETING", "LABORATORIO_PROTESE",
   "ORTODONTIA", "USUARIOS", "AUTENTICACAO", "ANAMNESES",
   "EVOLUCOES", "FOTOS", "WHATSAPP",
+  // Módulos específicos (varredura 7); os genéricos acima seguem
+  // para o legado e como filtro pai.
+  "RECIBOS", "CONTAS_RECEBER", "CONTAS_PAGAR", "PRODUCAO_REPASSE",
+  "FECHAMENTO_PROCEDIMENTO", "PRODUTOS", "MOVIMENTACOES_ESTOQUE",
+  "ESTOQUE_PRODUTOS", "COMPRAS", "PROCEDIMENTOS", "CONVENIOS",
+  "CATEGORIAS_PRODUTOS", "MARCAS_PRODUTOS", "UNIDADES_MEDIDA",
+  "ORIGENS_PACIENTES", "SALAS_ATENDIMENTO", "EQUIPAMENTOS",
+  "TIPOS_DOCUMENTOS", "MODELOS_DOCUMENTOS", "FORMAS_PAGAMENTO",
 ];
+export const MODULOS_PAI_AUDITORIA = {
+  FINANCEIRO: [
+    "FINANCEIRO", "RECIBOS", "CONTAS_RECEBER", "CONTAS_PAGAR",
+    "PRODUCAO_REPASSE", "FECHAMENTO_PROCEDIMENTO",
+  ],
+  ESTOQUE: [
+    "ESTOQUE", "PRODUTOS", "MOVIMENTACOES_ESTOQUE",
+    "ESTOQUE_PRODUTOS", "COMPRAS",
+  ],
+  CADASTROS: [
+    "CADASTROS", "PROCEDIMENTOS", "CONVENIOS", "CATEGORIAS_PRODUTOS",
+    "MARCAS_PRODUTOS", "UNIDADES_MEDIDA", "ORIGENS_PACIENTES",
+    "SALAS_ATENDIMENTO", "EQUIPAMENTOS", "TIPOS_DOCUMENTOS",
+    "MODELOS_DOCUMENTOS", "FORMAS_PAGAMENTO",
+  ],
+};
+export function modulosFiltroAuditoria(modulo) {
+  const normalizado = String(modulo || "").trim().toUpperCase();
+  return MODULOS_PAI_AUDITORIA[normalizado] || [normalizado];
+}
 export function modulosAuditoriaDaArea(areaSistema) {
   const exclusivosOutra = Object.entries(MODULOS_EXCLUSIVOS_AREA)
     .filter(([area]) => area !== areaSistema)
@@ -197,6 +225,9 @@ function enriquecerAuditoria(registro) {
     dadosNovos: sanitizarDadosAuditoria(registro.dadosNovos),
     areaSistema: registro.areaSistema ?? registro.dadosNovos?.areaSistema ?? null,
     nomeRegistro: extrairNomeRegistroAuditoria(registro),
+    // Nome completo gravado na auditoria (nunca só o primeiro nome
+    // quando o cadastro tem o nome completo).
+    usuarioNomeCompleto: registro.usuarioNome || null,
   };
 }
 
@@ -314,7 +345,7 @@ export async function listarAuditorias(
           paginacao: { pagina, limite, total: 0, totalPaginas: 1 },
         });
       }
-      where.modulo = moduloNormalizado;
+      where.modulo = { in: modulosFiltroAuditoria(moduloNormalizado) };
     }
 
     if (acao) {

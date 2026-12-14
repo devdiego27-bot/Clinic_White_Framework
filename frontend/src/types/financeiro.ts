@@ -43,6 +43,8 @@ export interface OrcamentoFinanceiro {
   acrescimo: number;
 
   formaPagamento: string | null;
+
+  formaPagamentoNome?: string | null;
   parcelas: number;
 
   subtotal: number;
@@ -68,6 +70,8 @@ export interface PagamentoReceber {
 
   formaPagamento:
     FormaPagamentoFinanceiro;
+
+  formaPagamentoNome?: string | null;
 
   numeroDocumento: string | null;
   observacoes: string | null;

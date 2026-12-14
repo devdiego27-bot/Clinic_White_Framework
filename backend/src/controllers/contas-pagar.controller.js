@@ -2398,12 +2398,14 @@ export async function registrarPagamentoParcela(
     try {
       const formaCadastrada = await validarFormaPagamentoCadastrada(
         prisma,
-        request.body.formaPagamento,
+        request.body.formaPagamentoNome || request.body.formaPagamento,
+        { areaSistema: parcela.contaPagar.areaSistema },
       );
       if (!formaCadastrada) throw new Error("forma vazia");
       formaPagamento = formaPagamentoParaEnum(formaCadastrada.tipo || formaCadastrada.nome);
       formaPagamentoNome = formaCadastrada.nome;
     } catch (erroForma) {
+      if (erroForma?.codigo === "FORMA_PAGAMENTO_OUTRA_AREA") throw erroForma;
       formaPagamento = normalizarEnum(
         request.body.formaPagamento,
         formasPagamentoPermitidas,

@@ -364,9 +364,9 @@ function AppLayout() {
           )}
         </header>
 
-        {/* Faixa do guia de tela quando não há vão livre: o cartão/
-            botão entra no fluxo aqui e empurra a página, sem cobrir
-            nem comprimir o conteúdo (varredura 6). */}
+        {/* Faixa do guia de tela: botão/cartão sempre no fluxo aqui,
+            empurrando a página — nunca flutuante sobre o conteúdo
+            (cobria ao rolar/com dados reais, varredura 7). */}
         <div
           id="guia-tela-slot"
           className="guia-tela-slot"

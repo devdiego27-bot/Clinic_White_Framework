@@ -191,7 +191,7 @@ function SalasAtendimento() {
       campo.nome === "areaSistema"
         ? {
             ...campo,
-            valorPadrao: areaAtiva || "AMBAS",
+            valorPadrao: areaAtiva || "",
             // Área travada no ambiente ativo: só área atual ou Ambas.
             opcoes: areaAtiva
               ? [

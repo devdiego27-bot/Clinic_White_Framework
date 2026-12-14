@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
+  comSeloEscopoArea,
   resolverEscopoArea,
   whereEscopoArea,
 } from "../lib/escopo-area.js";
@@ -470,11 +471,11 @@ export async function listarFormasPagamento({
       ativo,
     );
 
-  // Dropdown de pagamento/fechamento (todasAreas): forma cadastrada
-  // vale nas duas áreas. Cadastro/gestão continua no escopo da área.
-  const escopo = todasAreas === true || todasAreas === "true"
-    ? {}
-    : whereEscopoArea(obterAreaAtivaContexto());
+  // Dropdown de pagamento/fechamento (todasAreas, varredura 7):
+  // "todas" = área ativa + Ambas. Forma somente da outra área NÃO
+  // aparece no dropdown desta área (antes vazava). Cadastro/gestão
+  // usa o mesmo escopo; Ambas vai com selo.
+  const escopo = whereEscopoArea(obterAreaAtivaContexto());
   const where = {
     deletedAt:
       null,
@@ -574,7 +575,9 @@ export async function listarFormasPagamento({
     ]);
 
   return {
-    itens,
+    itens: itens.map((item) =>
+      comSeloEscopoArea(item, obterAreaAtivaContexto()),
+    ),
 
     paginacao: {
       pagina:
@@ -600,11 +603,9 @@ export async function listarFormasPagamento({
 export function buscarFormaPagamentoPorId(
   id,
 ) {
-  // Dropdown de pagamento/fechamento (todasAreas): forma cadastrada
-  // vale nas duas áreas. Cadastro/gestão continua no escopo da área.
-  const escopo = todasAreas === true || todasAreas === "true"
-    ? {}
-    : whereEscopoArea(obterAreaAtivaContexto());
+  // Escopo área ativa + Ambas (varredura 7: antes referenciava
+  // variável inexistente e quebrava editar/excluir forma).
+  const escopo = whereEscopoArea(obterAreaAtivaContexto());
   return prisma
     .formaPagamento
     .findFirst({

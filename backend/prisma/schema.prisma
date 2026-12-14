@@ -2458,6 +2458,7 @@ model PlanoTratamentoOdontologicoItem {
   fechadoFinanceiroPorNome String?
 
   formaPagamentoFechamento FormaPagamentoFinanceiro?
+  formaPagamentoNomeFechamento String?
   numeroParcelasFechamento Int?
   primeiroVencimentoEm     DateTime?
 

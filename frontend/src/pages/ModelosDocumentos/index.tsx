@@ -936,7 +936,8 @@ function ModelosDocumentos() {
             categoria e assinaturas, o modelo define o texto, e
             na ficha do paciente o modelo ativo aparece para
             emissão. Vale para Odontologia e Harmonização,
-            conforme o ambiente ativo.
+            conforme o ambiente ativo. Lista ordenada do modelo
+            alterado mais recentemente para o mais antigo.
           </p>
         </div>
 

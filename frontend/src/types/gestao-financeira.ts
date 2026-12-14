@@ -122,6 +122,7 @@ export interface PagamentoPagar {
   juros: number;
   multa: number;
   formaPagamento: FormaPagamentoFinanceiro;
+  formaPagamentoNome?: string | null;
   numeroDocumento: string | null;
   comprovanteUrl: string | null;
   observacoes: string | null;
@@ -299,6 +300,7 @@ export interface RespostaCriacaoContaPagar {
 export interface DadosRegistroPagamentoPagar {
   valor: number;
   formaPagamento: string;
+  formaPagamentoNome?: string | null;
   dataPagamento: string;
   numeroDocumento?: string;
   comprovanteUrl?: string;
@@ -335,6 +337,7 @@ export interface FluxoCaixaMes {
 
 export interface FluxoCaixaPorFormaPagamento {
   formaPagamento: FormaPagamentoFinanceiro;
+  formaPagamentoNome?: string | null;
   total: number;
 }
 

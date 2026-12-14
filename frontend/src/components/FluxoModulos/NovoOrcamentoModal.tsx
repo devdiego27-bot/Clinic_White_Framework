@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import api from "../../services/api";
 import SeletorBuscavel from "../SeletorBuscavel";
+import { useAuth } from "../../contexts/AuthContext";
 import SeletorProcedimento from "./SeletorProcedimento";
 import {
   formatarMoedaFluxo,
@@ -55,7 +56,7 @@ function NovoOrcamentoModal({
   const [buscaPaciente, setBuscaPaciente] = useState("");
   const [pacientes, setPacientes] = useState<PacienteOpcao[]>([]);
   const [listaPacientesAberta, setListaPacientesAberta] = useState(false);
-  const [titulo, setTitulo] = useState("Plano de tratamento");
+  const [titulo, setTitulo] = useState("");
   const [itens, setItens] = useState<ItemNovo[]>([
     { localId: "1", procedimento: null, quantidade: "1", valorUnitario: "" },
   ]);
@@ -68,6 +69,7 @@ function NovoOrcamentoModal({
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const temporizador = useRef<number | null>(null);
+  const { areaAtiva } = useAuth();
 
   useEffect(() => {
     if (!aberto) return;
@@ -76,11 +78,10 @@ function NovoOrcamentoModal({
       setPaciente(pacienteInicial);
       setBuscaPaciente(pacienteInicial.nome);
     }
-    listarFormasPagamentoCadastradas()
-      .then((lista) => {
-        setFormas(lista);
-        setFormaPagamento((atual) => atual || lista[0]?.nome || "");
-      })
+    // Sem pré-seleção (varredura 7): forma não nasce Boleto nem a
+    // primeira da lista; só formas da área ativa + Ambas.
+    listarFormasPagamentoCadastradas(areaAtiva)
+      .then((lista) => setFormas(lista))
       .catch(() => setFormas([]));
     listarProfissionaisReais()
       .then(({ itens: lista, profissionalPadraoId }) => {
@@ -137,7 +138,7 @@ function NovoOrcamentoModal({
       const resposta = await api.post<Orcamento>(
         `/pacientes/${paciente.id}/orcamentos`,
         {
-          titulo: titulo.trim() || "Plano de tratamento",
+          titulo: titulo.trim() || "Orçamento",
           data: hojeLocal(),
           status: "RASCUNHO",
           desconto: 0,
@@ -181,7 +182,7 @@ function NovoOrcamentoModal({
         <h3>Novo orçamento</h3>
         <p>
           Orçamento unificado da área ativa, com item do cadastro e
-          profissional padrão igual ao usuário logado.
+          profissional escolhido por você, sem padrão presumido.
         </p>
         {erro && (
           <div className="fluxo-modal-erro" role="alert">
@@ -258,6 +259,7 @@ function NovoOrcamentoModal({
             Título
             <input
               value={titulo}
+              placeholder="Ex.: Plano de tratamento"
               onChange={(evento) => setTitulo(evento.target.value)}
             />
           </label>
@@ -352,6 +354,9 @@ function NovoOrcamentoModal({
               {formas.map((forma) => (
                 <option key={forma.id} value={forma.nome}>
                   {forma.nome}
+                  {!forma.areaSistema || forma.areaSistema === "AMBAS"
+                    ? " · Ambas"
+                    : ""}
                 </option>
               ))}
             </select>

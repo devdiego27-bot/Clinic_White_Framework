@@ -339,6 +339,16 @@ function CategoriaFinanceiraModal({
       return;
     }
 
+    if (!formulario.areaSistema) {
+      await Swal.fire({
+        icon: "warning",
+        title: "Selecione a área",
+        text: "Escolha somente esta área ou Ambas (compartilhada). Nada é presumido.",
+        confirmButtonColor: "#946d32",
+      });
+      return;
+    }
+
     const dados:
       DadosCategoriaFinanceira =
       {
@@ -358,8 +368,7 @@ function CategoriaFinanceiraModal({
           formulario.categoriaPaiId ||
           null,
 
-        areaSistema:
-          formulario.areaSistema || areaAtiva || "AMBAS",
+        areaSistema: formulario.areaSistema,
       };
 
     try {
@@ -558,11 +567,13 @@ function CategoriaFinanceiraModal({
               </span>
 
               <select
-                value={formulario.areaSistema || areaAtiva || "AMBAS"}
+                value={formulario.areaSistema}
+                required
                 onChange={(event) =>
                   alterarCampo("areaSistema", event.target.value)
                 }
               >
+                <option value="">Selecione a área da categoria</option>
                 {areaAtiva && (
                   <option value={areaAtiva}>
                     {areaAtiva === "ODONTOLOGIA"
@@ -572,6 +583,7 @@ function CategoriaFinanceiraModal({
                 )}
                 <option value="AMBAS">Ambas (compartilhada)</option>
               </select>
+              <small>Sem área presumida: “Ambas” só quando você escolher.</small>
             </label>
 
             <label className="category-modal-field span-2">

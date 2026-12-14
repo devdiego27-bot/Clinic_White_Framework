@@ -11,6 +11,12 @@ const ORIGEM_ODONTOLOGIA =
 
 const AREA_HARMONIZACAO = "HARMONIZACAO";
 const ORIGEM_HARMONIZACAO = "HARMONIZACAO_EVOLUCAO";
+const ORIGEM_ODONTOLOGIA_EVOLUCAO = "ODONTOLOGIA_EVOLUCAO";
+export function origemEvolucaoArea(areaSistema) {
+  return areaSistema === AREA_ODONTOLOGIA
+    ? ORIGEM_ODONTOLOGIA_EVOLUCAO
+    : ORIGEM_HARMONIZACAO;
+}
 
 function arredondarMoeda(
   valor,
@@ -216,12 +222,12 @@ function calcularRepasse({
 // vinculada à conta existente. Só gera conta nova quando não há
 // orçamento aprovado com conta para o procedimento, ou quando as
 // sessões/quantidade do item já foram todas consumidas por evoluções.
-async function buscarOrcamentoAprovadoVinculavel(cliente, { evolucao, procedimento }) {
+async function buscarOrcamentoAprovadoVinculavel(cliente, { evolucao, procedimento, areaSistema = AREA_HARMONIZACAO }) {
   if (!cliente.orcamento?.findMany) return null;
   const orcamentos = await cliente.orcamento.findMany({
     where: {
       pacienteId: evolucao.pacienteId,
-      areaSistema: AREA_HARMONIZACAO,
+      areaSistema,
       status: { in: ["APROVADO", "CONCLUIDO"] },
     },
     include: { itens: true, contaReceber: true },
@@ -243,8 +249,8 @@ async function buscarOrcamentoAprovadoVinculavel(cliente, { evolucao, procedimen
     producoesAnteriores = await cliente.producaoProfissional.findMany({
       where: {
         pacienteId: evolucao.pacienteId,
-        areaSistema: AREA_HARMONIZACAO,
-        origem: ORIGEM_HARMONIZACAO,
+        areaSistema,
+        origem: origemEvolucaoArea(areaSistema),
         statusRepasse: { not: "CANCELADO" },
       },
       select: { procedimentoId: true, dadosSnapshot: true },
@@ -269,11 +275,17 @@ async function buscarOrcamentoAprovadoVinculavel(cliente, { evolucao, procedimen
   return null;
 }
 
-export async function registrarFinanceiroEProducaoHarmonizacao({
+// Produção/financeiro da evolução nas DUAS áreas (varredura 7):
+// Odonto isolada também gera produção/repasse uma única vez,
+// reutilizando conta de orçamento aprovado/manual da própria área;
+// nunca conta/produção da outra área.
+export async function registrarFinanceiroEProducaoEvolucao({
   cliente,
   evolucao,
   profissional,
+  areaSistema = AREA_HARMONIZACAO,
 }) {
+  const origemEvolucao = origemEvolucaoArea(areaSistema);
   if (!cliente) {
     throw criarErroProducao(
       "Cliente de banco não informado para registrar financeiro e produção.",
@@ -285,7 +297,7 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
   const existente = await cliente.producaoProfissional.findUnique({
     where: {
       origem_origemRegistroId: {
-        origem: ORIGEM_HARMONIZACAO,
+        origem: origemEvolucao,
         origemRegistroId: evolucao.id,
       },
     },
@@ -298,7 +310,7 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
     let atual = existente;
     if (existente.statusRepasse === "PREVISTO" && evolucao.procedimentoId) {
       const procedimentoAtual = await cliente.procedimento.findFirst({
-        where: { id: evolucao.procedimentoId, areaSistema: AREA_HARMONIZACAO },
+        where: { id: evolucao.procedimentoId, areaSistema },
       }).catch(() => null);
       const dados = dadosRepasseProducaoPrevista(existente, procedimentoAtual);
       if (dados && cliente.producaoProfissional.update) {
@@ -332,7 +344,7 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
   const procedimento = await cliente.procedimento.findFirst({
     where: {
       id: evolucao.procedimentoId,
-      areaSistema: AREA_HARMONIZACAO,
+      areaSistema,
       ativo: true,
       deletedAt: null,
     },
@@ -340,9 +352,9 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
 
   if (!procedimento) {
     throw criarErroProducao(
-      "Procedimento ativo da Harmonização nao encontrado.",
+      `Procedimento ativo da ${areaSistema === AREA_ODONTOLOGIA ? "Odontologia" : "Harmonização"} não encontrado.`,
       422,
-      "PROCEDIMENTO_HARMONIZACAO_INVALIDO",
+      "PROCEDIMENTO_EVOLUCAO_INVALIDO",
     );
   }
 
@@ -350,23 +362,23 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
     where: {
       id: profissional.id,
       ativo: true,
-      areasPermitidas: { has: AREA_HARMONIZACAO },
+      areasPermitidas: { has: areaSistema },
     },
     select: { id: true, nome: true },
   });
 
   if (!usuarioProfissional) {
     throw criarErroProducao(
-      "O profissional autenticado não possui acesso ativo a Harmonização.",
+      `O profissional autenticado não possui acesso ativo a ${areaSistema === AREA_ODONTOLOGIA ? "Odontologia" : "Harmonização"}.`,
       422,
-      "PROFISSIONAL_HARMONIZACAO_INVALIDO",
+      "PROFISSIONAL_EVOLUCAO_INVALIDO",
     );
   }
 
   validarConfiguracaoRepasse(procedimento);
   const quantidade = Number(evolucao.quantidadeRealizada ?? 1) || 1;
   const valorTabela = arredondarMoeda(Number(procedimento.valorPadrao) * quantidade);
-  const vinculo = await buscarOrcamentoAprovadoVinculavel(cliente, { evolucao, procedimento });
+  const vinculo = await buscarOrcamentoAprovadoVinculavel(cliente, { evolucao, procedimento, areaSistema });
   // Dentro do orçamento aprovado, o valor cobrado é o combinado nele
   // (valor unitário do item), não o valor de tabela atual.
   const valorCobrado = vinculo
@@ -382,7 +394,7 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
     ? []
     : await buscarContasManuaisCompativeis(cliente, {
         pacienteId: evolucao.pacienteId,
-        areaSistema: AREA_HARMONIZACAO,
+        areaSistema,
         procedimentoNome: procedimento.nome,
         valorCentavos: Math.round(valorCobrado * 100),
         referenciaEm: agora,
@@ -405,7 +417,7 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
       ? contaManual
       : await cliente.contaReceber.create({
     data: {
-      areaSistema: AREA_HARMONIZACAO,
+      areaSistema,
       pacienteId: evolucao.pacienteId,
       // Vínculo explícito evolução -> conta (único no schema):
       // retry/concorrência não cria segunda cobrança da evolução.
@@ -429,14 +441,14 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
 
   const producao = await cliente.producaoProfissional.create({
     data: {
-      areaSistema: AREA_HARMONIZACAO,
+      areaSistema,
       pacienteId: evolucao.pacienteId,
       pacienteNome: evolucao.paciente.nome,
       profissionalId: usuarioProfissional.id,
       profissionalNome: usuarioProfissional.nome,
       procedimentoId: procedimento.id,
       procedimentoNome: procedimento.nome,
-      origem: ORIGEM_HARMONIZACAO,
+      origem: origemEvolucao,
       origemRegistroId: evolucao.id,
       contaReceberId: contaReceber.id,
       valorTabela,
@@ -452,7 +464,7 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
       statusRepasse: "PREVISTO",
       produzidoEm: agora,
       dadosSnapshot: {
-        origem: ORIGEM_HARMONIZACAO,
+        origem: origemEvolucao,
         evolucaoId: evolucao.id,
         quantidade,
         valorTabela,
@@ -479,15 +491,24 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
   };
 }
 
-export async function cancelarFinanceiroEProducaoHarmonizacao({
+
+export async function registrarFinanceiroEProducaoHarmonizacao(entrada) {
+  return registrarFinanceiroEProducaoEvolucao({
+    ...entrada,
+    areaSistema: AREA_HARMONIZACAO,
+  });
+}
+
+export async function cancelarFinanceiroEProducaoEvolucao({
   cliente,
   evolucaoId,
   motivo,
+  areaSistema = AREA_HARMONIZACAO,
 }) {
   const producao = await cliente.producaoProfissional.findUnique({
     where: {
       origem_origemRegistroId: {
-        origem: ORIGEM_HARMONIZACAO,
+        origem: origemEvolucaoArea(areaSistema),
         origemRegistroId: evolucaoId,
       },
     },
@@ -499,7 +520,7 @@ export async function cancelarFinanceiroEProducaoHarmonizacao({
     throw criarErroProducao(
       "A produção já participa do fluxo de repasse e não pode ser cancelada pela evolução.",
       409,
-      "PRODUCAO_HARMONIZACAO_NAO_CANCELAVEL",
+      "PRODUCAO_EVOLUCAO_NAO_CANCELAVEL",
     );
   }
   // Conta compartilhada do orçamento aprovado não é cancelada pela
@@ -513,7 +534,7 @@ export async function cancelarFinanceiroEProducaoHarmonizacao({
     throw criarErroProducao(
       "A conta da evolução possui pagamentos e deve ser estornada pelo Financeiro.",
       409,
-      "FINANCEIRO_HARMONIZACAO_NAO_CANCELAVEL",
+      "FINANCEIRO_EVOLUCAO_NAO_CANCELAVEL",
     );
   }
 
@@ -536,6 +557,14 @@ export async function cancelarFinanceiroEProducaoHarmonizacao({
       canceladoEm: agora,
       observacoes: motivo,
     },
+  });
+}
+
+
+export async function cancelarFinanceiroEProducaoHarmonizacao(entrada) {
+  return cancelarFinanceiroEProducaoEvolucao({
+    ...entrada,
+    areaSistema: AREA_HARMONIZACAO,
   });
 }
 

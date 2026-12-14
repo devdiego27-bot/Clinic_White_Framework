@@ -32,9 +32,6 @@ import {
   listarRecibosPaciente,
 } from "../../../services/recibos";
 
-import type {
-  FormaPagamentoFinanceiro,
-} from "../../../types/financeiro";
 
 import type {
   ReciboPagamento,
@@ -44,7 +41,13 @@ import type {
 import ReciboDocumentoAcoes from "./ReciboDocumentoAcoes";
 import api from "../../../services/api";
 import { listarFormasPagamento } from "../../../services/formas-pagamento";
-import { montarOpcoesFormaPagamento, obterFormaPagamentoPadrao, type OpcaoFormaPagamento } from "../../../utils/formas-pagamento-opcoes";
+import { obterFormaPagamentoPadrao } from "../../../utils/formas-pagamento-opcoes";
+import {
+  deduplicarPorIdENumero,
+  montarOpcoesFormaPagamentoDaArea,
+  rotuloFormaPagamento,
+  type OpcaoFormaPagamentoArea,
+} from "../../../services/area-e-forma-pagamento";
 import { tituloLegivel } from "../../../utils/texto-legivel";
 import type { ContaReceber } from "../../../types/financeiro";
 
@@ -91,37 +94,6 @@ const nomesStatus: Record<
     "Cancelado",
 };
 
-const nomesFormaPagamento: Record<
-  FormaPagamentoFinanceiro,
-  string
-> = {
-  DINHEIRO:
-    "Dinheiro",
-
-  PIX:
-    "Pix",
-
-  CARTAO_CREDITO:
-    "Cartão de crédito",
-
-  CARTAO_DEBITO:
-    "Cartão de débito",
-
-  BOLETO:
-    "Boleto",
-
-  TRANSFERENCIA:
-    "Transferência",
-
-  CHEQUE:
-    "Cheque",
-
-  MISTO:
-    "Pagamento misto",
-
-  OUTRO:
-    "Outro",
-};
 
 
 function dataLocalHoje() {
@@ -368,18 +340,20 @@ function RecibosPaciente({
     );
 
   const feedbackRef = useRef<HTMLDivElement>(null);
-  const [opcoesFormaPagamento, setOpcoesFormaPagamento] = useState<OpcaoFormaPagamento[]>([]);
+  const [opcoesFormaPagamento, setOpcoesFormaPagamento] = useState<OpcaoFormaPagamentoArea[]>([]);
   const [contasPaciente, setContasPaciente] = useState<ContaReceber[]>([]);
   useEffect(() => {
     let cancelado = false;
-    listarFormasPagamento({ ativo: true, limite: 100, todasAreas: true })
-      .then((r) => { if (!cancelado) setOpcoesFormaPagamento(montarOpcoesFormaPagamento(r.itens)); })
+    // Só formas da área desta ficha + Ambas (selo): sem todasAreas e
+    // com filtro na tela mesmo se a API devolver a outra área.
+    listarFormasPagamento({ ativo: true, limite: 100 })
+      .then((r) => { if (!cancelado) setOpcoesFormaPagamento(montarOpcoesFormaPagamentoDaArea(r.itens, area ?? areaAtiva)); })
       .catch(() => { if (!cancelado) setOpcoesFormaPagamento([]); });
     api.get<ContaReceber[]>(`/pacientes/${pacienteId}/contas-receber`)
       .then((r) => { if (!cancelado) setContasPaciente(Array.isArray(r.data) ? r.data : []); })
       .catch(() => { if (!cancelado) setContasPaciente([]); });
     return () => { cancelado = true; };
-  }, [pacienteId]);
+  }, [pacienteId, area, areaAtiva]);
   const pagamentosVinculaveis = useMemo(
     () =>
       contasPaciente.flatMap((conta) =>
@@ -391,6 +365,20 @@ function RecibosPaciente({
       ),
     [contasPaciente],
   );
+  // Recibo ativo já existente para a parcela/pagamento (caminho
+  // manual vinculado da varredura 7): mostrar o existente, nunca
+  // criar outro nem duplicar lista/contador/valor ativo.
+  function reciboAtivoDoVinculo(pagamentoId: string, parcelaId?: string) {
+    return recibos.find(
+      (recibo) =>
+        recibo.status !== "CANCELADO" &&
+        (recibo.pagamentoReceberId === pagamentoId ||
+          recibo.pagamentoReceber?.id === pagamentoId ||
+          (parcelaId &&
+            (recibo.parcelaReceberId === parcelaId ||
+              recibo.pagamentoReceber?.parcelaId === parcelaId))),
+    );
+  }
   function selecionarVinculo(pagamentoId: string) {
     const vinculo = pagamentosVinculaveis.find((item) => item.pagamento.id === pagamentoId);
     setFormulario((atual) => ({
@@ -479,7 +467,7 @@ function RecibosPaciente({
         );
 
       setRecibos(
-        [...resposta.recibos].sort((a, b) => new Date(b.updatedAt || b.createdAt || b.dataPagamento).getTime() - new Date(a.updatedAt || a.createdAt || a.dataPagamento).getTime()),
+        deduplicarPorIdENumero([...resposta.recibos]).sort((a, b) => new Date(b.updatedAt || b.createdAt || b.dataPagamento).getTime() - new Date(a.updatedAt || a.createdAt || a.dataPagamento).getTime()),
       );
     } catch (
       error
@@ -552,11 +540,26 @@ function RecibosPaciente({
       setErro(opcoesFormaPagamento.length ? "Selecione a forma de pagamento cadastrada." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de criar o recibo.");
       return;
     }
+    const vinculoPrevio = pagamentosVinculaveis.find((item) => item.pagamento.id === formulario.vinculoPagamentoId);
+    const existentePrevio = vinculoPrevio
+      ? reciboAtivoDoVinculo(vinculoPrevio.pagamento.id, vinculoPrevio.parcela.id)
+      : undefined;
+    if (existentePrevio) {
+      // Já existe: não chama o POST, mostra o existente.
+      setModalNovo(false);
+      setFormulario(formularioInicial());
+      setErro("");
+      setSucesso(
+        `Esta parcela já tem o recibo ${existentePrevio.numero || "em rascunho"} (${nomesStatus[existentePrevio.status]}). Nenhum recibo novo foi criado.`,
+      );
+      setVisualizando(existentePrevio);
+      return;
+    }
     try {
       setSalvando(true);
       setErro("");
       setSucesso("");
-      const vinculo = pagamentosVinculaveis.find((item) => item.pagamento.id === formulario.vinculoPagamentoId);
+      const vinculo = vinculoPrevio;
       const criado =
         await criarReciboManual({
           pacienteId,
@@ -586,13 +589,18 @@ function RecibosPaciente({
               .observacoes,
         });
 
-      setRecibos(
-        (
-          atuais,
-        ) => [
+      // Idempotente: se o recibo já estava na lista (mesmo id ou
+      // número), substitui no lugar — contador e valor ativo não
+      // duplicam.
+      setRecibos((atuais) =>
+        deduplicarPorIdENumero([
           criado,
-          ...atuais,
-        ],
+          ...atuais.filter(
+            (item) =>
+              item.id !== criado.id &&
+              !(criado.numero && item.numero === criado.numero),
+          ),
+        ]),
       );
 
       setFormulario(
@@ -605,9 +613,11 @@ function RecibosPaciente({
 
       setSucesso(
         criado.jaExistia
-          ? "Esta parcela/pagamento já tinha recibo: o existente foi mantido, sem duplicar."
+          ? criado.aviso ||
+            `Esta parcela/pagamento já tinha o recibo ${criado.numero || "em rascunho"}: o existente foi mantido, sem duplicar.`
           : "Recibo salvo como rascunho. Ele ainda precisa ser emitido para receber a numeração oficial.",
       );
+      if (criado.jaExistia) setVisualizando(criado);
     } catch (
       error
     ) {
@@ -996,10 +1006,7 @@ function RecibosPaciente({
                       </small>
 
                       <strong>
-                        {nomesFormaPagamento[
-                          recibo
-                            .formaPagamento
-                        ]}
+                        {rotuloFormaPagamento(recibo)}
                       </strong>
                     </div>
 
@@ -1241,9 +1248,7 @@ function RecibosPaciente({
                         item,
                       ) => (
                         <option
-                          key={
-                            item.valor
-                          }
+                          key={`${item.valor}|${item.tipo}|${item.areaSistema ?? "AMBAS"}`}
                           value={
                             item.valor
                           }
@@ -1260,13 +1265,17 @@ function RecibosPaciente({
                   <span>Vincular a parcela paga (opcional)</span>
                   <select value={formulario.vinculoPagamentoId} onChange={(event) => selecionarVinculo(event.target.value)}>
                     <option value="">Sem vínculo — recibo manual avulso</option>
-                    {pagamentosVinculaveis.map(({ conta, parcela, pagamento }) => (
-                      <option key={pagamento.id} value={pagamento.id}>
-                        {tituloLegivel(conta.descricao, "Conta a receber")} — parcela {parcela.numero} — {formatarMoeda(pagamento.valor)} em {formatarData(pagamento.dataPagamento)}
-                      </option>
-                    ))}
+                    {pagamentosVinculaveis.map(({ conta, parcela, pagamento }) => {
+                      const existente = reciboAtivoDoVinculo(pagamento.id, parcela.id);
+                      return (
+                        <option key={pagamento.id} value={pagamento.id}>
+                          {tituloLegivel(conta.descricao, "Conta a receber")} — parcela {parcela.numero} — {formatarMoeda(pagamento.valor)} em {formatarData(pagamento.dataPagamento)}
+                          {existente ? ` — já tem recibo ${existente.numero || "em rascunho"}` : ""}
+                        </option>
+                      );
+                    })}
                   </select>
-                  <small>Ao vincular, valor, data e forma vêm do pagamento da parcela.</small>
+                  <small>Ao vincular, valor, data e forma vêm do pagamento da parcela. Parcela que já tem recibo mostra o existente, sem criar outro.</small>
                 </label>
 
                 <label className="recibos-form-grid__completo">
@@ -1448,10 +1457,7 @@ function RecibosPaciente({
                 </small>
 
                 <strong>
-                  {nomesFormaPagamento[
-                    visualizando
-                      .formaPagamento
-                  ]}
+                  {rotuloFormaPagamento(visualizando)}
                 </strong>
               </div>
 

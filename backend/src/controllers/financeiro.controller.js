@@ -2187,12 +2187,21 @@ export async function registrarPagamento(
       // o cadastro das duas áreas e grava enum + nome escolhido.
       // Tipo puro sem cadastro continua aceito (legado/API).
       try {
-        const formaCadastrada = await validarFormaPagamentoCadastrada(prisma, formaInformada);
+        const formaCadastrada = await validarFormaPagamentoCadastrada(prisma, formaInformada, {
+          areaSistema: parcela.contaReceber.areaSistema,
+        });
         formaPagamento = formaPagamentoParaEnum(formaCadastrada.tipo || formaCadastrada.nome);
         formaPagamentoNome = formaCadastrada.nome;
       } catch (erroForma) {
-        if (formasPagamentoPermitidas.has(formaInformada.toUpperCase())) {
+        // Tipo puro legado só quando não há forma cadastrada daquele
+        // tipo/nome; forma somente da outra área nunca entra pelo
+        // fallback (varredura 7) e o nome não vira "Outro".
+        if (
+          erroForma?.codigo !== "FORMA_PAGAMENTO_OUTRA_AREA" &&
+          formasPagamentoPermitidas.has(formaInformada.toUpperCase())
+        ) {
           formaPagamento = normalizarFormaPagamento(formaInformada);
+          formaPagamentoNome = formaPagamentoNome || null;
         } else {
           throw erroForma;
         }

@@ -306,9 +306,12 @@ function ProntuarioPaciente({
       .then(({ itens, profissionalPadraoId }) => {
         const daArea = itens.filter(
           (profissional) =>
-            !profissional.areasPermitidas?.length ||
+            !/\bdemo\b|demonstra[cç][aã]o|\bteste\b|^outro$/i.test(
+              profissional.nome || "",
+            ) &&
+            (!profissional.areasPermitidas?.length ||
             profissional.areasPermitidas.includes(areaAtiva || "") ||
-            profissional.areasPermitidas.includes("AMBAS"),
+              profissional.areasPermitidas.includes("AMBAS")),
         );
         setProfissionais(daArea);
         setFormulario((atual) =>

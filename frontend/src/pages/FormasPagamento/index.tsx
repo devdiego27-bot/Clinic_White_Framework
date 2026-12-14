@@ -664,6 +664,11 @@ function FormasPagamento() {
       }
     }
 
+    if (!formulario.areaSistema) {
+      setErro("Selecione a área da forma de pagamento (somente esta área ou Ambas).");
+      return;
+    }
+
     try {
       setSalvando(
         true,
@@ -673,8 +678,7 @@ function FormasPagamento() {
 
       const dadosFormulario = {
         ...formulario,
-        areaSistema:
-          formulario.areaSistema || "AMBAS",
+        areaSistema: formulario.areaSistema,
       };
 
       if (
@@ -1142,9 +1146,8 @@ function FormasPagamento() {
                 </span>
 
                 <select
-                  value={
-                    formulario.areaSistema || "AMBAS"
-                  }
+                  value={formulario.areaSistema}
+                  required
                   onChange={(
                     event,
                   ) =>
@@ -1155,6 +1158,7 @@ function FormasPagamento() {
                     )
                   }
                 >
+                  <option value="">Selecione a área da forma</option>
                   {areaAtiva && (
                     <option value={areaAtiva}>
                       {areaAtiva === "ODONTOLOGIA"
@@ -1166,6 +1170,10 @@ function FormasPagamento() {
                     Ambas (compartilhada)
                   </option>
                 </select>
+                <small>
+                  Sem área presumida: “Ambas” só quando você escolher.
+                  Forma só de uma área não aparece na outra.
+                </small>
               </label>
 
               <label className="formas-pagamento-field">
@@ -1417,7 +1425,7 @@ function FormasPagamento() {
             }
           >
             <option value="">
-              Todas as situações
+              Situação: todas (ativas e inativas)
             </option>
 
             <option value="true">

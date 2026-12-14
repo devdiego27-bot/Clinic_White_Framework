@@ -395,10 +395,16 @@ function clienteRecibo({ existentes = [], falharCreateUmaVez = false } = {}) {
   const estado = { recibos: [...existentes], criados: 0, falhou: false };
   const casa = (recibo, where) => {
     if (where.status?.not && recibo.status === where.status.not) return false;
-    return (where.OR || []).some((condicao) =>
-      condicao.parcelaReceberId
-        ? recibo.parcelaReceberId === condicao.parcelaReceberId
-        : condicao.pagamentoReceberId.in.includes(recibo.pagamentoReceberId));
+    return (where.OR || []).some((condicao) => {
+      if (condicao.parcelaReceberId) {
+        const valores = condicao.parcelaReceberId.in || [condicao.parcelaReceberId];
+        return valores.includes(recibo.parcelaReceberId);
+      }
+      if (condicao.pagamentoReceberId) {
+        return condicao.pagamentoReceberId.in.includes(recibo.pagamentoReceberId);
+      }
+      return false; // relação pagamentoReceber.parcelaId: sem dados no fake
+    });
   };
   return {
     estado,

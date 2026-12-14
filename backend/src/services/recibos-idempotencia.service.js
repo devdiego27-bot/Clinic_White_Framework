@@ -1,16 +1,41 @@
-// Recibo idempotente por parcela/pagamento (varredura 6).
+// Recibo idempotente por parcela/pagamento (varreduras 6 e 7).
 //
-// Um recibo ativo por parcela: gerar pelo pagamento, pela parcela ou
-// manualmente vinculado devolve o recibo já existente em vez de
-// duplicar — inclusive em corrida (índice único parcial no banco +
-// captura de P2002 devolvendo o vencedor). Recibo cancelado não
-// bloqueia um novo.
+// Um recibo ATIVO por parcela/pagamento em TODOS os caminhos de
+// entrada: gerar pelo pagamento, gerar pela parcela, manual
+// vinculado (parcelaId, parcelaReceberId, pagamentoId,
+// pagamentoReceberId ou contaReceberId resolvidos pelo controller),
+// manual avulso vinculado depois e edição movendo o recibo para
+// outra parcela. Recibo cancelado não bloqueia um novo.
+//
+// Varredura 7 — por que o manual ainda duplicava: a busca só casava
+// `parcelaReceberId`/`pagamentoReceberId` exatos. Recibo legado
+// criado só com pagamento (parcelaReceberId nulo, anterior ao
+// backfill) não era achado pela busca por parcela, e manual
+// vinculado só pelo pagamento não enxergava o recibo da parcela
+// criado por outro pagamento dela. Agora a busca também casa pela
+// relação pagamentoReceber.parcelaId e resolve a parcela dos
+// pagamentos informados. Sem índice único (legado duplicado impedia
+// a criação), a corrida é serializada com advisory lock por
+// parcela/pagamento dentro de transação, quando o cliente suporta.
 
-export function whereReciboAtivoParcelaOuPagamentos({ parcelaId = null, pagamentoIds = [] } = {}) {
-  const ids = [...new Set((pagamentoIds || []).filter(Boolean))];
+function idsUnicos(valores) {
+  return [...new Set((valores || []).filter(Boolean).map(String))];
+}
+
+export function whereReciboAtivoParcelaOuPagamentos({
+  parcelaId = null,
+  parcelaIds = [],
+  pagamentoIds = [],
+} = {}) {
+  const parcelas = idsUnicos([parcelaId, ...(parcelaIds || [])]);
+  const pagamentos = idsUnicos(pagamentoIds);
   const condicoes = [];
-  if (parcelaId) condicoes.push({ parcelaReceberId: parcelaId });
-  if (ids.length) condicoes.push({ pagamentoReceberId: { in: ids } });
+  if (parcelas.length) condicoes.push({ parcelaReceberId: { in: parcelas } });
+  if (pagamentos.length) condicoes.push({ pagamentoReceberId: { in: pagamentos } });
+  // Legado: recibo só com pagamento vinculado, sem parcelaReceberId.
+  if (parcelas.length) {
+    condicoes.push({ pagamentoReceber: { parcelaId: { in: parcelas } } });
+  }
   if (!condicoes.length) return null;
   return {
     status: { not: "CANCELADO" },
@@ -18,9 +43,36 @@ export function whereReciboAtivoParcelaOuPagamentos({ parcelaId = null, pagament
   };
 }
 
-export async function buscarReciboAtivoExistente(cliente, { parcelaId, pagamentoIds, include } = {}) {
-  const where = whereReciboAtivoParcelaOuPagamentos({ parcelaId, pagamentoIds });
-  if (!where || !cliente?.reciboPagamento?.findFirst) return null;
+// Resolve as parcelas dos pagamentos informados (manual vinculado só
+// pelo pagamento precisa enxergar o recibo da parcela inteira).
+async function resolverParcelaIds(cliente, { parcelaId, pagamentoIds }) {
+  const parcelas = idsUnicos([parcelaId]);
+  const pagamentos = idsUnicos(pagamentoIds);
+  if (pagamentos.length && cliente?.pagamentoReceber?.findMany) {
+    try {
+      const encontrados = await cliente.pagamentoReceber.findMany({
+        where: { id: { in: pagamentos } },
+        select: { id: true, parcelaId: true },
+      });
+      for (const pagamento of encontrados || []) {
+        if (pagamento?.parcelaId) parcelas.push(String(pagamento.parcelaId));
+      }
+    } catch {
+      // Sem a resolução, a busca por pagamento continua valendo.
+    }
+  }
+  return idsUnicos(parcelas);
+}
+
+export async function buscarReciboAtivoExistente(
+  cliente,
+  { parcelaId, pagamentoIds, include, ignorarReciboId = null } = {},
+) {
+  if (!cliente?.reciboPagamento?.findFirst) return null;
+  const parcelaIds = await resolverParcelaIds(cliente, { parcelaId, pagamentoIds });
+  const where = whereReciboAtivoParcelaOuPagamentos({ parcelaIds, pagamentoIds });
+  if (!where) return null;
+  if (ignorarReciboId) where.id = { not: ignorarReciboId };
   return cliente.reciboPagamento.findFirst({
     where,
     ...(include ? { include } : {}),
@@ -28,13 +80,21 @@ export async function buscarReciboAtivoExistente(cliente, { parcelaId, pagamento
   });
 }
 
-export async function criarReciboIdempotente(cliente, { dados, parcelaId, pagamentoIds, include } = {}) {
+async function criarReciboSemTrava(cliente, { dados, parcelaId, pagamentoIds, include }) {
   const existente = await buscarReciboAtivoExistente(cliente, {
     parcelaId,
     pagamentoIds,
     include,
   });
-  if (existente) return { recibo: existente, jaExistia: true, idempotente: true };
+  if (existente) {
+    return {
+      recibo: existente,
+      jaExistia: true,
+      idempotente: true,
+      mensagem:
+        "Já existia um recibo ativo para esta parcela/pagamento; o recibo existente foi mantido e nenhum novo recibo foi criado.",
+    };
+  }
   try {
     const recibo = await cliente.reciboPagamento.create({
       data: {
@@ -43,7 +103,7 @@ export async function criarReciboIdempotente(cliente, { dados, parcelaId, pagame
       },
       ...(include ? { include } : {}),
     });
-    return { recibo, jaExistia: false, idempotente: false };
+    return { recibo, jaExistia: false, idempotente: false, mensagem: null };
   } catch (erro) {
     if (erro?.code === "P2002") {
       const vencedor = await buscarReciboAtivoExistente(cliente, {
@@ -51,8 +111,142 @@ export async function criarReciboIdempotente(cliente, { dados, parcelaId, pagame
         pagamentoIds,
         include,
       });
-      if (vencedor) return { recibo: vencedor, jaExistia: true, idempotente: true };
+      if (vencedor) {
+        return {
+          recibo: vencedor,
+          jaExistia: true,
+          idempotente: true,
+          mensagem:
+            "Já existia um recibo ativo para esta parcela/pagamento; o recibo existente foi mantido e nenhum novo recibo foi criado.",
+        };
+      }
     }
     throw erro;
   }
+}
+
+export async function criarReciboIdempotente(cliente, opcoes = {}) {
+  const { parcelaId = null, pagamentoIds = [] } = opcoes;
+  const chave = parcelaId
+    ? `recibo-parcela:${parcelaId}`
+    : idsUnicos(pagamentoIds).length
+      ? `recibo-pagamento:${idsUnicos(pagamentoIds).sort().join(",")}`
+      : null;
+  // Corrida/clique duplo sem índice único parcial (legado duplicado
+  // impedia o índice): serializa por parcela/pagamento. Clientes de
+  // teste sem $transaction seguem o caminho direto.
+  if (chave && typeof cliente?.$transaction === "function") {
+    return cliente.$transaction(async (transacao) => {
+      if (typeof transacao.$executeRaw === "function") {
+        await transacao.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${chave}, 0))`;
+      }
+      return criarReciboSemTrava(transacao, opcoes);
+    });
+  }
+  return criarReciboSemTrava(cliente, opcoes);
+}
+
+// Vínculo posterior / edição: mover um recibo (avulso ou de outra
+// parcela) para uma parcela/pagamento que já tem recibo ativo é
+// recusado com o recibo existente identificado — nunca cria o
+// segundo ativo nem apaga/funde o legado.
+export async function validarVinculoRecibo(cliente, {
+  reciboId = null,
+  parcelaId = null,
+  pagamentoIds = [],
+  include,
+} = {}) {
+  if (!parcelaId && !idsUnicos(pagamentoIds).length) {
+    return { ok: true, existente: null };
+  }
+  const existente = await buscarReciboAtivoExistente(cliente, {
+    parcelaId,
+    pagamentoIds,
+    include,
+    ignorarReciboId: reciboId,
+  });
+  if (!existente) return { ok: true, existente: null };
+  const erro = new Error(
+    `Esta parcela/pagamento já possui o recibo ativo ${existente.numero || "(rascunho sem número)"}. ` +
+      "Cancele o recibo excedente antes de vincular outro; nenhum recibo foi alterado.",
+  );
+  erro.status = 409;
+  erro.statusCode = 409;
+  erro.codigo = "RECIBO_ATIVO_JA_EXISTE";
+  erro.reciboExistente = existente;
+  throw erro;
+}
+
+// Legado duplicado: agrupa recibos ativos pelo vínculo
+// (parcela, senão pagamento) e marca os excedentes. Nada é apagado
+// ou fundido; a listagem expõe o alerta e o cancelamento do
+// excedente é manual (cancelado não bloqueia novo).
+export function chaveVinculoRecibo(recibo) {
+  const parcelaId =
+    recibo?.parcelaReceberId || recibo?.pagamentoReceber?.parcelaId || null;
+  if (parcelaId) return `parcela:${parcelaId}`;
+  if (recibo?.pagamentoReceberId) return `pagamento:${recibo.pagamentoReceberId}`;
+  return null;
+}
+
+export function analisarDuplicadosRecibos(recibos = []) {
+  const grupos = new Map();
+  for (const recibo of recibos || []) {
+    if (!recibo || recibo.status === "CANCELADO") continue;
+    const chave = chaveVinculoRecibo(recibo);
+    if (!chave) continue;
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push(recibo);
+  }
+  const duplicados = [];
+  const idsExcedentes = new Set();
+  for (const [chave, grupo] of grupos.entries()) {
+    if (grupo.length < 2) continue;
+    const ordenado = [...grupo].sort(
+      (a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0),
+    );
+    for (const excedente of ordenado.slice(1)) idsExcedentes.add(excedente.id);
+    duplicados.push({
+      chave,
+      parcelaReceberId: chave.startsWith("parcela:") ? chave.slice(8) : null,
+      pagamentoReceberId: chave.startsWith("pagamento:") ? chave.slice(10) : null,
+      quantidadeAtivos: ordenado.length,
+      reciboMantidoId: ordenado[0].id,
+      recibosExcedentesIds: ordenado.slice(1).map((recibo) => recibo.id),
+      numeros: ordenado.map((recibo) => recibo.numero || null),
+      alerta:
+        "Existem recibos ativos duplicados para a mesma parcela/pagamento (legado). " +
+        "Cancele o excedente; o sistema não apaga nem funde recibos automaticamente.",
+    });
+  }
+  return { duplicados, idsExcedentes };
+}
+
+// Contador/valor ativo coerentes: o valor ativo conta UMA vez por
+// vínculo (o recibo mantido); o bruto e o excedente vão separados
+// para a tela não mostrar o dobro como se fosse receita nova.
+export function resumirRecibosAtivos(recibos = []) {
+  const { duplicados, idsExcedentes } = analisarDuplicadosRecibos(recibos);
+  const ativos = (recibos || []).filter(
+    (recibo) => recibo && recibo.status !== "CANCELADO",
+  );
+  const centavos = (recibo) => Math.round(Number(recibo.valor || 0) * 100);
+  const valorAtivoBrutoCentavos = ativos.reduce((total, r) => total + centavos(r), 0);
+  const valorExcedenteCentavos = ativos
+    .filter((recibo) => idsExcedentes.has(recibo.id))
+    .reduce((total, r) => total + centavos(r), 0);
+  return {
+    quantidadeAtivos: ativos.length,
+    quantidadeAtivosSemDuplicar: ativos.length - idsExcedentes.size,
+    quantidadeCancelados: (recibos || []).filter(
+      (recibo) => recibo?.status === "CANCELADO",
+    ).length,
+    quantidadeDuplicadosLegado: idsExcedentes.size,
+    valorAtivo: (valorAtivoBrutoCentavos - valorExcedenteCentavos) / 100,
+    valorAtivoBruto: valorAtivoBrutoCentavos / 100,
+    valorExcedenteDuplicado: valorExcedenteCentavos / 100,
+    duplicados,
+    definicao:
+      "Valor ativo conta um recibo por parcela/pagamento; excedentes legados duplicados aparecem separados e não dobram o total.",
+  };
 }

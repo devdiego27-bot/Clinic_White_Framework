@@ -24,21 +24,8 @@ import type {
 } from "../../../types/gestao-financeira";
 
 import "./fluxo-caixa.css";
+import { rotuloFormaPagamento } from "../../../services/area-e-forma-pagamento";
 
-const nomesFormaPagamento: Record<
-  string,
-  string
-> = {
-  DINHEIRO: "Dinheiro",
-  PIX: "PIX",
-  CARTAO_CREDITO: "Cartão de crédito",
-  CARTAO_DEBITO: "Cartão de débito",
-  BOLETO: "Boleto",
-  TRANSFERENCIA: "Transferência",
-  CHEQUE: "Cheque",
-  MISTO: "Misto",
-  OUTRO: "Outro",
-};
 
 function obterPrimeiroDiaMesAtual() {
   const agora =
@@ -580,10 +567,7 @@ function FluxoCaixa() {
                         }
                       >
                         <span>
-                          {nomesFormaPagamento[
-                            item.formaPagamento
-                          ] ||
-                            item.formaPagamento}
+                          {rotuloFormaPagamento(item)}
                         </span>
 
                         <strong>
@@ -622,10 +606,7 @@ function FluxoCaixa() {
                         }
                       >
                         <span>
-                          {nomesFormaPagamento[
-                            item.formaPagamento
-                          ] ||
-                            item.formaPagamento}
+                          {rotuloFormaPagamento(item)}
                         </span>
 
                         <strong>

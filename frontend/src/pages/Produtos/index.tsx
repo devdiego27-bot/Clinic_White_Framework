@@ -55,6 +55,7 @@ import type {
 } from "../../types/produtos";
 
 import { exemplosPorArea, rotuloAreaSistema } from "../../utils/area-sistema";
+import { filtrarPorAreaSistema } from "../../services/area-e-forma-pagamento";
 import "./produtos.css";
 
 interface OpcaoCadastro {
@@ -609,7 +610,10 @@ function Produtos() {
           parametros,
         );
 
-      setProdutos(resposta.itens);
+      // Defesa na tela: produto só da outra área (ácido hialurônico
+      // na Odonto, anestésico na Harmonização) nunca aparece aqui,
+      // mesmo se a API devolver tudo. Ambas aparece com selo.
+      setProdutos(filtrarPorAreaSistema(resposta.itens, areaAtiva));
 
       setTotal(
         resposta
@@ -687,9 +691,9 @@ function Produtos() {
               produtoEmEdicao?.unidadeCadastro?.sigla || "atual",
             areaSistema: produtoEmEdicao?.unidadeCadastro?.areaSistema ?? null,
           },
-          ...unidades,
+          ...filtrarPorAreaSistema(unidades, areaAtiva),
         ]
-      : unidades;
+      : filtrarPorAreaSistema(unidades, areaAtiva);
   // Marca/fornecedor atuais sempre presentes no select, mesmo
   // inativos ou fora da primeira página: sem isso o campo parecia
   // limpo ao editar e o vínculo "sumia" ao salvar.
@@ -706,9 +710,9 @@ function Produtos() {
             complemento: "atual",
             areaSistema: produtoEmEdicao?.marcaCadastro?.areaSistema ?? null,
           },
-          ...marcas,
+          ...filtrarPorAreaSistema(marcas, areaAtiva),
         ]
-      : marcas;
+      : filtrarPorAreaSistema(marcas, areaAtiva);
   const fornecedoresFormulario =
     formulario.fornecedorId &&
     !fornecedores.some((fornecedor) => fornecedor.id === formulario.fornecedorId)
@@ -722,9 +726,9 @@ function Produtos() {
             complemento: "atual",
             areaSistema: produtoEmEdicao?.fornecedorCadastro?.areaSistema ?? null,
           },
-          ...fornecedores,
+          ...filtrarPorAreaSistema(fornecedores, areaAtiva),
         ]
-      : fornecedores;
+      : filtrarPorAreaSistema(fornecedores, areaAtiva);
   const categoriasFormulario =
     formulario.categoriaId &&
     !categorias.some((categoria) => categoria.id === formulario.categoriaId)
@@ -738,9 +742,9 @@ function Produtos() {
             complemento: "atual",
             areaSistema: produtoEmEdicao?.categoriaCadastro?.areaSistema ?? null,
           },
-          ...categorias,
+          ...filtrarPorAreaSistema(categorias, areaAtiva),
         ]
-      : categorias;
+      : filtrarPorAreaSistema(categorias, areaAtiva);
 
   function atualizarCampo<
     Campo extends
@@ -918,6 +922,13 @@ function Produtos() {
       return;
     }
 
+    if (!formulario.areaSistema) {
+      setErro(
+        "Selecione a área do produto (somente esta área ou Ambas).",
+      );
+      return;
+    }
+
     if (
       !formulario.categoriaId
     ) {
@@ -1039,8 +1050,7 @@ function Produtos() {
             formulario.observacoes,
           ),
 
-        areaSistema:
-          formulario.areaSistema || areaAtiva || "AMBAS",
+        areaSistema: formulario.areaSistema,
       };
 
     try {
@@ -1422,12 +1432,13 @@ function Produtos() {
             </span>
 
             <select
-              value={formulario.areaSistema || areaAtiva || "AMBAS"}
+              value={formulario.areaSistema}
               onChange={(evento) =>
                 atualizarCampo("areaSistema", evento.target.value)
               }
             >
-{/* Área travada no ambiente ativo: só área atual ou Ambas. */}
+{/* Sem área presumida: escolha explícita (atual ou Ambas). */}
+              <option value="">Selecione a área do produto</option>
               {areaAtiva && (
                 <option value={areaAtiva}>
                   {areaAtiva === "ODONTOLOGIA"
@@ -2000,7 +2011,7 @@ function Produtos() {
             }
           >
             <option value="">
-              Todas as situações
+              Situação: todas (ativos e inativos)
             </option>
 
             <option value="true">

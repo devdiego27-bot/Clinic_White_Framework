@@ -84,6 +84,8 @@ export interface Orcamento {
   acrescimo: number;
 
   formaPagamento: string | null;
+
+  formaPagamentoNome?: string | null;
   parcelas: number;
 
   observacoes: string | null;
@@ -106,6 +108,7 @@ export interface Orcamento {
     numeroParcelas: number;
     status: string;
     formaPagamento: string | null;
+    formaPagamentoNome?: string | null;
   } | null;
 
   itens: OrcamentoItem[];
@@ -164,6 +167,8 @@ export interface OrcamentoFormData {
   acrescimo: string;
 
   formaPagamento: string;
+
+  formaPagamentoNome?: string | null;
   parcelas: string;
   primeiroVencimento?: string;
   profissionalId?: string;

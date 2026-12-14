@@ -28,9 +28,15 @@ export function profissionalAtendeArea(profissional, areaSistema) {
 // Pode ser o padrão sem escolha explícita? Exige profissão clínica:
 // ADMIN/OUTRO/ADMINISTRADOR/RECEPCIONISTA/FINANCEIRO (conta demo ou
 // administrativa) nunca vira responsável clínico por padrão.
-export function profissionalPodeSerPadrao(profissional, areaSistema) {
+export function ehProfissionalDemo(profissional) {
   const nome = String(profissional?.nome ?? "").toLowerCase();
-  if (/\bdemo\b|demonstra[cç][aã]o|\bteste\b/.test(nome)) return false;
+  const email = String(profissional?.email ?? "").toLowerCase();
+  return /\bdemo\b|demonstra[cç][aã]o|\bteste\b/.test(nome) ||
+    /(^|[._-])(demo|teste)([._-]|@)/.test(email);
+}
+
+export function profissionalPodeSerPadrao(profissional, areaSistema) {
+  if (ehProfissionalDemo(profissional)) return false;
   return (
     profissionalAtendeArea(profissional, areaSistema) &&
     PROFISSOES_CLINICAS.includes(profissional.profissao)
@@ -141,4 +147,16 @@ export async function resolverProfissionalEfetivo(cliente, {
     doAgendamento,
     responsavelPaciente,
   });
+}
+
+// Flags para listagens (varredura 7): demo/OUTRO nunca presumido
+// como padrão; a tela usa podeSerPadrao/profissionalPadraoId.
+export function comFlagsProfissional(profissional, areaSistema) {
+  if (!profissional) return profissional;
+  return {
+    ...profissional,
+    ehDemo: ehProfissionalDemo(profissional),
+    profissaoOutro: !PROFISSOES_CLINICAS.includes(profissional.profissao),
+    podeSerPadrao: profissionalPodeSerPadrao(profissional, areaSistema),
+  };
 }

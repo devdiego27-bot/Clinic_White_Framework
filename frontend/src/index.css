@@ -260,3 +260,264 @@ html body main :is([class*="tabs"], [class*="abas"], [role="tablist"])
   flex: none;
   white-space: nowrap;
 }
+
+/* ===== Varredura 7: tabelas/valores legíveis em 1257px e 1920px =====
+   Na Demo real as tabelas comprimiam/cortavam (Usuários, Pacientes,
+   Procedimentos, Movimentações, Equipamentos, Lotes — Equipamentos
+   cortava até em 1920px) e valores quebravam no meio
+   ("R$ 21.23/5,00", "R$ 300,0/0"). Causas: tabela com width:100% +
+   min-width:0 espremida no contêiner, td com max-width curto e
+   overflow-wrap:anywhere nos filhos da célula (a regra da varredura 6
+   só alcançava th/td, não o span/div do valor), e contêiner sem
+   rolagem própria cortando a coluna da direita.
+   Correção: a tabela assume a largura natural do conteúdo
+   (max-content, no mínimo a do contêiner) e quem rola na horizontal
+   é o contêiner dela — coluna nunca comprime até ilegível, valor
+   nunca quebra, página nunca rola de lado. Fora da regra: grade do
+   FullCalendar (.fc) e documento de orçamento (.budget-document),
+   que têm layout próprio de calendário/impressão. */
+html body main table:not(.fc table):not(.budget-document table) {
+  width: max-content !important;
+  min-width: 100% !important;
+  max-width: none !important;
+  table-layout: auto !important;
+}
+/* Contêiner da tabela rola sozinho; também vale para o pai direto de
+   uma tabela sem contêiner próprio (antes ela cortava na página). */
+html body main :is(
+  [class*="table-wrapper"], [class*="table-wrap"],
+  [class*="table-container"], [class*="tabela-wrapper"],
+  [class*="tabela-wrap"], [class*="tabela-container"]
+),
+html body main :has(> table):not(.budget-document):not(.budget-document *) {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+/* Célula: texto longo quebra entre palavras (nunca no meio do valor);
+   break-word nos filhos só parte palavra maior que a coluna — e a
+   coluna nasce do conteúdo inteiro, então valor/status/código ficam
+   inteiros. Teto de largura evita coluna gigante de descrição. */
+html body main :is(th, td) :is(span, div, strong, small, a, p) {
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+}
+html body main td:not(.fc td):not(.budget-document td) {
+  max-width: 360px !important;
+  font-variant-numeric: tabular-nums;
+}
+html body main th {
+  max-width: none;
+}
+/* Valor, status, data, código e selo nunca quebram, nem o filho. */
+html body main :is(
+  [class*="badge"], [class*="selo"], [class*="status"],
+  [class*="valor"], [class*="value"], [class*="total"],
+  [class*="amount"], [class*="preco"], [class*="saldo"],
+  [class*="money"], [class*="monetario"], [class*="currency"],
+  [class*="quantidade"], [class*="data-"], [class*="-data"],
+  [class*="date"], [class*="codigo"], [class*="pill"],
+  [class*="chip"]
+),
+html body main :is(td, th):is(
+  [class*="valor"], [class*="total"], [class*="saldo"],
+  [class*="status"], [class*="data"], [class*="codigo"]
+) {
+  white-space: nowrap !important;
+}
+
+/* Nomes longos e placeholders (baixos visuais globais): quebra segura
+   em vez de sobrepor o vizinho; campo encolhe dentro da grade e o
+   placeholder corta com reticências em vez de vazar/cortar seco. */
+html body main :is(h1, h2, h3) {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+html body main :is(
+  [class*="name"], [class*="nome"], [class*="title"], [class*="titulo"]
+) {
+  overflow-wrap: break-word;
+  min-width: 0;
+  max-width: 100%;
+}
+html body main :is(
+  [class*="card"], [class*="item"], [class*="row"], [class*="linha"]
+) > * {
+  min-width: 0;
+}
+html body main :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+html body :is(input, textarea)::placeholder {
+  text-overflow: ellipsis;
+}
+html body main select {
+  text-overflow: ellipsis;
+}
+
+/* ===== Varredura 7: tema completo (Azul sem dourados restantes) =====
+   Restavam dourados fixos em rótulos (eyebrow/etiqueta), eventos da
+   agenda, ícones, botões Filtrar/Aplicar/Exportar e ações do
+   receituário. Tudo abaixo segue --primary*; semânticos preservados
+   (perigo/excluir vermelho, pago/atendido verde, cancelar neutro).
+   No Dourado padrão o resultado é o dourado de sempre. */
+
+/* Rótulos de seção no tema. */
+html body main :is(
+  [class*="eyebrow"], [class$="__etiqueta"], [class*="-etiqueta"]
+):not([class*="etiquetas"]) {
+  color: var(--primary-active) !important;
+}
+
+/* Filtrar/Aplicar/Exportar: ação principal do filtro e exportação
+   seguem o tema (antes: dourado fixo, verde, cinza, roxo por tela). */
+html body :is(button, a):is(
+  [class*="filter-button"], [class*="filter-apply"],
+  [class*="export-button"], [class*="exportar"]
+):not([class*="clear"]):not([class*="limpar"]):not(:disabled),
+html body form:is([class*="filter"], [class*="filtro"])
+  button[type="submit"]:not(:disabled),
+html body .management-report-export-button.pdf:not(:disabled) {
+  background: var(--primary) !important;
+  background-image: none !important;
+  border-color: var(--primary-active) !important;
+  color: var(--primary-foreground) !important;
+}
+html body :is(button, a):is(
+  [class*="filter-button"], [class*="filter-apply"],
+  [class*="export-button"], [class*="exportar"]
+):not([class*="clear"]):not(:disabled):hover,
+html body form:is([class*="filter"], [class*="filtro"])
+  button[type="submit"]:not(:disabled):hover {
+  background: var(--primary-hover) !important;
+}
+/* Secundária do filtro/exportação (Limpar, Exportar Excel): contorno
+   e texto no tema, fundo claro — nunca dourado fixo. */
+html body :is(button, a):is(
+  [class*="filter-clear"], [class*="clear-filters"],
+  [class*="limpar-filtro"]
+):not(:disabled),
+html body .management-report-export-button.excel:not(:disabled) {
+  background: #ffffff !important;
+  background-image: none !important;
+  border-color: var(--primary) !important;
+  color: var(--primary-active) !important;
+}
+
+/* Abas/pílulas ativas em qualquer contêiner de abas, período ou
+   segmentado (antes várias seguiam douradas com .ativo). */
+html body :is(
+  [class*="tabs"], [class*="abas"], [class*="tablist"],
+  [role="tablist"], [class*="segment"], [class*="pill"],
+  [class*="periodo"], [class*="period"], [class*="vistas"]
+) :is(button, a):is(.active, .ativo, [aria-selected="true"]) {
+  background: var(--primary) !important;
+  background-image: none !important;
+  border-color: var(--primary-active) !important;
+  color: var(--primary-foreground) !important;
+}
+
+/* Ícones que seguem a cor primária (KPI, resumo, cabeçalho de modal,
+   contexto/histórico do receituário). Semânticos fora: sucesso/pago
+   verde, perigo/erro/alerta vermelhos. */
+/* (cadeia de :not numa linha só: quebra de linha viraria seletor
+   descendente e a regra não casaria com o próprio ícone) */
+html body main :is([class*="kpi-icon"], [class*="summary-icon"], [class*="header-icon"], [class*="-icone"], [class*="-icon"]):not([class*="success"]):not([class*="sucesso"]):not([class*="danger"]):not([class*="perigo"]):not([class*="erro"]):not([class*="alerta"]):not([class*="warning"]):not([class*="pago"]):not([class*="liberado"]):not([class*="icon-field"]):not([class*="icone-girando"]):not(svg) {
+  background-color: var(--primary-muted) !important;
+  color: var(--primary-active) !important;
+}
+
+/* Agenda (FullCalendar): variáveis no próprio .fc (a página as define
+   ali e venciam as do cartão), botão ativo/hover, hoje e evento com
+   a cor dourada padrão inline (#B38B49 e afins viram o tema; cor
+   escolhida pelo usuário para o agendamento não é tocada). */
+html body .agenda-calendar-card .fc {
+  --fc-button-active-bg-color: var(--primary) !important;
+  --fc-button-active-border-color: var(--primary-active) !important;
+  --fc-button-hover-bg-color: var(--primary-light) !important;
+  --fc-button-hover-border-color: var(--primary) !important;
+  --fc-today-bg-color: var(--primary-muted) !important;
+  --fc-event-bg-color: var(--primary) !important;
+  --fc-event-border-color: var(--primary-active) !important;
+  --fc-event-text-color: var(--primary-foreground) !important;
+}
+html body .fc .fc-button-primary:not(:disabled):is(.fc-button-active, :hover) {
+  background: var(--primary) !important;
+  border-color: var(--primary-active) !important;
+  color: var(--primary-foreground) !important;
+}
+html body .fc .fc-event:is(
+  [style*="179, 139, 73"], [style*="198, 169, 107"],
+  [style*="148, 109, 50"], [style*="183, 144, 78"],
+  [style*="133, 98, 45"], [style*="160, 122, 61"]
+) {
+  background-color: var(--primary) !important;
+  border-color: var(--primary-active) !important;
+  color: var(--primary-foreground) !important;
+}
+html body .agenda-eyebrow,
+html body .agenda-upcoming-header span,
+html body .agenda-modal-header span {
+  color: var(--primary-active) !important;
+}
+html body .agenda-upcoming-time {
+  border-left-color: var(--primary) !important;
+}
+html body .agenda-upcoming-header > strong {
+  background: var(--primary-muted) !important;
+  color: var(--primary-active) !important;
+}
+
+/* Receituário/prescritor e ações de documento: editar/emitir,
+   arquivar, nova versão, tipo selecionado e ícones no tema;
+   excluir continua vermelho, status emitida/assinada semânticos. */
+html body .prescritor-historico-editar:not(:disabled),
+html body .odontologia-acao-documento--arquivar:not(:disabled) {
+  background: #ffffff !important;
+  border-color: var(--primary) !important;
+  color: var(--primary-active) !important;
+}
+html body .prescritor-historico-editar:not(:disabled):hover,
+html body .odontologia-acao-documento--arquivar:not(:disabled):hover {
+  background: var(--primary-light) !important;
+  border-color: var(--primary-active) !important;
+}
+html body .odontologia-acao-documento--nova-versao:not(:disabled) {
+  background: var(--primary) !important;
+  border-color: var(--primary-active) !important;
+  color: var(--primary-foreground) !important;
+}
+html body .prescritor-tipo-card--ativo {
+  border-color: var(--primary) !important;
+  background: var(--primary-light) !important;
+}
+html body .prescritor-tipo-card:hover {
+  border-color: var(--primary) !important;
+}
+html body .prescritor-atualizar:not(:disabled):hover {
+  border-color: var(--primary) !important;
+  color: var(--primary-active) !important;
+}
+html body .prescritor-busca:focus-within {
+  border-color: var(--primary) !important;
+}
+
+/* Foco de campo, seleção e progresso no tema (antes borda dourada
+   fixa em várias telas). */
+html body main :is(input, select, textarea):focus {
+  border-color: var(--primary) !important;
+}
+html body main :is(
+  [class*="--ativo"], [class*="-selected"], [class*="selecionado"]
+):not(button):not([class*="status"]) {
+  border-color: var(--primary) !important;
+}
+html body main :is(
+  [class*="progress-bar"], [class*="barra-progresso"],
+  [role="progressbar"]
+) > span {
+  background: var(--primary) !important;
+}

@@ -48,6 +48,7 @@ type Aba =
   | "fotos"
   | "orcamentos"
   | "documentos"
+  | "receituario"
   | "financeiro"
   | "recibos"
   | "odontologia";
@@ -270,6 +271,7 @@ function PacienteDetalhes() {
     if (aba === "orcamentos") return "orcamentos";
     if (aba === "prontuario" || aba === "evolucao") return "prontuario";
     if (aba === "financeiro") return "financeiro";
+    if (aba === "receituario") return "receituario";
     return "dados";
   })();
 
@@ -288,6 +290,7 @@ function PacienteDetalhes() {
     )
       setAbaAtiva("prontuario");
     else if (abaParamHarmonizacao === "financeiro") setAbaAtiva("financeiro");
+    else if (abaParamHarmonizacao === "receituario") setAbaAtiva("receituario");
   }, [abaParamHarmonizacao]);
 
   /*
@@ -850,6 +853,16 @@ function PacienteDetalhes() {
         >
           Documentos
         </button>
+
+        {areaAtiva === "HARMONIZACAO" && (
+          <button
+            type="button"
+            className={abaAtiva === "receituario" ? "active" : ""}
+            onClick={() => setAbaAtiva("receituario")}
+          >
+            Receituário
+          </button>
+        )}
 
         <button
           type="button"
@@ -1475,6 +1488,14 @@ function PacienteDetalhes() {
       {abaAtiva === "documentos" && (
         <DocumentosPaciente
           paciente={paciente}
+        />
+      )}
+
+      {areaAtiva === "HARMONIZACAO" && abaAtiva === "receituario" && (
+        <DocumentosPaciente
+          paciente={paciente}
+          foco="receituario"
+          area="HARMONIZACAO"
         />
       )}
     </main>

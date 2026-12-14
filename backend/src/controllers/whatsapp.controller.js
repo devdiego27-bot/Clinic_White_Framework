@@ -31,7 +31,9 @@ import {
   TIPOS_MENSAGEM_WHATSAPP,
   garantirModelosPadrao,
   obterNomeClinicaTenant,
+  confirmacaoSemMensagem,
   obterStatusConfirmacao,
+  resumirConfirmacoes,
   prepararEnvioMensagem,
 } from "../services/whatsapp.service.js";
 
@@ -709,7 +711,7 @@ export async function listarConfirmacoesWhatsApp(request, response) {
       orderBy: { inicio: "asc" },
     });
 
-    const confirmacoes = agendamentos
+    const todasConfirmacoes = agendamentos
       .map((agendamento) => {
         const statusConfirmacao = obterStatusConfirmacao(
           agendamento,
@@ -721,15 +723,22 @@ export async function listarConfirmacoesWhatsApp(request, response) {
         return {
           ...resto,
           statusConfirmacao,
+          semMensagem: confirmacaoSemMensagem(
+            agendamento,
+            agendamento.mensagensWhatsApp,
+          ),
           ultimaMensagem: mensagensWhatsApp[0] || null,
         };
       })
-      .filter(
-        (confirmacao) =>
-          !filtroStatus || confirmacao.statusConfirmacao === filtroStatus,
-      );
+    const confirmacoes = todasConfirmacoes.filter(
+      (confirmacao) =>
+        !filtroStatus || confirmacao.statusConfirmacao === filtroStatus,
+    );
 
-    return response.json({ confirmacoes });
+    return response.json({
+      confirmacoes,
+      resumo: resumirConfirmacoes(todasConfirmacoes),
+    });
   } catch (error) {
     return tratarErro(error, response);
   }

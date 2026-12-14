@@ -14,8 +14,12 @@ import {
   validarFormaPagamentoCadastrada,
 } from "../services/orcamento-unificado.service.js";
 import {
+  analisarDuplicadosRecibos,
   buscarReciboAtivoExistente,
+  chaveVinculoRecibo,
   criarReciboIdempotente,
+  resumirRecibosAtivos,
+  validarVinculoRecibo,
 } from "../services/recibos-idempotencia.service.js";
 
 const FORMAS_PAGAMENTO =
@@ -94,6 +98,10 @@ function responderErro(
             codigo:
               error.codigo,
           }
+        : {}),
+
+      ...(error?.reciboExistente
+        ? { reciboExistente: serializarRecibo(error.reciboExistente) }
         : {}),
     });
 }
@@ -311,13 +319,22 @@ function valorDecimal(
 
 function serializarRecibo(
   recibo,
+  contextoDuplicados = null,
 ) {
   if (!recibo) {
     return null;
   }
-
+  const excedente = contextoDuplicados?.idsExcedentes?.has(recibo.id) || false;
   return {
     ...recibo,
+
+    // Nome cadastrado sempre devolvido (coluna, pagamento ou
+    // snapshot); nunca só o tipo/"Outro" quando há nome.
+    formaPagamentoNome:
+      recibo.formaPagamentoNome ||
+      recibo.pagamentoReceber?.formaPagamentoNome ||
+      recibo.dadosSnapshot?.formaPagamentoNome ||
+      null,
 
     referenteA:
       limparTextoFinanceiroVisivel(recibo.referenteA) || recibo.referenteA,
@@ -326,6 +343,12 @@ function serializarRecibo(
       Number(
         recibo.valor,
       ),
+
+    duplicadoLegado: excedente,
+    alertaDuplicado: excedente
+      ? "Recibo ativo duplicado para a mesma parcela/pagamento (legado). Cancele este excedente; ele não entra no valor ativo."
+      : null,
+    chaveVinculo: chaveVinculoRecibo(recibo),
   };
 }
 
@@ -590,6 +613,7 @@ export async function listarRecibosPaciente(
           ],
         });
 
+    const contextoDuplicados = analisarDuplicadosRecibos(recibos);
     return response.json({
       paciente: {
         id:
@@ -599,10 +623,12 @@ export async function listarRecibosPaciente(
           paciente.nome,
       },
 
-      recibos:
-        recibos.map(
-          serializarRecibo,
-        ),
+      // Contador/valor ativo sem dobrar excedente legado + alerta.
+      resumo: resumirRecibosAtivos(recibos),
+
+      recibos: recibos.map((recibo) =>
+        serializarRecibo(recibo, contextoDuplicados),
+      ),
     });
   } catch (error) {
     return responderErro(
@@ -723,6 +749,8 @@ export async function criarReciboPorPagamento(
         recibo: serializarRecibo(existente),
         idempotente: true,
         jaExistia: true,
+        mensagem:
+          "Já existia um recibo ativo para esta parcela/pagamento; o recibo existente foi mantido e nenhum novo recibo foi criado.",
       });
     }
 
@@ -850,6 +878,8 @@ export async function criarReciboPorPagamento(
         recibo: serializarRecibo(recibo),
         idempotente: true,
         jaExistia: true,
+        mensagem:
+          "Já existia um recibo ativo para esta parcela/pagamento; o recibo existente foi mantido e nenhum novo recibo foi criado.",
       });
     }
 
@@ -956,6 +986,8 @@ export async function criarReciboPorParcela(request, response) {
         recibo: serializarRecibo(existenteParcela),
         idempotente: true,
         jaExistia: true,
+        mensagem:
+          "Já existia um recibo ativo para esta parcela/pagamento; o recibo existente foi mantido e nenhum novo recibo foi criado.",
       });
     }
     const totalCentavos = parcela.pagamentos.reduce(
@@ -1014,6 +1046,8 @@ export async function criarReciboPorParcela(request, response) {
         recibo: serializarRecibo(recibo),
         idempotente: true,
         jaExistia: true,
+        mensagem:
+          "Já existia um recibo ativo para esta parcela/pagamento; o recibo existente foi mantido e nenhum novo recibo foi criado.",
       });
     }
     await registrarAuditoria({
@@ -1111,7 +1145,8 @@ export async function criarReciboManual(
     try {
       const forma = await validarFormaPagamentoCadastrada(
         prisma,
-        request.body?.formaPagamento,
+        request.body?.formaPagamentoNome || request.body?.formaPagamento,
+        { areaSistema: area },
       );
       if (!forma) throw erroHttp("Forma de pagamento inválida.", 422);
       formaPagamentoNome = forma.nome;
@@ -1126,8 +1161,17 @@ export async function criarReciboManual(
 
     // Vínculo opcional enviado pela tela (parcela/pagamento): antes
     // era ignorado e o recibo manual duplicava o da parcela.
-    const parcelaVinculoId = textoOpcional(request.body?.parcelaId, 100);
-    const pagamentoVinculoId = textoOpcional(request.body?.pagamentoReceberId, 100);
+    // Todos os nomes de vínculo que a tela/API já usou: ignorar um
+    // deles criava o recibo manual avulso duplicando o da parcela.
+    const parcelaVinculoId =
+      textoOpcional(request.body?.parcelaId, 100) ||
+      textoOpcional(request.body?.parcelaReceberId, 100);
+    const pagamentoVinculoId =
+      textoOpcional(request.body?.pagamentoReceberId, 100) ||
+      textoOpcional(request.body?.pagamentoId, 100);
+    const contaVinculoId =
+      textoOpcional(request.body?.contaReceberId, 100) ||
+      textoOpcional(request.body?.contaId, 100);
     let parcelaVinculo = null;
     let pagamentoVinculo = null;
     if (pagamentoVinculoId) {
@@ -1143,16 +1187,50 @@ export async function criarReciboManual(
     if (parcelaVinculoId || pagamentoVinculo?.parcelaId) {
       parcelaVinculo = await prisma.parcelaReceber.findUnique({
         where: { id: parcelaVinculoId || pagamentoVinculo.parcelaId },
-        include: { contaReceber: { select: { pacienteId: true, areaSistema: true } } },
+        include: {
+          contaReceber: { select: { pacienteId: true, areaSistema: true } },
+          pagamentos: { where: { estornado: false }, select: { id: true } },
+        },
       });
       if (!parcelaVinculo || parcelaVinculo.contaReceber.pacienteId !== pacienteId ||
           parcelaVinculo.contaReceber.areaSistema !== area) {
         throw erroHttp("Parcela vinculada não encontrada para este paciente nesta área.", 404, "PARCELA_VINCULO_INVALIDA");
       }
     }
+    if (!parcelaVinculo && !pagamentoVinculo && contaVinculoId) {
+      const contaVinculo = await prisma.contaReceber.findUnique({
+        where: { id: contaVinculoId },
+        include: {
+          parcelas: {
+            include: { pagamentos: { where: { estornado: false } } },
+            orderBy: { numero: "asc" },
+          },
+        },
+      });
+      if (!contaVinculo || contaVinculo.pacienteId !== pacienteId ||
+          contaVinculo.areaSistema !== area) {
+        throw erroHttp("Conta vinculada não encontrada para este paciente nesta área.", 404, "CONTA_VINCULO_INVALIDA");
+      }
+      const parcelasPagas = contaVinculo.parcelas.filter(
+        (parcela) => parcela.pagamentos.length > 0,
+      );
+      if (parcelasPagas.length === 1) {
+        parcelaVinculo = parcelasPagas[0];
+      } else if (parcelasPagas.length > 1) {
+        throw erroHttp(
+          "Esta conta tem mais de uma parcela paga: informe a parcela (parcelaId) do recibo para não duplicar.",
+          422,
+          "PARCELA_VINCULO_OBRIGATORIA",
+        );
+      }
+    }
     const criacaoManual = await criarReciboIdempotente(prisma, {
+      // Pagamentos da parcela entram na busca: recibo legado só com
+      // pagamento também bloqueia o manual vinculado à parcela.
+      pagamentoIds: pagamentoVinculo
+        ? [pagamentoVinculo.id]
+        : parcelaVinculo?.pagamentos?.map((pag) => pag.id) || [],
       parcelaId: parcelaVinculo?.id || null,
-      pagamentoIds: pagamentoVinculo ? [pagamentoVinculo.id] : [],
       include: incluirRecibo,
       dados: {
             areaSistema:
@@ -1230,6 +1308,8 @@ export async function criarReciboManual(
         recibo: serializarRecibo(recibo),
         idempotente: true,
         jaExistia: true,
+        mensagem:
+          "Já existia um recibo ativo para esta parcela/pagamento; o recibo existente foi mantido e nenhum novo recibo foi criado.",
       });
     }
 
@@ -1332,6 +1412,22 @@ export async function emitirRecibo(
         jaEmitido:
           true,
       });
+    }
+
+    // Excedente legado duplicado não emite um segundo número para a
+    // mesma parcela/pagamento: cancele o excedente.
+    const outroAtivo = await buscarReciboAtivoExistente(prisma, {
+      parcelaId: atual.parcelaReceberId || atual.pagamentoReceber?.parcelaId || null,
+      pagamentoIds: atual.pagamentoReceberId ? [atual.pagamentoReceberId] : [],
+      ignorarReciboId: atual.id,
+    });
+    if (outroAtivo) {
+      throw erroHttp(
+        `Já existe o recibo ativo ${outroAtivo.numero || "(rascunho)"} para esta parcela/pagamento. ` +
+          "Este recibo é um excedente duplicado: cancele-o em vez de emitir.",
+        409,
+        "RECIBO_DUPLICADO_LEGADO",
+      );
     }
 
     if (
@@ -1560,5 +1656,136 @@ export async function cancelarRecibo(
       error,
       response,
     );
+  }
+}
+
+// Edição/vínculo posterior do recibo manual (varredura 7): vincular
+// um avulso a uma parcela/pagamento, mover para outra parcela ou
+// corrigir valor/referência/forma — sempre com um recibo ativo por
+// vínculo. Se o destino já tem recibo ativo, recusa 409 identificando
+// o existente; nada é criado, apagado ou fundido.
+export async function atualizarReciboManual(request, response) {
+  try {
+    const area = areaAtiva(request);
+    const atual = await buscarRecibo(request.params.id, area);
+    if (atual.status === "CANCELADO") {
+      throw erroHttp("Recibo cancelado não pode ser editado.", 409, "RECIBO_CANCELADO");
+    }
+    const parcelaDestinoId =
+      textoOpcional(request.body?.parcelaId, 100) ||
+      textoOpcional(request.body?.parcelaReceberId, 100);
+    const pagamentoDestinoId =
+      textoOpcional(request.body?.pagamentoReceberId, 100) ||
+      textoOpcional(request.body?.pagamentoId, 100);
+    const desvincular = request.body?.desvincular === true;
+
+    let parcelaDestino = null;
+    let pagamentoDestino = null;
+    if (pagamentoDestinoId) {
+      pagamentoDestino = await prisma.pagamentoReceber.findUnique({
+        where: { id: pagamentoDestinoId },
+        include: { contaReceber: { select: { pacienteId: true, areaSistema: true } } },
+      });
+      if (!pagamentoDestino || pagamentoDestino.contaReceber.pacienteId !== atual.pacienteId ||
+          pagamentoDestino.contaReceber.areaSistema !== area || pagamentoDestino.estornado) {
+        throw erroHttp("Pagamento vinculado não encontrado para este paciente nesta área.", 404, "PAGAMENTO_VINCULO_INVALIDO");
+      }
+    }
+    if (parcelaDestinoId || pagamentoDestino?.parcelaId) {
+      parcelaDestino = await prisma.parcelaReceber.findUnique({
+        where: { id: parcelaDestinoId || pagamentoDestino.parcelaId },
+        include: {
+          contaReceber: { select: { pacienteId: true, areaSistema: true } },
+          pagamentos: { where: { estornado: false }, select: { id: true } },
+        },
+      });
+      if (!parcelaDestino || parcelaDestino.contaReceber.pacienteId !== atual.pacienteId ||
+          parcelaDestino.contaReceber.areaSistema !== area) {
+        throw erroHttp("Parcela vinculada não encontrada para este paciente nesta área.", 404, "PARCELA_VINCULO_INVALIDA");
+      }
+    }
+
+    const dados = {};
+    if (desvincular) {
+      dados.parcelaReceberId = null;
+      dados.pagamentoReceberId = null;
+      dados.tipo = "MANUAL";
+    } else if (parcelaDestino || pagamentoDestino) {
+      await validarVinculoRecibo(prisma, {
+        reciboId: atual.id,
+        parcelaId: parcelaDestino?.id || null,
+        pagamentoIds: pagamentoDestino
+          ? [pagamentoDestino.id]
+          : parcelaDestino?.pagamentos?.map((pag) => pag.id) || [],
+        include: incluirRecibo,
+      });
+      dados.parcelaReceberId = parcelaDestino?.id || null;
+      if (pagamentoDestino) dados.pagamentoReceberId = pagamentoDestino.id;
+      dados.tipo = "PAGAMENTO";
+    }
+    if (request.body?.valor !== undefined) dados.valor = valorDecimal(request.body.valor);
+    if (request.body?.referenteA !== undefined) {
+      dados.referenteA =
+        limparTextoFinanceiroVisivel(textoObrigatorio(request.body.referenteA, "Referência", 500)) ||
+        "Pagamento recebido";
+    }
+    if (request.body?.observacoes !== undefined) {
+      dados.observacoes = textoOpcional(request.body.observacoes);
+    }
+    if (request.body?.dataPagamento !== undefined) {
+      dados.dataPagamento = converterData(request.body.dataPagamento);
+    }
+    const formaInformada = request.body?.formaPagamentoNome || request.body?.formaPagamento;
+    if (formaInformada) {
+      const forma = await validarFormaPagamentoCadastrada(prisma, formaInformada, {
+        areaSistema: area,
+      });
+      if (!forma) throw erroHttp("Forma de pagamento inválida.", 422);
+      dados.formaPagamento = formaPagamentoParaEnum(forma.tipo || forma.nome);
+      dados.formaPagamentoNome = forma.nome;
+    }
+    if (!Object.keys(dados).length) {
+      throw erroHttp("Nenhum dado válido foi informado para atualização.", 422);
+    }
+
+    let atualizado;
+    try {
+      atualizado = await prisma.reciboPagamento.update({
+        where: { id: atual.id },
+        data: dados,
+        include: incluirRecibo,
+      });
+    } catch (erro) {
+      if (erro?.code === "P2002") {
+        throw erroHttp(
+          "Esta parcela/pagamento já possui um recibo ativo. Cancele o excedente antes de vincular outro.",
+          409,
+          "RECIBO_ATIVO_JA_EXISTE",
+        );
+      }
+      throw erro;
+    }
+    await registrarAuditoria({
+      request,
+      acao: "EDITAR",
+      modulo: "RECIBOS",
+      entidade: "ReciboPagamento",
+      entidadeId: atualizado.id,
+      descricao: "Recibo manual editado/vinculado.",
+      dadosAnteriores: {
+        parcelaReceberId: atual.parcelaReceberId,
+        pagamentoReceberId: atual.pagamentoReceberId,
+        valor: Number(atual.valor),
+      },
+      dadosNovos: {
+        parcelaReceberId: atualizado.parcelaReceberId,
+        pagamentoReceberId: atualizado.pagamentoReceberId,
+        valor: Number(atualizado.valor),
+        formaPagamentoNome: atualizado.formaPagamentoNome,
+      },
+    });
+    return response.json({ recibo: serializarRecibo(atualizado) });
+  } catch (error) {
+    return responderErro(error, response);
   }
 }

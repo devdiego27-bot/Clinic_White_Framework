@@ -58,6 +58,7 @@ import {
   normalizarRelatorioGerencial,
 } from "./normalizar-relatorio";
 import "./relatorios.css";
+import { rotuloFormaPagamento } from "../../services/area-e-forma-pagamento";
 
 type AbaRelatorio =
   | "financeiro"
@@ -1905,9 +1906,7 @@ function Relatorios() {
                             </td>
 
                             <td>
-                              {formatarEnum(
-                                item.formaPagamento,
-                              )}
+                              {rotuloFormaPagamento(item)}
                             </td>
 
                             <td className="value-positive">
@@ -2303,8 +2302,7 @@ function Relatorios() {
                           </td>
 
                           <td>
-                            {item.formaPagamento ||
-                              "Não informada"}
+                            {rotuloFormaPagamento(item)}
                           </td>
 
                           <td>

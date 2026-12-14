@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../../contexts/AuthContext";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import {
@@ -49,6 +50,7 @@ function AprovacaoOrcamentoModal({
   onFechar,
   onAprovado,
 }: AprovacaoOrcamentoModalProps) {
+  const { areaAtiva } = useAuth();
   const [valorTotal, setValorTotal] = useState("");
   const [parcelas, setParcelas] = useState("1");
   const [formaPagamento, setFormaPagamento] = useState("");
@@ -83,13 +85,13 @@ function AprovacaoOrcamentoModal({
     setErro("");
     setConflitoDuplicada(false);
     setResultado(null);
-    listarFormasPagamentoCadastradas()
+    listarFormasPagamentoCadastradas(areaAtiva)
       .then((itens) => {
         setFormas(itens);
-        setFormaPagamento((atual) => atual || itens[0]?.nome || "");
+        // Sem pré-seleção: mantém só a forma combinada no orçamento.
       })
       .catch(() => setFormas([]));
-  }, [orcamento?.id]);
+  }, [orcamento?.id, areaAtiva]);
 
   if (!orcamento) return null;
 

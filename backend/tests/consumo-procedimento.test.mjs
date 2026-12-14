@@ -182,31 +182,27 @@ test("saldo insuficiente baixa parcial, registra pendencia e nao bloqueia", asyn
   assert.equal(fake.estado.consumos[0].pendenciasEstoque.length, 2);
 });
 
-test("dedupe entre origens no mesmo dia para o mesmo paciente e procedimento", async () => {
+test("varredura 7: lancamento novo no mesmo dia baixa; repetir o mesmo nao", async () => {
   const fake = cenario();
   const base = {
     cliente: fake.cliente, areaSistema: "ODONTOLOGIA", usuario: { id: "u1" },
     procedimentoId: "p1", pacienteId: "pac1",
     registrarConsumo: fake.registrarConsumo,
   };
-  // O fake não filtra NOT/createdAt: simula a busca de mesmo dia.
-  const original = fake.cliente.consumoEstoqueProcedimento.findFirst;
-  fake.cliente.consumoEstoqueProcedimento.findFirst = async (args) => {
-    if (args.where.NOT) {
-      return fake.estado.consumos.find((c) =>
-        c.pacienteId === args.where.pacienteId && !c.estornadoEm) || null;
-    }
-    return original(args);
-  };
   const evolucao = await consumirEstoqueDoProcedimento({
     ...base, origemTipo: "ODONTOLOGIA_EVOLUCAO", origemRegistroId: "ev1",
   });
+  // Outro lançamento (item do plano) do mesmo paciente/procedimento
+  // no mesmo dia é lançamento novo: baixa de novo, sem "já registrada".
   const plano = await consumirEstoqueDoProcedimento({
     ...base, origemTipo: "ODONTOLOGIA_PLANO_ITEM", origemRegistroId: "item1",
   });
+  const repetido = await consumirEstoqueDoProcedimento({
+    ...base, origemTipo: "ODONTOLOGIA_PLANO_ITEM", origemRegistroId: "item1",
+  });
   assert.equal(evolucao.idempotente, false);
-  assert.equal(plano.idempotente, true);
-  assert.equal(plano.duplicadoMesmoDia, true);
-  assert.equal(fake.estado.consumos.length, 1);
-  assert.equal(fake.estado.chamadas.length, 2);
+  assert.equal(plano.idempotente, false);
+  assert.equal(repetido.idempotente, true);
+  assert.equal(fake.estado.consumos.length, 2);
+  assert.equal(fake.estado.chamadas.length, 4);
 });

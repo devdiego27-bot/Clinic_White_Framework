@@ -30,14 +30,12 @@ import {
   listarFormasPagamento,
 } from "../../../services/formas-pagamento";
 
+import { obterFormaPagamentoPadrao } from "../../../utils/formas-pagamento-opcoes";
 import {
-  montarOpcoesFormaPagamento,
-  obterFormaPagamentoPadrao,
-} from "../../../utils/formas-pagamento-opcoes";
-
-import type {
-  OpcaoFormaPagamento,
-} from "../../../utils/formas-pagamento-opcoes";
+  montarOpcoesFormaPagamentoDaArea,
+  type OpcaoFormaPagamentoArea,
+} from "../../../services/area-e-forma-pagamento";
+import { obterAreaAtivaArmazenada } from "../../../services/auth-storage";
 
 import type {
   ContaPagar,
@@ -243,7 +241,7 @@ function RegistrarPagamentoModal({
     setOpcoesFormaPagamento,
   ] =
     useState<
-      OpcaoFormaPagamento[]
+      OpcaoFormaPagamentoArea[]
     >(
       [],
     );
@@ -285,11 +283,14 @@ function RegistrarPagamentoModal({
             await listarFormasPagamento({
               ativo: true,
               limite: 100,
-              todasAreas: true,
             });
 
           if (!cancelado) {
-            const opcoes = montarOpcoesFormaPagamento(resposta.itens);
+            // Área da conta a pagar (ou área ativa) + Ambas com selo.
+            const opcoes = montarOpcoesFormaPagamentoDaArea(
+              resposta.itens,
+              conta?.areaSistema ?? obterAreaAtivaArmazenada(),
+            );
             setOpcoesFormaPagamento(opcoes);
             setFormulario((atual) =>
               atual.formaPagamento

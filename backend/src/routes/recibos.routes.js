@@ -12,6 +12,7 @@ import {
   cancelarRecibo,
   criarReciboManual,
   criarReciboPorParcela,
+  atualizarReciboManual,
   criarReciboPorPagamento,
   emitirRecibo,
   listarRecibosPaciente,
@@ -102,6 +103,18 @@ router.post(
   ),
 
   criarReciboManual,
+);
+
+router.patch(
+  "/:id",
+
+  autorizarPerfis(
+    "ADMIN",
+    "RECEPCAO",
+    "FINANCEIRO",
+  ),
+
+  atualizarReciboManual,
 );
 
 router.patch(

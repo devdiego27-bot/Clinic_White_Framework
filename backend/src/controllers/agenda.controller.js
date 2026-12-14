@@ -703,19 +703,13 @@ export async function verificarDisponibilidadeAgendamento({
     },
   };
 
-  if (
-    profissionalId
-  ) {
-    whereBloqueio.OR = [
-      {
-        profissionalId:
-          null,
-      },
-      {
-        profissionalId,
-      },
-    ];
-  }
+  // Bloqueio que disputa o horário: geral (sem profissional) ou do
+  // profissional escolhido. Bloqueio de OUTRO profissional não
+  // bloqueia nem entra nos horários livres (varredura 7); sem
+  // profissional escolhido, só o bloqueio geral conflita.
+  whereBloqueio.OR = profissionalId
+    ? [{ profissionalId: null }, { profissionalId }]
+    : [{ profissionalId: null }];
 
   const [
     agendamentoConflitante,
@@ -804,13 +798,17 @@ export async function verificarDisponibilidadeAgendamento({
     const { sugestoes, texto } = await montarSugestoesConflito({
       inicio, fim, whereAgendamento, whereBloqueio,
     });
+    const profissionalConflitante =
+      agendamentoConflitante.profissional?.nome || null;
     throw criarErroValidacao(
-      `Existe conflito com o agendamento de ${paciente} (${rotuloArea(agendamentoConflitante.areaSistema)}), das ${formatarDataHoraSaoPaulo(agendamentoConflitante.inicio)} às ${formatarHoraSaoPaulo(agendamentoConflitante.fim)} (horário de Brasília).${motivo}${texto}`,
+      `Existe conflito com o agendamento de ${paciente}${profissionalConflitante ? ` com ${profissionalConflitante}` : ""} (${rotuloArea(agendamentoConflitante.areaSistema)}), das ${formatarDataHoraSaoPaulo(agendamentoConflitante.inicio)} às ${formatarHoraSaoPaulo(agendamentoConflitante.fim)} (horário de Brasília).${motivo}${texto}`,
       409,
       "CONFLITO_AGENDA",
       {
         agendamentoId: agendamentoConflitante.id,
         paciente,
+        profissionalId: agendamentoConflitante.profissionalId || null,
+        profissionalNome: profissionalConflitante,
         motivo: motivos.join("; ") || null,
         areaSistema: agendamentoConflitante.areaSistema,
         inicio: agendamentoConflitante.inicio,
@@ -829,11 +827,20 @@ export async function verificarDisponibilidadeAgendamento({
     const { sugestoes, texto } = await montarSugestoesConflito({
       inicio, fim, whereAgendamento, whereBloqueio,
     });
+    const profissionalBloqueio =
+      bloqueioConflitante.profissional?.nome || null;
     throw criarErroValidacao(
-      `O horário está bloqueado: ${bloqueioConflitante.titulo} (das ${formatarDataHoraSaoPaulo(bloqueioConflitante.inicio)} às ${formatarHoraSaoPaulo(bloqueioConflitante.fim)}, horário de Brasília).${texto}`,
+      `O horário está bloqueado${profissionalBloqueio ? ` para ${profissionalBloqueio}` : " para toda a clínica"}: ${bloqueioConflitante.titulo} (das ${formatarDataHoraSaoPaulo(bloqueioConflitante.inicio)} às ${formatarHoraSaoPaulo(bloqueioConflitante.fim)}, horário de Brasília).${texto}`,
       409,
       "CONFLITO_BLOQUEIO_AGENDA",
       {
+        bloqueioId: bloqueioConflitante.id,
+        profissionalId: bloqueioConflitante.profissionalId || null,
+        profissionalNome: profissionalBloqueio,
+        inicio: bloqueioConflitante.inicio,
+        fim: bloqueioConflitante.fim,
+        inicioLocal: formatarDataHoraSaoPaulo(bloqueioConflitante.inicio),
+        fimLocal: formatarHoraSaoPaulo(bloqueioConflitante.fim),
         sugestoesHorariosLivres: sugestoes,
         regraHorarioColado: EXPLICACAO_HORARIO_COLADO,
       },
@@ -894,19 +901,9 @@ async function verificarDisponibilidadeBloqueio({
     };
   }
 
-  if (
-    profissionalId
-  ) {
-    whereBloqueio.OR = [
-      {
-        profissionalId:
-          null,
-      },
-      {
-        profissionalId,
-      },
-    ];
-  }
+  whereBloqueio.OR = profissionalId
+    ? [{ profissionalId: null }, { profissionalId }]
+    : [{ profissionalId: null }];
 
   const [
     agendamentoConflitante,
@@ -919,6 +916,11 @@ async function verificarDisponibilidadeBloqueio({
 
         include: {
           paciente: {
+            select: {
+              nome: true,
+            },
+          },
+          profissional: {
             select: {
               nome: true,
             },

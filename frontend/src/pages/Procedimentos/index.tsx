@@ -50,11 +50,14 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
       const totalPaginas = Number(resposta.data.paginacao?.totalPaginas || 1);
       if (pagina >= totalPaginas || lote.length === 0) break;
     }
-    return [...new Map(itens.map((item) => [item.id, item])).values()].filter(
-      (item) =>
-        item.ativo !== false &&
-        (!item.areaSistema || item.areaSistema === area || item.areaSistema === "AMBAS"),
-    );
+    // Ordem alfabética consistente nos seletores.
+    return [...new Map(itens.map((item) => [item.id, item])).values()]
+      .filter(
+        (item) =>
+          item.ativo !== false &&
+          (!item.areaSistema || item.areaSistema === area || item.areaSistema === "AMBAS"),
+      )
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   };
 
   const recarregarListas = () => {
@@ -113,7 +116,7 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
   return <section className="procedimento-insumos">
     <header><div><span>INSUMOS / CONSUMO DE ESTOQUE</span><h2>Ficha de insumos — baixa automática no estoque</h2>
     <p>A baixa automática só acontece para os produtos desta ficha, ao lançar o procedimento realizado. Sem ficha, nenhum produto é baixado — marcar “Controla estoque” no procedimento não substitui a ficha.</p></div></header>
-    <label>Procedimento
+    <label>Procedimento (ordem alfabética)
       <select value={procedimentoId} onFocus={recarregarListas} onChange={(evento) => setProcedimentoId(evento.target.value)}>
         <option value="">Selecione...</option>
         {procedimentos.map((item) => <option key={item.id} value={item.id}>{rotuloOpcaoArea(item.nome, item.areaSistema)}</option>)}
