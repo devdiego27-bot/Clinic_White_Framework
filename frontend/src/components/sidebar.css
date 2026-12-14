@@ -5,7 +5,7 @@
 
 .main-sidebar {
   position: fixed;
-  z-index: 200;
+  z-index: var(--z-sidebar);
   top: 0;
   bottom: 0;
   left: 0;
@@ -46,7 +46,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 15px;
+  border-radius: var(--radius-alert);
   background:
     linear-gradient(
       135deg,
@@ -54,7 +54,7 @@
       var(--primary-active)
     );
   box-shadow: 0 12px 25px rgba(0, 0, 0, 0.24);
-  color: #ffffff;
+  color: var(--primary-foreground);
   font-size: 16px;
   font-weight: 850;
   letter-spacing: 0.04em;
@@ -106,7 +106,7 @@
   padding: 0 13px;
   overflow: hidden;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-button);
   color: #bcb6ad;
   font-size: 12px;
   font-weight: 700;
@@ -172,7 +172,7 @@
   align-items: center;
   padding: 11px;
   border: 1px solid rgba(var(--primary-rgb), 0.17);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background:
     linear-gradient(
       135deg,
@@ -188,7 +188,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 12px;
+  border-radius: var(--radius-button);
   background:
     linear-gradient(
       135deg,
@@ -236,7 +236,7 @@
   gap: 10px;
   padding: 10px 12px;
   border: 1px solid rgba(var(--primary-rgb), 0.18);
-  border-radius: 12px;
+  border-radius: var(--radius-button);
   color: #cfc9c0;
   font-size: 11px;
   font-weight: 750;
@@ -257,7 +257,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 10px;
+  border-radius: 9px;
   background: rgba(255, 255, 255, 0.045);
   color: #bcb5ab;
   font-size: 15px;
@@ -279,7 +279,7 @@
   gap: 10px;
   padding: 11px 13px;
   border: 1px solid rgba(255, 255, 255, 0.065);
-  border-radius: 13px;
+  border-radius: var(--radius-alert);
   background: rgba(255, 255, 255, 0.025);
 }
 
@@ -330,7 +330,7 @@
     align-items: center;
     justify-content: center;
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
+    border-radius: 9px;
     background: rgba(255, 255, 255, 0.05);
     color: #ded8ce;
     font-size: 20px;
@@ -347,7 +347,7 @@
   align-items: center;
   gap: 10px;
   border: 1px solid rgba(var(--primary-rgb), 0.18);
-  border-radius: 13px;
+  border-radius: var(--radius-alert);
   background:
     linear-gradient(
       135deg,
@@ -362,7 +362,7 @@
   flex: 0 0 34px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 9px;
   color: var(--primary-light);
   background: rgba(var(--primary-rgb), 0.12);
   font-size: 0.95rem;

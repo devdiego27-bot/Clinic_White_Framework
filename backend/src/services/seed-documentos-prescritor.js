@@ -29,8 +29,8 @@ function conteudoModeloPadrao({ titulo, corpoHtml, parametrosExtra = [] }) {
   <div style="font-family: Arial, Helvetica, sans-serif; color: #1f2937; font-size: 14px; line-height: 1.55;">
     <div style="text-align: center; padding-bottom: 14px; border-bottom: 1px solid #cbd5e1;">
       <h2 style="margin: 0 0 6px; font-size: 20px;">{{clinica.nome}}</h2>
-      <p style="margin: 0;">{{clinica.endereco}}</p>
-      <p style="margin: 2px 0 0;">{{clinica.telefone}} {{clinica.cnpj}}</p>
+      <p style="margin: 0;">{{clinica.subtitulo}}</p>
+      <p style="margin: 2px 0 0;">{{clinica.linha_contato}}</p>
     </div>
     <h1 style="margin: 28px 0 24px; text-align: center; font-size: 22px; letter-spacing: 0.04em;">${titulo}</h1>
     <div style="padding: 14px 16px; border: 1px solid #cbd5e1; border-radius: 6px;">
@@ -56,7 +56,9 @@ const PARAMETROS_BASE = [
   "assinatura.profissional",
   "clinica.cnpj",
   "clinica.endereco",
+  "clinica.linha_contato",
   "clinica.nome",
+  "clinica.subtitulo",
   "clinica.telefone",
   "documento.codigo",
   "documento.data_extenso",
@@ -228,7 +230,42 @@ async function garantirModelo(clientePrisma, definicao, tipo) {
     orderBy: [{ versaoAtual: "desc" }, { updatedAt: "desc" }],
   });
 
-  if (modelo) return modelo;
+  if (modelo) {
+    // Reparo idempotente (varredura 9): modelo PADRÃO semeado antes
+    // do cabeçalho completo (sem subtítulo da área/linha de contato)
+    // é atualizado para o template atual, com nova versão. Modelo
+    // customizado (outro nome) nunca é tocado.
+    const ehPadraoAntigo =
+      modelo.nome === definicao.dadosModelo(tipo.id).nome &&
+      !String(modelo.conteudoHtml || "").includes("{{clinica.subtitulo}}");
+    if (!ehPadraoAntigo) return modelo;
+    const atualizar = async (cliente) => {
+      const proximaVersao = (modelo.versaoAtual || 1) + 1;
+      const atualizado = await cliente.modeloDocumento.update({
+        where: { id: modelo.id },
+        data: {
+          conteudoHtml: definicao.conteudoHtml,
+          parametros: definicao.parametros,
+          versaoAtual: proximaVersao,
+        },
+      });
+      await cliente.modeloDocumentoVersao.create({
+        data: {
+          modeloId: modelo.id,
+          numero: proximaVersao,
+          conteudoHtml: definicao.conteudoHtml,
+          parametros: definicao.parametros,
+          cabecalhoHtml: modelo.cabecalhoHtml || null,
+          rodapeHtml: modelo.rodapeHtml || null,
+          criadoPorId: null,
+        },
+      });
+      return atualizado;
+    };
+    return clientePrisma.$transaction
+      ? clientePrisma.$transaction(atualizar)
+      : atualizar(clientePrisma);
+  }
 
   const criar = async (cliente) => {
     const criado = await cliente.modeloDocumento.create({

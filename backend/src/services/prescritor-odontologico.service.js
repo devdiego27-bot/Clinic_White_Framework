@@ -736,9 +736,13 @@ async function obterProfissional(
   usuario,
   profissionalIdInformado = null,
 ) {
+  // Varredura 9: logado nunca é o prescritor presumido (contexto,
+  // rascunho). Só o profissional explicitamente informado entra;
+  // sem escolha, profissional fica null e a tela pede a seleção.
+  void usuario;
   const usuarioId =
     textoOpcional(
-      profissionalIdInformado || usuario?.id,
+      profissionalIdInformado,
       120,
     );
 

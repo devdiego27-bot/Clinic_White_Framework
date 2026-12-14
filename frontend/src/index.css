@@ -1,6 +1,13 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 
 :root {
+  /* ===== Design system Dm Clinic (padronização visual) =====
+     Fonte única dos valores visuais do sistema inteiro. A camada
+     compartilhada está em design-system.css (importada por último
+     no main.tsx); os CSS de página convergem para estes tokens.
+     Valores = hex dominantes da família visual predominante
+     (ModuloCrudGenerico), sem redesign. A cor principal continua
+     sendo trocada em tempo de execução por aplicarTema(). */
   --primary: #c6a96b;
   --primary-rgb: 198, 169, 107;
   --primary-hover: #aa915c;
@@ -9,6 +16,65 @@
   --primary-muted: rgba(var(--primary-rgb), 0.14);
   --primary-foreground: #211f1b;
   --focus-ring: rgba(var(--primary-rgb), 0.34);
+
+  /* Superfícies, bordas e texto */
+  --bg: #f8f7f4;
+  --surface: #ffffff;
+  --surface-muted: #f7f4ed;
+  --border: #ece7dc;
+  --border-strong: #ded8cc;
+  --field-border: #ded9ce;
+  --table-border: #eee9df;
+  --table-head-bg: #f7f4ed;
+  --table-head-text: #6c6559;
+  --text: #191919;
+  --text-soft: #57534b;
+  --muted: #737373;
+  --backdrop: rgba(15, 23, 42, 0.55);
+
+  /* Semânticos únicos (badge, alerta, perigo) */
+  --success: #23744a;
+  --success-bg: #edfaf2;
+  --success-border: #cce8d8;
+  --warning: #946619;
+  --warning-bg: #fff1d6;
+  --warning-border: #f0ddae;
+  --danger: #a23131;
+  --danger-solid: #a13e3e;
+  --danger-bg: #fff1f1;
+  --danger-border: #f1cccc;
+  --neutral: #5f6872;
+  --neutral-bg: #edf0f3;
+
+  /* Raios */
+  --radius-button: 11px;
+  --radius-field: 11px;
+  --radius-card: 18px;
+  --radius-kpi: 17px;
+  --radius-modal: 20px;
+  --radius-badge: 999px;
+  --radius-alert: 13px;
+  --radius-table: 16px;
+  --radius-empty: 16px;
+
+  /* Sombras */
+  --shadow-card: 0 18px 45px rgba(42, 36, 24, 0.07);
+  --shadow-modal: 0 24px 80px rgba(15, 23, 42, 0.3);
+
+  /* Espaçamentos e medidas do padrão */
+  --page-width: 1500px;
+  --page-gutter: 40px;
+  --page-top: 40px;
+  --page-bottom: 80px;
+  --control-height: 44px;
+  --card-padding: 20px;
+  --modal-padding: 28px;
+
+  /* Camadas: modal único; SweetAlert sempre acima dele. */
+  --z-header: 90;
+  --z-sidebar: 200;
+  --z-modal: 1200;
+  --z-swal: 3000;
   font-family:
     "Inter",
     system-ui,
@@ -17,8 +83,8 @@
     "Segoe UI",
     sans-serif;
 
-  color: #25221d;
-  background: #f8f7f4;
+  color: var(--text);
+  background: var(--bg);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -36,7 +102,7 @@ html {
      do próprio contêiner. clip (não hidden) preserva sticky. */
   overflow-x: clip;
   min-height: 100%;
-  background: #f8f7f4;
+  background: var(--bg);
 }
 
 body {
@@ -51,7 +117,7 @@ body {
       rgba(var(--primary-rgb), 0.12),
       transparent 32%
     ),
-    #f8f7f4;
+    var(--bg);
 }
 
 #root {
@@ -102,7 +168,7 @@ input[type="radio"] {
    e sempre opacos — antes o CSS só existia na Gestão Financeira e o
    diálogo podia abrir atrás do modal em outras telas. */
 .swal2-container {
-  z-index: 3000 !important;
+  z-index: var(--z-swal) !important;
 }
 
 .swal2-popup {
@@ -123,17 +189,26 @@ input[type="radio"] {
   color: #ffffff !important;
 }
 
+.swal2-styled.swal2-confirm,
+.swal2-styled.swal2-cancel {
+  min-height: var(--control-height);
+  border-radius: var(--radius-button) !important;
+  padding: 0 16px;
+  font-weight: 750;
+}
+
 .swal2-popup {
-  border-radius: 18px;
+  border-radius: var(--radius-modal);
   font-family: inherit;
 }
 
 .swal2-title {
-  color: #25221d;
+  color: var(--text);
+  font-size: 20px;
 }
 
 .swal2-html-container {
-  color: #57534b;
+  color: var(--text-soft);
 }
 
 /* Tabelas nunca estouram a página: quem rola é o contêiner delas. */
@@ -151,7 +226,6 @@ html body :is(button, a, [role="button"]):is(
   [class*="primary"], [class*="primario"], [class*="principal"],
   [class*="-salvar"], [class*="-save"]
 ):not([class*="grid"]):not([class*="perigo"]):not([class*="danger"]),
-html body .compras-page button:not(:disabled),
 html body .procedimento-insumos footer button:last-child,
 html body .fluxo-caixa-periodo button,
 html body .dre-periodo button,

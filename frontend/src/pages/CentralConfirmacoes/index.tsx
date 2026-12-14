@@ -40,6 +40,7 @@ import type {
   TipoMensagemWhatsAppAgenda,
 } from "../../types/whatsapp-agenda";
 
+import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
 import "./central-confirmacoes.css";
 
 type FiltroDia =
@@ -268,24 +269,6 @@ function obterDescricaoAtendimento(
     agendamento.titulo ||
     "Atendimento"
   );
-}
-
-function normalizarPesquisa(
-  valor:
-    string |
-    null |
-    undefined,
-) {
-  return String(
-    valor || "",
-  )
-    .normalize("NFD")
-    .replace(
-      /[\u0300-\u036f]/g,
-      "",
-    )
-    .toLowerCase()
-    .trim();
 }
 
 function extrairMensagemErro(
@@ -947,10 +930,7 @@ function CentralConfirmacoes() {
   const agendamentosFiltrados =
     useMemo(
       () => {
-        const termo =
-          normalizarPesquisa(
-            pesquisa,
-          );
+        const termo = pesquisa.trim();
 
         const chaveHoje =
           obterChaveHoje();
@@ -998,8 +978,7 @@ function CentralConfirmacoes() {
               return true;
             }
 
-            const conteudo =
-              normalizarPesquisa(
+            return textoCorrespondeBusca(
                 [
                   obterNomePaciente(
                     agendamento,
@@ -1022,10 +1001,7 @@ function CentralConfirmacoes() {
                 ].join(
                   " ",
                 ),
-              );
-
-            return conteudo.includes(
-              termo,
+              pesquisa,
             );
           },
         );

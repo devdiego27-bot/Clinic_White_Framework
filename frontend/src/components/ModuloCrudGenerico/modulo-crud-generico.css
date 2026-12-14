@@ -49,7 +49,7 @@
   min-width: 205px;
   padding: 20px;
   border: 1px solid #ece7dc;
-  border-radius: 20px;
+  border-radius: var(--radius-kpi);
   background: rgba(
     255,
     255,
@@ -79,9 +79,9 @@
 
 .modulo-crud-card {
   margin-bottom: 28px;
-  padding: 30px;
+  padding: var(--card-padding);
   border: 1px solid #ece7dc;
-  border-radius: 26px;
+  border-radius: var(--radius-card);
   background: rgba(
     255,
     255,
@@ -161,7 +161,7 @@
 .modulo-crud-search select {
   width: 100%;
   border: 1px solid #ded9ce;
-  border-radius: 13px;
+  border-radius: var(--radius-field);
   outline: none;
   background: #fff;
   color: #272727;
@@ -176,7 +176,7 @@
 .modulo-crud-field select,
 .modulo-crud-search input,
 .modulo-crud-search select {
-  height: 46px;
+  height: var(--control-height);
 }
 
 .modulo-crud-field textarea {
@@ -207,8 +207,8 @@ rgba(var(--primary-rgb), 0.14);
 .modulo-crud-button {
   min-height: 44px;
   border: 0;
-  border-radius: 12px;
-  padding: 0 18px;
+  border-radius: var(--radius-button);
+  padding: 0 16px;
   cursor: pointer;
   font-weight: 750;
   transition:
@@ -227,18 +227,14 @@ rgba(var(--primary-rgb), 0.14);
 }
 
 .modulo-crud-button--primary {
-  background: linear-gradient(
-    135deg,
-    var(--primary-hover),
-    var(--primary)
-  );
+  background: var(--primary);
   color: var(--primary-foreground);
   box-shadow: 0 10px 22px rgba(var(--primary-rgb), 0.22);
 }
 
 .modulo-crud-button--secondary {
   border: 1px solid #ded8cc;
-  background: #f9f8f5;
+  background: var(--surface);
   color: #5b554a;
 }
 
@@ -284,7 +280,7 @@ rgba(var(--primary-rgb), 0.14);
 
 .modulo-crud-table th,
 .modulo-crud-table td {
-  padding: 17px 18px;
+  padding: 12px 14px;
   border-bottom: 1px solid #eeeae2;
   text-align: left;
   vertical-align: middle;
@@ -292,7 +288,7 @@ rgba(var(--primary-rgb), 0.14);
 
 .modulo-crud-table th {
   color: #6c6559;
-  font-size: 12px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -318,10 +314,10 @@ rgba(var(--primary-rgb), 0.14);
   white-space: nowrap;
 }
 
-.modulo-crud-indicator--danger { background: #fae7e7; color: #a33d3d; }
-.modulo-crud-indicator--warning { background: #fff1d6; color: #946619; }
-.modulo-crud-indicator--success { background: #e4f2e9; color: #397650; }
-.modulo-crud-indicator--neutral { background: #edf0f3; color: #5f6872; }
+.modulo-crud-indicator--danger { background: var(--danger-bg); color: var(--danger); }
+.modulo-crud-indicator--warning { background: var(--warning-bg); color: var(--warning); }
+.modulo-crud-indicator--success { background: var(--success-bg); color: var(--success); }
+.modulo-crud-indicator--neutral { background: var(--neutral-bg); color: var(--neutral); }
 
 .modulo-crud-status {
   display: inline-flex;
@@ -335,13 +331,13 @@ rgba(var(--primary-rgb), 0.14);
 }
 
 .modulo-crud-status--ativo {
-  background: #eaf8f0;
-  color: #23744a;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .modulo-crud-status--inativo {
-  background: #f1f1f1;
-  color: #666;
+  background: var(--neutral-bg);
+  color: var(--neutral);
 }
 
 .modulo-crud-actions {
@@ -369,8 +365,8 @@ rgba(var(--primary-rgb), 0.14);
 }
 
 .modulo-crud-action--delete {
-  background: #fff0f0;
-  color: #b53b3b;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .modulo-crud-alert {
@@ -381,15 +377,15 @@ rgba(var(--primary-rgb), 0.14);
 }
 
 .modulo-crud-alert--success {
-  border: 1px solid #cce8d8;
-  background: #edfaf2;
-  color: #24764a;
+  border: 1px solid var(--success-border);
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .modulo-crud-alert--error {
-  border: 1px solid #f1cccc;
-  background: #fff1f1;
-  color: #a23131;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .modulo-crud-empty {
@@ -499,9 +495,9 @@ rgba(var(--primary-rgb), 0.14);
 }
 
 .modulo-crud-relation-options {
-  background: var(--color-surface, #fff);
-  border: 1px solid #d8dee8;
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-field);
   box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
   display: grid;
   left: 0;
@@ -536,7 +532,7 @@ rgba(var(--primary-rgb), 0.14);
   display: flex;
   inset: 0;
   justify-content: center;
-  padding: 24px 24px 24px calc(260px + 24px);
+  padding: 24px;
   position: fixed;
   z-index: 1200;
   box-sizing: border-box;
@@ -562,21 +558,10 @@ rgba(var(--primary-rgb), 0.14);
 /* Varredura 5: tabela cabe em 1257px sem empurrar ações/selos para
    fora — texto quebra, célula tem teto, ações ficam fixas à direita
    se ainda houver rolagem interna. */
-.modulo-crud-table th,
+/* Varredura 9 (Movimentações/Procedimentos e demais CRUDs): sem
+   teto curto/anywhere e sem ações sticky sobrepondo em 1920px. */
 .modulo-crud-table td {
-  max-width: 230px;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-.modulo-crud-table td:last-child,
-.modulo-crud-table th:last-child {
-  position: sticky;
-  right: 0;
-  background: #fff;
-  box-shadow: -8px 0 12px rgba(40, 34, 22, 0.06);
-}
-.modulo-crud-table thead th:last-child {
-  background: #f7f4ed;
+  overflow-wrap: break-word;
 }
 .modulo-crud-actions {
   flex-wrap: wrap;

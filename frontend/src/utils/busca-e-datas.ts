@@ -11,12 +11,46 @@ export function normalizarTextoBusca(valor: unknown): string {
 }
 
 // Todos os termos da busca aparecem no valor, sem acento/caixa dos
-// dois lados ("resina" acha "Résina" e "résina" acha "Resina").
+// dois lados ("resina" acha "Résina" e "résina" acha "Resina"), mas
+// o casamento é pelo INÍCIO de uma palavra (varredura 9): substring
+// solta fazia "ana" achar "banana"/"Mariana" e "mar" achar
+// "harmonização", poluindo seletor e lista. Prefixo de palavra
+// mantém a busca parcial útil ("maria sil" acha "Maria Silva").
+// Termo só de dígitos (telefone/código) continua casando em
+// qualquer posição, porque número se busca pelo meio também.
 export function textoCorrespondeBusca(valor: unknown, busca: string): boolean {
   const termos = normalizarTextoBusca(busca).split(" ").filter(Boolean);
   if (termos.length === 0) return true;
-  const texto = normalizarTextoBusca(valor);
-  return termos.every((termo) => texto.includes(termo));
+  const palavras = normalizarTextoBusca(valor)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  const texto = palavras.join(" ");
+  return termos.every(
+    (termo) =>
+      palavras.some((palavra) => palavra.startsWith(termo)) ||
+      (/^\d+$/.test(termo) && texto.replace(/ /g, "").includes(termo)),
+  );
+}
+
+// Data/hora de campo datetime-local válida para a clínica
+// (varredura 9): o navegador aceita ano com 6 dígitos digitado
+// ("202609-...") e o agendamento ia para o ano 202609 sem aviso.
+// Vale ano de 4 dígitos entre 2000 e 2100, mês/dia/hora reais.
+export function dataHoraInputValida(valor: unknown): boolean {
+  const texto = String(valor ?? "").trim();
+  const partes =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2})?$/.exec(texto);
+  if (!partes) return false;
+  const [, ano, mes, dia, hora, minuto] = partes.map(Number);
+  if (ano < 2000 || ano > 2100) return false;
+  if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return false;
+  if (hora > 23 || minuto > 59) return false;
+  const data = new Date(ano, mes - 1, dia, hora, minuto);
+  return (
+    data.getFullYear() === ano &&
+    data.getMonth() === mes - 1 &&
+    data.getDate() === dia
+  );
 }
 
 // Data pura ("AAAA-MM-DD") do valor gravado, sem converter fuso:

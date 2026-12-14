@@ -15,6 +15,7 @@ import {
 } from "../../services/fluxo-modulos";
 import type { Orcamento } from "../../types/orcamento";
 import { profissionalVisivelNaArea } from "../../utils/profissional-padrao";
+import { rotuloFormaComArea } from "../../services/area-e-forma-pagamento";
 import "./fluxo-modulos.css";
 
 interface PacienteOpcao {
@@ -455,11 +456,12 @@ function NovoOrcamentoModal({
             >
               <option value="">Selecione a forma cadastrada</option>
               {formas.map((forma) => (
-                <option key={forma.id} value={forma.nome}>
-                  {forma.nome}
-                  {!forma.areaSistema || forma.areaSistema === "AMBAS"
-                    ? " · Ambas"
-                    : ""}
+                <option
+                  key={forma.id}
+                  value={forma.id}
+                  title={rotuloFormaComArea(forma.nome, forma.areaSistema)}
+                >
+                  {rotuloFormaComArea(forma.nome, forma.areaSistema)}
                 </option>
               ))}
             </select>

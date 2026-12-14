@@ -156,6 +156,7 @@ const configuracao = {
     "exclusaoLogica": false
   },
   "acoes": []
+  ,"rotuloIndicadorRegistro": "Validade"
   ,"obterIndicadorRegistro": (registro) => classificarValidade(registro.dataValidade)
 } satisfies ConfiguracaoModuloCrud;
 

@@ -648,4 +648,4 @@
 
 /* Varredura 7 (baixos): nome longo quebra dentro da célula/cartão,
    sem sobrepor a coluna vizinha. */
-table td, table th { overflow-wrap: anywhere; }
+.patient-profile-page table td, .patient-profile-page table th { overflow-wrap: anywhere; }

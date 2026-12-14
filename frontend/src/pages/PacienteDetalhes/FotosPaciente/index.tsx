@@ -949,13 +949,13 @@ function FotosPaciente({
   return (
     <>
       {mensagem && (
-        <div className="profile-alert success">
+        <div role="status" className="profile-alert success">
           {mensagem}
         </div>
       )}
 
       {erro && (
-        <div className="profile-alert error">
+        <div role="alert" className="profile-alert error">
           {erro}
         </div>
       )}

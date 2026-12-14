@@ -8,6 +8,7 @@ import {
 } from "../services/recibos-documentos.service.js";
 
 import { identidadeClinicaDeContexto } from "../utils/nome-sistema.js";
+import { registrarAuditoria } from "../utils/auditoria.js";
 
 function responderErro(
   error,
@@ -199,6 +200,33 @@ export async function prepararDocumentoDoRecibo(
             areaAtiva(request),
           ),
       });
+
+    // Uma entrada de auditoria por ação (varredura 9): preparar o
+    // documento pela primeira vez audita uma vez, com descrição
+    // própria; baixar o PDF de novo (documento já preparado,
+    // resposta idempotente) não gera entrada nova — antes cada
+    // clique virava um "cadastrou recibo" do middleware geral e o
+    // recibo acumulava 4 entradas para criar/emitir/baixar.
+    if (resultado.criado) {
+      await registrarAuditoria({
+        request,
+        acao: "PREPARAR_DOCUMENTO",
+        modulo: "RECIBOS",
+        entidade: "ReciboPagamento",
+        entidadeId: reciboId,
+        descricao: resultado.recibo?.numero
+          ? `Documento do recibo ${resultado.recibo.numero} preparado para PDF.`
+          : "Documento do recibo preparado para PDF.",
+        dadosNovos: {
+          reciboId,
+          numero: resultado.recibo?.numero || null,
+          documentoId: resultado.documento?.id || null,
+          profissionalId,
+        },
+      });
+    } else if (request && typeof request === "object") {
+      request.auditoriaSuprimida = true;
+    }
 
     return response
       .status(

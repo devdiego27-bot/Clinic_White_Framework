@@ -52,10 +52,15 @@ export function corTextoSobrePrincipal(cor: string): string {
 }
 
 /**
- * Aplica a cor principal salva do usuário na agenda PWA (varredura 8):
- * logo, avatar, navegação, foco e loading seguem o tema, com texto
- * legível sobre a cor. Manifest/ícones instalados são estáticos e
- * não mudam por aqui (parcial conhecido).
+ * Aplica a cor principal salva do usuário na agenda PWA:
+ * logo, avatar, navegação, foco, loading e o botão de entrar
+ * seguem o tema, com texto legível sobre a cor. As derivações são
+ * as mesmas do sistema principal (frontend/src/utils/tema.ts):
+ * hover 0.14 e active 0.24 para o preto, light 0.84 para o branco
+ * e muted translúcido rgba(..., 0.14) — nunca sólido.
+ * Manifest/ícones instalados são estáticos e não mudam por aqui
+ * (parcial conhecido). Sem usuário guardado (primeiro acesso ou
+ * após sair), volta ao dourado padrão Dm.
  */
 export function aplicarTemaPwa(corPrincipal: string | null | undefined): void {
   if (typeof document === "undefined") return;
@@ -63,11 +68,13 @@ export function aplicarTemaPwa(corPrincipal: string | null | undefined): void {
   const [r, g, b] = canais(principal);
   const raiz = document.documentElement;
   raiz.style.setProperty("--primary", principal);
-  raiz.style.setProperty("--primary-active", misturar(principal, "#000000", 0.22));
-  raiz.style.setProperty("--primary-light", misturar(principal, "#FFFFFF", 0.88));
-  raiz.style.setProperty("--primary-muted", misturar(principal, "#FFFFFF", 0.55));
+  raiz.style.setProperty("--primary-hover", misturar(principal, "#000000", 0.14));
+  raiz.style.setProperty("--primary-active", misturar(principal, "#000000", 0.24));
+  raiz.style.setProperty("--primary-light", misturar(principal, "#FFFFFF", 0.84));
+  raiz.style.setProperty("--primary-muted", `rgba(${r}, ${g}, ${b}, 0.14)`);
   raiz.style.setProperty("--primary-foreground", corTextoSobrePrincipal(principal));
   raiz.style.setProperty("--primary-rgb", `${r}, ${g}, ${b}`);
+  raiz.style.setProperty("--focus-ring", `rgba(${r}, ${g}, ${b}, 0.34)`);
   const meta = document.querySelector?.('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", principal);
 }

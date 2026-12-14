@@ -755,7 +755,7 @@ function DashboardFinanceiro() {
       </header>
 
       {erro && (
-        <div className="dashboard-error">
+        <div role="alert" className="dashboard-error">
           <FiAlertTriangle />
 
           <span>
@@ -1154,7 +1154,7 @@ function DashboardFinanceiro() {
                 ),
               )
             ) : (
-              <div className="dashboard-empty success">
+              <div role="status" className="dashboard-empty success">
                 <FiCheckCircle />
 
                 <strong>

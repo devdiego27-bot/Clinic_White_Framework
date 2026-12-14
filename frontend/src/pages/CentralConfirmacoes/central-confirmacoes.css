@@ -94,8 +94,10 @@
 
 .central-summary-grid {
   display: grid;
+  /* Varredura 9: cartão de resumo com teto de largura — 5 colunas
+     fixas (e 3 em 1257px) viravam cartões gigantes vazios. */
   grid-template-columns:
-    repeat(5, minmax(0, 1fr));
+    repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   gap: 13px;
   margin-bottom: 20px;
 }
@@ -352,12 +354,12 @@
   grid-template-columns:
     75px
     minmax(0, 1fr)
-    minmax(310px, auto);
+    minmax(0, auto);
   gap: 15px;
   align-items: center;
-  padding: 14px;
-  border: 1px solid #e6dfd5;
-  border-radius: 15px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
   background: #faf9f6;
   transition:
     border-color 0.2s ease,
@@ -685,11 +687,6 @@
 }
 
 @media (max-width: 1280px) {
-  .central-summary-grid {
-    grid-template-columns:
-      repeat(3, minmax(0, 1fr));
-  }
-
   .confirmation-appointment-card {
     grid-template-columns:
       75px
@@ -736,11 +733,6 @@
 }
 
 @media (max-width: 680px) {
-  .central-summary-grid {
-    grid-template-columns:
-      repeat(2, minmax(0, 1fr));
-  }
-
   .central-refresh-button {
     width: 100%;
   }
@@ -780,10 +772,6 @@
 }
 
 @media (max-width: 470px) {
-  .central-summary-grid {
-    grid-template-columns: 1fr;
-  }
-
   .central-day-tabs {
     flex-direction: column;
   }
@@ -836,9 +824,4 @@
 }
 .confirmation-appointment-card {
   align-items: start;
-}
-@media (max-width: 1400px) {
-  .central-summary-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }

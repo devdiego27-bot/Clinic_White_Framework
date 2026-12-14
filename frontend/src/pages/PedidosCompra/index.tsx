@@ -363,14 +363,15 @@ export default function PedidosCompra() {
     <main className="compras-page">
       <header>
         <div>
+          <span className="compras-eyebrow">Estoque e compras</span>
           <h1>Pedidos de Compra</h1>
           <p>Reposição e recebimentos da área {rotuloArea}</p>
         </div>
         <div className="compras-actions">
-          <button onClick={usarSugestao} disabled={!sugestoes.length}>
+          <button className="compras-button compras-button--secondary" onClick={usarSugestao} disabled={!sugestoes.length}>
             Gerar pedido de reposição ({sugestoes.length})
           </button>
-          <button onClick={() => setFormAberto(true)}>Novo pedido</button>
+          <button className="compras-button compras-button--primary" onClick={() => setFormAberto(true)}>Novo pedido</button>
         </div>
       </header>
 
@@ -454,10 +455,10 @@ export default function PedidosCompra() {
                   setItens((v) => v.map((x, i) => (i === idx ? { ...x, valorUnitario: e.target.value } : x)))
                 }
               />
-              <button onClick={() => setItens((v) => v.filter((_, i) => i !== idx))}>Remover</button>
+              <button className="compras-action compras-action--delete" onClick={() => setItens((v) => v.filter((_, i) => i !== idx))}>Remover</button>
             </div>
           ))}
-          <button onClick={() => setItens((v) => [...v, { ...vazio }])}>Adicionar produto</button>
+          <button className="compras-button compras-button--secondary" onClick={() => setItens((v) => [...v, { ...vazio }])}>Adicionar produto</button>
           <div className="totais">
             <label>
               Desconto
@@ -508,8 +509,8 @@ export default function PedidosCompra() {
             onChange={(e) => setObservacao(e.target.value)}
           />
           <div>
-            <button onClick={() => setFormAberto(false)}>Cancelar</button>
-            <button onClick={salvar}>Salvar rascunho</button>
+            <button className="compras-button compras-button--secondary" onClick={() => setFormAberto(false)}>Cancelar</button>
+            <button className="compras-button compras-button--primary" onClick={salvar}>Salvar rascunho</button>
           </div>
         </section>
       )}
@@ -543,6 +544,7 @@ export default function PedidosCompra() {
                     <b>ESTORNADO</b>
                   ) : usuario?.perfil === "ADMIN" ? (
                     <button
+                      className="compras-action"
                       onClick={() =>
                         setEstorno({
                           pedido: p,
@@ -567,16 +569,16 @@ export default function PedidosCompra() {
               <strong>{moeda(p.valorTotal)}</strong>
             </div>
             <nav>
-              {p.status === "RASCUNHO" && <button onClick={() => acao(p, "enviar")}>Enviar</button>}
+              {p.status === "RASCUNHO" && <button className="compras-action compras-action--primary" onClick={() => acao(p, "enviar")}>Enviar</button>}
               {p.status === "PENDENTE_APROVACAO" && usuario?.perfil === "ADMIN" && (
-                <button onClick={() => acao(p, "aprovar")}>Aprovar</button>
+                <button className="compras-action compras-action--primary" onClick={() => acao(p, "aprovar")}>Aprovar</button>
               )}
               {["APROVADO", "PARCIALMENTE_RECEBIDO"].includes(p.status) && (
-                <button onClick={() => abrirRecebimento(p)}>Receber pedido</button>
+                <button className="compras-action compras-action--primary" onClick={() => abrirRecebimento(p)}>Receber pedido</button>
               )}
               {["RASCUNHO", "PENDENTE_APROVACAO", "APROVADO"].includes(p.status) &&
                 usuario?.perfil === "ADMIN" && (
-                  <button onClick={() => acao(p, "cancelar")}>Cancelar</button>
+                  <button className="compras-action compras-action--delete" onClick={() => acao(p, "cancelar")}>Cancelar</button>
                 )}
             </nav>
           </article>
@@ -596,13 +598,13 @@ export default function PedidosCompra() {
               {ROTULOS_ACAO[confirmacaoAcao.nome].texto}
             </p>
             {confirmacaoAcao.erro && (
-              <p className="compra-modal-erro">{confirmacaoAcao.erro}</p>
+              <p role="alert" className="compra-modal-erro">{confirmacaoAcao.erro}</p>
             )}
             <div className="compra-modal-acoes">
-              <button onClick={() => setConfirmacaoAcao(null)} disabled={confirmacaoAcao.salvando}>
+              <button className="compras-button compras-button--secondary" onClick={() => setConfirmacaoAcao(null)} disabled={confirmacaoAcao.salvando}>
                 Voltar
               </button>
-              <button onClick={confirmarAcao} disabled={confirmacaoAcao.salvando}>
+              <button className="compras-button compras-button--primary" onClick={confirmarAcao} disabled={confirmacaoAcao.salvando}>
                 {confirmacaoAcao.salvando
                   ? "Aguarde..."
                   : ROTULOS_ACAO[confirmacaoAcao.nome].botao}
@@ -674,12 +676,12 @@ export default function PedidosCompra() {
                 </label>
               </fieldset>
             ))}
-            {recebimento.erro && <p className="compra-modal-erro">{recebimento.erro}</p>}
+            {recebimento.erro && <p role="alert" className="compra-modal-erro">{recebimento.erro}</p>}
             <div className="compra-modal-acoes">
-              <button onClick={() => setRecebimento(null)} disabled={recebimento.salvando}>
+              <button className="compras-button compras-button--secondary" onClick={() => setRecebimento(null)} disabled={recebimento.salvando}>
                 Cancelar
               </button>
-              <button onClick={confirmarRecebimento} disabled={recebimento.salvando}>
+              <button className="compras-button compras-button--primary" onClick={confirmarRecebimento} disabled={recebimento.salvando}>
                 {recebimento.salvando ? "Registrando..." : "Confirmar recebimento"}
               </button>
             </div>
@@ -703,12 +705,12 @@ export default function PedidosCompra() {
                 placeholder="Explique o motivo"
               />
             </label>
-            {estorno.erro && <p className="compra-modal-erro">{estorno.erro}</p>}
+            {estorno.erro && <p role="alert" className="compra-modal-erro">{estorno.erro}</p>}
             <div className="compra-modal-acoes">
-              <button onClick={() => setEstorno(null)} disabled={estorno.salvando}>
+              <button className="compras-button compras-button--secondary" onClick={() => setEstorno(null)} disabled={estorno.salvando}>
                 Voltar
               </button>
-              <button onClick={confirmarEstorno} disabled={estorno.salvando}>
+              <button className="compras-button compras-button--primary" onClick={confirmarEstorno} disabled={estorno.salvando}>
                 {estorno.salvando ? "Estornando..." : "Estornar recebimento"}
               </button>
             </div>

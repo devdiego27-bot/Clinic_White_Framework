@@ -783,7 +783,7 @@ function Convenios() {
       </header>
 
       {mensagem && (
-        <div className="convenios-alert convenios-alert--success">
+        <div role="status" className="convenios-alert convenios-alert--success">
           {mensagem}
         </div>
       )}

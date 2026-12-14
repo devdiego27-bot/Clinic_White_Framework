@@ -109,6 +109,14 @@ const relacionamentosPaciente = {
       nome: true,
       email: true,
       perfil: true,
+      // Registro do responsável p/ cabeçalho/assinatura de documentos
+      // (varredura 9): sem isto o preview caía em "Não informado".
+      profissao: true,
+      areasPermitidas: true,
+      conselhoProfissional: true,
+      numeroRegistroProfissional: true,
+      ufRegistroProfissional: true,
+      especialidadeProfissional: true,
     },
   },
 };

@@ -1187,3 +1187,20 @@
     grid-column: auto;
   }
 }
+
+/* Varredura 9: dropdown de paciente/profissional aberto reserva
+   espaço no fim do formulário do modal — a lista pousa no espaço
+   reservado, sem cobrir os botões de ação nem sair cortada. */
+.agenda-modal .agenda-field:has([role="listbox"]) {
+  margin-bottom: 264px;
+}
+.agenda-modal-header,
+.agenda-modal form {
+  padding-inline: var(--modal-padding);
+}
+@media (max-width: 700px) {
+  .agenda-modal-header,
+  .agenda-modal form {
+    padding-inline: 20px;
+  }
+}

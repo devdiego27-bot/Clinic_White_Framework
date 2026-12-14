@@ -81,7 +81,15 @@ import {
   profissionalPodeSerPadrao,
   profissionalVisivelNaArea,
 } from "../../../utils/profissional-padrao";
-import { ehAreaAmbas, registroDaArea } from "../../../services/area-e-forma-pagamento";
+import {
+  registroDaArea,
+  registroLegadoDaOutraArea,
+  rotuloFormaComArea,
+} from "../../../services/area-e-forma-pagamento";
+import {
+  montarRegistroProfissional,
+  subtituloAreaClinica,
+} from "../../../utils/identidade-clinica";
 
 interface DocumentosPacienteProps {
   paciente: Paciente;
@@ -1705,7 +1713,16 @@ function DocumentosPaciente({
         // quando clínico; senão pede a escolha.
         const escolhido = profissionais.find((item) => item.id === profissionalId);
         const responsavel = escolhido
-          ? { nome: escolhido.nome, email: escolhido.email, perfil: escolhido.perfil }
+          ? {
+              nome: escolhido.nome,
+              email: escolhido.email,
+              perfil: escolhido.perfil,
+              profissao: escolhido.profissao,
+              conselhoProfissional: escolhido.conselhoProfissional,
+              numeroRegistroProfissional: escolhido.numeroRegistroProfissional,
+              ufRegistroProfissional: escolhido.ufRegistroProfissional,
+              especialidadeProfissional: escolhido.especialidadeProfissional,
+            }
           : paciente.responsavelAtendimento;
         // Escolhido explicitamente vale mesmo TESTE/demo/OUTRO;
         // responsável do paciente sem escolha é padrão automático
@@ -1771,12 +1788,18 @@ function DocumentosPaciente({
           "profissional.email":
             texto(responsavelValido?.email),
 
-          "profissional.conselho": "Não informado",
-          "profissional.numero_registro": "Não informado",
-          "profissional.uf_registro": "Não informado",
-          "profissional.especialidade": "Não informado",
-          "profissional.registro": "Não informado",
-          "profissional.cro": "Não informado",
+          // Registro do profissional escolhido/responsável (v9):
+          // CRO/CRBM real no preview e na emissão; sem cadastro, vazio.
+          "profissional.conselho":
+            responsavelValido?.conselhoProfissional || "",
+          "profissional.numero_registro":
+            responsavelValido?.numeroRegistroProfissional || "",
+          "profissional.uf_registro":
+            responsavelValido?.ufRegistroProfissional || "",
+          "profissional.especialidade":
+            responsavelValido?.especialidadeProfissional || "",
+          "profissional.registro": montarRegistroProfissional(responsavelValido),
+          "profissional.cro": montarRegistroProfissional(responsavelValido),
 
           "clinica.nome":
             nomeClinicaExibicao(contextoTenant),
@@ -1796,6 +1819,13 @@ function DocumentosPaciente({
           "clinica.estado":
             identidadeClinica.estado || "",
 
+          "clinica.subtitulo": subtituloAreaClinica(areaTela) || "",
+
+          "clinica.linha_contato": identidadeClinica.linhaContato || "",
+
+          "clinica.endereco_completo":
+            identidadeClinica.enderecoCompleto || "",
+
           "documento.data":
             formatarData(hoje),
 
@@ -1812,7 +1842,7 @@ function DocumentosPaciente({
             "________________________________________",
         };
       },
-      [paciente, profissionais, profissionalId],
+      [paciente, profissionais, profissionalId, identidadeClinica, areaTela],
     );
 
   const parametrosPendentes =
@@ -1892,6 +1922,11 @@ function DocumentosPaciente({
               modelo.ativo &&
               registroDaArea(modelo.areaSistema, areaTela) &&
               registroDaArea(modelo.tipoDocumento?.areaSistema, areaTela) &&
+              !registroLegadoDaOutraArea(modelo, areaTela) &&
+              !(
+                modelo.tipoDocumento &&
+                registroLegadoDaOutraArea(modelo.tipoDocumento, areaTela)
+              ) &&
               (!ehReceituario ||
                 PADRAO_RECEITUARIO.test(
                   `${modelo.nome} ${modelo.tipoDocumento?.nome ?? ""} ${modelo.tipoDocumento?.categoriaDocumento ?? ""}`,
@@ -2736,12 +2771,14 @@ function DocumentosPaciente({
                       key={modelo.id}
                       value={modelo.id}
                     >
-                      {modelo.nome}
+                      {rotuloFormaComArea(
+                        modelo.nome,
+                        modelo.tipoDocumento?.areaSistema ?? modelo.areaSistema,
+                      )}
                       {modelo.tipoDocumento?.nome
                         ? ` — ${modelo.tipoDocumento.nome}`
                         : ""}{" "}
                       (versão {modelo.versaoAtual})
-                      {ehAreaAmbas(modelo.areaSistema) ? " · Ambas" : ""}
                     </option>
                   ),
                 )}

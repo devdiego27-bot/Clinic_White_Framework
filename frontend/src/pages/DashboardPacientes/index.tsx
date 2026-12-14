@@ -840,7 +840,7 @@ function DashboardPacientes() {
       </form>
 
       {erro && (
-        <div className="patients-dashboard-alert">
+        <div role="alert" className="patients-dashboard-alert">
           <FiAlertCircle />
 
           {erro}

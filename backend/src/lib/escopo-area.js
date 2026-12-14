@@ -157,8 +157,14 @@ export function inferirAreaInequivocaPorTexto(...textos) {
   // Harmonização; anestésico tópico é da Harmonização.
   if (/anestesico topico|anestesia topica/.test(texto)) return "HARMONIZACAO";
   if (/\banestesico\b|\banestesia local\b/.test(texto)) return "ODONTOLOGIA";
-  const odonto = TERMOS_ODONTOLOGIA.some((termo) => texto.includes(termo));
-  const harmo = TERMOS_HARMONIZACAO.some((termo) => texto.includes(termo));
+  // Varredura 9: apelidos inequívocos usados nos cadastros reais
+  // ("Bloqueio Odonto", "Pix Harmo") também provam a área do legado.
+  const odonto =
+    TERMOS_ODONTOLOGIA.some((termo) => texto.includes(termo)) ||
+    /\bodonto\b/.test(texto);
+  const harmo =
+    TERMOS_HARMONIZACAO.some((termo) => texto.includes(termo)) ||
+    /\bharmo\b/.test(texto);
   if (odonto === harmo) return null; // nenhum ou os dois: ambíguo
   return odonto ? "ODONTOLOGIA" : "HARMONIZACAO";
 }
@@ -173,6 +179,25 @@ export function registroLegadoDeOutraArea(registro, areaAtiva) {
     registro?.nome, registro?.codigo, registro?.nomeFantasia, registro?.titulo,
   );
   return Boolean(inferida && inferida !== ativa);
+}
+
+// Bloqueio de agenda legado (varredura 9): além do título que prova
+// a área ("Bloqueio Odonto" com areaSistema null vazava para a
+// Harmonização), bloqueio de profissional com areasPermitidas
+// explícitas só da outra área não aparece nem conflita nesta área.
+// Profissão sozinha não restringe (dentista pode atender nas duas);
+// areasPermitidas vazio é legado Ambas. Bloqueio geral (sem
+// profissional) e Ambas explícito continuam nas duas áreas.
+export function bloqueioDeOutraArea(bloqueio, areaAtiva) {
+  const ativa = normalizarAreaSistema(areaAtiva);
+  if (!ativa || !bloqueio) return false;
+  const escopo = normalizarAreaSistema(bloqueio.areaSistema);
+  if (escopo) return escopo !== ativa;
+  if (registroLegadoDeOutraArea(bloqueio, ativa)) return true;
+  const areas = (bloqueio.profissional?.areasPermitidas || [])
+    .map((item) => normalizarAreaSistema(item))
+    .filter(Boolean);
+  return areas.length > 0 && !areas.includes(ativa);
 }
 
 // Deduplica opções de dropdown (varredura 5): mesmo rótulo normalizado

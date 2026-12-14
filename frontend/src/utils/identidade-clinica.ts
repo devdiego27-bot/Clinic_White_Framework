@@ -103,3 +103,27 @@ export function iniciaisClinica(
     .join("");
   return iniciais || "S";
 }
+
+// Registro profissional do profissional ESCOLHIDO (varredura 9):
+// "CRO-GO 12345" / "CRBM-GO 6789". Sem cadastro, "" (omite a linha)
+// — nunca "Não informado" quando o registro existe em outro campo.
+export interface ProfissionalRegistroMinimo {
+  conselhoProfissional?: string | null;
+  numeroRegistroProfissional?: string | null;
+  ufRegistroProfissional?: string | null;
+  especialidadeProfissional?: string | null;
+}
+
+export function montarRegistroProfissional(
+  profissional: ProfissionalRegistroMinimo | null | undefined,
+): string {
+  const conselho = String(profissional?.conselhoProfissional ?? "").trim();
+  const numero = String(
+    profissional?.numeroRegistroProfissional ?? "",
+  ).trim();
+  const uf = String(profissional?.ufRegistroProfissional ?? "")
+    .trim()
+    .toUpperCase();
+  const conselhoComUf = [conselho, uf].filter(Boolean).join("-");
+  return [conselhoComUf, numero].filter(Boolean).join(" ");
+}

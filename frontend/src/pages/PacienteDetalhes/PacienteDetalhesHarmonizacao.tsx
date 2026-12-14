@@ -742,7 +742,7 @@ function PacienteDetalhes() {
       </section>
 
       {erro && (
-        <div className="profile-alert error">
+        <div role="alert" className="profile-alert error">
           {erro}
         </div>
       )}

@@ -52,6 +52,12 @@ import type {
 } from "../../types/modelos-documentos";
 
 import { exemplosPorArea } from "../../utils/area-sistema";
+import {
+  escopoAreaRegistro,
+  registroDaArea,
+  registroLegadoDaOutraArea,
+  rotuloFormaComArea,
+} from "../../services/area-e-forma-pagamento";
 import "./modelos-documentos.css";
 
 interface ParametroDocumento {
@@ -220,6 +226,24 @@ const parametrosDocumento: ParametroDocumento[] = [
     rotulo: "Nome da clínica",
     exemplo:
       "Nome da Clínica",
+  },
+  {
+    grupo: "Clínica",
+    chave: "clinica.subtitulo",
+    rotulo: "Subtítulo da área (Odontologia/Harmonização Facial)",
+    exemplo: "Harmonização Facial",
+  },
+  {
+    grupo: "Clínica",
+    chave: "clinica.linha_contato",
+    rotulo: "Linha de contato completa (endereço, telefone e CNPJ cadastrados)",
+    exemplo: "Rua Exemplo, 100 · Telefone: (62) 3000-0000 · CNPJ: 00.000.000/0001-00",
+  },
+  {
+    grupo: "Clínica",
+    chave: "clinica.endereco_completo",
+    rotulo: "Endereço completo cadastrado",
+    exemplo: "Rua Exemplo, 100 — Cidade Exemplo/GO",
   },
   {
     grupo: "Clínica",
@@ -444,6 +468,25 @@ function ModelosDocumentos() {
   ] = useState<ModeloDocumento | null>(null);
 
   const [busca, setBusca] = useState("");
+  const [escopoFiltro, setEscopoFiltro] = useState<"" | "PROPRIA" | "AMBAS">("");
+  // Modelo da outra área (incl. legado com default errado) fora da
+  // lista; Ambas do tipo sempre rotulado (varredura 9).
+  const modelosExibidos = modelos.filter((modelo) => {
+    const areaModelo = modelo.areaSistema || modelo.tipoDocumento?.areaSistema;
+    if (!registroDaArea(areaModelo, areaAtiva)) return false;
+    if (registroLegadoDaOutraArea(modelo, areaAtiva)) return false;
+    if (
+      modelo.tipoDocumento &&
+      registroLegadoDaOutraArea(modelo.tipoDocumento, areaAtiva)
+    ) {
+      return false;
+    }
+    if (!escopoFiltro) return true;
+    const escopo = modelo.tipoDocumento?.areaSistema
+      ? escopoAreaRegistro(modelo.tipoDocumento.areaSistema, areaAtiva)
+      : escopoAreaRegistro(areaModelo, areaAtiva);
+    return escopo === escopoFiltro;
+  });
   const [grupoParametro, setGrupoParametro] =
     useState("Paciente");
 
@@ -1053,16 +1096,16 @@ function ModelosDocumentos() {
                 {tiposDocumentos
                   .filter(
                     (tipo) =>
-                      !tipo.areaSistema ||
-                      tipo.areaSistema === "AMBAS" ||
-                      tipo.areaSistema === areaAtiva,
+                      registroDaArea(tipo.areaSistema, areaAtiva) &&
+                      !registroLegadoDaOutraArea(tipo, areaAtiva),
                   )
                   .map((tipo) => (
-                    <option key={tipo.id} value={tipo.id}>
-                      {tipo.nome}
-                      {tipo.areaSistema
-                        ? ` — ${tipo.areaSistema === "ODONTOLOGIA" ? "Odontologia" : tipo.areaSistema === "HARMONIZACAO" ? "Harmonização" : "Ambas as áreas"}`
-                        : ""}
+                    <option
+                      key={tipo.id}
+                      value={tipo.id}
+                      title={rotuloFormaComArea(tipo.nome, tipo.areaSistema)}
+                    >
+                      {rotuloFormaComArea(tipo.nome, tipo.areaSistema)}
                     </option>
                   ))}
               </select>
@@ -1451,6 +1494,17 @@ function ModelosDocumentos() {
           </div>
 
           <div className="modelos-documentos__pesquisa">
+            <select
+              aria-label="Área do modelo"
+              value={escopoFiltro}
+              onChange={(evento) =>
+                setEscopoFiltro(evento.target.value as "" | "PROPRIA" | "AMBAS")
+              }
+            >
+              <option value="">Área: esta área + Ambas</option>
+              <option value="PROPRIA">Somente esta área</option>
+              <option value="AMBAS">Ambas as áreas (compartilhado/legado)</option>
+            </select>
             <input
               value={busca}
               onChange={(evento) =>
@@ -1480,13 +1534,13 @@ function ModelosDocumentos() {
           <div className="modelos-documentos__vazio">
             Carregando modelos...
           </div>
-        ) : modelos.length === 0 ? (
+        ) : modelosExibidos.length === 0 ? (
           <div className="modelos-documentos__vazio">
             Nenhum modelo cadastrado.
           </div>
         ) : (
           <div className="modelos-documentos__cards">
-            {modelos.map((modelo) => (
+            {modelosExibidos.map((modelo) => (
               <article
                 key={modelo.id}
                 className={
@@ -1531,9 +1585,13 @@ function ModelosDocumentos() {
                     <dt>Tipo</dt>
 
                     <dd>
-                      {modelo.tipoDocumento.nome}
-                      {(modelo.areaSistema || modelo.tipoDocumento.areaSistema) &&
-                        ` — ${(modelo.areaSistema || modelo.tipoDocumento.areaSistema) === "ODONTOLOGIA" ? "Odontologia" : (modelo.areaSistema || modelo.tipoDocumento.areaSistema) === "HARMONIZACAO" ? "Harmonização" : "Ambas as áreas"}`}
+                      {rotuloFormaComArea(
+                        modelo.tipoDocumento.nome,
+                        modelo.tipoDocumento.areaSistema ?? modelo.areaSistema,
+                      )}
+                      {!modelo.tipoDocumento.areaSistema
+                        ? " (compartilhado/legado)"
+                        : ""}
                     </dd>
                   </div>
 

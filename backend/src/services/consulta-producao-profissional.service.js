@@ -1,5 +1,5 @@
 import prisma from "../lib/prisma.js";
-import { whereProfissionaisDaArea } from "../lib/profissionais-area.js";
+import { ehProfissionalDemo, whereProfissionaisDaArea } from "../lib/profissionais-area.js";
 
 const STATUS_REPASSE_PERMITIDOS =
   new Set([
@@ -14,9 +14,18 @@ const STATUS_REPASSE_PERMITIDOS =
 const ORIGENS_PERMITIDAS =
   new Set([
     "HARMONIZACAO_EVOLUCAO",
+    "ODONTOLOGIA_EVOLUCAO",
     "ODONTOLOGIA_PLANO_ITEM",
     "MANUAL",
   ]);
+
+// Origens oferecidas por área (varredura 9): Odontologia não oferece
+// "Harmonização" e vice-versa; Manual vale nas duas.
+export function origensProducaoDaArea(areaSistema) {
+  return areaSistema === "ODONTOLOGIA"
+    ? ["ODONTOLOGIA_EVOLUCAO", "ODONTOLOGIA_PLANO_ITEM", "MANUAL"]
+    : ["HARMONIZACAO_EVOLUCAO", "MANUAL"];
+}
 
 const AREAS_PERMITIDAS =
   new Set([
@@ -147,6 +156,7 @@ function normalizarStatus(
 
 function normalizarOrigem(
   valor,
+  areaSistema = null,
 ) {
   const texto =
     textoOuNull(
@@ -167,6 +177,16 @@ function normalizarOrigem(
   ) {
     throw criarErro(
       "Origem da producao invalida.",
+    );
+  }
+
+  if (
+    areaSistema &&
+    !origensProducaoDaArea(areaSistema).includes(origem)
+  ) {
+    throw criarErro(
+      "Origem da producao pertence a outra area.",
+      422,
     );
   }
 
@@ -717,6 +737,7 @@ export async function listarProducoesProfissionais({
   const origem =
     normalizarOrigem(
       filtros.origem,
+      areaSistema,
     );
 
   const busca =
@@ -1197,12 +1218,7 @@ export async function listarOpcoesProducoesProfissionais({
     "CANCELADO",
   ];
 
-  const origens = [
-    "HARMONIZACAO_EVOLUCAO",
-    "ODONTOLOGIA_EVOLUCAO",
-    "ODONTOLOGIA_PLANO_ITEM",
-    "MANUAL",
-  ];
+  const origens = origensProducaoDaArea(areaSistema);
 
   if (
     usuario.perfil ===
@@ -1234,11 +1250,11 @@ export async function listarOpcoesProducoesProfissionais({
       where: whereProfissionaisDaArea(areaSistema),
 
       select: {
-        id:
-          true,
-
-        nome:
-          true,
+        id: true,
+        nome: true,
+        email: true,
+        profissao: true,
+        acessoSistema: true,
       },
 
       orderBy: {
@@ -1247,8 +1263,24 @@ export async function listarOpcoesProducoesProfissionais({
       },
     });
 
+  // Demo/teste nunca é o primeiro destaque do seletor do fechamento
+  // (varredura 9: parecia pré-selecionado); continua selecionável.
+  const profissionaisOrdenados = [...profissionais]
+    .map((profissional) => ({
+      ...profissional,
+      ehDemo: ehProfissionalDemo(profissional),
+      semLogin: profissional.acessoSistema === false,
+    }))
+    .sort((a, b) =>
+      a.ehDemo === b.ehDemo
+        ? a.nome.localeCompare(b.nome, "pt-BR")
+        : a.ehDemo
+          ? 1
+          : -1,
+    );
+
   return {
-    profissionais,
+    profissionais: profissionaisOrdenados,
 
     status,
 

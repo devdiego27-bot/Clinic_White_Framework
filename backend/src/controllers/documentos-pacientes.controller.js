@@ -1,3 +1,4 @@
+import { montarRegistroProfissional } from "../utils/registro-profissional.js";
 import {
   createHash,
 } from "node:crypto";
@@ -16,6 +17,11 @@ import {
 import {
   garantirEstruturaDocumentoPrescritor,
 } from "../services/seed-documentos-prescritor.js";
+import {
+  escopoVisivelNaArea,
+  inferirAreaInequivocaPorTexto,
+  registroLegadoDeOutraArea,
+} from "../lib/escopo-area.js";
 
 // Identidade real da clínica (varredura 8) nas variáveis automáticas
 // dos modelos (clinica.nome etc.): nome do tenant/painel do dono
@@ -38,6 +44,8 @@ function configuracaoClinicaExibicao(identidade) {
     cidade: resolvida.cidade || "",
     estado: resolvida.estado || "",
     subtituloArea: resolvida.subtituloArea || "",
+    linhaContato: resolvida.linhaContato || "",
+    enderecoCompleto: resolvida.enderecoCompleto || "",
   };
 }
 
@@ -287,41 +295,6 @@ function normalizarCamposAdicionais(
   );
 }
 
-function montarRegistroProfissional(
-  profissional,
-) {
-  const conselho =
-    [
-      texto(
-        profissional
-          ?.conselhoProfissional,
-        "",
-      ),
-
-      texto(
-        profissional
-          ?.ufRegistroProfissional,
-        "",
-      ),
-    ]
-      .filter(Boolean)
-      .join("-");
-
-  const numero =
-    texto(
-      profissional
-        ?.numeroRegistroProfissional,
-      "",
-    );
-
-  return [
-    conselho,
-    numero,
-  ]
-    .filter(Boolean)
-    .join(" ") ||
-    "Não informado";
-}
 
 function construirValoresAutomaticos({
   paciente,
@@ -389,24 +362,28 @@ function construirValoresAutomaticos({
       texto(
         profissional
           ?.conselhoProfissional,
+        "",
       ),
 
     "profissional.numero_registro":
       texto(
         profissional
           ?.numeroRegistroProfissional,
+        "",
       ),
 
     "profissional.uf_registro":
       texto(
         profissional
           ?.ufRegistroProfissional,
+        "",
       ),
 
     "profissional.especialidade":
       texto(
         profissional
           ?.especialidadeProfissional,
+        "",
       ),
 
     "profissional.registro":
@@ -430,6 +407,12 @@ function construirValoresAutomaticos({
     "clinica.cidade": clinica.cidade,
 
     "clinica.estado": clinica.estado,
+
+    "clinica.subtitulo": clinica.subtituloArea,
+
+    "clinica.linha_contato": clinica.linhaContato,
+
+    "clinica.endereco_completo": clinica.enderecoCompleto,
 
     "documento.data":
       formatarData(data),
@@ -536,13 +519,25 @@ async function buscarModelo(
           select: {
             id: true,
             nome: true,
+            codigo: true,
+            areaSistema: true,
             categoriaDocumento: true,
           },
         },
       },
     });
 
-  if (!modelo) {
+  const areaAtiva = obterAreaAtivaContexto();
+  const inferidaModelo = modelo
+    ? inferirAreaInequivocaPorTexto(modelo.nome)
+    : null;
+  if (
+    !modelo ||
+    (modelo.areaSistema && modelo.areaSistema !== areaAtiva) ||
+    (inferidaModelo && inferidaModelo !== areaAtiva) ||
+    !escopoVisivelNaArea(modelo.tipoDocumento?.areaSistema, areaAtiva) ||
+    registroLegadoDeOutraArea(modelo.tipoDocumento, areaAtiva)
+  ) {
     throw criarErro(
       "O modelo selecionado não existe ou está inativo.",
       422,
@@ -793,9 +788,12 @@ export async function emitirDocumentoPaciente(
       );
     }
 
+    // Varredura 9: campo adicional NUNCA sobrescreve valor automático
+    // (o preview mandava profissional.registro="Não informado" e
+    // apagava o CRO/CRBM real do profissional escolhido).
     const valoresUtilizados = {
-      ...valoresAutomaticos,
       ...camposAdicionais,
+      ...valoresAutomaticos,
     };
 
     const conteudoHtml =

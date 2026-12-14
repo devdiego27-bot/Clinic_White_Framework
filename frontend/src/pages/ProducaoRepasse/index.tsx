@@ -107,6 +107,9 @@ const nomesOrigem:
     HARMONIZACAO_EVOLUCAO:
       "Harmonização",
 
+    ODONTOLOGIA_EVOLUCAO:
+      "Evolução odontológica",
+
     ODONTOLOGIA_PLANO_ITEM:
       "Plano odontológico",
 
@@ -430,8 +433,12 @@ function ProducaoRepasse() {
       status:
         estado.status,
 
+      // Origem da outra área não vai para a API ao trocar de ambiente.
       origem:
-        estado.origem,
+        estado.origem &&
+        (opcoes.origens.length === 0 || opcoes.origens.includes(estado.origem))
+          ? estado.origem
+          : "",
 
       dataInicio:
         estado.dataInicio,

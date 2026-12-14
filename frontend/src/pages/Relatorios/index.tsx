@@ -1405,7 +1405,7 @@ function Relatorios() {
       </section>
 
       {erro && (
-        <div className="management-reports-alert">
+        <div role="alert" className="management-reports-alert">
           <FiAlertCircle />
 
           {erro}

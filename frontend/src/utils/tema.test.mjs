@@ -88,7 +88,18 @@ test("aplicarTema Azul publica todas as variáveis do tema", () => {
 test("CSS global: primário/salvar/abas ativas seguem var(--primary)", () => {
   assert.match(cssGlobal, /\[class\*="primary"\][\s\S]*?background: var\(--primary\) !important/);
   assert.ok(cssGlobal.includes(".whatsapp-send-button"));
-  assert.ok(cssGlobal.includes(".compras-page button"));
+  // Padronização visual: Pedidos de Compra saiu do remendo global
+  // (todos os botões forçados a primário) e ganhou classes próprias
+  // primário/secundário/linha no CSS da tela.
+  assert.ok(!cssGlobal.includes(".compras-page button"));
+  const pedidos = readFileSync(
+    new URL("../pages/PedidosCompra/pedidos-compra.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    pedidos,
+    /\.compras-button--primary \{[^}]*background: var\(--primary\)/s,
+  );
   assert.ok(cssGlobal.includes("--fc-button-active-bg-color: var(--primary)"));
 });
 

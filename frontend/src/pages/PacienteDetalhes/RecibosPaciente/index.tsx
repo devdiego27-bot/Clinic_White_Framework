@@ -710,7 +710,7 @@ function RecibosPaciente({
       setReciboParaBaixarPdf(resultado.recibo.id);
 
       setSucesso(
-        `Recibo ${resultado.recibo.numero || ""} emitido com sucesso (status: ${resultado.recibo.status}${resultado.recibo.emitidoEm ? `, em ${new Date(resultado.recibo.emitidoEm).toLocaleString("pt-BR")}` : ""}). Gerando o PDF para download...`.replace("  ", " "),
+        `Recibo ${resultado.recibo.numero || ""} emitido com sucesso (${nomesStatus[resultado.recibo.status]}${resultado.recibo.emitidoEm ? `, em ${new Date(resultado.recibo.emitidoEm).toLocaleString("pt-BR")}` : ""}). Gerando o PDF para download...`.replace("  ", " "),
       );
     } catch (
       error

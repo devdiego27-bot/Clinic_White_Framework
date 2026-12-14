@@ -22,14 +22,14 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border: 1px solid rgba(15, 23, 42, 0.14);
+  border: 1px solid var(--border-strong, #ded8cc);
   border-radius: 999px;
   background: #ffffff;
-  color: #334155;
+  color: var(--text-soft, #57534b);
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--shadow-card, 0 18px 45px rgba(42, 36, 24, 0.07));
 }
 
 .guia-tela-botao-ver:hover {
@@ -64,12 +64,12 @@
   display: flex;
   flex-direction: column;
   overflow: visible;
-  padding: 12px 16px;
-  border-radius: 16px;
-  background: #ffffff;
-  color: #0f172a;
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.28);
-  border: 1px solid rgba(15, 23, 42, 0.1);
+  padding: 16px 20px;
+  border-radius: var(--radius-card, 18px);
+  background: var(--surface, #ffffff);
+  color: var(--text, #191919);
+  box-shadow: var(--shadow-card, 0 18px 45px rgba(42, 36, 24, 0.07));
+  border: 1px solid var(--border, #ece7dc);
 }
 
 .guia-tela-cartao--fluxo {
@@ -160,10 +160,11 @@
 .guia-tela-pular,
 .guia-tela-voltar,
 .guia-tela-avancar {
-  padding: 8px 14px;
-  border-radius: 10px;
+  min-height: var(--control-height, 44px);
+  padding: 0 16px;
+  border-radius: var(--radius-button, 11px);
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 750;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -195,30 +196,16 @@
   background: var(--primary-hover, #aa915c);
 }
 
-/* Realce do elemento explicado pelo passo atual. */
+/* Realce discreto do elemento explicado pelo passo atual
+   (padronização visual): contorno fino na cor do tema, sem pulso,
+   sem sombra gigante e SEM alterar o border-radius do alvo —
+   antes o outline de 3px pulsando com raio forçado fazia o título
+   parecer uma caixa gigante. */
 .guia-tela-destaque {
-  outline: 3px solid var(--primary, #c6a96b) !important;
-  outline-offset: 3px;
-  border-radius: 6px;
-  box-shadow: 0 0 0 7px rgba(var(--primary-rgb, 198, 169, 107), 0.35) !important;
+  outline: 2px solid var(--primary, #c6a96b) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb, 198, 169, 107), 0.18) !important;
   scroll-margin: 90px 0;
-  animation: guia-tela-pulso 1.6s ease-in-out infinite;
-}
-
-@keyframes guia-tela-pulso {
-  0%,
-  100% {
-    outline-offset: 3px;
-  }
-  50% {
-    outline-offset: 6px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .guia-tela-destaque {
-    animation: none;
-  }
 }
 
 /* Celular: cabeçalho e ações quebram sem espremer o texto. */

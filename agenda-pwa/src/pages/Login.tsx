@@ -184,7 +184,7 @@ export default function Login() {
           className="login-form"
         >
           {erro && (
-            <div className="alert">
+            <div role="alert" className="alert">
               {erro}
             </div>
           )}

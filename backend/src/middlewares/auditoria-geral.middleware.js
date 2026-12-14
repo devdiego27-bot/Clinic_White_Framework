@@ -74,6 +74,11 @@ const ACOES_POR_SUBROTA = [
   [/\/receber$/, "RECEBER", "registrou o recebimento de"],
   [/\/aprovar$/, "APROVAR", "aprovou"],
   [/\/emitir$/, "EMITIR", "emitiu"],
+  // Documento do recibo é preparação do PDF do recibo existente,
+  // nunca "cadastrou recibo" (varredura 9); o controller audita a
+  // criação e suprime a resposta idempotente, isto é só a rede de
+  // segurança se o registro explícito falhar.
+  [/\/recibos\/[^/]+\/documento$/, "PREPARAR_DOCUMENTO", "preparou o documento de"],
   [/\/cancelar$/, "CANCELAR", "cancelou"],
   [/\/pagamentos$/, "PAGAR", "registrou pagamento em"],
   [/\/estornar$/, "ESTORNAR", "estornou pagamento em"],

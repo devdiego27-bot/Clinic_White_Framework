@@ -1105,7 +1105,7 @@ function EditorReceitaOdontologica({
       </header>
 
       {erro && (
-        <div className="editor-receita-mensagem editor-receita-mensagem--erro">
+        <div role="alert" className="editor-receita-mensagem editor-receita-mensagem--erro">
           <FiAlertTriangle />
 
           <span>
@@ -1127,7 +1127,7 @@ function EditorReceitaOdontologica({
       )}
 
       {sucesso && (
-        <div className="editor-receita-mensagem editor-receita-mensagem--sucesso">
+        <div role="status" className="editor-receita-mensagem editor-receita-mensagem--sucesso">
           <FiCheckCircle />
 
           <span>

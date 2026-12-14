@@ -2,6 +2,7 @@ import prisma from "../lib/prisma.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
   comSeloEscopoArea,
+  registroLegadoDeOutraArea,
   resolverEscopoArea,
   whereEscopoArea,
 } from "../lib/escopo-area.js";
@@ -534,45 +535,22 @@ export async function listarFormasPagamento({
       : {}),
   };
 
-  const [
-    itens,
-    total,
-  ] =
-    await Promise.all([
-      prisma
-        .formaPagamento
-        .findMany({
-          where,
-
-          orderBy: [
-            {
-              ativo:
-                "desc",
-            },
-
-            {
-              nome:
-                "asc",
-            },
-          ],
-
-          skip:
-            (
-              paginaSegura -
-              1
-            ) *
-            limiteSeguro,
-
-          take:
-            limiteSeguro,
-        }),
-
-      prisma
-        .formaPagamento
-        .count({
-          where,
-        }),
-    ]);
+  // Varredura 9: forma legada Ambas cujo nome prova a outra área
+  // ("Pix Odonto") não entra nesta área; Ambas genérica entra com
+  // selo. Filtro em memória + paginação depois, para total/página
+  // não mentirem (cadastro de formas é pequeno).
+  const encontradas = await prisma.formaPagamento.findMany({
+    where,
+    orderBy: [{ ativo: "desc" }, { nome: "asc" }],
+  });
+  const visiveis = encontradas.filter(
+    (item) => !registroLegadoDeOutraArea(item, obterAreaAtivaContexto()),
+  );
+  const total = visiveis.length;
+  const itens = visiveis.slice(
+    (paginaSegura - 1) * limiteSeguro,
+    paginaSegura * limiteSeguro,
+  );
 
   return {
     itens: itens.map((item) =>
@@ -600,24 +578,24 @@ export async function listarFormasPagamento({
   };
 }
 
-export function buscarFormaPagamentoPorId(
+export async function buscarFormaPagamentoPorId(
   id,
 ) {
   // Escopo área ativa + Ambas (varredura 7: antes referenciava
   // variável inexistente e quebrava editar/excluir forma).
+  // Legado Ambas de nome da outra área também fica fora (v9).
   const escopo = whereEscopoArea(obterAreaAtivaContexto());
-  return prisma
-    .formaPagamento
-    .findFirst({
-      where: {
-        id,
-
-        deletedAt:
-          null,
-
-        ...(escopo.OR ? { AND: [escopo] } : {}),
-      },
-    });
+  const forma = await prisma.formaPagamento.findFirst({
+    where: {
+      id,
+      deletedAt: null,
+      ...(escopo.OR ? { AND: [escopo] } : {}),
+    },
+  });
+  if (!forma || registroLegadoDeOutraArea(forma, obterAreaAtivaContexto())) {
+    return null;
+  }
+  return comSeloEscopoArea(forma, obterAreaAtivaContexto());
 }
 
 export async function criarFormaPagamento(

@@ -1155,13 +1155,13 @@ function FechamentoProcedimentosFinanceiro({
         </div>
 
         {mensagem && (
-          <div className="finance-close-message success">
+          <div role="status" className="finance-close-message success">
             {mensagem}
           </div>
         )}
 
         {erro && (
-          <div className="finance-close-message error">
+          <div role="alert" className="finance-close-message error">
             {erro}
           </div>
         )}
@@ -1437,7 +1437,7 @@ function FechamentoProcedimentosFinanceiro({
 
             <div className="finance-close-modal-body">
               {erro && (
-                <div className="finance-close-message error">
+                <div role="alert" className="finance-close-message error">
                   {erro}
                 </div>
               )}

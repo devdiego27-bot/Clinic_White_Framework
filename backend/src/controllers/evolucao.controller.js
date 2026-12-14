@@ -912,7 +912,9 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
    * Baixa automática de estoque (decisão do Diego, 2026-12-12): lançou o
    * procedimento na evolução e finalizou, baixa os insumos da ficha na
    * área da evolução — Odontologia e Harmonização. Na Harmonização, os
-   * pontos de aplicação (produto + quantidade) somam como consumo.
+   * pontos de aplicação são a quantidade real detalhada da mesma
+   * aplicação: substituem a prevista da ficha do mesmo produto
+   * (ficha 2 + pontos 2 baixa 2, nunca 4 — varredura 9).
    * Saldo insuficiente não bloqueia: baixa parcial + pendência; saldo
    * só na outra área gera transferência registrada entre áreas.
    */
@@ -940,7 +942,7 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
           : "Conta a receber gerada para esta evolução.",
       };
     }
-    const consumosExtras = [];
+    const consumosDetalhados = [];
     const pontosSemProduto = [];
     if (evolucao.areaSistema === "HARMONIZACAO") {
       const porProduto = new Map();
@@ -957,7 +959,7 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
         atual.quantidade = atual.quantidade.plus(ponto.quantidade);
         porProduto.set(ponto.produtoId, atual);
       }
-      consumosExtras.push(...porProduto.values());
+      consumosDetalhados.push(...porProduto.values());
     }
     const resultadoBaixa = await consumirEstoqueDoProcedimento({
       cliente,
@@ -969,7 +971,7 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
       origemRegistroId: evolucao.id,
       pacienteId: evolucao.pacienteId,
       pacienteNome: evolucao.paciente?.nome || null,
-      consumosExtras,
+      consumosDetalhados,
       quantidadesAjustadas: Array.isArray(ajustesBaixa) ? ajustesBaixa : [],
     });
     const pendencias = [...(resultadoBaixa.pendencias || [])];

@@ -974,7 +974,7 @@ function EditarContaPagarModal({
         </div>
 
         {contaRepasseProfissional && (
-          <div className="edit-account-repasse-alert">
+          <div role="alert" className="edit-account-repasse-alert">
             <FiLock />
 
             <div>
@@ -994,7 +994,7 @@ function EditarContaPagarModal({
         )}
 
         {possuiHistoricoPagamentos && (
-          <div className="edit-account-lock-alert">
+          <div role="alert" className="edit-account-lock-alert">
             <FiLock />
 
             <div>
@@ -1013,7 +1013,7 @@ function EditarContaPagarModal({
         )}
 
         {possuiPagamentosAtivos && (
-          <div className="edit-account-active-payment-alert">
+          <div role="alert" className="edit-account-active-payment-alert">
             <FiCreditCard />
 
             <div>
@@ -1032,7 +1032,7 @@ function EditarContaPagarModal({
 
         {contaSelecionada.periodicidade !==
           "NAO_RECORRENTE" && (
-          <div className="edit-account-recurring-alert">
+          <div role="alert" className="edit-account-recurring-alert">
             <FiRepeat />
 
             <div>

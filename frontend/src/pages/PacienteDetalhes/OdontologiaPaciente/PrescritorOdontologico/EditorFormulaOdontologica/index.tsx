@@ -399,13 +399,13 @@ export default function EditorFormulaOdontologica({
       </header>
 
       {erro && (
-        <div className="editor-formula-mensagem editor-formula-mensagem--erro">
+        <div role="alert" className="editor-formula-mensagem editor-formula-mensagem--erro">
           {erro}
         </div>
       )}
 
       {sucesso && (
-        <div className="editor-formula-mensagem editor-formula-mensagem--sucesso">
+        <div role="status" className="editor-formula-mensagem editor-formula-mensagem--sucesso">
           <FiCheckCircle />
 
           {sucesso}

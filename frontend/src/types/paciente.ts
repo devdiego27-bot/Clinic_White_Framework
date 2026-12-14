@@ -42,6 +42,12 @@ export interface ResponsavelAtendimentoResumo {
   id: string;
   nome: string;
   email: string;
+  profissao?: string | null;
+  areasPermitidas?: string[];
+  conselhoProfissional?: string | null;
+  numeroRegistroProfissional?: string | null;
+  ufRegistroProfissional?: string | null;
+  especialidadeProfissional?: string | null;
   perfil:
     | "ADMIN"
     | "RECEPCAO"

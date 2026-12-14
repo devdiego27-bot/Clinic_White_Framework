@@ -799,7 +799,7 @@ dataUltimoContato:
       </header>
 
       {mensagem && (
-        <div className="alert alert-success">
+        <div role="status" className="alert alert-success">
           {mensagem}
         </div>
       )}
@@ -826,7 +826,7 @@ dataUltimoContato:
       )}
 
       {erro && (
-        <div className="alert alert-error">
+        <div role="alert" className="alert alert-error">
           {erro}
         </div>
       )}

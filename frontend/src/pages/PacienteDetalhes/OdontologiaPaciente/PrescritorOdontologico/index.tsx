@@ -55,6 +55,7 @@ import {
   nomeClinicaExibicao,
 } from "../../../../services/tenant-contexto";
 import { nomeProfissionalExibicao } from "../../../../utils/profissional-padrao";
+import { montarRegistroProfissional } from "../../../../utils/identidade-clinica";
 import AvisoSemProfissionais from "../../../../components/AvisoSemProfissionais";
 
 import type {
@@ -280,44 +281,25 @@ function formatarDataHora(
 }
 
 function obterRegistroProfissional(
-  contexto:
-    ContextoPrescritorOdontologico | null,
+  profissional:
+    | {
+        nome?: string | null;
+        conselhoProfissional?: string | null;
+        numeroRegistroProfissional?: string | null;
+        ufRegistroProfissional?: string | null;
+      }
+    | null
+    | undefined,
 ) {
-  const profissional =
-    contexto?.profissional;
-
-  if (
-    !profissional ||
-    nomeProfissionalExibicao(profissional, "") === ""
-  ) {
+  if (!profissional || nomeProfissionalExibicao(profissional, "") === "") {
     return "Selecione o profissional responsável";
   }
-
-  const conselho =
-    [
-      profissional
-        .conselhoProfissional,
-      profissional
-        .ufRegistroProfissional,
-    ]
-      .filter(
-        Boolean,
-      )
-      .join("-");
-
-  const registro =
-    [
-      conselho,
-      profissional
-        .numeroRegistroProfissional,
-    ]
-      .filter(
-        Boolean,
-      )
-      .join(" ");
-
-  // Profissão crua (OUTRO/DENTISTA) nunca é o "registro" exibido.
-  return registro || "Registro profissional não informado";
+  // Registro do SELECIONADO (varredura 9): antes lia o logado do
+  // contexto e mostrava "não informado" com CRO cadastrado.
+  return (
+    montarRegistroProfissional(profissional) ||
+    "Registro profissional não informado no cadastro"
+  );
 }
 
 function PrescritorOdontologico({
@@ -488,26 +470,14 @@ function PrescritorOdontologico({
             novoContexto,
           );
 
-          // Prescritor selecionável (varredura 8): padrão é o
-          // profissional do contexto quando ele é dentista da lista,
-          // ou o único dentista com registro completo.
+          // Sem pré-seleção (varredura 9): nem logado, nem único
+          // dentista com registro entram sozinhos. Só mantém a
+          // escolha já feita pela pessoa, se ainda estiver na lista.
           setProfissionalPrescritorId((atual) => {
             const lista = novoContexto.profissionais ?? [];
-            if (atual && lista.some((item) => item.id === atual)) {
-              return atual;
-            }
-            if (
-              novoContexto.profissional &&
-              lista.some(
-                (item) => item.id === novoContexto.profissional?.id,
-              )
-            ) {
-              return novoContexto.profissional.id;
-            }
-            const comRegistro = lista.filter(
-              (item) => item.registroCompleto,
-            );
-            return comRegistro.length === 1 ? comRegistro[0].id : "";
+            return atual && lista.some((item) => item.id === atual)
+              ? atual
+              : "";
           });
 
           // Histórico do receituário não zera após salvar:
@@ -1091,6 +1061,13 @@ function PrescritorOdontologico({
       return;
     }
 
+    if (!profissionalPrescritorId && !prescricao.profissionalId) {
+      setErro(
+        "Selecione o profissional prescritor antes de emitir.",
+      );
+      return;
+    }
+
     const nomeDocumento =
       nomesTipos[
         prescricao.tipo
@@ -1394,7 +1371,7 @@ function PrescritorOdontologico({
     !contexto
   ) {
     return (
-      <section className="prescritor-odontologico prescritor-odontologico--erro">
+      <section role="alert" className="prescritor-odontologico prescritor-odontologico--erro">
         <FiAlertTriangle />
 
         <h2>
@@ -1463,7 +1440,7 @@ function PrescritorOdontologico({
       </header>
 
       {erro && (
-        <div className="prescritor-aviso-erro">
+        <div role="alert" className="prescritor-aviso-erro">
           <FiAlertTriangle />
 
           <span>
@@ -1473,7 +1450,7 @@ function PrescritorOdontologico({
       )}
 
       {sucesso && (
-        <div className="prescritor-aviso-sucesso">
+        <div role="status" className="prescritor-aviso-sucesso">
           <FiCheckCircle />
 
           <span>
@@ -1520,13 +1497,16 @@ function PrescritorOdontologico({
               {nomeProfissionalExibicao(
                 (contexto?.profissionais ?? []).find(
                   (item) => item.id === profissionalPrescritorId,
-                ) || contexto?.profissional,
+                ),
+                "Nenhum profissional selecionado",
               )}
             </strong>
 
             <p>
               {obterRegistroProfissional(
-                contexto,
+                (contexto?.profissionais ?? []).find(
+                  (item) => item.id === profissionalPrescritorId,
+                ),
               )}
             </p>
 
@@ -1602,7 +1582,7 @@ function PrescritorOdontologico({
       </section>
 
       {alertas.length > 0 && (
-        <section className="prescritor-alertas">
+        <section role="alert" className="prescritor-alertas">
           <header>
             <div>
               <FiAlertTriangle />
@@ -1617,7 +1597,7 @@ function PrescritorOdontologico({
             </strong>
           </header>
 
-          <div className="prescritor-alertas-lista">
+          <div role="alert" className="prescritor-alertas-lista">
             {alertas.map(
               (
                 alerta,

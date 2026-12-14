@@ -108,6 +108,9 @@ export async function listarPlanosTratamento(
         status:
           request.query
             .status,
+
+        usuario:
+          request.usuario,
       });
 
     return response.json({

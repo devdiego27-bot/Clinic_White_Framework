@@ -12,6 +12,7 @@ export type StatusRepasseProfissional =
 
 export type OrigemProducaoProfissional =
   | "HARMONIZACAO_EVOLUCAO"
+  | "ODONTOLOGIA_EVOLUCAO"
   | "ODONTOLOGIA_PLANO_ITEM"
   | "MANUAL";
 
@@ -261,6 +262,9 @@ export interface OpcaoProfissionalProducao {
 
   nome:
     string;
+
+  ehDemo?: boolean;
+  semLogin?: boolean;
 }
 
 export interface OpcoesProducaoProfissional {

@@ -874,7 +874,7 @@ function CategoriasFinanceiras({
         </div>
 
         {erro && (
-          <div className="categories-error">
+          <div role="alert" className="categories-error">
             <FiAlertCircle />
 
             <span>

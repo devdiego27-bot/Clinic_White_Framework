@@ -3,6 +3,7 @@ import axios from "axios";
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -572,9 +573,13 @@ function FinanceiroPaciente({
       ],
     );
 
+  // Varredura 9: resposta antiga não sobrescreve a recarga pós-ação.
+  const sequenciaCargaRef = useRef(0);
+
   async function carregarDados(
     mostrarCarregamento = true,
   ) {
+    const sequencia = ++sequenciaCargaRef.current;
     try {
       if (
         mostrarCarregamento
@@ -606,6 +611,7 @@ function FinanceiroPaciente({
           ),
         ]);
 
+      if (sequencia !== sequenciaCargaRef.current) return;
       setResumo(
         resumoResponse.data,
       );
@@ -658,6 +664,7 @@ function FinanceiroPaciente({
         },
       );
     } catch (error) {
+      if (sequencia !== sequenciaCargaRef.current) return;
       console.error(
         error,
       );
@@ -672,7 +679,8 @@ function FinanceiroPaciente({
       );
     } finally {
       if (
-        mostrarCarregamento
+        mostrarCarregamento &&
+        sequencia === sequenciaCargaRef.current
       ) {
         setCarregando(
           false,
@@ -1128,6 +1136,8 @@ function FinanceiroPaciente({
         return;
       }
 
+      const parcelaPaga = pagamentoSelecionado.parcela;
+      const contaIdPaga = pagamentoSelecionado.contaId;
       await api.post(
         `/parcelas-receber/${pagamentoSelecionado.parcela.id}/pagamentos`,
         {
@@ -1147,6 +1157,60 @@ function FinanceiroPaciente({
             formularioPagamento
               .observacoes,
         },
+      );
+
+      // Varredura 9: parcela/conta/contadores mudam na tela na hora
+      // (antes só depois da recarga; atrasada/falha = "parcela paga"
+      // continuava pendente na lista). A recarga abaixo reconcilia
+      // com o servidor, inclusive o pagamento no histórico.
+      const saldoRestante = Math.max(0, saldo - valor);
+      const quitada = saldoRestante <= 0.005;
+      setContas((atuais) =>
+        atuais.map((conta) =>
+          conta.id !== contaIdPaga
+            ? conta
+            : {
+                ...conta,
+                valorPago: Number(conta.valorPago || 0) + valor,
+                saldo: Math.max(0, Number(conta.saldo || 0) - valor),
+                status:
+                  Math.max(0, Number(conta.saldo || 0) - valor) <= 0.005
+                    ? "PAGA"
+                    : conta.status === "PENDENTE"
+                      ? "PARCIAL"
+                      : conta.status,
+                parcelas: conta.parcelas.map((parcela) =>
+                  parcela.id !== parcelaPaga.id
+                    ? parcela
+                    : {
+                        ...parcela,
+                        valorPago: Number(parcela.valorPago || 0) + valor,
+                        saldo: saldoRestante,
+                        status: quitada ? "PAGA" : parcela.status === "PENDENTE" ? "PARCIAL" : parcela.status,
+                      },
+                ),
+              },
+        ),
+      );
+      setResumo((atual) =>
+        atual
+          ? {
+              ...atual,
+              totalPago: Number(atual.totalPago || 0) + valor,
+              totalPendente: Math.max(
+                0,
+                Number(atual.totalPendente || 0) - valor,
+              ),
+              totalAtrasado:
+                parcelaPaga.status === "ATRASADA"
+                  ? Math.max(0, Number(atual.totalAtrasado || 0) - valor)
+                  : atual.totalAtrasado,
+              parcelasVencidas:
+                quitada && parcelaPaga.status === "ATRASADA"
+                  ? Math.max(0, Number(atual.parcelasVencidas || 0) - 1)
+                  : atual.parcelasVencidas,
+            }
+          : atual,
       );
 
       setPagamentoSelecionado(
@@ -1656,13 +1720,13 @@ function FinanceiroPaciente({
       </header>
 
       {mensagem && (
-        <div className="profile-alert success">
+        <div role="status" className="profile-alert success">
           {mensagem}
         </div>
       )}
 
       {erro && (
-        <div className="profile-alert error">
+        <div role="alert" className="profile-alert error">
           {erro}
         </div>
       )}

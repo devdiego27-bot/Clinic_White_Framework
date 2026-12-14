@@ -225,7 +225,7 @@ function AceitePlanoTratamentoOdontologico({
     return (
       <section className="plano-tratamento-aceite plano-tratamento-aceite--registrado">
         <header className="plano-tratamento-aceite-cabecalho">
-          <div className="plano-tratamento-aceite-icone plano-tratamento-aceite-icone--sucesso">
+          <div role="status" className="plano-tratamento-aceite-icone plano-tratamento-aceite-icone--sucesso">
             <FiCheckCircle />
           </div>
 

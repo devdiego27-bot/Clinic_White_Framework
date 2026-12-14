@@ -27,6 +27,7 @@ import type {
 import { confirmarInterno } from "../../utils/dialogo-interno";
 import {
   escopoAreaRegistro,
+  registroLegadoDaOutraArea,
   rotuloEscopoArea,
 } from "../../services/area-e-forma-pagamento";
 import "./formas-pagamento.css";
@@ -371,6 +372,14 @@ function FormasPagamento() {
     >(
       "",
     );
+
+  const [escopoFiltro, setEscopoFiltro] = useState<"" | "PROPRIA" | "AMBAS">("");
+  const itensExibidos = itens.filter(
+    (item) =>
+      !registroLegadoDaOutraArea(item, areaAtiva) &&
+      (!escopoFiltro ||
+        escopoAreaRegistro(item.areaSistema, areaAtiva) === escopoFiltro),
+  );
 
   const [
     pagina,
@@ -1025,7 +1034,7 @@ function FormasPagamento() {
       </header>
 
       {mensagem && (
-        <div className="formas-pagamento-alert formas-pagamento-alert--success">
+        <div role="status" className="formas-pagamento-alert formas-pagamento-alert--success">
           {mensagem}
         </div>
       )}
@@ -1413,6 +1422,18 @@ function FormasPagamento() {
           </select>
 
           <select
+            aria-label="Área da forma de pagamento"
+            value={escopoFiltro}
+            onChange={(event) =>
+              setEscopoFiltro(event.target.value as "" | "PROPRIA" | "AMBAS")
+            }
+          >
+            <option value="">Área: esta área + Ambas</option>
+            <option value="PROPRIA">Somente esta área</option>
+            <option value="AMBAS">Ambas as áreas (compartilhado/legado)</option>
+          </select>
+
+          <select
             value={
               ativoFiltro
             }
@@ -1463,7 +1484,7 @@ function FormasPagamento() {
           <div className="formas-pagamento-empty">
             Carregando formas de pagamento...
           </div>
-        ) : itens.length ===
+        ) : itensExibidos.length ===
           0 ? (
           <div className="formas-pagamento-empty">
             Nenhuma forma de pagamento encontrada.
@@ -1507,7 +1528,7 @@ function FormasPagamento() {
                 </thead>
 
                 <tbody>
-                  {itens.map(
+                  {itensExibidos.map(
                     (
                       item,
                     ) => (
@@ -1538,10 +1559,10 @@ function FormasPagamento() {
                                 : "formas-pagamento-area-selo"
                             }
                           >
-                            {rotuloEscopoArea(
-                              item.areaSistema,
-                              areaAtiva,
-                            )}
+                            {escopoAreaRegistro(item.areaSistema, areaAtiva) ===
+                            "AMBAS"
+                              ? "Ambas as áreas (compartilhado/legado)"
+                              : rotuloEscopoArea(item.areaSistema, areaAtiva)}
                           </span>
                         </td>
 

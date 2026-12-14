@@ -1223,7 +1223,7 @@ function GestaoFinanceira() {
         </form>
 
         {erro && (
-          <div className="accounts-error">
+          <div role="alert" className="accounts-error">
             <FiAlertCircle />
 
             <span>

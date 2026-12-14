@@ -1,0 +1,693 @@
+/* =====================================================================
+   Design system Dm Clinic — camada compartilhada de padronização visual
+   =====================================================================
+   Importada por último no main.tsx. Os tokens vivem em index.css
+   (:root); esta camada aplica UM padrão a todas as telas sem renomear
+   nenhuma classe existente (tema e guia dependem delas) e sem tocar
+   função, cálculo ou permissão.
+
+   Por que !important em parte das regras: o CSS de cada página é
+   importado junto do componente (e os módulos preguiçosos carregam
+   depois desta camada), então sem !important a tela divergente
+   venceria o padrão. É o mesmo mecanismo que index.css já usa para
+   tema e tabelas. As telas mais divergentes também foram ajustadas
+   na origem (CRUD e clones, Pedidos, Produtos, Orçamentos, Pacientes,
+   Login, Painel do dono); esta camada é a rede que garante o mesmo
+   resultado visual nas demais.
+
+   Padrão (família visual predominante, sem redesign):
+   - Página: min(1500px, 100% - 40px), respiro 40px/80px
+     (até 1400px: 100% - 24px, topo 24px).
+   - Cabeçalho: eyebrow 13px/800, h1 clamp(30px,4vw,44px) sem caixa,
+     subtítulo 16px. Exceções declaradas: hero do login e nome do
+     paciente na ficha mantêm tamanho próprio, mesma tipografia/cor.
+   - Botão 44px/raio 11, cartão de seção raio 18/padding 20, KPI
+     raio 17, campo 44px/raio 11, tabela com cabeçalho único, modal
+     raio 20/padding 28 sobre backdrop único (z 1200; SweetAlert
+     3000), badge pílula semântica, alerta raio 13, vazio tracejado.
+   ===================================================================== */
+
+/* ---------- Página ---------- */
+
+:is(
+  .modulo-crud-page, .convenios-page, .formas-pagamento-page,
+  .pacientes-page, .produtos-relacionados, .compras-page,
+  .modelos-documentos, .construtor-ia, .marketing-page,
+  .orcamentos-page, .appearance-page, .dashboard-page,
+  .patients-dashboard-page, .management-reports-page,
+  .financial-management-page, .agenda-page,
+  .central-confirmations-page, .users-page, .auditoria-page,
+  .producao-repasse-page, .ortodontia-page, .protese-page,
+  .whatsapp-page, .patient-profile-page
+) {
+  box-sizing: border-box;
+  width: min(var(--page-width), calc(100% - var(--page-gutter))) !important;
+  max-width: none !important;
+  margin-inline: auto !important;
+  padding: var(--page-top) 0 var(--page-bottom) !important;
+}
+
+/* Aparência é formulário estreito: mesma régua, medida de leitura. */
+.appearance-page {
+  width: min(1120px, calc(100% - var(--page-gutter))) !important;
+}
+
+/* Fundo próprio da página viraria um painel recuado com a nova
+   largura; quem pinta o fundo é o body (token --bg). */
+.marketing-page,
+.construtor-ia {
+  background: transparent !important;
+}
+
+@media (max-width: 1400px) {
+  :is(
+    .modulo-crud-page, .convenios-page, .formas-pagamento-page,
+    .pacientes-page, .produtos-relacionados, .compras-page,
+    .modelos-documentos, .construtor-ia, .marketing-page,
+    .orcamentos-page, .appearance-page, .dashboard-page,
+    .patients-dashboard-page, .management-reports-page,
+    .financial-management-page, .agenda-page,
+    .central-confirmations-page, .users-page, .auditoria-page,
+    .producao-repasse-page, .ortodontia-page, .protese-page,
+    .whatsapp-page, .patient-profile-page
+  ) {
+    width: calc(100% - 24px) !important;
+    padding-top: 24px !important;
+  }
+}
+
+/* ---------- Cabeçalho da página ---------- */
+
+/* Eyebrow/etiqueta: um tamanho, um peso, cor do tema. */
+:is(
+  .modulo-crud-eyebrow, .convenios-eyebrow, .formas-pagamento-eyebrow,
+  .page-eyebrow, .agenda-eyebrow, .auditoria-eyebrow,
+  .central-confirmations-eyebrow, .dashboard-eyebrow,
+  .patients-dashboard-eyebrow, .management-reports-eyebrow,
+  .financial-page-label, .orcamentos-page-label, .marketing-eyebrow,
+  .producao-repasse-eyebrow, .ortodontia-eyebrow, .protese-eyebrow,
+  .whatsapp-eyebrow, .users-eyebrow, .construtor-ia__etiqueta,
+  .compras-eyebrow,
+  .painel-dono-eyebrow
+),
+.produtos-relacionados__cabecalho > div > span,
+.modelos-documentos__cabecalho > div > span,
+.appearance-page > header > span {
+  color: var(--primary-active) !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+}
+
+/* Título da página: nunca em caixa, sem borda/fundo/sombra. */
+:is(
+  .modulo-crud-header, .convenios-header, .formas-pagamento-header,
+  .page-header, .produtos-relacionados__cabecalho,
+  .modelos-documentos__cabecalho, .construtor-ia__cabecalho,
+  .marketing-header, .orcamentos-page-header, .dashboard-header,
+  .patients-dashboard-header, .management-reports-header,
+  .financial-page-header, .agenda-header,
+  .central-confirmations-header, .users-header, .auditoria-header,
+  .producao-repasse-header, .ortodontia-header, .protese-header,
+  .whatsapp-header, .painel-dono-header
+) h1,
+.compras-page > header h1,
+.appearance-page > header h1 {
+  margin: 6px 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text) !important;
+  font-size: clamp(30px, 4vw, 44px) !important;
+  font-weight: 700 !important;
+  /* 1.08: com 1 o acento/descendente cortava (Gestão, Ortodôntico). */
+  line-height: 1.08 !important;
+  overflow-wrap: break-word;
+  letter-spacing: normal !important;
+}
+
+/* Filho do cabeçalho (título) encolhe sem cortar; ação/badge ao
+   lado não espreme o h1 (Gestão Financeira/Ortodontia cortados). */
+:is(
+  .modulo-crud-header, .convenios-header, .formas-pagamento-header,
+  .page-header, .produtos-relacionados__cabecalho,
+  .modelos-documentos__cabecalho, .construtor-ia__cabecalho,
+  .marketing-header, .orcamentos-page-header, .dashboard-header,
+  .patients-dashboard-header, .management-reports-header,
+  .financial-page-header, .agenda-header,
+  .central-confirmations-header, .users-header, .auditoria-header,
+  .producao-repasse-header, .ortodontia-header, .protese-header,
+  .whatsapp-header, .painel-dono-header
+) > :first-child,
+.compras-page > header > :first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* Subtítulo da página. */
+:is(
+  .modulo-crud-header, .convenios-header, .formas-pagamento-header,
+  .page-header, .produtos-relacionados__cabecalho,
+  .modelos-documentos__cabecalho, .construtor-ia__cabecalho,
+  .marketing-header, .orcamentos-page-header, .dashboard-header,
+  .patients-dashboard-header, .management-reports-header,
+  .financial-page-header, .agenda-header,
+  .central-confirmations-header, .users-header, .auditoria-header,
+  .producao-repasse-header, .ortodontia-header, .protese-header,
+  .whatsapp-header, .painel-dono-header
+) p,
+.compras-page > header p,
+.appearance-page > header p {
+  max-width: 850px !important;
+  margin: 0 !important;
+  color: var(--muted) !important;
+  font-size: 16px !important;
+  line-height: 1.5 !important;
+}
+
+/* Exceção declarada: nome do paciente na ficha mantém o tamanho
+   próprio (é identidade do registro, não título de tela), com a
+   mesma tipografia e cor do padrão. */
+.patient-profile-title h1,
+.odonto-profile-title-line h1 {
+  color: var(--text) !important;
+  font-weight: 700 !important;
+  letter-spacing: normal !important;
+}
+
+/* Título de cartão/modal: 20px em todo o sistema. */
+main :is(
+  [class*="modal-header"], [class*="modal-cabecalho"],
+  [class*="__cabecalho"]
+) :is(h2, h3),
+main [class*="modal"] > h2,
+.cadastro-rapido-global__cabecalho h2,
+.marketing-callback-card h1 {
+  color: var(--text) !important;
+  font-size: 20px !important;
+  line-height: 1.25 !important;
+}
+
+/* ---------- Botões ---------- */
+
+/* Ação principal/secundária nomeada: 44px, raio 11, peso 750. */
+main :is(button, a):is(
+  [class*="-button--primary"], [class*="-button--secondary"],
+  [class*="-primary-button"], [class*="-secondary-button"],
+  [class*="__botao-principal"], [class*="__botao-secundario"],
+  .botao-principal, .botao-secundario,
+  .modulo-crud-button, .convenios-button, .formas-pagamento-button,
+  .agenda-button, .fluxo-botao, .button-primary, .button-secondary,
+  .painel-dono-btn, .login-submit-button, .painel-dono-submit,
+  .appearance-save, .appearance-reset, .users-primary-button,
+  .financial-primary-button, .protese-primary-button,
+  .ortodontia-primary-button, .marketing-primary-button,
+  .marketing-secondary-button
+) {
+  min-height: var(--control-height) !important;
+  border-radius: var(--radius-button) !important;
+  padding-inline: 16px !important;
+  font-weight: 750 !important;
+}
+
+/* Primário: cor do tema, sem degradê fixo. */
+main :is(button, a):is(
+  [class*="-button--primary"], [class*="-primary-button"],
+  [class*="__botao-principal"], .botao-principal, .button-primary,
+  .login-submit-button
+):not(:disabled) {
+  background: var(--primary) !important;
+  background-image: none !important;
+  border-color: var(--primary-active) !important;
+  color: var(--primary-foreground) !important;
+}
+main :is(button, a):is(
+  [class*="-button--primary"], [class*="-primary-button"],
+  [class*="__botao-principal"], .botao-principal, .button-primary,
+  .login-submit-button
+):not(:disabled):hover {
+  background: var(--primary-hover) !important;
+}
+
+/* Secundário: branco com borda padrão. */
+main :is(button, a):is(
+  [class*="-button--secondary"], [class*="-secondary-button"],
+  [class*="__botao-secundario"], .botao-secundario, .button-secondary,
+  .modulo-crud-button--secondary, .convenios-button--secondary,
+  .formas-pagamento-button--secondary, .appearance-reset
+):not(:disabled) {
+  background: var(--surface) !important;
+  background-image: none !important;
+  border: 1px solid var(--border-strong) !important;
+  color: #5b554a !important;
+}
+
+/* Ação de linha (tabela/lista): raio 9, respiro 8x12. */
+main :is(button, a):is(
+  .modulo-crud-action, .convenios-action, .formas-pagamento-action,
+  .compras-action,
+  .action-button, [class*="-action--edit"], [class*="-action--delete"]
+) {
+  min-height: 0 !important;
+  border-radius: 9px !important;
+  padding: 8px 12px !important;
+  font-size: 13px !important;
+  font-weight: 750 !important;
+}
+
+/* Perigo semântico nas ações de excluir/perigo de linha. */
+main :is(button, a):is(
+  [class*="-action--delete"], .delete-button
+):not(:disabled) {
+  background: var(--danger-bg) !important;
+  color: var(--danger) !important;
+}
+
+/* ---------- Cartões ---------- */
+
+/* Cartão em geral: raio, borda, fundo e sombra únicos. Ficam fora
+   partes internas (cabeçalho/rodapé/ícone do cartão), opções
+   selecionáveis e o cartão do login (translúcido sobre o fundo). */
+main [class*="-card"]:not([class*="-card-"]):not(.login-card):not(
+  .prescritor-tipo-card
+):not(.checkbox-card):not(.patient-checkbox-card):not(
+  .placeholder-card
+),
+main .construtor-ia__card,
+main .marketing-panel,
+main .marketing-account-panel,
+main .marketing-filter-panel,
+main .marketing-table-panel,
+main .users-panel,
+main .profile-card {
+  border-radius: var(--radius-card) !important;
+  border-color: var(--border) !important;
+  background-color: var(--surface) !important;
+}
+
+/* Cartão de seção: padding único de 20px. */
+main :is(
+  .modulo-crud-card, .convenios-card, .formas-pagamento-card,
+  .patient-form-card, .patient-list-card,
+  .produtos-relacionados__formulario,
+  .produtos-relacionados__listagem,
+  .modelos-documentos__editor-card, .modelos-documentos__listagem,
+  .compra-form, .dashboard-card, .patients-dashboard-card,
+  .management-report-card, .financial-content-card,
+  .financial-tabs-card, .auditoria-list-card, .marketing-panel,
+  .users-panel, .appearance-card, .painel-dono-card, .profile-card,
+  .agenda-filter-card, .construtor-ia__painel,
+  .marketing-account-panel, .marketing-filter-panel, .compra-form
+) {
+  padding: var(--card-padding) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+/* KPI/contador: variante raio 17, padding 16-18. */
+main :is(
+  [class*="kpi-card"], [class*="summary-card"], [class*="-counter"],
+  .header-counter, .dashboard-kpi, .marketing-kpi,
+  .orcamentos-header-badge, .financial-header-badge
+):not([class*="-card-"]) {
+  border-radius: var(--radius-kpi) !important;
+  padding: 16px 18px !important;
+}
+
+/* ---------- Campos ---------- */
+
+main :is(input, select, textarea):not([type="checkbox"]):not(
+  [type="radio"]
+):not([type="color"]):not([type="file"]):not([type="range"]):not(
+  [type="hidden"]
+) {
+  border-radius: var(--radius-field) !important;
+  border-color: var(--field-border) !important;
+}
+
+main select {
+  height: var(--control-height) !important;
+  padding-inline: 14px !important;
+}
+
+main input:not([type="checkbox"]):not([type="radio"]):not(
+  [type="color"]
+):not([type="file"]):not([type="range"]):not([type="hidden"]) {
+  min-height: var(--control-height) !important;
+}
+
+/* Data/hora não estica pela coluna inteira (campo gigante em
+   filtro/formulário largo): largura do conteúdo, mesma altura. */
+main input[type="date"] {
+  width: min(220px, 100%) !important;
+}
+main input[type="datetime-local"] {
+  width: min(280px, 100%) !important;
+}
+main input[type="time"] {
+  width: min(160px, 100%) !important;
+}
+main input[type="month"] {
+  width: min(200px, 100%) !important;
+}
+
+/* Foco único: borda na cor do tema + anel de 4px. */
+main :is(input, select, textarea):not([type="checkbox"]):not(
+  [type="radio"]
+):focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.14) !important;
+  outline: none !important;
+}
+
+/* Rótulo de campo: 13px/700. */
+main form label > span:first-child,
+main [class*="-field"] > span:first-child,
+main [class*="__campo"] > span:first-child {
+  color: var(--text-soft) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+/* ---------- Tabelas ---------- */
+
+/* Contêiner da tabela: raio e borda únicos (a rolagem interna já
+   é garantida pela camada de tabelas do index.css). */
+main :is(
+  [class*="table-wrapper"], [class*="table-wrap"],
+  [class*="tabela-wrapper"], [class*="tabela-wrap"]
+) {
+  border: 1px solid var(--table-border) !important;
+  border-radius: var(--radius-table) !important;
+  background: var(--surface);
+}
+
+/* Cabeçalho e célula únicos. Fora: grade do calendário, documento
+   de orçamento e prévias de documento (layout de impressão). */
+main table:not(.fc table):not(.budget-document table) th {
+  padding: 12px 14px !important;
+  background: var(--table-head-bg) !important;
+  color: var(--table-head-text) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase !important;
+}
+
+main table:not(.fc table):not(.budget-document table) td {
+  padding: 12px 14px !important;
+  font-size: 13px !important;
+}
+
+main :is(.modelos-documentos__preview, .documentos-paciente__preview)
+  table
+  :is(th, td) {
+  padding: revert !important;
+  background: revert !important;
+  font-size: revert !important;
+  text-transform: revert !important;
+}
+
+/* ---------- Modais ---------- */
+
+/* Backdrop único: cor, respiro 24px (12px no celular) e camada
+   1200 — SweetAlert (3000) sempre acima. Varredura 9: gaveta
+   lateral (formulário do paciente, detalhe de marketing) vira o
+   mesmo modal centralizado das demais telas — um padrão só. */
+:is(
+  .agenda-modal-backdrop, .auditoria-modal-backdrop,
+  .cadastro-rapido-global__overlay, .category-modal-backdrop,
+  .compra-modal-fundo, .edit-account-backdrop,
+  .finance-modal-backdrop, .fluxo-modal-fundo,
+  .modulo-crud-modal-backdrop, .new-account-backdrop,
+  .payment-modal-backdrop, .plano-tratamento-conclusao-modal-fundo,
+  .users-modal-backdrop, .whatsapp-modal-overlay,
+  .assinatura-local__modal-fundo, .finance-close-overlay,
+  .recibos-modal, .photo-modal, .budget-preview-modal,
+  .patient-form-backdrop, .marketing-drawer-overlay
+) {
+  z-index: var(--z-modal) !important;
+  padding: 24px !important;
+  background: var(--backdrop) !important;
+  display: grid !important;
+  place-items: center !important;
+  overflow-y: auto !important;
+}
+
+:is(.patient-form-backdrop, .marketing-drawer-overlay) {
+  place-content: center !important;
+}
+
+/* Caixa centralizada das antigas gavetas: raio/sombra/padding do
+   modal padrão, altura da janela com rolagem interna. */
+:is(.patient-form-drawer, .marketing-drawer) {
+  width: min(860px, calc(100vw - 48px)) !important;
+  justify-self: center !important;
+  height: auto !important;
+  max-height: calc(100dvh - 48px) !important;
+  margin: auto !important;
+  overflow-y: auto !important;
+  border: 0 !important;
+  border-radius: var(--radius-modal) !important;
+  background: var(--surface) !important;
+  box-shadow: var(--shadow-modal) !important;
+  animation: none !important;
+}
+.marketing-drawer {
+  padding: var(--modal-padding) !important;
+}
+.patient-form-drawer .patient-form-card {
+  min-height: 0 !important;
+  padding: var(--modal-padding) !important;
+  border-radius: var(--radius-modal) !important;
+  background: var(--surface) !important;
+}
+
+@media (max-width: 900px) {
+  :is(
+    .agenda-modal-backdrop, .auditoria-modal-backdrop,
+    .cadastro-rapido-global__overlay, .category-modal-backdrop,
+    .compra-modal-fundo, .edit-account-backdrop,
+    .finance-modal-backdrop, .fluxo-modal-fundo,
+    .modulo-crud-modal-backdrop, .new-account-backdrop,
+    .payment-modal-backdrop, .plano-tratamento-conclusao-modal-fundo,
+    .users-modal-backdrop, .whatsapp-modal-overlay,
+    .assinatura-local__modal-fundo, .finance-close-overlay,
+    .recibos-modal, .photo-modal, .budget-preview-modal,
+    .patient-form-backdrop, .marketing-drawer-overlay
+  ) {
+    padding: 12px !important;
+  }
+  :is(.patient-form-drawer, .marketing-drawer) {
+    max-height: calc(100dvh - 24px) !important;
+  }
+}
+
+/* Caixa do modal: raio 20 e sombra únicos. */
+:is(
+  .agenda-modal, .auditoria-modal, .cadastro-rapido-global__modal,
+  .category-modal, .compra-modal, .edit-account-modal,
+  .finance-modal, .fluxo-modal, .modulo-crud-modal,
+  .new-account-modal, .payment-modal,
+  .plano-tratamento-conclusao-modal, .users-modal, .whatsapp-modal,
+  .assinatura-local__modal, .finance-close-modal,
+  .recibos-modal__painel, .photo-modal-content
+) {
+  border-radius: var(--radius-modal) !important;
+  box-shadow: var(--shadow-modal) !important;
+}
+
+/* Modal simples (sem cabeçalho/rodapé próprios): padding 28.
+   Modal estruturado: respiro lateral de 28 nas suas partes. */
+:is(
+  .compra-modal, .fluxo-modal, .modulo-crud-modal,
+  .assinatura-local__modal, .plano-tratamento-conclusao-modal
+) {
+  padding: var(--modal-padding) !important;
+}
+
+main :is(
+  [class*="modal-header"], [class*="modal-form"],
+  [class*="modal-footer"], [class*="modal-actions"]
+),
+.cadastro-rapido-global__cabecalho {
+  padding-inline: var(--modal-padding) !important;
+}
+
+/* ---------- Badges/selos de status ---------- */
+
+/* Pílula única: 6x10, 11px/800. Fora: contadores de cabeçalho,
+   filtros de status e o ponto colorido do status de marketing. */
+main :is(span, small, strong):is(
+  [class*="-badge"], [class*="__badge"], [class*="-selo"],
+  [class*="__selo"], [class*="-status"], [class*="__status"],
+  [class*="-pill"], [class*="-chip"]
+):not([class*="filter"]):not([class*="select"]):not(
+  [class*="-cell"]
+):not(.marketing-status):not(.marketing-status-dot):not(
+  .financial-header-badge
+):not(.orcamentos-header-badge):not(.dashboard-count-badge):not(
+  .odonto-profile-badges
+) {
+  display: inline-flex !important;
+  align-items: center !important;
+  border-radius: var(--radius-badge) !important;
+  padding: 6px 10px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+}
+
+/* Paleta semântica única por significado do modificador. */
+main :is(span, small, strong):is(
+  [class*="--ativo"], [class*="-ativo"], [class*="-paga"],
+  [class*="-pago"], [class*="aprovado"], [class*="confirmado"],
+  [class*="atendido"], [class*="finalizada"], [class*="assinada"],
+  [class*="concluido"], [class*="concluida"], [class*="-ok"],
+  [class*="liberado"], [class*="conectado"]
+):not(button) {
+  background: var(--success-bg) !important;
+  color: var(--success) !important;
+}
+
+main :is(span, small, strong):is(
+  [class*="cancelad"], [class*="recusado"], [class*="vencid"],
+  [class*="atrasad"], [class*="faltou"], [class*="falhou"],
+  [class*="--erro"], [class*="-erro"]
+):not(button) {
+  background: var(--danger-bg) !important;
+  color: var(--danger) !important;
+}
+
+main :is(span, small, strong):is(
+  [class*="pendente"], [class*="parcial"], [class*="rascunho"],
+  [class*="aguardando"], [class*="suspenso"], [class*="enviado"],
+  [class*="em_atendimento"], [class*="alerta"]
+):not(button) {
+  background: var(--warning-bg) !important;
+  color: var(--warning) !important;
+}
+
+main :is(span, small, strong):is(
+  [class*="inativo"], [class*="desativado"], [class*="arquivado"]
+):not(button) {
+  background: var(--neutral-bg) !important;
+  color: var(--neutral) !important;
+}
+
+/* ---------- Alertas/mensagens ---------- */
+
+/* Caixa única: raio 13, respiro 14x18. Fora: linha de tabela em
+   alerta, contêiner de alertas de estoque, dica de campo e lista
+   de erros (itens internos). */
+main :is(
+  [class*="-alert"], [class*="__alerta"], [class*="-erro"],
+  [class*="__erro"], [class*="-error"], [class*="-sucesso"],
+  [class*="__sucesso"], [class*="-success"], [class*="-aviso"],
+  [class*="__aviso"]
+):not([class*="row--"]):not(.dashboard-stock-alerts):not(
+  [class*="campo-erro"]
+):not([class*="lista-erros"]):not([class*="indicator"]):not(
+  [class*="log-erro"]
+) {
+  border-radius: var(--radius-alert) !important;
+  padding: 14px 18px !important;
+  font-weight: 650 !important;
+}
+
+main :is(
+  [class*="--success"], [class*="-success"], [class*="--sucesso"],
+  [class*="-sucesso"], [class*="__sucesso"], .compras-aviso,
+  .agenda-alert.success
+) {
+  border: 1px solid var(--success-border) !important;
+  background: var(--success-bg) !important;
+  color: var(--success) !important;
+}
+
+main :is(
+  [class*="--error"], [class*="-error"], [class*="--erro"],
+  [class*="-erro"], [class*="__erro"], .agenda-alert.error,
+  .login-alert.error
+):not([class*="campo-erro"]):not([class*="lista-erros"]) {
+  border: 1px solid var(--danger-border) !important;
+  background: var(--danger-bg) !important;
+  color: var(--danger) !important;
+}
+
+main :is(
+  [class*="-aviso"], [class*="__aviso"], .login-alert.session
+):not(.compras-aviso) {
+  border: 1px solid var(--warning-border) !important;
+  background: var(--warning-bg) !important;
+  color: var(--warning) !important;
+}
+
+/* ---------- Estado vazio ---------- */
+
+main :is(
+  [class*="-empty"], [class*="__vazio"], [class*="-vazio"],
+  .empty-state
+):not([class*="icon"]):not([class*="icone"]):not([class*="-note"]):not(
+  .fluxo-seletor-vazio
+):not(.modulo-crud-relation-empty) {
+  border: 1px dashed #d9d3c8 !important;
+  border-radius: var(--radius-empty) !important;
+  color: var(--muted) !important;
+  text-align: center !important;
+}
+
+/* ---------- Responsivo ---------- */
+
+/* Celular: cabeçalho empilha sem sobrepor, ação principal ocupa a
+   largura quando está no cabeçalho, e nada rola de lado (a rolagem
+   horizontal é só do contêiner da tabela, regra do index.css). */
+@media (max-width: 700px) {
+  :is(
+    .modulo-crud-header, .convenios-header, .formas-pagamento-header,
+    .page-header, .produtos-relacionados__cabecalho,
+    .modelos-documentos__cabecalho, .construtor-ia__cabecalho,
+    .marketing-header, .orcamentos-page-header, .dashboard-header,
+    .patients-dashboard-header, .management-reports-header,
+    .financial-page-header, .agenda-header,
+    .central-confirmations-header, .users-header, .auditoria-header,
+    .producao-repasse-header, .ortodontia-header, .protese-header,
+    .whatsapp-header, .painel-dono-header
+  ),
+  .compras-page > header {
+    flex-wrap: wrap !important;
+    gap: 16px !important;
+  }
+
+  main :is(
+    .modulo-crud-card, .convenios-card, .formas-pagamento-card,
+    .patient-form-card, .patient-list-card,
+    .produtos-relacionados__formulario,
+    .produtos-relacionados__listagem,
+    .modelos-documentos__editor-card, .modelos-documentos__listagem,
+    .compra-form, .dashboard-card, .patients-dashboard-card,
+    .management-report-card, .financial-content-card,
+    .financial-tabs-card, .auditoria-list-card, .marketing-panel,
+    .users-panel, .appearance-card, .painel-dono-card, .profile-card,
+    .agenda-filter-card, .construtor-ia__painel
+  ) {
+    padding: 16px !important;
+  }
+
+  :is(
+    .compra-modal, .fluxo-modal, .modulo-crud-modal,
+    .assinatura-local__modal, .plano-tratamento-conclusao-modal
+  ) {
+    padding: 20px !important;
+  }
+
+  main :is(
+    [class*="modal-header"], [class*="modal-form"],
+    [class*="modal-footer"], [class*="modal-actions"]
+  ),
+  .cadastro-rapido-global__cabecalho {
+    padding-inline: 20px !important;
+  }
+}

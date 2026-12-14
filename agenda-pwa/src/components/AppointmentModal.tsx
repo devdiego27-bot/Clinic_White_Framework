@@ -218,7 +218,7 @@ export default function AppointmentModal({
         )}
 
         {erro && (
-          <div className="alert">
+          <div role="alert" className="alert">
             {erro}
           </div>
         )}

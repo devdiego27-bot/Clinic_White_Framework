@@ -1407,13 +1407,13 @@ async function alterarStatusOdontograma(
       </header>
 
       {erro && (
-        <div className="odontologia-alerta odontologia-alerta--erro">
+        <div role="alert" className="odontologia-alerta odontologia-alerta--erro">
           {erro}
         </div>
       )}
 
       {sucesso && (
-        <div className="odontologia-alerta odontologia-alerta--sucesso">
+        <div role="status" className="odontologia-alerta odontologia-alerta--sucesso">
           {sucesso}
         </div>
       )}

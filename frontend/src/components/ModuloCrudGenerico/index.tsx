@@ -200,6 +200,9 @@ export interface ConfiguracaoModuloCrud {
   obterIndicadorRegistro?: (
     registro: RegistroModulo,
   ) => IndicadorRegistroModulo | null;
+  // Cabeçalho da coluna do indicador (ex.: "Validade" no Lote —
+  // "Status" duplicava com a situação do registro, varredura 9).
+  rotuloIndicadorRegistro?: string;
   acoes?: Array<{
     nome: string;
     rotulo: string;
@@ -2480,7 +2483,7 @@ function ModuloCrudGenerico({
   ) {
     return (
       <main className="modulo-crud-page">
-        <div className="modulo-crud-alert modulo-crud-alert--error">
+        <div role="alert" className="modulo-crud-alert modulo-crud-alert--error">
           Você não possui permissão para visualizar este módulo.
         </div>
       </main>
@@ -2586,7 +2589,7 @@ function ModuloCrudGenerico({
       )}
 
       {mensagem && (
-        <div className="modulo-crud-alert modulo-crud-alert--success">
+        <div role="status" className="modulo-crud-alert modulo-crud-alert--success">
           {mensagem}
         </div>
       )}
@@ -2844,8 +2847,13 @@ function ModuloCrudGenerico({
                           Ações
                         </th>
                       )}
-                      {configuracao.obterIndicadorRegistro && (
-                        <th>Status</th>
+                      {configuracao.obterIndicadorRegistro &&
+                        !camposListagem.some((campo) =>
+                          /^(status|situacao)$/i.test(
+                            campo.rotulo.normalize("NFD").replace(/[\u0300-\u036f]/g, ""),
+                          ),
+                        ) && (
+                        <th>{configuracao.rotuloIndicadorRegistro || "Situação"}</th>
                       )}
                     </tr>
                   </thead>
@@ -2925,7 +2933,12 @@ function ModuloCrudGenerico({
                               </div>
                             </td>
                           )}
-                          {configuracao.obterIndicadorRegistro && (
+                          {configuracao.obterIndicadorRegistro &&
+                            !camposListagem.some((campo) =>
+                              /^(status|situacao)$/i.test(
+                                campo.rotulo.normalize("NFD").replace(/[\u0300-\u036f]/g, ""),
+                              ),
+                            ) && (
                             <td>
                               {(() => {
                                 const indicador = configuracao.obterIndicadorRegistro?.(registro);

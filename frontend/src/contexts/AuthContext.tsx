@@ -392,6 +392,43 @@ function AuthProvider({
     }
   }, [contextoTenant]);
 
+  // Identidade completa (varredura 9): o contexto público do tenant
+  // não expõe CNPJ; a configuração autenticada completa o cabeçalho
+  // dos documentos gerados no front (endereço/telefone/CNPJ quando
+  // cadastrados, omitidos quando não).
+  const contextoTenantCompleto = useMemo<ContextoTenant | null>(() => {
+    if (!contextoTenant) return contextoTenant;
+    if (!configuracaoClinica) return contextoTenant;
+    return {
+      ...contextoTenant,
+      nomeClinica:
+        contextoTenant.nomeClinica || configuracaoClinica.nomeClinica || null,
+      identidade: {
+        nome:
+          contextoTenant.identidade?.nome ||
+          configuracaoClinica.nomeClinica ||
+          contextoTenant.nomeSistema,
+        endereco:
+          contextoTenant.identidade?.endereco ||
+          configuracaoClinica.endereco ||
+          null,
+        telefone:
+          contextoTenant.identidade?.telefone ||
+          configuracaoClinica.telefone ||
+          null,
+        cnpj: configuracaoClinica.cnpj || null,
+        cidade:
+          contextoTenant.identidade?.cidade ||
+          configuracaoClinica.cidade ||
+          null,
+        estado:
+          contextoTenant.identidade?.estado ||
+          configuracaoClinica.estado ||
+          null,
+      },
+    };
+  }, [contextoTenant, configuracaoClinica]);
+
   const valorContexto =
     useMemo<AuthContextData>(
       () => ({
@@ -401,7 +438,7 @@ function AuthProvider({
 
         areaAtiva,
 
-        contextoTenant,
+        contextoTenant: contextoTenantCompleto,
 
         autenticado:
           Boolean(
@@ -422,7 +459,7 @@ function AuthProvider({
         usuario,
         configuracaoClinica,
         areaAtiva,
-        contextoTenant,
+        contextoTenantCompleto,
         carregandoSessao,
       ],
     );

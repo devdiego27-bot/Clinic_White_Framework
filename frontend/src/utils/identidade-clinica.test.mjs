@@ -84,3 +84,35 @@ test("prévia WhatsApp: sem endereço cadastrado a linha some, com endereço ent
   assert.match(com, /📍 Rua Exemplo, 100/);
   assert.doesNotMatch(com, /Formosa/);
 });
+
+import { montarRegistroProfissional } from "./identidade-clinica.ts";
+
+test("registro CRO/CRBM formatado; sem cadastro omite", () => {
+  assert.equal(
+    montarRegistroProfissional({
+      conselhoProfissional: "CRO",
+      numeroRegistroProfissional: "12345",
+      ufRegistroProfissional: "go",
+    }),
+    "CRO-GO 12345",
+  );
+  assert.equal(
+    montarRegistroProfissional({
+      conselhoProfissional: "CRBM",
+      numeroRegistroProfissional: "6789",
+      ufRegistroProfissional: "GO",
+    }),
+    "CRBM-GO 6789",
+  );
+  assert.equal(montarRegistroProfissional(null), "");
+  assert.equal(
+    linhaContatoClinica({
+      endereco: "Rua Exemplo, 100",
+      cidade: "Cidade Exemplo",
+      estado: "GO",
+      telefone: "(62) 3000-0000",
+      cnpj: "00.000.000/0001-00",
+    }),
+    "Rua Exemplo, 100 · Cidade Exemplo - GO · Telefone: (62) 3000-0000 · CNPJ: 00.000.000/0001-00",
+  );
+});

@@ -59,9 +59,16 @@ export async function consumirEstoqueDoProcedimento({
   origemRegistroId,
   pacienteId = null,
   pacienteNome = null,
-  // Consumo além da ficha (ex.: pontos de aplicação da Harmonização,
-  // já somados por produto): [{ produtoId, produtoNome, quantidade }].
+  // Consumo além da ficha, somado a ela:
+  // [{ produtoId, produtoNome, quantidade }].
   consumosExtras = [],
+  // Quantidade real detalhada da MESMA aplicação (pontos de
+  // aplicação da Harmonização, já somados por produto): substitui a
+  // quantidade prevista da ficha para aquele produto, nunca soma —
+  // ficha 2 + pontos 2 da mesma aplicação baixa 2, não 4
+  // (varredura 9). Produto sem ponto continua baixando pela ficha;
+  // produto só nos pontos baixa pelo total dos pontos.
+  consumosDetalhados = [],
   // Conferência editável da baixa (frontend, 2026-12-12): quantidade
   // total ajustada por produto [{ produtoId, quantidade }]; 0 = não
   // baixar. Só vale para produtos da ficha/pontos já previstos.
@@ -160,8 +167,10 @@ export async function consumirEstoqueDoProcedimento({
   const pendencias = [];
   const rotuloPaciente = pacienteNome ? ` Paciente: ${pacienteNome}.` : "";
 
-  // Ficha de insumos (quantidade prevista x realizada) somada ao consumo
-  // extra por produto (pontos de aplicação): um único consumo por produto.
+  // Ficha de insumos (quantidade prevista x realizada), com a
+  // quantidade real detalhada (pontos) substituindo a prevista do
+  // mesmo produto e o consumo extra somando: um único consumo por
+  // produto, uma única baixa por aplicação.
   const itensConsumo = new Map();
   for (const insumo of procedimento.construtorIaProcedimentoInsumoProcedimentoId) {
     const quantidadeConsumir = quantidade
@@ -188,6 +197,19 @@ export async function consumirEstoqueDoProcedimento({
         quantidadeConsumir: quantidadeExtra,
       });
     }
+  }
+
+  for (const detalhado of consumosDetalhados || []) {
+    if (!detalhado?.produtoId) continue;
+    const quantidadeDetalhada = new Prisma.Decimal(detalhado.quantidade).toDecimalPlaces(3);
+    if (quantidadeDetalhada.lessThanOrEqualTo(0)) continue;
+    // Mesma aplicação registrada duas vezes (ficha prevista + pontos
+    // reais): vale a quantidade real dos pontos, uma vez só.
+    itensConsumo.set(detalhado.produtoId, {
+      produtoId: detalhado.produtoId,
+      produtoNome: detalhado.produtoNome || itensConsumo.get(detalhado.produtoId)?.produtoNome || detalhado.produtoId,
+      quantidadeConsumir: quantidadeDetalhada,
+    });
   }
 
   for (const ajuste of quantidadesAjustadas || []) {

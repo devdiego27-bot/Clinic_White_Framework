@@ -110,6 +110,16 @@ function elementoVisivel(elemento: HTMLElement) {
   );
 }
 
+// Título e cabeçalho nunca são alvo do guia (padronização visual):
+// o passo genérico antigo destacava o h1 e o título aparecia em
+// caixa gigante. Botão de ação dentro do cabeçalho continua válido.
+function ehTituloOuCabecalho(elemento: HTMLElement) {
+  if (/^H[12]$/.test(elemento.tagName)) return true;
+  if (elemento.tagName === "HEADER") return true;
+  const classe = elemento.className || "";
+  return /(eyebrow|etiqueta)/.test(classe);
+}
+
 // Resolve o alvo respeitando a ORDEM dos seletores: o primeiro seletor da
 // lista que tiver elemento visível vence (querySelectorAll devolveria a
 // ordem do DOM e destacaria, por exemplo, o cabeçalho em vez do controle).
@@ -124,6 +134,7 @@ function resolverAlvo(seletor?: string): HTMLElement | null {
       const achado = Array.from(candidatos).find(
         (item) =>
           elementoVisivel(item) &&
+          !ehTituloOuCabecalho(item) &&
           !item.closest(".guia-tela-cartao, .guia-tela-botao-ver"),
       );
       if (achado) return achado;
@@ -135,9 +146,28 @@ function resolverAlvo(seletor?: string): HTMLElement | null {
 }
 
 function modalAbertoNaTela() {
+  // Qualquer modal esconde o guia: backdrops/overlays nomeados,
+  // fundos de fluxo/compra/assinatura, gavetas, cadastro rápido,
+  // diálogos aria-modal e SweetAlert aberto.
   return Array.from(
     document.querySelectorAll<HTMLElement>(
-      "[class*='modal-backdrop'], [class*='modal-overlay']",
+      [
+        "[class*='modal-backdrop']",
+        "[class*='modal-overlay']",
+        ".fluxo-modal-fundo",
+        ".compra-modal-fundo",
+        ".assinatura-local__modal-fundo",
+        ".plano-tratamento-conclusao-modal-fundo",
+        ".cadastro-rapido-global__overlay",
+        ".patient-form-backdrop",
+        ".marketing-drawer-overlay",
+        ".recibos-modal",
+        ".photo-modal",
+        ".budget-preview-modal",
+        ".finance-close-overlay",
+        "[aria-modal='true']",
+        ".swal2-container.swal2-shown",
+      ].join(", "),
     ),
   ).some(elementoVisivel);
 }

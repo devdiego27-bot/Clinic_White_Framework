@@ -527,6 +527,267 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
       },
     ],
   },
+  // Padronização visual: as 11 telas que caíam no guia genérico
+  // (cujo passo 1 destacava o título em caixa gigante) ganham guia
+  // próprio simples, sempre apontando contador/ações/busca/tabela —
+  // nunca h1, eyebrow ou bloco de cabeçalho.
+  "/dashboard-pacientes": {
+    chave: "dashboard-pacientes",
+    titulo: "Dashboard de Pacientes",
+    passos: [
+      {
+        titulo: "Os números de pacientes",
+        texto:
+          "Os cartões no topo resumem a base de pacientes deste ambiente: total, novos no período e quem está sem retorno. Próximo clique: Avançar para ver como trocar o período.",
+        seletor: ".patients-dashboard-kpis, .patients-summary-grid",
+      },
+      {
+        titulo: "Período da análise",
+        texto:
+          "Troque o período para comparar meses. Cartões, gráficos e listas acompanham o recorte escolhido.",
+        seletor: ".patients-dashboard-filter",
+      },
+      {
+        titulo: "Listas para agir",
+        texto:
+          "As listas abaixo apontam quem merece contato: pacientes sem retorno, aniversariantes e origem dos cadastros. Daqui você volta para Pacientes e chama a pessoa.",
+        seletor: ".patients-dashboard-list-grid, .patients-dashboard-ranking",
+      },
+    ],
+  },
+  "/formas-pagamento": {
+    chave: "formas-pagamento",
+    titulo: "Formas de Pagamento",
+    passos: [
+      {
+        titulo: "Cadastrar é aqui em cima",
+        texto:
+          "Não há botão de nova forma: o formulário já fica aberto no topo. Próximo clique: preencha o nome (ex.: Pix, cartão de crédito) no formulário destacado.",
+        seletor: ".formas-pagamento-form-grid, .formas-pagamento-search",
+      },
+      {
+        titulo: "Taxa e prazo",
+        texto:
+          "Informe a taxa e o prazo de recebimento quando houver: é isso que o financeiro usa para prever quanto entra e quando. Clique em cadastrar no fim do formulário.",
+        seletor: ".formas-pagamento-form-actions .formas-pagamento-button--primary",
+      },
+      {
+        titulo: "Achar e editar",
+        texto:
+          "Use a busca para encontrar uma forma e as ações da linha para editar ou excluir. Forma já usada em recebimento não some do histórico.",
+        seletor: ".formas-pagamento-search, .formas-pagamento-table-wrapper",
+      },
+    ],
+  },
+  "/salas-atendimento": {
+    chave: "salas-atendimento",
+    titulo: "Salas de Atendimento",
+    passos: [
+      {
+        titulo: "Onde cada atendimento acontece",
+        texto:
+          "Cada sala, consultório ou ambiente da clínica fica cadastrado aqui, com a área a que pertence. O contador mostra quantas salas existem.",
+        seletor: ".modulo-crud-counter, .modulo-crud-search",
+      },
+      {
+        titulo: "Cadastrar sala",
+        texto:
+          "Preencha nome, tipo e área no formulário e salve. Sala compartilhada entre Odontologia e Harmonização entra como Ambas.",
+        seletor: ".modulo-crud-button--primary, .modulo-crud-search",
+      },
+      {
+        titulo: "Editar depois",
+        texto:
+          "Na tabela, use as ações da linha para editar ou excluir. Sala em uso na agenda mantém o histórico dos agendamentos.",
+        seletor: ".modulo-crud-table-wrapper",
+      },
+    ],
+  },
+  "/equipamentos": {
+    chave: "equipamentos",
+    titulo: "Equipamentos",
+    passos: [
+      {
+        titulo: "Patrimônio da clínica",
+        texto:
+          "Equipamentos, aparelhos e mobiliário ficam aqui, com patrimônio, localização e disponibilidade. O contador mostra quantos itens estão cadastrados.",
+        seletor: ".modulo-crud-counter, .modulo-crud-search",
+      },
+      {
+        titulo: "Cadastrar equipamento",
+        texto:
+          "Preencha nome, tipo e localização no formulário e salve. Garantia e manutenção registradas aqui evitam surpresa quando o aparelho para.",
+        seletor: ".modulo-crud-button--primary, .modulo-crud-search",
+      },
+      {
+        titulo: "Achar um item",
+        texto:
+          "Use a busca por nome ou código de patrimônio e as ações da linha para editar. Equipamento em manutenção pode ser marcado como indisponível.",
+        seletor: ".modulo-crud-search, .modulo-crud-table-wrapper",
+      },
+    ],
+  },
+  "/origens-pacientes": {
+    chave: "origens-pacientes",
+    titulo: "Origens de Pacientes",
+    passos: [
+      {
+        titulo: "De onde o paciente veio",
+        texto:
+          "Cada canal pelo qual o paciente conheceu a clínica fica aqui: Instagram, indicação, tráfego pago. É essa origem que alimenta a análise de marketing.",
+        seletor: ".modulo-crud-counter, .modulo-crud-search",
+      },
+      {
+        titulo: "Cadastrar origem",
+        texto:
+          "Preencha nome, grupo e canal no formulário e salve. Origem bem nomeada hoje é relatório confiável amanhã.",
+        seletor: ".modulo-crud-button--primary, .modulo-crud-search",
+      },
+      {
+        titulo: "Editar depois",
+        texto:
+          "Na tabela, use as ações da linha para editar ou excluir. Paciente já cadastrado mantém a origem registrada na ficha.",
+        seletor: ".modulo-crud-table-wrapper",
+      },
+    ],
+  },
+  "/tipos-documentos": {
+    chave: "tipos-documentos",
+    titulo: "Tipos de Documentos",
+    passos: [
+      {
+        titulo: "O tipo define as regras",
+        texto:
+          "Cada tipo de documento (termo, contrato, receita, atestado) define categoria e assinaturas. O modelo de texto que usa o tipo fica em Modelos de Documentos.",
+        seletor: ".modulo-crud-counter, .modulo-crud-search",
+      },
+      {
+        titulo: "Cadastrar tipo",
+        texto:
+          "Preencha nome, categoria e área de utilização no formulário e salve. Tipo novo já pode ser usado ao criar um modelo.",
+        seletor: ".modulo-crud-button--primary, .modulo-crud-search",
+      },
+      {
+        titulo: "Editar depois",
+        texto:
+          "Na tabela, use as ações da linha para editar ou excluir. Documento já emitido não muda quando o tipo é editado.",
+        seletor: ".modulo-crud-table-wrapper",
+      },
+    ],
+  },
+  "/modelos-documentos": {
+    chave: "modelos-documentos",
+    titulo: "Modelos de Documentos",
+    passos: [
+      {
+        titulo: "Texto pronto para emitir",
+        texto:
+          "O modelo guarda o texto reutilizável com dados automáticos do paciente e da clínica. Cada modelo usa um Tipo de Documento, que define categoria e assinaturas.",
+        seletor: ".modelos-documentos__editor-card, .modelos-documentos__pesquisa",
+      },
+      {
+        titulo: "Achar um modelo",
+        texto:
+          "Use a pesquisa destacada para encontrar pelo nome. A lista mostra primeiro o modelo alterado mais recentemente.",
+        seletor: ".modelos-documentos__pesquisa, .modelos-documentos__listagem",
+      },
+      {
+        titulo: "Onde o modelo aparece",
+        texto:
+          "Modelo ativo aparece na ficha do paciente para emissão, no ambiente (Odontologia ou Harmonização) em que foi criado.",
+        seletor: ".modelos-documentos__listagem",
+      },
+    ],
+  },
+  "/compras/pedidos": {
+    chave: "pedidos-compra",
+    titulo: "Pedidos de Compra",
+    passos: [
+      {
+        titulo: "Reposição sem chute",
+        texto:
+          "Gerar pedido de reposição monta a sugestão a partir do estoque mínimo. Novo pedido abre o formulário em branco para comprar do fornecedor escolhido.",
+        seletor: ".compras-actions",
+      },
+      {
+        titulo: "Acompanhar o pedido",
+        texto:
+          "Cada pedido da lista mostra o status e as ações do momento: enviar, aprovar, receber ou cancelar, conforme o seu perfil.",
+        seletor: ".pedidos-lista",
+      },
+      {
+        titulo: "Recebimento entra no estoque",
+        texto:
+          "Ao receber, confira quantidades e validade: é o recebimento que dá entrada no estoque, com histórico para estornar se algo vier errado.",
+      },
+    ],
+  },
+  "/marketing": {
+    chave: "marketing",
+    titulo: "Marketing",
+    passos: [
+      {
+        titulo: "O resultado das campanhas",
+        texto:
+          "Os cartões no topo resumem investimento, leads e custo por lead das campanhas da Meta no período. Próximo clique: Avançar para ver os filtros.",
+        seletor: ".marketing-kpi-grid, .marketing-filter-panel",
+      },
+      {
+        titulo: "Filtrar a análise",
+        texto:
+          "Use os filtros para recortar por período, campanha ou conjunto. Cartões, gráfico e tabela acompanham o recorte.",
+        seletor: ".marketing-filter-panel, .marketing-filters",
+      },
+      {
+        titulo: "Detalhe por anúncio",
+        texto:
+          "A tabela detalha cada campanha e anúncio. Clique num item para abrir o detalhe e decidir onde manter, pausar ou reforçar o investimento.",
+        seletor: ".marketing-table-wrapper, .marketing-table-panel",
+      },
+    ],
+  },
+  "/auditoria": {
+    chave: "auditoria",
+    titulo: "Auditoria",
+    passos: [
+      {
+        titulo: "Quem fez o quê",
+        texto:
+          "Os cartões resumem a movimentação registrada: acessos, alterações e usuários ativos. Nada aqui se edita: auditoria é só leitura.",
+        seletor: ".auditoria-summary-grid, .auditoria-filters",
+      },
+      {
+        titulo: "Filtrar registros",
+        texto:
+          "Filtre por período, usuário ou módulo para achar um registro específico sem rolar a lista inteira.",
+        seletor: ".auditoria-filters, .auditoria-search-field",
+      },
+      {
+        titulo: "Detalhe do registro",
+        texto:
+          "Na tabela, abra o detalhe de um registro para ver o antes e o depois da alteração, com data, hora e responsável.",
+        seletor: ".auditoria-table-wrapper",
+      },
+    ],
+  },
+  "/construtor-ia": {
+    chave: "construtor-ia",
+    titulo: "Construtor IA",
+    passos: [
+      {
+        titulo: "Ferramenta administrativa",
+        texto:
+          "Os cartões mostram a situação do construtor e o modo atual. Ele valida o módulo e gera arquivos temporários antes de qualquer alteração no sistema.",
+        seletor: ".construtor-ia__grade, .construtor-ia__painel",
+      },
+      {
+        titulo: "Validar antes de publicar",
+        texto:
+          "Descreva o módulo, valide a especificação e confira a prévia. Nada entra no sistema sem a publicação passar pela conferência.",
+        seletor: ".construtor-ia__painel, .construtor-ia__preview",
+      },
+    ],
+  },
 };
 
 export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
@@ -583,6 +844,9 @@ export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
 // Guia genérico das telas ainda sem guia próprio (varredura 5: o
 // "Ver guia" sumia nelas). Presença consistente em toda tela do
 // sistema; passo com seletor inexistente é pulado automaticamente.
+// Nunca destaca título/cabeçalho: o passo 1 apontava para "main h1"
+// e o título aparecia em caixa gigante destacada (print do Diego,
+// Tipos de Documentos). Alvo é contador/ações/busca/tabela.
 function guiaGenerico(caminho: string): GuiaDaTela {
   return {
     chave: `generico${caminho.replaceAll("/", "-")}`,
@@ -591,8 +855,9 @@ function guiaGenerico(caminho: string): GuiaDaTela {
       {
         titulo: "O que esta tela mostra",
         texto:
-          "O título e o contador no topo resumem onde você está e quantos registros existem aqui.",
-        seletor: "main h1",
+          "O contador e os cartões de resumo no topo mostram quantos registros existem aqui e o estado deles.",
+        seletor:
+          ".modulo-crud-counter, [class*='-counter'], .header-counter, [class*='kpi-grid'], [class*='summary-grid'], [class*='-actions']",
       },
       {
         titulo: "Buscar e filtrar",

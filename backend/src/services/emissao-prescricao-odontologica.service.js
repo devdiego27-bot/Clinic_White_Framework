@@ -1,3 +1,4 @@
+import { montarRegistroProfissional } from "../utils/registro-profissional.js";
 import {
   createHash,
   randomUUID,
@@ -270,46 +271,6 @@ function formatarData(
   );
 }
 
-function montarRegistroProfissional(
-  profissional,
-) {
-  const conselho =
-    texto(
-      profissional
-        ?.conselhoProfissional,
-    );
-
-  const numero =
-    texto(
-      profissional
-        ?.numeroRegistroProfissional,
-    );
-
-  const uf =
-    texto(
-      profissional
-        ?.ufRegistroProfissional,
-    );
-
-  if (
-    !conselho &&
-    !numero
-  ) {
-    return "Registro profissional não informado";
-  }
-
-  return [
-    conselho,
-    numero,
-    uf,
-  ]
-    .filter(
-      Boolean,
-    )
-    .join(
-      " ",
-    );
-}
 
 function montarHtmlItem(
   item,
@@ -715,43 +676,19 @@ async function obterProfissional({
   usuario,
   profissionalIdPreferido,
 }) {
-  const idsPreferenciais =
-    [
-      texto(
-        profissionalIdPreferido,
-      ),
-
-      texto(
-        usuario?.id,
-      ),
-    ]
-      .filter(
-        Boolean,
-      )
-      .filter(
-        (
-          id,
-          indice,
-          lista,
-        ) =>
-          lista.indexOf(
-            id,
-          ) ===
-          indice,
-      );
-
-  for (
-    const id of
-    idsPreferenciais
-  ) {
-    const profissional =
-      await buscarDentistaPrescritorPorId(
-        id,
-      );
-
-    if (profissional) {
-      return profissional;
-    }
+  // Varredura 9: emissão exige prescritor explicitamente escolhido
+  // (ou gravado no rascunho). Logado e "único dentista com registro"
+  // não são mais padrão silencioso.
+  void usuario;
+  const idPreferido = texto(profissionalIdPreferido);
+  if (idPreferido) {
+    const profissional = await buscarDentistaPrescritorPorId(idPreferido);
+    if (profissional) return profissional;
+    throw criarErro(
+      "O profissional prescritor selecionado não é um dentista ativo da Odontologia com conselho e número de registro completos. Complete o cadastro em Usuários ou escolha outro profissional.",
+      422,
+      "PROFISSIONAL_PRESCRITOR_INVALIDO",
+    );
   }
 
   const candidatos =
@@ -787,13 +724,6 @@ async function obterProfissional({
 
   if (
     registrados.length ===
-    1
-  ) {
-    return registrados[0];
-  }
-
-  if (
-    registrados.length ===
     0
   ) {
     throw criarErro(
@@ -804,7 +734,7 @@ async function obterProfissional({
   }
 
   throw criarErro(
-    "Há mais de um dentista disponível. Selecione o profissional prescritor antes da emissão.",
+    "Selecione o profissional prescritor antes da emissão.",
     422,
     "SELECAO_PROFISSIONAL_OBRIGATORIA",
     {
@@ -835,6 +765,7 @@ async function obterProfissional({
     },
   );
 }
+
 import {
   garantirEstruturaDocumentoPrescritor,
   garantirEstruturaReceituario,

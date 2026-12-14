@@ -474,7 +474,7 @@ function Login() {
             </header>
 
             {erroPrimeiroAcesso && (
-              <div className="login-alert error">
+              <div role="alert" className="login-alert error">
                 <FiAlertTriangle />
                 <span>
                   {erroPrimeiroAcesso}
@@ -655,7 +655,7 @@ function Login() {
           </header>
 
           {avisoSessao && (
-            <div className="login-alert session">
+            <div role="alert" className="login-alert session">
               <FiAlertTriangle />
 
               <span>
@@ -665,7 +665,7 @@ function Login() {
           )}
 
           {erro && (
-            <div className="login-alert error">
+            <div role="alert" className="login-alert error">
               <FiAlertTriangle />
 
               <span>

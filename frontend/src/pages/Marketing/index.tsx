@@ -1760,7 +1760,7 @@ function Marketing() {
       <header className="marketing-header">
         <div>
           <span className="marketing-eyebrow">
-            Marketing Intelligence
+            Inteligência de marketing
           </span>
 
           <h1>
@@ -1853,13 +1853,13 @@ function Marketing() {
       </header>
 
       {erro && (
-        <div className="marketing-error">
+        <div role="alert" className="marketing-error">
           {erro}
         </div>
       )}
 
       {sucesso && (
-        <div className="marketing-success">
+        <div role="status" className="marketing-success">
           {sucesso}
         </div>
       )}
@@ -2090,7 +2090,7 @@ function Marketing() {
 
               <p>
                 A Meta encontrou {contas.length} {contas.length === 1 ? "conta disponível" : "contas disponíveis"}.
-                Selecione qual será utilizada pelo Marketing Intelligence.
+                Selecione qual será utilizada pela Inteligência de marketing.
               </p>
             </div>
 

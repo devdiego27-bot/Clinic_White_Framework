@@ -5,17 +5,8 @@
 
 .construtor-ia {
   display: flex;
-  min-height: 100vh;
   flex-direction: column;
   gap: 24px;
-  padding: 28px;
-  background:
-    radial-gradient(
-      circle at top right,
-      rgba(var(--primary-rgb), 0.08),
-      transparent 28%
-    ),
-    #f8f7f4;
 }
 
 .construtor-ia__cabecalho {
@@ -25,23 +16,25 @@
 }
 
 .construtor-ia__cabecalho h1 {
-  margin: 8px 0;
-  color: #29251f;
-  font-size: 32px;
+  margin: 6px 0;
+  color: var(--text);
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1;
 }
 
 .construtor-ia__cabecalho p {
-  max-width: 720px;
+  max-width: 850px;
   margin: 0;
-  color: #667085;
-  line-height: 1.6;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 .construtor-ia__etiqueta {
-  color: #9a7b3f;
-  font-size: 12px;
+  color: var(--primary-active);
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
@@ -59,12 +52,10 @@
 .construtor-ia__painel,
 .construtor-ia__resultado,
 .construtor-ia__preview {
-  border: 1px solid #e9e4da;
-  border-radius: 18px;
-  background: #ffffff;
-  box-shadow:
-    0 10px 30px
-    rgba(40, 34, 25, 0.055);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .construtor-ia__card {
@@ -194,8 +185,8 @@
 
 .botao-principal,
 .botao-secundario {
-  min-height: 40px;
-  border-radius: 11px;
+  min-height: var(--control-height);
+  border-radius: var(--radius-button);
   padding: 0 16px;
   font: inherit;
   font-size: 13px;
@@ -208,23 +199,18 @@
 }
 
 .botao-principal {
-  border: 1px solid #ae8b49;
-  background:
-    linear-gradient(
-      135deg,
-      var(--primary),
-      #a77c38
-    );
-  color: #ffffff;
+  border: 1px solid var(--primary-active);
+  background: var(--primary);
+  color: var(--primary-foreground);
   box-shadow:
     0 8px 20px
-    rgba(154, 113, 48, 0.2);
+    rgba(var(--primary-rgb), 0.2);
 }
 
 .botao-secundario {
-  border: 1px solid #d9d1c5;
-  background: #ffffff;
-  color: #5c554c;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: #5b554a;
 }
 
 .botao-principal:not(:disabled):hover,
@@ -246,21 +232,22 @@
 
 .construtor-ia__aviso,
 .construtor-ia__erro {
-  border-radius: 13px;
-  padding: 14px 16px;
-  font-size: 13px;
+  border-radius: var(--radius-alert);
+  padding: 14px 18px;
+  font-size: 14px;
+  font-weight: 650;
 }
 
 .construtor-ia__aviso {
-  border: 1px solid #eadfc8;
-  background: #f8f5ee;
-  color: #725b2f;
+  border: 1px solid var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 .construtor-ia__erro {
-  border: 1px solid #f2c7c2;
-  background: #fff1f0;
-  color: #b42318;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .construtor-ia__resultado,

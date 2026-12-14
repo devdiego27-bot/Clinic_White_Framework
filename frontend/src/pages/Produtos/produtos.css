@@ -2,7 +2,6 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
-  padding: 28px;
 }
 
 .produtos-relacionados__cabecalho {
@@ -14,21 +13,25 @@
 
 .produtos-relacionados__cabecalho span {
   color: var(--primary-active);
-  font-size: 0.75rem;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .produtos-relacionados__cabecalho h1 {
-  margin: 6px 0 8px;
-  color: #252a26;
+  margin: 6px 0;
+  color: var(--text);
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1;
 }
 
 .produtos-relacionados__cabecalho p {
-  max-width: 760px;
+  max-width: 850px;
   margin: 0;
-  color: #747b76;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 .produtos-relacionados button {
@@ -36,15 +39,15 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 41px;
-  padding: 0 15px;
-  border: 0;
-  border-radius: 10px;
+  min-height: var(--control-height);
+  padding: 0 16px;
+  border: 1px solid var(--primary-active);
+  border-radius: var(--radius-button);
   background: var(--primary);
   color: var(--primary-foreground);
   cursor: pointer;
   font: inherit;
-  font-weight: 700;
+  font-weight: 750;
 }
 
 .produtos-relacionados button.secundario {
@@ -59,19 +62,21 @@
 }
 
 .produtos-relacionados__erro {
-  padding: 14px 16px;
-  border: 1px solid rgba(184, 66, 66, 0.28);
-  border-radius: 12px;
-  background: rgba(184, 66, 66, 0.07);
-  color: #963838;
+  padding: 14px 18px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-alert);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 650;
 }
 
 .produtos-relacionados__formulario,
 .produtos-relacionados__listagem {
-  padding: 22px;
-  border: 1px solid #e4ded2;
-  border-radius: 18px;
-  background: #ffffff;
+  padding: var(--card-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .produtos-relacionados__titulo-secao {
@@ -122,8 +127,8 @@
 }
 
 .produtos-relacionados label span {
-  color: #535b55;
-  font-size: 0.8rem;
+  color: var(--text-soft);
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -132,8 +137,8 @@
 .produtos-relacionados textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #ddd7cc;
-  border-radius: 10px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-field);
   background: #ffffff;
   color: #292e2a;
   font: inherit;
@@ -141,8 +146,8 @@
 
 .produtos-relacionados input,
 .produtos-relacionados select {
-  min-height: 43px;
-  padding: 0 12px;
+  min-height: var(--control-height);
+  padding: 0 14px;
 }
 
 .produtos-relacionados textarea {
@@ -154,7 +159,8 @@
 .produtos-relacionados select:focus,
 .produtos-relacionados textarea:focus {
   border-color: var(--primary);
-  outline: 3px solid rgba(var(--primary-rgb), 0.13);
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.14);
+  outline: none;
 }
 
 .produtos-relacionados .campo-duplo {
@@ -188,8 +194,8 @@
 
 .produtos-relacionados__tabela {
   overflow-x: auto;
-  border: 1px solid #e4ded2;
-  border-radius: 13px;
+  border: 1px solid var(--table-border);
+  border-radius: var(--radius-table);
 }
 
 .produtos-relacionados table {
@@ -200,17 +206,18 @@
 
 .produtos-relacionados th,
 .produtos-relacionados td {
-  padding: 13px;
+  padding: 12px 14px;
   border-bottom: 1px solid #ece7de;
   text-align: left;
   vertical-align: middle;
 }
 
 .produtos-relacionados th {
-  background: #f7f4ee;
-  color: var(--primary-active);
-  font-size: 0.72rem;
-  letter-spacing: 0.035em;
+  background: var(--table-head-bg);
+  color: var(--table-head-text);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -230,20 +237,22 @@
 
 .produtos-relacionados .status {
   display: inline-flex;
-  padding: 7px 11px;
-  border-radius: 999px;
-  font-size: 0.76rem;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: var(--radius-badge);
+  font-size: 11px;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .produtos-relacionados .status.ativo {
-  background: rgba(47, 143, 91, 0.12);
-  color: #247044;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .produtos-relacionados .status.inativo {
-  background: rgba(145, 145, 145, 0.14);
-  color: #666c68;
+  background: var(--neutral-bg);
+  color: var(--neutral);
 }
 
 .produtos-relacionados__acoes-tabela {
@@ -252,9 +261,12 @@
 }
 
 .produtos-relacionados__acoes-tabela button {
-  min-height: 35px;
-  padding: 0 10px;
-  font-size: 0.76rem;
+  min-height: 0;
+  border: 0;
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 750;
 }
 
 .produtos-relacionados__acoes-tabela .editar {
@@ -263,15 +275,15 @@
 }
 
 .produtos-relacionados__acoes-tabela .excluir {
-  background: rgba(184, 66, 66, 0.09);
-  color: #a13838;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .produtos-relacionados__vazio {
   padding: 40px 20px;
-  border: 1px dashed #dcd5c8;
-  border-radius: 13px;
-  color: #7b817d;
+  border: 1px dashed #d9d3c8;
+  border-radius: var(--radius-empty);
+  color: var(--muted);
   text-align: center;
 }
 
@@ -344,21 +356,11 @@
 /* Varredura 5 (1257px): custo, status e ações dentro da tela, sem
    rolagem horizontal — texto quebra e a coluna de ações fica fixa
    à direita se algum nome muito longo ainda exigir rolagem. */
-.produtos-relacionados th,
+/* Varredura 9: sem teto curto/anywhere e sem coluna de ações
+   sticky sobrepondo a vizinha em 1920px — tabela na largura
+   natural, rolagem só do contêiner (padrão do index.css). */
 .produtos-relacionados td {
-  max-width: 210px;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-.produtos-relacionados td:last-child,
-.produtos-relacionados th:last-child {
-  position: sticky;
-  right: 0;
-  background: #fff;
-  box-shadow: -8px 0 12px rgba(40, 34, 22, 0.06);
-}
-.produtos-relacionados th:last-child {
-  background: #f7f4ee;
+  overflow-wrap: break-word;
 }
 .produtos-relacionados__acoes-tabela {
   flex-wrap: wrap;
@@ -386,7 +388,7 @@
 
 /* Varredura 7 (baixos): nome longo quebra dentro da célula/cartão,
    sem sobrepor a coluna vizinha. */
-table td, table th { overflow-wrap: anywhere; }
+.produtos-relacionados table td { overflow-wrap: break-word; }
 
 /* Selo de área do produto (varredura 8): "Ambas" compartilhado
    visível de relance, sem depender do texto miúdo sob o nome. */

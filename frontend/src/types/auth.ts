@@ -25,6 +25,14 @@ export type ProfissaoUsuario =
 export interface ConfiguracaoClinicaAutenticacao {
   id: string;
   nomeSistema: string;
+  // Identidade cadastrada (varredura 9): fonte autenticada do
+  // cabeçalho completo, incl. CNPJ que o contexto público não expõe.
+  nomeClinica?: string | null;
+  endereco?: string | null;
+  telefone?: string | null;
+  cnpj?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
   modoClinica:
     ModoClinica;
   areasHabilitadas:

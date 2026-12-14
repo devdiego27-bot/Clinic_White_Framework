@@ -778,46 +778,127 @@ function garantirAreaOdontologia() {
   }
 }
 
+// Prontuário odontológico do paciente, criado na hora se ainda não
+// existir (varredura 9): paciente cadastrado na Harmonização que
+// abre o Plano de tratamento direto recebia 404 em planos/opções —
+// a tela mostrava "nenhum profissional ativo" (opções não
+// carregaram) e "Salvar alterações" não salvava nada, embora o
+// profissional ativo aparecesse nas outras telas. Abrir o plano no
+// ambiente de Odontologia é o ato que abre o prontuário, igual ao
+// fluxo de criar/obter prontuário da tela clínica.
 async function buscarProntuarioPaciente({
   cliente,
   pacienteId,
+  usuario = null,
 }) {
-  const prontuario =
+  const pacienteIdNormalizado =
+    textoObrigatorio(
+      pacienteId,
+      "O paciente não foi informado.",
+    );
+
+  const selecao = {
+    id:
+      true,
+
+    pacienteId:
+      true,
+
+    status:
+      true,
+  };
+
+  const existente =
     await cliente
       .prontuarioOdontologico
       .findFirst({
         where: {
           pacienteId:
-            textoObrigatorio(
-              pacienteId,
-              "O paciente não foi informado.",
-            ),
+            pacienteIdNormalizado,
 
           areaSistema:
             AREA_ODONTOLOGIA,
         },
 
+        select: selecao,
+      });
+
+  if (existente) {
+    return existente;
+  }
+
+  const paciente =
+    await cliente
+      .paciente
+      .findFirst({
+        where: {
+          id:
+            pacienteIdNormalizado,
+        },
+
         select: {
           id:
-            true,
-
-          pacienteId:
-            true,
-
-          status:
             true,
         },
       });
 
-  if (!prontuario) {
+  if (!paciente) {
     throw criarErro(
-      "O paciente ainda não possui prontuário odontológico.",
+      "Paciente não encontrado.",
       404,
-      "PRONTUARIO_ODONTOLOGICO_NAO_ENCONTRADO",
+      "PACIENTE_NAO_ENCONTRADO",
     );
   }
 
-  return prontuario;
+  try {
+    return await cliente
+      .prontuarioOdontologico
+      .create({
+        data: {
+          areaSistema:
+            AREA_ODONTOLOGIA,
+
+          pacienteId:
+            pacienteIdNormalizado,
+
+          profissionalResponsavelId:
+            usuario?.id ??
+            null,
+
+          status:
+            "ATIVO",
+        },
+
+        select: selecao,
+      });
+  } catch (erro) {
+    // Corrida: outra requisição abriu o prontuário primeiro
+    // (unique paciente+área) — devolve o vencedor.
+    if (erro?.code !== "P2002") {
+      throw erro;
+    }
+
+    const vencedor =
+      await cliente
+        .prontuarioOdontologico
+        .findFirst({
+          where: {
+            pacienteId:
+              pacienteIdNormalizado,
+
+            areaSistema:
+              AREA_ODONTOLOGIA,
+          },
+
+          select: selecao,
+        });
+
+    if (!vencedor) {
+      throw erro;
+    }
+
+    return vencedor;
+  }
 }
 
 async function buscarPlanoInterno({
@@ -2027,6 +2108,7 @@ async function criarItemInterno({
 export async function listarPlanosTratamentoOdontologico({
   pacienteId,
   status = null,
+  usuario = null,
   cliente = prisma,
 }) {
   garantirAreaOdontologia();
@@ -2035,6 +2117,7 @@ export async function listarPlanosTratamentoOdontologico({
     await buscarProntuarioPaciente({
       cliente,
       pacienteId,
+      usuario,
     });
 
   const statusNormalizado =
@@ -2116,6 +2199,7 @@ export async function listarOpcoesPlanoTratamentoOdontologico({
     await buscarProntuarioPaciente({
       cliente,
       pacienteId,
+      usuario,
     });
 
   const [
@@ -2294,6 +2378,7 @@ export async function criarPlanoTratamentoOdontologico({
     await buscarProntuarioPaciente({
       cliente,
       pacienteId,
+      usuario,
     });
 
   const status =

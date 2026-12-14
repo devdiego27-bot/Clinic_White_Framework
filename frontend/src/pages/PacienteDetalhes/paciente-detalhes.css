@@ -3,34 +3,16 @@
   box-sizing: border-box;
 }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  background:
-    radial-gradient(
-      circle at top right,
-      rgba(var(--primary-rgb), 0.13),
-      transparent 34%
-    ),
-    #f4f2ed;
-  color: #312e29;
-  font-family:
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
-}
-
-button,
-input,
-select,
-textarea {
+/* Sem vazamento global (padronização visual): body/button soltos
+   removidos — index.css já define fundo, fonte e controles. */
+.patient-profile-page button,
+.patient-profile-page input,
+.patient-profile-page select,
+.patient-profile-page textarea {
   font: inherit;
 }
 
-button {
+.patient-profile-page button {
   cursor: pointer;
 }
 

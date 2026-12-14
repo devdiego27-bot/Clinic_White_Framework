@@ -2,10 +2,52 @@ import prisma from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { garantirEstruturaDocumentoPrescritor } from "../services/seed-documentos-prescritor.js";
 import {
+  comSeloEscopoArea,
+  escopoVisivelNaArea,
   inferirAreaInequivocaPorTexto,
+  normalizarAreaSistema,
   registroLegadoDeOutraArea,
   rotuloAreaSistema,
 } from "../lib/escopo-area.js";
+
+// Modelo visível nesta área (varredura 9): a área do modelo é
+// estrita, mas legado nasceu com o default HARMONIZACAO mesmo sendo
+// de Odontologia — nome do modelo/tipo ou tipo com área definida
+// provam a outra área e tiram o modelo da listagem/uso daqui.
+// Ambas só existe no tipo (null = compartilhado/legado, com selo).
+function modeloDeOutraArea(modelo, areaAtiva) {
+  const ativa = normalizarAreaSistema(areaAtiva);
+  if (!ativa || !modelo) return false;
+  const areaModelo = normalizarAreaSistema(modelo.areaSistema);
+  if (areaModelo && areaModelo !== ativa) return true;
+  const tipo = modelo.tipoDocumento || null;
+  if (tipo) {
+    const areaTipo = normalizarAreaSistema(tipo.areaSistema);
+    if (areaTipo && areaTipo !== ativa) return true;
+    if (registroLegadoDeOutraArea(tipo, ativa)) return true;
+  }
+  // Nome inequívoco da outra área vence o default legado do modelo.
+  const inferida = inferirAreaInequivocaPorTexto(modelo.nome);
+  return Boolean(inferida && inferida !== ativa);
+}
+
+function comSeloModelo(modelo, areaAtiva) {
+  if (!modelo) return modelo;
+  const selo = comSeloEscopoArea(
+    { areaSistema: modelo.areaSistema ?? null },
+    areaAtiva,
+  );
+  return {
+    ...modelo,
+    areaSistemaRotulo: selo.areaSistemaRotulo,
+    escopoArea: selo.escopoArea,
+    origemEscopo: selo.origemEscopo,
+    compartilhadoAmbas: selo.compartilhadoAmbas,
+    tipoDocumento: modelo.tipoDocumento
+      ? comSeloEscopoArea(modelo.tipoDocumento, areaAtiva)
+      : modelo.tipoDocumento,
+  };
+}
 
 function possui(objeto, propriedade) {
   return Object.prototype.hasOwnProperty.call(
@@ -199,6 +241,8 @@ const includeModelo = {
     select: {
       id: true,
       nome: true,
+      codigo: true,
+      areaSistema: true,
       categoriaDocumento: true,
       aplicacao: true,
       exigeAssinatura: true,
@@ -241,7 +285,11 @@ async function validarTipoDocumento(tipoDocumentoId) {
 
   if (
     tipoDocumento &&
-    registroLegadoDeOutraArea(tipoDocumento, obterAreaAtivaContexto())
+    (!escopoVisivelNaArea(
+      tipoDocumento.areaSistema,
+      obterAreaAtivaContexto(),
+    ) ||
+      registroLegadoDeOutraArea(tipoDocumento, obterAreaAtivaContexto()))
   ) {
     const erro = new Error(
       "O tipo de documento selecionado pertence à outra área.",
@@ -372,28 +420,19 @@ export async function listarModelosDocumentos(
         : "ATESTADO_HARMONIZACAO",
     ).catch(() => null);
 
-    const [itens, total] = await Promise.all([
-      prisma.modeloDocumento.findMany({
-        where,
-        include: includeModelo,
-
-        orderBy: [
-          {
-            ativo: "desc",
-          },
-          {
-            nome: "asc",
-          },
-        ],
-
-        skip: (pagina - 1) * limite,
-        take: limite,
-      }),
-
-      prisma.modeloDocumento.count({
-        where,
-      }),
-    ]);
+    const encontrados = await prisma.modeloDocumento.findMany({
+      where,
+      include: includeModelo,
+      orderBy: [{ ativo: "desc" }, { nome: "asc" }],
+    });
+    const areaAtiva = obterAreaAtivaContexto();
+    const visiveis = encontrados.filter(
+      (modelo) => !modeloDeOutraArea(modelo, areaAtiva),
+    );
+    const total = visiveis.length;
+    const itens = visiveis
+      .slice((pagina - 1) * limite, pagina * limite)
+      .map((modelo) => comSeloModelo(modelo, areaAtiva));
 
     return response.json({
       itens,
@@ -446,14 +485,14 @@ export async function buscarModeloDocumento(
         },
       });
 
-    if (!modelo) {
+    if (!modelo || modeloDeOutraArea(modelo, obterAreaAtivaContexto())) {
       return response.status(404).json({
         erro: "Modelo de documento não encontrado.",
       });
     }
 
     return response.json({
-      modelo,
+      modelo: comSeloModelo(modelo, obterAreaAtivaContexto()),
     });
   }
   catch (error) {
@@ -551,9 +590,10 @@ export async function atualizarModeloDocumento(
           id: request.params.id,
           deletedAt: null,
         },
+        include: includeModelo,
       });
 
-    if (!atual) {
+    if (!atual || modeloDeOutraArea(atual, obterAreaAtivaContexto())) {
       return response.status(404).json({
         erro: "Modelo de documento não encontrado.",
       });
@@ -629,6 +669,16 @@ export async function alterarStatusModeloDocumento(
       true,
     );
 
+    const atual = await prisma.modeloDocumento.findFirst({
+      where: { id: request.params.id, deletedAt: null },
+      include: includeModelo,
+    });
+    if (!atual || modeloDeOutraArea(atual, obterAreaAtivaContexto())) {
+      return response.status(404).json({
+        erro: "Modelo de documento não encontrado.",
+      });
+    }
+
     const modelo =
       await prisma.modeloDocumento.update({
         where: {
@@ -668,6 +718,7 @@ export async function excluirModeloDocumento(
         },
 
         include: {
+          ...includeModelo,
           _count: {
             select: {
               documentos: true,
@@ -676,7 +727,7 @@ export async function excluirModeloDocumento(
         },
       });
 
-    if (!modelo) {
+    if (!modelo || modeloDeOutraArea(modelo, obterAreaAtivaContexto())) {
       return response.status(404).json({
         erro: "Modelo de documento não encontrado.",
       });
@@ -722,6 +773,15 @@ export async function listarVersoesModeloDocumento(
   response,
 ) {
   try {
+    const modelo = await prisma.modeloDocumento.findFirst({
+      where: { id: request.params.id, deletedAt: null },
+      include: includeModelo,
+    });
+    if (!modelo || modeloDeOutraArea(modelo, obterAreaAtivaContexto())) {
+      return response.status(404).json({
+        erro: "Modelo de documento não encontrado.",
+      });
+    }
     const itens =
       await prisma.modeloDocumentoVersao.findMany({
         where: {

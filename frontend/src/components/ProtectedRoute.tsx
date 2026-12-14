@@ -43,9 +43,13 @@ function ProtectedRoute() {
 
           <FiLoader className="protected-route-spinner" />
 
-          <strong>
-            {nomeClinicaExibicao(contextoTenant)}
-          </strong>
+          {/* Varredura 9: sem contexto ainda, não mostrar a caixa
+              genérica "Sistema da clínica" — só o carregamento. */}
+          {contextoTenant ? (
+            <strong>
+              {nomeClinicaExibicao(contextoTenant)}
+            </strong>
+          ) : null}
 
           <p>
             Validando sua sessão...

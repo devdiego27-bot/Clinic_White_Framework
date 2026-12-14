@@ -912,7 +912,7 @@ function AssinaturaDigitalDocumentos({
       </div>
 
       {erroTela && (
-        <div className="assinatura-local__erro">
+        <div role="alert" className="assinatura-local__erro">
           <FiAlertCircle />
           {erroTela}
         </div>

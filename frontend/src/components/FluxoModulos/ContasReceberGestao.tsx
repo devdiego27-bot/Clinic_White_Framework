@@ -14,6 +14,8 @@ import {
   type RespostaContasReceberGestao,
 } from "../../services/fluxo-modulos";
 import { lerContextoFluxo, urlFinanceiroPaciente } from "../../utils/contexto-fluxo";
+import { formatarValorClinica } from "../../utils/rotulos-clinica";
+import { rotuloFormaComArea } from "../../services/area-e-forma-pagamento";
 import "./fluxo-modulos.css";
 
 const NOMES_STATUS: Record<string, string> = {
@@ -68,7 +70,9 @@ function ContasReceberGestao({
   const [salvando, setSalvando] = useState(false);
   const avisoRef = useRef<HTMLDivElement | null>(null);
 
+  const sequenciaCargaRef = useRef(0);
   const carregar = useCallback(async () => {
+    const sequencia = ++sequenciaCargaRef.current;
     try {
       setCarregando(true);
       setErro("");
@@ -79,11 +83,13 @@ function ContasReceberGestao({
         vencimentoAte,
         limite: 100,
       });
+      if (sequencia !== sequenciaCargaRef.current) return;
       setResposta(dados);
       // Cards do topo da Gestao acompanham esta aba (e recalculam
       // apos cada baixa, sem recarregar a pagina).
       aoAtualizarResumo?.(dados.resumo);
     } catch (erroCarregamento) {
+      if (sequencia !== sequenciaCargaRef.current) return;
       setErro(
         axios.isAxiosError(erroCarregamento)
           ? erroCarregamento.response?.data?.erro ||
@@ -91,7 +97,7 @@ function ContasReceberGestao({
           : "Não foi possível carregar as contas a receber.",
       );
     } finally {
-      setCarregando(false);
+      if (sequencia === sequenciaCargaRef.current) setCarregando(false);
     }
   }, [busca, status, vencimentoDe, vencimentoAte, aoAtualizarResumo]);
 
@@ -138,10 +144,55 @@ function ContasReceberGestao({
     try {
       setSalvando(true);
       setErro("");
+      const baixaFeita = baixa;
       await baixarParcelaReceber(baixa.parcela.id, {
         valor,
         formaPagamento: formaBaixa || undefined,
         dataPagamento: dataBaixa || undefined,
+      });
+      // Varredura 9: parcela paga sai de pendente/atrasada na hora,
+      // com resumo local; a recarga abaixo reconcilia. Antes a tela
+      // só mudava depois da recarga (atrasada/falha = lista velha).
+      setResposta((atual) => {
+        if (!atual) return atual;
+        const saldoParcela = Math.max(
+          0,
+          baixaFeita.parcela.valor - (baixaFeita.parcela.valorPago || 0) - valor,
+        );
+        const itens = atual.itens.map((conta) =>
+          conta.id !== baixaFeita.conta.id
+            ? conta
+            : {
+                ...conta,
+                saldo: Math.max(0, conta.saldo - valor),
+                status:
+                  Math.max(0, conta.saldo - valor) <= 0.005
+                    ? "PAGA"
+                    : conta.status === "PENDENTE"
+                      ? "PARCIAL"
+                      : conta.status,
+                parcelas: conta.parcelas.map((parcela) =>
+                  parcela.id !== baixaFeita.parcela.id
+                    ? parcela
+                    : {
+                        ...parcela,
+                        valorPago: (parcela.valorPago || 0) + valor,
+                        status: saldoParcela <= 0.005 ? "PAGA" : parcela.status === "PENDENTE" ? "PARCIAL" : parcela.status,
+                      },
+                ),
+              },
+        );
+        const resumoAtualizado = {
+          ...atual.resumo,
+          totalRecebido: atual.resumo.totalRecebido + valor,
+          totalPendente: Math.max(0, atual.resumo.totalPendente - valor),
+          totalVencido:
+            baixaFeita.parcela.status === "ATRASADA"
+              ? Math.max(0, atual.resumo.totalVencido - valor)
+              : atual.resumo.totalVencido,
+        };
+        aoAtualizarResumo?.(resumoAtualizado);
+        return { ...atual, itens, resumo: resumoAtualizado };
       });
       setMensagem(
         `Recebimento registrado para ${baixa.conta.paciente?.nome || "o paciente"}.`,
@@ -272,7 +323,7 @@ function ContasReceberGestao({
                   <td>
                     {conta.descricao}
                     {conta.formaPagamento ? (
-                      <div><small>{conta.formaPagamento}</small></div>
+                      <div><small>{formatarValorClinica(conta.formaPagamento)}</small></div>
                     ) : null}
                   </td>
                   <td>
@@ -301,7 +352,7 @@ function ContasReceberGestao({
                   <td>
                     {formatarMoedaFluxo(conta.valorTotal)}
                     <div>
-                      <small>Saldo {formatarMoedaFluxo(conta.saldo)}</small>
+                      <small>{`Saldo ${formatarMoedaFluxo(conta.saldo)}`}</small>
                     </div>
                   </td>
                   <td>
@@ -362,12 +413,16 @@ function ContasReceberGestao({
                 >
                   <option value="">
                     {baixa.conta.formaPagamento
-                      ? `Forma combinada na conta: ${baixa.conta.formaPagamento}`
+                      ? `Forma combinada na conta: ${formatarValorClinica(baixa.conta.formaPagamento)}`
                       : "Selecione a forma do recebimento"}
                   </option>
                   {formas.map((forma) => (
-                    <option key={forma.id} value={forma.nome}>
-                      {forma.nome}
+                    <option
+                      key={forma.id}
+                      value={forma.nome}
+                      title={rotuloFormaComArea(forma.nome, forma.areaSistema)}
+                    >
+                      {rotuloFormaComArea(forma.nome, forma.areaSistema)}
                     </option>
                   ))}
                   {formaBaixa &&

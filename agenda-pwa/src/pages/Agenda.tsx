@@ -214,7 +214,7 @@ export default function Agenda() {
         </div>
 
         {erro && (
-          <div className="alert">
+          <div role="alert" className="alert">
             {erro}
           </div>
         )}

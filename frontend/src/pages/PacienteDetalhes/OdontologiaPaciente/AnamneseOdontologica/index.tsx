@@ -16,8 +16,10 @@ import {
 } from "../../../../services/documentos-pacientes";
 
 import {
+  identidadeClinicaExibicao,
   nomeClinicaExibicao,
 } from "../../../../services/tenant-contexto";
+import { montarRegistroProfissional } from "../../../../utils/identidade-clinica";
 
 import type {
   CertificadoWindows,
@@ -911,12 +913,20 @@ function AnamneseOdontologicaPaciente({
             anamneseSelecionada,
 
           nomeProfissional:
-            usuario?.nome ||
             anamneseSelecionada.profissionalNome ||
+            usuario?.nome ||
             "Profissional responsável",
+
+          registroProfissional:
+            anamneseSelecionada.profissionalNome &&
+            anamneseSelecionada.profissionalNome !== usuario?.nome
+              ? ""
+              : montarRegistroProfissional(usuario),
 
           nomeClinica:
             nomeClinicaExibicao(contextoTenant),
+
+          identidadeClinica: identidadeClinicaExibicao(contextoTenant),
         });
 
       baixarBlobAnamneseOdontologica(
@@ -1041,8 +1051,12 @@ function AnamneseOdontologicaPaciente({
           nomeProfissional:
             certificado.titular,
 
+          registroProfissional: montarRegistroProfissional(usuario),
+
           nomeClinica:
             nomeClinicaExibicao(contextoTenant),
+
+          identidadeClinica: identidadeClinicaExibicao(contextoTenant),
 
           certificado,
           dataAssinatura,
@@ -1777,7 +1791,7 @@ function AnamneseOdontologicaPaciente({
 
               {!carregandoVersoes &&
               erroVersoes ? (
-                <div className="anamnese-odontologica__versoes-erro">
+                <div role="alert" className="anamnese-odontologica__versoes-erro">
                   <FiAlertCircle />
                   <span>
                     {erroVersoes}

@@ -30,6 +30,11 @@ interface GerarPdfAnamneseParametros {
   nomeClinica?:
     string;
 
+  // Identidade completa cadastrada (varredura 9): linha de contato
+  // do cabeçalho e registro do responsável; omitidos sem cadastro.
+  identidadeClinica?: { linhaContato?: string | null } | null;
+  registroProfissional?: string | null;
+
   certificado?:
     CertificadoWindows | null;
 
@@ -346,6 +351,8 @@ function montarHtmlAnamnese({
   paciente,
   nomeProfissional,
   nomeClinica = NOME_SISTEMA_GENERICO,
+  identidadeClinica,
+  registroProfissional,
   certificado,
   dataAssinatura,
   padraoAssinatura,
@@ -385,6 +392,11 @@ function montarHtmlAnamnese({
           <strong>
             Harmonização Facial
           </strong>
+          ${
+            identidadeClinica?.linhaContato
+              ? `<span>${escaparHtml(identidadeClinica.linhaContato)}</span>`
+              : ""
+          }
         </div>
 
         <div>
@@ -557,6 +569,26 @@ function montarHtmlAnamnese({
                     )
                   : "Não informada",
               )}
+            </strong>
+          </div>
+
+          <div>
+            <span>
+              Profissional responsável
+            </span>
+
+            <strong>
+              ${escaparHtml(
+                texto(
+                  nomeProfissional,
+                  "Profissional responsável",
+                ),
+              )}
+              ${
+                registroProfissional
+                  ? ` — ${escaparHtml(registroProfissional)}`
+                  : ""
+              }
             </strong>
           </div>
 

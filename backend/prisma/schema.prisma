@@ -1411,6 +1411,7 @@ enum StatusCustoProfissional {
 
 enum OrigemProducaoProfissional {
   HARMONIZACAO_EVOLUCAO
+  ODONTOLOGIA_EVOLUCAO
   ODONTOLOGIA_PLANO_ITEM
   MANUAL
 }

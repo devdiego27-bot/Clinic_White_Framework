@@ -123,7 +123,7 @@ function MetaCallback() {
     <div className="marketing-page">
       <section className="marketing-panel marketing-callback-card">
         <span className="marketing-eyebrow">
-          Marketing Intelligence
+          Inteligência de marketing
         </span>
 
         <h1>Conexão Meta</h1>

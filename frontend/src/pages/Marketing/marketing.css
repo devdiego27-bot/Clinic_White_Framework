@@ -2,10 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
-  padding: 28px;
-  min-height: 100%;
-  background: #f7f5f1;
-  color: #27231e;
+  color: var(--text-soft);
 }
 
 .marketing-header {
@@ -16,14 +13,18 @@
 }
 
 .marketing-header h1 {
-  margin: 4px 0 4px;
-  font-size: 34px;
-  line-height: 1.05;
+  margin: 6px 0;
+  color: var(--text);
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1.08;
 }
 
 .marketing-header p {
   margin: 0;
-  color: #746d64;
+  max-width: 850px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 .marketing-header-actions {
@@ -36,10 +37,10 @@
 
 .marketing-eyebrow {
   display: inline-block;
-  color: #a47835;
-  font-size: 11px;
+  color: var(--primary-active);
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: .09em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
@@ -47,28 +48,31 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 13px;
-  border: 1px solid #eadbc4;
-  border-radius: 999px;
-  background: #fff8ed;
-  font-size: 13px;
-  font-weight: 700;
+  padding: 6px 10px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-badge);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .marketing-status-connected {
-  background: #eff9f1;
-  border-color: #c8e5ce;
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
 }
 
 .marketing-status-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #c9963e;
+  background: var(--warning);
 }
 
 .marketing-status-connected .marketing-status-dot {
-  background: #35a552;
+  background: var(--success);
 }
 
 .marketing-primary-button,
@@ -78,13 +82,25 @@
   font: inherit;
 }
 
+.marketing-secondary-button {
+  min-height: var(--control-height);
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: #5b554a;
+  font-weight: 750;
+  cursor: pointer;
+}
+
 .marketing-primary-button {
-  padding: 11px 17px;
-  border: 1px solid #a77b3e;
-  border-radius: 10px;
-  background: #a77b3e;
-  color: white;
-  font-weight: 800;
+  min-height: var(--control-height);
+  padding: 0 16px;
+  border: 1px solid var(--primary-active);
+  border-radius: var(--radius-button);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 750;
   cursor: pointer;
 }
 
@@ -100,30 +116,34 @@
 
 .marketing-error,
 .marketing-success {
-  padding: 13px 16px;
-  border-radius: 12px;
+  padding: 14px 18px;
+  border-radius: var(--radius-alert);
   font-weight: 650;
 }
 
 .marketing-error {
-  border: 1px solid #e5bdb8;
-  background: #fff3f1;
-  color: #9a352c;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .marketing-success {
-  border: 1px solid #c8e5ce;
-  background: #eff9f1;
-  color: #2f7841;
+  border: 1px solid var(--success-border);
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .marketing-filter-panel,
 .marketing-panel,
 .marketing-kpi {
-  background: #fff;
-  border: 1px solid #e9e4dc;
-  border-radius: 18px;
-  box-shadow: 0 7px 25px rgba(39, 33, 25, .04);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.marketing-kpi {
+  border-radius: var(--radius-kpi);
 }
 
 .marketing-filter-panel {
@@ -149,7 +169,7 @@
 .marketing-link-button {
   border: 0;
   background: transparent;
-  color: #936a34;
+  color: var(--primary-active);
   font-weight: 750;
   cursor: pointer;
 }
@@ -168,8 +188,8 @@
 }
 
 .marketing-filters label > span {
-  color: #746d64;
-  font-size: 12px;
+  color: var(--text-soft);
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -177,10 +197,10 @@
 .marketing-filters input,
 .marketing-table-toolbar input {
   width: 100%;
-  min-height: 42px;
-  padding: 9px 11px;
-  border: 1px solid #ded8cf;
-  border-radius: 10px;
+  min-height: var(--control-height);
+  padding: 0 14px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-field);
   background: #fff;
   color: #2b2722;
   outline: none;
@@ -189,8 +209,8 @@
 .marketing-filters select:focus,
 .marketing-filters input:focus,
 .marketing-table-toolbar input:focus {
-  border-color: #b38d58;
-  box-shadow: 0 0 0 3px rgba(179, 141, 88, .12);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), .14);
 }
 
 .marketing-period-line {
@@ -497,8 +517,6 @@
 }
 
 .marketing-data-table {
-  width: 100%;
-  min-width: 1550px;
   border-collapse: collapse;
 }
 
@@ -514,10 +532,10 @@
 }
 
 .marketing-data-table td {
-  padding: 12px;
+  padding: 12px 14px;
   border-top: 1px solid #eee9e2;
   font-size: 13px;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .marketing-data-table tbody tr:hover {
@@ -525,15 +543,13 @@
 }
 
 .marketing-name-cell {
-  width: 300px;
   max-width: 300px;
 }
 
 .marketing-name-cell strong,
 .marketing-name-cell small {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 
 .marketing-name-cell small {
@@ -557,11 +573,12 @@
 }
 
 .marketing-detail-button {
-  padding: 7px 10px;
-  border: 1px solid #d9d2c8;
-  border-radius: 8px;
-  background: white;
-  color: #6e593d;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: #5b554a;
+  font-size: 13px;
   font-weight: 750;
   cursor: pointer;
 }
@@ -574,11 +591,11 @@
 
 .marketing-drawer-overlay {
   position: fixed;
-  z-index: 10000;
+  z-index: var(--z-modal);
   inset: 0;
   display: flex;
   justify-content: flex-end;
-  background: rgba(24, 21, 18, .38);
+  background: var(--backdrop);
   backdrop-filter: blur(2px);
 }
 
@@ -751,11 +768,11 @@
    ========================================================== */
 
 .marketing-account-panel {
-  padding: 22px;
-  border: 1px solid #e3d7c6;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 7px 25px rgba(39, 33, 25, .04);
+  padding: var(--card-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .marketing-account-panel-header {
@@ -767,7 +784,7 @@
 
 .marketing-account-panel-header h2 {
   margin: 4px 0 5px;
-  font-size: 21px;
+  font-size: 20px;
 }
 
 .marketing-account-panel-header p {
@@ -797,10 +814,10 @@
   display: flex;
   flex-direction: column;
   gap: 13px;
-  padding: 17px;
-  border: 1px solid #ded6ca;
-  border-radius: 13px;
-  background: #fbfaf8;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-kpi);
+  background: var(--surface);
   text-align: left;
   cursor: pointer;
   transition: .18s ease;
@@ -1380,10 +1397,9 @@
 
 /* varredura 5: ações visíveis em ~1257px (sidebar + conteúdo) */
 @media (max-width: 1400px) {
-  .marketing-data-table { min-width: 0; }
-  .marketing-data-table th, .marketing-data-table td { padding-left: 8px; padding-right: 8px; overflow-wrap: anywhere; }
+  .marketing-data-table th, .marketing-data-table td { padding-left: 8px; padding-right: 8px; }
+  /* Varredura 9: sem ações sticky sobrepondo a coluna vizinha. */
   .marketing-data-table th:last-child, .marketing-data-table td:last-child {
-    position: sticky; right: 0; background: var(--surface, #fff);
-    box-shadow: -6px 0 8px -6px rgba(0,0,0,.25); white-space: nowrap;
+    white-space: nowrap;
   }
 }

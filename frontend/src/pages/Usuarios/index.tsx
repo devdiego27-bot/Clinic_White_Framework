@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -708,11 +709,15 @@ function Usuarios() {
       "ODONTOLOGIA",
     ];
 
+  // Varredura 9: resposta antiga não sobrescreve a recarga pós-ação.
+  const sequenciaCargaRef = useRef(0);
+
   async function carregarUsuarios(
     filtrosConsulta:
       FiltrosUsuarios =
         filtros,
   ) {
+    const sequencia = ++sequenciaCargaRef.current;
     try {
       setCarregando(
         true,
@@ -752,6 +757,7 @@ function Usuarios() {
           },
         );
 
+      if (sequencia !== sequenciaCargaRef.current) return;
       setUsuarios(
         [...new Map(response.data.usuarios.map((u) => [u.id, u])).values()].sort(
           (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime(),
@@ -764,6 +770,7 @@ function Usuarios() {
       );
     }
     catch (error) {
+      if (sequencia !== sequenciaCargaRef.current) return;
       console.error(
         error,
       );
@@ -776,9 +783,11 @@ function Usuarios() {
       );
     }
     finally {
-      setCarregando(
-        false,
-      );
+      if (sequencia === sequenciaCargaRef.current) {
+        setCarregando(
+          false,
+        );
+      }
     }
   }
 
@@ -1384,6 +1393,9 @@ function Usuarios() {
         true,
       );
 
+      let tituloSucesso = "";
+      let textoSucesso = "";
+
       if (
         usuarioEmEdicao
       ) {
@@ -1444,18 +1456,9 @@ function Usuarios() {
           await atualizarSessaoPropria();
         }
 
-        await Swal.fire({
-          icon:
-            "success",
-
-          title:
-            "Usuário atualizado",
-
-          text:
-            "As informações e permissões foram atualizadas com sucesso.",
-          confirmButtonText:
-            "OK",
-        });
+        tituloSucesso = "Usuário atualizado";
+        textoSucesso =
+          "As informações e permissões foram atualizadas com sucesso.";
       }
       else {
         const dados:
@@ -1515,23 +1518,23 @@ function Usuarios() {
           dados,
         );
 
-        await Swal.fire({
-          icon:
-            "success",
-
-          title:
-            "Usuário criado",
-
-          text:
-            "O novo usuário foi cadastrado com sucesso.",
-          confirmButtonText:
-            "OK",
-        });
+        tituloSucesso = "Usuário criado";
+        textoSucesso = "O novo usuário foi cadastrado com sucesso.";
       }
 
+      // Varredura 9: lista/contadores recarregam ANTES do sucesso —
+      // antes o diálogo abria sobre a lista velha (usuário
+      // desativado/criado só aparecia depois de fechar o aviso).
       fecharModal();
 
       await carregarUsuarios();
+
+      await Swal.fire({
+        icon: "success",
+        title: tituloSucesso,
+        text: textoSucesso,
+        confirmButtonText: "OK",
+      });
     }
     catch (error) {
       console.error(
@@ -1619,6 +1622,31 @@ function Usuarios() {
           },
         );
 
+      // Varredura 9: status e contadores mudam na hora com o
+      // usuário devolvido; recarga reconcilia antes do sucesso.
+      const atualizado = response.data.usuario;
+      if (atualizado?.id) {
+        setUsuarios((atuais) =>
+          atuais.map((atual) =>
+            atual.id === atualizado.id ? { ...atual, ...atualizado } : atual,
+          ),
+        );
+        if (usuario.ativo !== ativar) {
+          const delta = ativar ? 1 : -1;
+          setResumo((atual) => ({
+            ...atual,
+            ativos: Math.max(0, atual.ativos + delta),
+            inativos: Math.max(0, atual.inativos - delta),
+            profissionais:
+              usuario.perfil === "PROFISSIONAL"
+                ? Math.max(0, atual.profissionais + delta)
+                : atual.profissionais,
+          }));
+        }
+      }
+
+      await carregarUsuarios();
+
       await Swal.fire({
         icon:
           "success",
@@ -1634,8 +1662,6 @@ function Usuarios() {
           confirmButtonText:
             "OK",
       });
-
-      await carregarUsuarios();
     }
     catch (error) {
       console.error(
@@ -2232,7 +2258,7 @@ function Usuarios() {
         </form>
 
         {erroCarregamento && (
-          <div className="users-error-message">
+          <div role="alert" className="users-error-message">
             {erroCarregamento}
           </div>
         )}
@@ -3030,7 +3056,7 @@ function Usuarios() {
                   </legend>
 
                   <p className="users-modules-intro">
-                    Escolha exatamente quais módulos este profissional poderá utilizar. Marketing Intelligence contém dados gerenciais e só ficará disponível quando for liberado pelo administrador.
+                    Escolha exatamente quais módulos este profissional poderá utilizar. Inteligência de marketing contém dados gerenciais e só ficará disponível quando for liberado pelo administrador.
                   </p>
 
                   <div className="users-modules-grid">

@@ -686,7 +686,7 @@ function WhatsAppAgendaActions({
       </div>
 
       {erro && (
-        <div className="whatsapp-agenda-alert error">
+        <div role="alert" className="whatsapp-agenda-alert error">
           <FiAlertTriangle />
 
           <span>
@@ -696,7 +696,7 @@ function WhatsAppAgendaActions({
       )}
 
       {sucesso && (
-        <div className="whatsapp-agenda-alert success">
+        <div role="status" className="whatsapp-agenda-alert success">
           <FiCheckCircle />
 
           <span>

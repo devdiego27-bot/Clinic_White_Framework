@@ -313,7 +313,7 @@ export default function Hoje() {
       </header>
 
       {erro && (
-        <div className="alert">
+        <div role="alert" className="alert">
           {erro}
         </div>
       )}

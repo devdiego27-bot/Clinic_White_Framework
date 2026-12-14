@@ -11,6 +11,11 @@ import {
   type FormaPagamentoCadastrada,
 } from "../../services/fluxo-modulos";
 import { urlReceberGestao } from "../../utils/contexto-fluxo";
+import {
+  resolverFormaSelecionadaId,
+  rotuloFormaComArea,
+} from "../../services/area-e-forma-pagamento";
+import { formatarValorClinica } from "../../utils/rotulos-clinica";
 import "./fluxo-modulos.css";
 
 export interface OrcamentoParaAprovar {
@@ -88,7 +93,13 @@ function AprovacaoOrcamentoModal({
     listarFormasPagamentoCadastradas(areaAtiva)
       .then((itens) => {
         setFormas(itens);
-        // Sem pré-seleção: mantém só a forma combinada no orçamento.
+        // Forma combinada (nome gravado) resolve para o ID estável;
+        // sem forma combinada, nenhuma pré-seleção (varredura 9).
+        setFormaPagamento((atual) =>
+          atual
+            ? resolverFormaSelecionadaId(itens, atual, areaAtiva) || atual
+            : atual,
+        );
       })
       .catch(() => setFormas([]));
   }, [orcamento?.id, areaAtiva]);
@@ -165,7 +176,7 @@ function AprovacaoOrcamentoModal({
               <div>
                 {conta.descricao} — {formatarMoedaFluxo(conta.valorTotal)} em{" "}
                 {conta.numeroParcelas}x
-                {conta.formaPagamento ? ` via ${conta.formaPagamento}` : ""}.
+                {conta.formaPagamento ? ` via ${formatarValorClinica(conta.formaPagamento)}` : ""}.
               </div>
               {conta.parcelas?.length ? (
                 <ul>
@@ -174,7 +185,7 @@ function AprovacaoOrcamentoModal({
                       Parcela {parcela.numero}:{" "}
                       {formatarMoedaFluxo(parcela.valor)} — vence em{" "}
                       {formatarDataCalendario(parcela.vencimento)} (
-                      {parcela.status})
+                      {formatarValorClinica(parcela.status)})
                     </li>
                   ))}
                 </ul>
@@ -228,12 +239,20 @@ function AprovacaoOrcamentoModal({
                 >
                   <option value="">Selecione a forma cadastrada</option>
                   {formas.map((forma) => (
-                    <option key={forma.id} value={forma.nome}>
-                      {forma.nome}
+                    <option
+                      key={forma.id}
+                      value={forma.id}
+                      title={rotuloFormaComArea(forma.nome, forma.areaSistema)}
+                    >
+                      {rotuloFormaComArea(forma.nome, forma.areaSistema)}
                     </option>
                   ))}
                   {formaPagamento &&
-                  !formas.some((forma) => forma.nome === formaPagamento) ? (
+                  !formas.some(
+                    (forma) =>
+                      forma.id === formaPagamento ||
+                      forma.nome === formaPagamento,
+                  ) ? (
                     <option value={formaPagamento}>
                       {formaPagamento} (forma combinada)
                     </option>

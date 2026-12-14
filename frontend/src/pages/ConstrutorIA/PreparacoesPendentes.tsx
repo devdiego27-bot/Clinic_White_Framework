@@ -306,7 +306,7 @@ function PreparacoesPendentes() {
       )}
 
       {mensagem && (
-        <div className="preparacoes-pendentes__sucesso">
+        <div role="status" className="preparacoes-pendentes__sucesso">
           {mensagem}
         </div>
       )}

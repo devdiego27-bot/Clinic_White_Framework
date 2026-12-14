@@ -119,7 +119,7 @@ import type {
   ModoClinica,
 } from "../../types/configuracao-clinica";
 
-import { contagemLegivel } from "../../utils/rotulos-clinica";
+import { contagemLegivel, formatarValorClinica } from "../../utils/rotulos-clinica";
 import "./painel-dono.css";
 
 function formatarData(iso: string): string {
@@ -2628,7 +2628,7 @@ function DetalheTenant({ id }: { id: string }) {
                   <span
                     className={`painel-dono-badge log-${log.status.toLowerCase()}`}
                   >
-                    {log.status}
+                    {formatarValorClinica(log.status)}
                   </span>
                   <strong>{log.etapa}</strong>
                   {log.detalhe && (

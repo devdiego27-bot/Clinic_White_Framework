@@ -892,25 +892,31 @@ function ProntuarioPaciente({
       // baixa do backend continua valendo e o resultado é exibido.
     }
     if (ehHarmonizacao) {
+      // Pontos são a quantidade real detalhada da mesma aplicação:
+      // somam entre si e substituem a prevista da ficha do mesmo
+      // produto (ficha 2 + pontos 2 mostra/baixa 2, nunca 4).
+      const totalPontos = new Map<string, { quantidade: number; ponto: PontoAplicacaoFormData }>();
       for (const ponto of pontos) {
         if (!ponto.produtoId) continue;
         const quantidade =
           Number(String(ponto.quantidade).replace(",", ".")) || 0;
-        const atual = itens.get(ponto.produtoId);
-        if (atual) {
-          atual.quantidade = String(
-            Math.round((Number(atual.quantidade) + quantidade) * 1000) / 1000,
-          );
-          atual.origem = "Ficha de insumos + pontos";
-        } else {
-          itens.set(ponto.produtoId, {
-            produtoId: ponto.produtoId,
-            produtoNome: ponto.produtoNome,
-            unidade: ponto.unidade,
-            origem: "Pontos de aplicação",
-            quantidade: String(quantidade),
-          });
-        }
+        const atual = totalPontos.get(ponto.produtoId);
+        totalPontos.set(ponto.produtoId, {
+          quantidade: (atual?.quantidade ?? 0) + quantidade,
+          ponto,
+        });
+      }
+      for (const [produtoId, { quantidade, ponto }] of totalPontos) {
+        const daFicha = itens.get(produtoId);
+        itens.set(produtoId, {
+          produtoId,
+          produtoNome: daFicha?.produtoNome || ponto.produtoNome,
+          unidade: daFicha?.unidade || ponto.unidade,
+          origem: daFicha
+            ? "Pontos de aplicação (quantidade real; ficha não soma)"
+            : "Pontos de aplicação",
+          quantidade: String(Math.round(quantidade * 1000) / 1000),
+        });
       }
     }
     return [...itens.values()];
@@ -1197,7 +1203,7 @@ function ProntuarioPaciente({
       </header>
 
       {mensagem && (
-        <div className="evolucao-v2__aviso evolucao-v2__aviso--sucesso">
+        <div role="status" className="evolucao-v2__aviso evolucao-v2__aviso--sucesso">
           <FiCheckCircle />
 
           <span>
@@ -1217,7 +1223,7 @@ function ProntuarioPaciente({
       )}
 
       {erro && (
-        <div className="evolucao-v2__aviso evolucao-v2__aviso--erro">
+        <div role="alert" className="evolucao-v2__aviso evolucao-v2__aviso--erro">
           <FiAlertCircle />
 
           <span>

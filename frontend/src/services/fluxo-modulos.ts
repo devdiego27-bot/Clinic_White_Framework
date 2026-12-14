@@ -1,5 +1,5 @@
 import api from "./api";
-import { registroDaArea } from "./area-e-forma-pagamento";
+import { registroDaArea, registroLegadoDaOutraArea } from "./area-e-forma-pagamento";
 
 // Contratos do pacote "fluxo por módulos" (2026-12-12), consumidos
 // exatamente como o backend entregou — ver
@@ -41,6 +41,11 @@ export interface ProfissionalReal {
   semLogin?: boolean;
   ehDemo?: boolean;
   podeSerPadrao?: boolean;
+  // Registro do profissional escolhido p/ documentos (varredura 9).
+  conselhoProfissional?: string | null;
+  numeroRegistroProfissional?: string | null;
+  ufRegistroProfissional?: string | null;
+  especialidadeProfissional?: string | null;
 }
 
 export async function listarProfissionaisReais(): Promise<{
@@ -97,7 +102,10 @@ export async function listarFormasPagamentoCadastradas(
     // Só área da tela + Ambas; forma só da outra área nunca vaza,
     // mesmo se a API devolver tudo.
     const ativas = (resposta.data.itens ?? []).filter(
-      (item) => item.ativo && registroDaArea(item.areaSistema, areaTela),
+      (item) =>
+        item.ativo &&
+        registroDaArea(item.areaSistema, areaTela) &&
+        !registroLegadoDaOutraArea(item, areaTela),
     );
     return ativas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   } catch {

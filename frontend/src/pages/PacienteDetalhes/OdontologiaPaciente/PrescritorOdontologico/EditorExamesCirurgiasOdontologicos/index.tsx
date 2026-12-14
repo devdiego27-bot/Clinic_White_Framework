@@ -587,13 +587,13 @@ export default function EditorExamesCirurgiasOdontologicos({
       </header>
 
       {erro && (
-        <div className="editor-exames-cirurgias-mensagem editor-exames-cirurgias-mensagem--erro">
+        <div role="alert" className="editor-exames-cirurgias-mensagem editor-exames-cirurgias-mensagem--erro">
           {erro}
         </div>
       )}
 
       {sucesso && (
-        <div className="editor-exames-cirurgias-mensagem editor-exames-cirurgias-mensagem--sucesso">
+        <div role="status" className="editor-exames-cirurgias-mensagem editor-exames-cirurgias-mensagem--sucesso">
           <FiCheckCircle />
 
           {sucesso}

@@ -688,15 +688,14 @@
 .whatsapp-modal-overlay {
   position: fixed;
   inset: 0;
-  /* Acima da barra lateral (z-index 200) e centralizado na área de
-     conteúdo, não na viewport inteira: sem isso a esquerda do modal
-     ficava cortada atrás da barra lateral. */
-  z-index: 1200;
+  /* Backdrop padrão do design system (z 1200, respiro 24px):
+     acima da barra lateral, modal inteiro visível sobre ela. */
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px 20px 20px calc(260px + 20px);
-  background: rgba(47, 43, 37, 0.55);
+  padding: 24px;
+  background: var(--backdrop);
   box-sizing: border-box;
 }
 

@@ -61,7 +61,12 @@ import {
 } from "../../../utils/contexto-fluxo";
 
 import "./Orcamentos-formulario.css";
-import { ehAreaAmbas, registroDaArea } from "../../../services/area-e-forma-pagamento";
+import {
+  registroDaArea,
+  registroLegadoDaOutraArea,
+  resolverFormaSelecionadaId,
+  rotuloFormaComArea,
+} from "../../../services/area-e-forma-pagamento";
 
 interface OrcamentosPacienteProps {
   paciente: Paciente;
@@ -483,6 +488,26 @@ function OrcamentosPaciente({
   const [procedimentosItens, setProcedimentosItens] = useState<
     Record<string, ProcedimentoBusca | null>
   >({});
+
+  // Forma gravada é o nome; o seletor guarda o ID (varredura 9:
+  // valor=nome colidia entre áreas e trocava sozinho V8->V6).
+  useEffect(() => {
+    if (!formulario.formaPagamento || formasPagamento.length === 0) return;
+    if (formasPagamento.some((forma) => forma.id === formulario.formaPagamento)) return;
+    const resolvido = resolverFormaSelecionadaId(
+      formasPagamento,
+      formulario.formaPagamento,
+      areaAtiva,
+    );
+    if (resolvido) {
+      setFormulario((atual) =>
+        atual.formaPagamento === formulario.formaPagamento
+          ? { ...atual, formaPagamento: resolvido }
+          : atual,
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formasPagamento, formulario.formaPagamento, areaAtiva]);
 
   useEffect(() => {
     listarFormasPagamentoCadastradas(areaAtiva)
@@ -1712,7 +1737,11 @@ function OrcamentosPaciente({
                       event.target.value,
                     )
                   }
-                  placeholder="Ex.: Planejamento de harmonização facial"
+                  placeholder={
+                    areaAtiva === "ODONTOLOGIA"
+                      ? "Ex.: Plano de tratamento odontológico"
+                      : "Ex.: Planejamento de harmonização facial"
+                  }
                 />
               </label>
 
@@ -2070,16 +2099,25 @@ function OrcamentosPaciente({
                 >
                   <option value="">Selecione a forma cadastrada</option>
                   {formasPagamento
-                    .filter((forma) => registroDaArea(forma.areaSistema, areaAtiva))
+                    .filter(
+                      (forma) =>
+                        registroDaArea(forma.areaSistema, areaAtiva) &&
+                        !registroLegadoDaOutraArea(forma, areaAtiva),
+                    )
                     .map((forma) => (
-                      <option key={forma.id} value={forma.nome}>
-                        {forma.nome}
-                        {ehAreaAmbas(forma.areaSistema) ? " · Ambas" : ""}
+                      <option
+                        key={forma.id}
+                        value={forma.id}
+                        title={rotuloFormaComArea(forma.nome, forma.areaSistema)}
+                      >
+                        {rotuloFormaComArea(forma.nome, forma.areaSistema)}
                       </option>
                     ))}
                   {formulario.formaPagamento &&
                   !formasPagamento.some(
-                    (forma) => forma.nome === formulario.formaPagamento,
+                    (forma) =>
+                      forma.id === formulario.formaPagamento ||
+                      forma.nome === formulario.formaPagamento,
                   ) ? (
                     <option value={formulario.formaPagamento}>
                       {formulario.formaPagamento} (forma combinada)

@@ -1,13 +1,9 @@
 .orcamentos-page {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-  padding: 1.5rem;
-  max-width: min(1540px, 100%);
+  gap: 20px;
   min-width: 0;
   box-sizing: border-box;
-  margin: 0 auto;
-  width: 100%;
 }
 
 .orcamentos-page-header {
@@ -20,24 +16,26 @@
 
 .orcamentos-page-label {
   display: block;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--hatch-widget-muted, #6b7280);
-  margin-bottom: 0.25rem;
+  color: var(--primary-active);
 }
 
 .orcamentos-page-header h1 {
-  font-size: 1.75rem;
-  margin: 0 0 0.5rem;
-  color: var(--hatch-widget-text, #1a1a1a);
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1;
+  margin: 6px 0;
+  color: var(--text);
 }
 
 .orcamentos-page-header p {
   margin: 0;
-  max-width: 640px;
-  color: var(--hatch-widget-muted, #6b7280);
+  max-width: 850px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 .orcamentos-header-badge {
@@ -45,14 +43,15 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--hatch-widget-border, #e5e7eb);
-  border-radius: 0.75rem;
-  background: var(--hatch-widget-surface, #fff);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-kpi);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .orcamentos-header-badge svg {
   font-size: 1.5rem;
-  color: var(--hatch-widget-accent, #946d32);
+  color: var(--primary-active);
 }
 
 .orcamentos-header-badge div {
@@ -62,7 +61,7 @@
 
 .orcamentos-header-badge span {
   font-size: 0.75rem;
-  color: var(--hatch-widget-muted, #6b7280);
+  color: var(--muted);
 }
 
 .orcamentos-header-badge strong {
@@ -74,10 +73,11 @@
   gap: 0.75rem;
   flex-wrap: wrap;
   align-items: flex-end;
-  padding: 1rem;
-  border: 1px solid var(--hatch-widget-border, #e5e7eb);
-  border-radius: 0.75rem;
-  background: var(--hatch-widget-surface, #fff);
+  padding: var(--card-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .orcamentos-filter-search {
@@ -86,9 +86,11 @@
   gap: 0.5rem;
   flex: 1;
   min-width: 220px;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--hatch-widget-border, #e5e7eb);
-  border-radius: 0.5rem;
+  min-height: var(--control-height);
+  padding: 0 14px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-field);
+  background: var(--surface);
 }
 
 .orcamentos-filter-search input {
@@ -103,16 +105,18 @@
 .orcamentos-filter-field {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.8rem;
-  font-weight: 600;
+  gap: 6px;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .orcamentos-filter-field select {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--hatch-widget-border, #e5e7eb);
-  border-radius: 0.5rem;
-  background: var(--hatch-widget-surface, #fff);
+  min-height: var(--control-height);
+  padding: 0 14px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-field);
+  background: var(--surface);
   color: inherit;
   font: inherit;
 }
@@ -122,23 +126,25 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.55rem 1rem;
-  border-radius: 0.5rem;
+  min-height: var(--control-height);
+  padding: 0 16px;
+  border-radius: var(--radius-button);
   border: 1px solid transparent;
   cursor: pointer;
   font: inherit;
-  font-weight: 600;
+  font-weight: 750;
 }
 
 .orcamentos-filter-apply {
-  background: var(--hatch-widget-accent, #946d32);
-  color: var(--hatch-widget-on-accent, #fff);
+  background: var(--primary);
+  border-color: var(--primary-active);
+  color: var(--primary-foreground);
 }
 
 .orcamentos-filter-clear {
-  background: transparent;
-  border-color: var(--hatch-widget-border, #e5e7eb);
-  color: inherit;
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: #5b554a;
 }
 
 .orcamentos-error {
@@ -146,11 +152,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid #f0b4b4;
-  border-radius: 0.75rem;
-  background: #fdf2f2;
-  color: #991b1b;
+  padding: 14px 18px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-alert);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 650;
 }
 
 .orcamentos-error button {
@@ -173,9 +180,9 @@
   gap: 0.5rem;
   padding: 3rem 1rem;
   text-align: center;
-  border: 1px dashed var(--hatch-widget-border, #e5e7eb);
-  border-radius: 0.75rem;
-  color: var(--hatch-widget-muted, #6b7280);
+  border: 1px dashed #d9d3c8;
+  border-radius: var(--radius-empty);
+  color: var(--muted);
 }
 
 .orcamentos-empty svg {
@@ -184,22 +191,24 @@
 
 .orcamentos-empty button {
   margin-top: 0.5rem;
-  padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--hatch-widget-border, #e5e7eb);
-  background: var(--hatch-widget-surface, #fff);
+  min-height: var(--control-height);
+  padding: 0 16px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: #5b554a;
   cursor: pointer;
   font: inherit;
-  font-weight: 600;
+  font-weight: 750;
 }
 
 .orcamentos-table-wrapper {
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--hatch-widget-border, #e5e7eb);
-  border-radius: 0.75rem;
-  background: var(--hatch-widget-surface, #fff);
+  border: 1px solid var(--table-border);
+  border-radius: var(--radius-table);
+  background: var(--surface);
 }
 
 .orcamentos-table {
@@ -211,16 +220,18 @@
 .orcamentos-table th,
 .orcamentos-table td {
   text-align: left;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--hatch-widget-border, #e5e7eb);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--table-border);
   vertical-align: top;
 }
 
 .orcamentos-table th {
-  font-size: 0.75rem;
+  background: var(--table-head-bg);
+  font-size: 11px;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--hatch-widget-muted, #6b7280);
+  letter-spacing: 0.04em;
+  color: var(--table-head-text);
 }
 
 .orcamentos-table tbody tr:last-child td {
@@ -232,51 +243,54 @@
 }
 
 .orcamentos-row:hover {
-  background: var(--hatch-widget-surface-muted, #f9fafb);
+  background: var(--surface-muted);
 }
 
 .orcamentos-table td small {
   display: block;
-  color: var(--hatch-widget-muted, #6b7280);
+  color: var(--muted);
   font-size: 0.8rem;
 }
 
 .orcamentos-status {
-  display: inline-block;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  background: #f3f4f6;
-  color: #374151;
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: var(--radius-badge);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--neutral-bg);
+  color: var(--neutral);
 }
 
 .orcamentos-status.status-aprovado,
 .orcamentos-status.status-concluido {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .orcamentos-status.status-enviado {
-  background: #dbeafe;
-  color: #1e40af;
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 .orcamentos-status.status-recusado,
 .orcamentos-status.status-cancelado {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .orcamentos-open-button {
-  padding: 0.4rem 0.9rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--hatch-widget-border, #e5e7eb);
-  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  padding: 8px 12px;
+  background: var(--primary-muted);
   cursor: pointer;
   font: inherit;
-  font-weight: 600;
-  color: var(--hatch-widget-accent, #946d32);
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--primary-active);
 }
 
 .orcamentos-pagination {
@@ -290,13 +304,15 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--hatch-widget-border, #e5e7eb);
-  background: var(--hatch-widget-surface, #fff);
+  min-height: var(--control-height);
+  padding: 0 16px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: #5b554a;
   cursor: pointer;
   font: inherit;
-  font-weight: 600;
+  font-weight: 750;
 }
 
 .orcamentos-pagination button:disabled {
@@ -305,7 +321,7 @@
 }
 
 .orcamentos-pagination span {
-  color: var(--hatch-widget-muted, #6b7280);
+  color: var(--muted);
 }
 
 /* Varredura 4: cabeçalho não fica sob o topo fixo */
@@ -315,9 +331,9 @@
 @media (max-width: 1400px) {
   .orcamentos-table { min-width: 0; }
   .orcamentos-table th, .orcamentos-table td { padding-left: 8px; padding-right: 8px; overflow-wrap: break-word; }
+  /* Varredura 9: sem ações sticky sobrepondo a coluna vizinha. */
   .orcamentos-table th:last-child, .orcamentos-table td:last-child {
-    position: sticky; right: 0; background: var(--surface, #fff);
-    box-shadow: -6px 0 8px -6px rgba(0,0,0,.25); white-space: nowrap;
+    white-space: nowrap;
   }
 }
 

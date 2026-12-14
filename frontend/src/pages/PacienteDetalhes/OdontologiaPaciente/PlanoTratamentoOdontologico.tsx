@@ -793,9 +793,48 @@ function PlanoTratamentoOdontologicoView({
     );
   }
 
+  // Alterações não salvas (varredura 9): "Novo plano", trocar de
+  // plano ou Atualizar apagavam o preenchido sem aviso. Compara o
+  // formulário com o plano carregado (ou com o formulário novo
+  // vazio) e o item em digitação.
+  function formularioPlanoAlterado() {
+    const base = planoSelecionado
+      ? preencherFormularioPlano(planoSelecionado)
+      : formularioPlanoVazio(
+          obterProfissionalPadraoNovoPlano(opcoes),
+        );
+    const planoAlterado = (
+      Object.keys(base) as Array<keyof FormularioPlano>
+    ).some((campo) => formularioPlano[campo] !== base[campo]);
+    const itemAlterado = Boolean(
+      formularioItem.procedimentoId ||
+        formularioItem.descricao.trim() ||
+        formularioItem.observacoes.trim() ||
+        formularioItem.denteId,
+    );
+    return planoAlterado || itemAlterado;
+  }
+
+  async function confirmarDescartarAlteracoes() {
+    if (!formularioPlanoAlterado()) {
+      return true;
+    }
+    return confirmarInterno({
+      titulo: "Descartar alterações não salvas?",
+      texto:
+        "Você preencheu campos do plano que ainda não foram salvos. Continuar apaga esse preenchimento.",
+      confirmar: "Descartar e continuar",
+      cancelar: "Voltar e salvar",
+      perigo: true,
+    });
+  }
+
   async function carregarPlano(
     planoId: string,
   ) {
+    if (!(await confirmarDescartarAlteracoes())) {
+      return;
+    }
     try {
       setOperacao(
         "carregar-plano",
@@ -925,7 +964,15 @@ function PlanoTratamentoOdontologicoView({
     }
   }
 
-  async function carregarBase() {
+  async function carregarBase(
+    confirmarDescartar = false,
+  ) {
+    if (
+      confirmarDescartar &&
+      !(await confirmarDescartarAlteracoes())
+    ) {
+      return;
+    }
     try {
       setCarregando(
         true,
@@ -1034,7 +1081,11 @@ function PlanoTratamentoOdontologicoView({
     ],
   );
 
-  function iniciarNovoPlano() {
+  async function iniciarNovoPlano() {
+    if (!(await confirmarDescartarAlteracoes())) {
+      return;
+    }
+
     setPlanoSelecionado(
       null,
     );
@@ -1202,7 +1253,32 @@ function PlanoTratamentoOdontologicoView({
       if (
         !planoSelecionado
       ) {
+        // Nunca falhar em silêncio (varredura 9): sem plano
+        // carregado, "Salvar alterações" avisa em vez de parecer
+        // que salvou.
+        setErro(
+          "Nenhum plano está carregado para salvar. Clique em Atualizar ou em Novo plano e tente novamente.",
+        );
+
         return;
+      }
+
+      if (planoSelecionado.aceitePacienteEm) {
+        const base = preencherFormularioPlano(planoSelecionado);
+        const estruturalAlterado = (
+          Object.keys(base) as Array<keyof FormularioPlano>
+        ).some(
+          (campo) =>
+            campo !== "status" &&
+            formularioPlano[campo] !== base[campo],
+        );
+        if (estruturalAlterado) {
+          setErro(
+            "Plano já aceito pelo paciente: só o status pode ser alterado. As alterações nos demais campos NÃO foram salvas — crie um novo plano para mudanças estruturais.",
+          );
+
+          return;
+        }
       }
 
       const dadosAtualizacao =
@@ -2038,7 +2114,7 @@ function PlanoTratamentoOdontologicoView({
               ""
             }
             onClick={() =>
-              void carregarBase()
+              void carregarBase(true)
             }
           >
             <FiRefreshCw />
@@ -2052,8 +2128,8 @@ function PlanoTratamentoOdontologicoView({
               operacao !==
               ""
             }
-            onClick={
-              iniciarNovoPlano
+            onClick={() =>
+              void iniciarNovoPlano()
             }
           >
             <FiPlus />
@@ -2063,14 +2139,14 @@ function PlanoTratamentoOdontologicoView({
       </header>
 
       {erro && (
-        <div className="plano-tratamento-mensagem plano-tratamento-mensagem--erro">
+        <div role="alert" className="plano-tratamento-mensagem plano-tratamento-mensagem--erro">
           <FiAlertCircle />
           {erro}
         </div>
       )}
 
       {sucesso && (
-        <div className="plano-tratamento-mensagem plano-tratamento-mensagem--sucesso">
+        <div role="status" className="plano-tratamento-mensagem plano-tratamento-mensagem--sucesso">
           <FiCheckCircle />
           {sucesso}
         </div>
@@ -2318,6 +2394,15 @@ function PlanoTratamentoOdontologicoView({
               </div>
             )}
 
+            {!modoNovoPlano &&
+              planoSelecionado?.aceitePacienteEm && (
+                <p role="alert">
+                  Plano já aceito pelo paciente: só o status pode ser
+                  alterado e salvo. Para mudar título, descrição ou
+                  valores, crie um novo plano.
+                </p>
+              )}
+
             <div className="plano-tratamento-grade plano-tratamento-grade--principal">
               <label className="plano-tratamento-campo plano-tratamento-campo--largo">
                 <span>
@@ -2455,9 +2540,10 @@ function PlanoTratamentoOdontologicoView({
                       ),
                     )}
                 </select>
-                {(opcoes?.profissionais.length ?? 0) === 0 && (
-                  <AvisoSemProfissionais areaRotulo="Odontologia" />
-                )}
+                {opcoes !== null &&
+                  opcoes.profissionais.length === 0 && (
+                    <AvisoSemProfissionais areaRotulo="Odontologia" />
+                  )}
               </label>
 
               <label className="plano-tratamento-campo">

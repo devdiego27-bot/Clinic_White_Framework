@@ -1,3 +1,4 @@
+import { montarRegistroProfissional } from "../utils/registro-profissional.js";
 import {
   resolverIdentidadeClinica,
 } from "../utils/nome-sistema.js";
@@ -186,39 +187,6 @@ function formatarData(
   );
 }
 
-function montarRegistroProfissional(
-  profissional,
-) {
-  const conselho =
-    texto(
-      profissional
-        ?.conselhoProfissional,
-  );
-
-  const numero =
-    texto(
-      profissional
-        ?.numeroRegistroProfissional,
-  );
-
-  const uf =
-    texto(
-      profissional
-        ?.ufRegistroProfissional,
-  );
-
-  return [
-    conselho,
-    numero,
-    uf,
-  ]
-    .filter(
-      Boolean,
-    )
-    .join(
-      " ",
-    );
-}
 
 function montarCabecalho({
   tituloDocumento,

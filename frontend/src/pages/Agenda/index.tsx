@@ -79,6 +79,7 @@ import type {
 } from "../../types/agenda";
 
 import { confirmarInterno } from "../../utils/dialogo-interno";
+import { dataHoraInputValida } from "../../utils/busca-e-datas";
 import "./agenda.css";
 import { registroAgendaDaArea } from "../../services/area-e-forma-pagamento";
 
@@ -1288,7 +1289,7 @@ function Agenda() {
         contextoFluxoAgenda.procedimentoId || atual.procedimentoId,
       procedimento:
         contextoFluxoAgenda.procedimentoNome || atual.procedimento,
-      titulo: contextoFluxoAgenda.procedimentoNome || atual.titulo,
+      titulo: atual.titulo.trim() ? atual.titulo : contextoFluxoAgenda.procedimentoNome || atual.titulo,
     }));
     if (contextoFluxoAgenda.procedimentoId) {
       buscarProcedimentosArea(contextoFluxoAgenda.procedimentoNome || "")
@@ -1321,11 +1322,13 @@ function Agenda() {
         ...atual,
         procedimentoId: procedimento?.id || "",
         procedimento: procedimento?.nome || "",
-        // Sem procedimento, o título anterior não fica retido.
-        titulo: procedimento
-          ? procedimento.nome
-          : atual.titulo === atual.procedimento
-            ? ""
+        // Título digitado nunca é sobrescrito pelo procedimento
+        // (varredura 9): o nome só entra como sugestão quando o
+        // título está vazio ou era a sugestão do procedimento
+        // anterior. Sem procedimento, a sugestão não fica retida.
+        titulo:
+          !atual.titulo.trim() || atual.titulo === atual.procedimento
+            ? procedimento?.nome || ""
             : atual.titulo,
         tipo: procedimento ? "PROCEDIMENTO" : atual.tipo,
         duracaoMinutos: duracao,
@@ -1773,8 +1776,19 @@ function Agenda() {
       }
 
       if (
-        !formularioAgendamento.inicio ||
-        !formularioAgendamento.fim ||
+        !dataHoraInputValida(formularioAgendamento.inicio) ||
+        !dataHoraInputValida(formularioAgendamento.fim)
+      ) {
+        setErroModal({
+          mensagem:
+            "Confira a data: informe dia, mês e ano válidos (ano com 4 dígitos).",
+          sugestoes: [],
+        });
+
+        return;
+      }
+
+      if (
         new Date(formularioAgendamento.fim) <=
           new Date(formularioAgendamento.inicio)
       ) {
@@ -1970,8 +1984,19 @@ function Agenda() {
       }
 
       if (
-        !formularioBloqueio.inicio ||
-        !formularioBloqueio.fim ||
+        !dataHoraInputValida(formularioBloqueio.inicio) ||
+        !dataHoraInputValida(formularioBloqueio.fim)
+      ) {
+        setErroModal({
+          mensagem:
+            "Confira a data do bloqueio: informe dia, mês e ano válidos (ano com 4 dígitos).",
+          sugestoes: [],
+        });
+
+        return;
+      }
+
+      if (
         new Date(formularioBloqueio.fim) <=
           new Date(formularioBloqueio.inicio)
       ) {
@@ -2619,7 +2644,7 @@ function Agenda() {
       )}
 
       {mensagem && (
-        <div className="agenda-alert success">
+        <div role="status" className="agenda-alert success">
           <FiCheckCircle />
 
           <span>
@@ -2629,7 +2654,7 @@ function Agenda() {
       )}
 
       {erro && (
-        <div className="agenda-alert error">
+        <div role="alert" className="agenda-alert error">
           <FiAlertTriangle />
 
           <span>
@@ -3374,6 +3399,8 @@ function Agenda() {
 
                     <input
                       type="datetime-local"
+                      min="2000-01-01T00:00"
+                      max="2100-12-31T23:59"
                       required
                       value={
                         formularioAgendamento
@@ -3398,6 +3425,8 @@ function Agenda() {
 
                     <input
                       type="datetime-local"
+                      min="2000-01-01T00:00"
+                      max="2100-12-31T23:59"
                       required
                       value={
                         formularioAgendamento
@@ -3911,6 +3940,8 @@ function Agenda() {
 
                     <input
                       type="datetime-local"
+                      min="2000-01-01T00:00"
+                      max="2100-12-31T23:59"
                       required
                       value={
                         formularioBloqueio
@@ -3935,6 +3966,8 @@ function Agenda() {
 
                     <input
                       type="datetime-local"
+                      min="2000-01-01T00:00"
+                      max="2100-12-31T23:59"
                       required
                       value={
                         formularioBloqueio

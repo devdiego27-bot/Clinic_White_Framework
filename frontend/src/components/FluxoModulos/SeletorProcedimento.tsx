@@ -4,6 +4,7 @@ import {
   formatarMoedaFluxo,
   type ProcedimentoBusca,
 } from "../../services/fluxo-modulos";
+import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
 import "./fluxo-modulos.css";
 
 interface SeletorProcedimentoProps {
@@ -47,19 +48,13 @@ function SeletorProcedimento({
         .then((itens) => {
           // Resposta antiga não sobrescreve o filtro atual.
           if (sequencia !== sequenciaBusca.current) return;
-          const termo = texto
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
-            .toLowerCase()
-            .trim();
           setOpcoes(
-            termo
+            texto.trim()
               ? itens.filter((item) =>
-                  `${item.nome} ${item.categoria || ""}`
-                    .normalize("NFD")
-                    .replace(/[\u0300-\u036f]/g, "")
-                    .toLowerCase()
-                    .includes(termo),
+                  textoCorrespondeBusca(
+                    `${item.nome} ${item.categoria || ""}`,
+                    texto,
+                  ),
                 )
               : itens,
           );

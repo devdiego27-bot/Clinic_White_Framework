@@ -398,13 +398,13 @@ export default function EditorAtestadoOdontologico({
       </header>
 
       {erro && (
-        <div className="editor-atestado-mensagem editor-atestado-mensagem--erro">
+        <div role="alert" className="editor-atestado-mensagem editor-atestado-mensagem--erro">
           {erro}
         </div>
       )}
 
       {sucesso && (
-        <div className="editor-atestado-mensagem editor-atestado-mensagem--sucesso">
+        <div role="status" className="editor-atestado-mensagem editor-atestado-mensagem--sucesso">
           <FiCheckCircle />
 
           {sucesso}

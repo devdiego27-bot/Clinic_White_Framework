@@ -71,6 +71,13 @@ export const SELECAO_PROFISSIONAL_SELETOR = {
   acessoSistema: true,
   areasPermitidas: true,
   areaInicial: true,
+  // Varredura 9: documento/preview precisa do registro do profissional
+  // ESCOLHIDO (CRO/CRBM); sem estes campos a tela mostrava
+  // "Não informado" mesmo com o cadastro completo.
+  conselhoProfissional: true,
+  numeroRegistroProfissional: true,
+  ufRegistroProfissional: true,
+  especialidadeProfissional: true,
 };
 
 // Pode ser o padrão sem escolha explícita? Exige profissão clínica:

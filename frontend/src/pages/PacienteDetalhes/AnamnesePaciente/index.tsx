@@ -16,8 +16,10 @@ import {
 } from "../../../contexts/AuthContext";
 
 import {
+  identidadeClinicaExibicao,
   nomeClinicaExibicao,
 } from "../../../services/tenant-contexto";
+import { montarRegistroProfissional } from "../../../utils/identidade-clinica";
 
 import {
   assinarPdfNoWindows,
@@ -757,6 +759,20 @@ function AnamnesePaciente({
     );
   }
 
+  // Varredura 9: lista/contador atualizam na hora com o registro
+  // devolvido pela ação (antes dependiam só da recarga seguinte —
+  // se ela atrasava/falhava, ou uma carga antiga resolvia depois,
+  // a tela ficava com a lista velha). A recarga continua e
+  // reconcilia; a sequência impede resposta antiga de sobrescrever.
+  const sequenciaCargaRef = useRef(0);
+
+  function aplicarAnamneseLocal(item: Anamnese) {
+    atualizarLista([
+      item,
+      ...anamneses.filter((atual) => atual.id !== item.id),
+    ]);
+  }
+
   function atualizarLista(
     itens: Anamnese[],
   ) {
@@ -796,6 +812,7 @@ function AnamnesePaciente({
     mostrarCarregamento =
       true,
   ) {
+    const sequencia = ++sequenciaCargaRef.current;
     try {
       if (
         mostrarCarregamento
@@ -814,11 +831,13 @@ function AnamnesePaciente({
           paciente.id,
         );
 
+      if (sequencia !== sequenciaCargaRef.current) return;
       atualizarLista(
         itens,
       );
     }
     catch (error) {
+      if (sequencia !== sequenciaCargaRef.current) return;
       console.error(
         error,
       );
@@ -832,7 +851,8 @@ function AnamnesePaciente({
     }
     finally {
       if (
-        mostrarCarregamento
+        mostrarCarregamento &&
+        sequencia === sequenciaCargaRef.current
       ) {
         setCarregando(
           false,
@@ -919,6 +939,7 @@ function AnamnesePaciente({
       // Mantém os dados na tela (antes o formulário era limpo após
       // salvar e parecia que tudo tinha sido perdido): o rascunho
       // salvo continua em edição, pronto para finalizar.
+      aplicarAnamneseLocal(salva);
       setAnamneseEmEdicao(salva.id);
       setFormulario(montarFormulario(salva));
       setMensagem(
@@ -961,6 +982,7 @@ function AnamnesePaciente({
         ? { id: anamneseEmEdicao }
         : await criarAnamnesePaciente(paciente.id, formulario);
       const finalizada = await finalizarAnamnesePaciente(rascunho.id, formulario);
+      aplicarAnamneseLocal(finalizada);
       setFormulario(montarFormulario(finalizada));
       setAnamneseEmEdicao(null);
       setAnamneseSelecionada(finalizada);
@@ -1051,6 +1073,10 @@ function AnamnesePaciente({
         anamnese.id,
       );
 
+      atualizarLista(
+        anamneses.filter((atual) => atual.id !== anamnese.id),
+      );
+
       if (
         anamneseEmEdicao ===
         anamnese.id
@@ -1127,6 +1153,7 @@ function AnamnesePaciente({
         anamnese.id,
         emEdicao ? formulario : undefined,
       );
+      aplicarAnamneseLocal(finalizada);
       setFormulario(montarFormulario(finalizada));
       if (emEdicao) setAnamneseEmEdicao(null);
       setAnamneseSelecionada(finalizada);
@@ -1193,10 +1220,14 @@ function AnamnesePaciente({
 
       limparAvisos();
 
-      await cancelarAnamnesePaciente(
+      const cancelada = await cancelarAnamnesePaciente(
         anamnese.id,
         motivoNormalizado,
       );
+
+      if (cancelada && typeof cancelada === "object" && "id" in cancelada) {
+        aplicarAnamneseLocal(cancelada as Anamnese);
+      }
 
       if (
         anamneseEmEdicao ===
@@ -1384,11 +1415,18 @@ function AnamnesePaciente({
           paciente,
 
           nomeProfissional:
+            paciente.responsavelAtendimento?.nome ||
             usuario?.nome ||
             "Profissional responsável",
 
+          registroProfissional: montarRegistroProfissional(
+            paciente.responsavelAtendimento || usuario,
+          ),
+
           nomeClinica:
             nomeClinicaExibicao(contextoTenant),
+
+          identidadeClinica: identidadeClinicaExibicao(contextoTenant),
         });
 
       baixarBlobAnamnese(
@@ -1530,8 +1568,12 @@ function AnamnesePaciente({
           nomeProfissional:
             certificado.titular,
 
+          registroProfissional: montarRegistroProfissional(usuario),
+
           nomeClinica:
             nomeClinicaExibicao(contextoTenant),
+
+          identidadeClinica: identidadeClinicaExibicao(contextoTenant),
 
           certificado,
 
@@ -1765,7 +1807,7 @@ function AnamnesePaciente({
 
       <div ref={feedbackRef}>
       {mensagem && (
-        <div className="anamnese-v2__alerta anamnese-v2__alerta--sucesso">
+        <div role="status" className="anamnese-v2__alerta anamnese-v2__alerta--sucesso">
           <FiCheckCircle />
 
           <span>
@@ -1775,7 +1817,7 @@ function AnamnesePaciente({
       )}
 
       {erro && (
-        <div className="anamnese-v2__alerta anamnese-v2__alerta--erro">
+        <div role="alert" className="anamnese-v2__alerta anamnese-v2__alerta--erro">
           <FiAlertCircle />
 
           <span>

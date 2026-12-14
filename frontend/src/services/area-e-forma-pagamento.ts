@@ -262,3 +262,81 @@ export function registroAgendaDaArea(
   }
   return true;
 }
+
+// --- Varredura 9 (Frente B): seletor de forma estável e rotulado ---
+
+// Rótulo completo da forma no seletor: nome + área sempre visível
+// ("Pix TESTE V8 · Odontologia", "Pix · Ambas as áreas"), para opções
+// longas truncadas pelo select não esconderem de que área são.
+export function rotuloFormaComArea(
+  nome: string,
+  areaSistema: string | null | undefined,
+): string {
+  const area = normalizarAreaSistema(areaSistema);
+  if (area === "ODONTOLOGIA") return `${nome} · Odontologia`;
+  if (area === "HARMONIZACAO") return `${nome} · Harmonização`;
+  return `${nome} · Ambas as áreas`;
+}
+
+// Valor do seletor é o ID da forma (não o nome): duas formas com o
+// mesmo nome em áreas diferentes não colidem nem trocam sozinhas.
+// Ao reabrir um orçamento, a forma gravada é o nome; resolve para o
+// id preferindo a forma da área ativa, depois Ambas. Nome que não
+// casa com cadastro devolve "" (a tela mostra a forma combinada).
+export function resolverFormaSelecionadaId(
+  formas: readonly FormaPagamentoCadastroMinimo[] | null | undefined,
+  formaGravada: string | null | undefined,
+  areaTela: string | null | undefined,
+): string {
+  const gravada = String(formaGravada ?? "").trim();
+  if (!gravada) return "";
+  const lista = (formas ?? []).filter(
+    (forma) => forma?.id && registroDaArea(forma.areaSistema, areaTela),
+  );
+  const porId = lista.find((forma) => forma.id === gravada);
+  if (porId?.id) return porId.id;
+  const chave = gravada.toLowerCase();
+  const porNome = lista.filter(
+    (forma) => String(forma.nome ?? "").trim().toLowerCase() === chave,
+  );
+  const tela = normalizarAreaSistema(areaTela);
+  const escolhida =
+    porNome.find(
+      (forma) => normalizarAreaSistema(forma.areaSistema) === tela && tela,
+    ) ||
+    porNome.find((forma) => ehAreaAmbas(forma.areaSistema)) ||
+    porNome[0];
+  return escolhida?.id ?? "";
+}
+
+// Inferência inequívoca de área pelo nome (espelho do backend):
+// legado Ambas "Bloqueio Odonto"/"Pix Harmo" não aparece na outra área.
+export function inferirAreaPorTexto(
+  texto: string | null | undefined,
+): "ODONTOLOGIA" | "HARMONIZACAO" | null {
+  const normalizado = String(texto ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (!normalizado.trim()) return null;
+  const odonto =
+    /odontolog|ortodont|endodont|periodont|implantodont|protese dentaria|clareamento dental|\bodonto\b/.test(
+      normalizado,
+    );
+  const harmo =
+    /harmonizac|toxina botulinica|botox|preenchimento facial|acido hialuronico|bioestimulador|skinbooster|\bharmo\b/.test(
+      normalizado,
+    );
+  if (odonto === harmo) return null;
+  return odonto ? "ODONTOLOGIA" : "HARMONIZACAO";
+}
+
+export function registroLegadoDaOutraArea(
+  registro: { nome?: string | null; titulo?: string | null; areaSistema?: string | null },
+  areaTela: string | null | undefined,
+): boolean {
+  if (!ehAreaAmbas(registro?.areaSistema)) return false;
+  const inferida = inferirAreaPorTexto(registro?.nome ?? registro?.titulo);
+  const tela = normalizarAreaSistema(areaTela);
+  return Boolean(inferida && tela && inferida !== tela);
+}

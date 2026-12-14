@@ -696,7 +696,7 @@ function AssinaturaPlanoTratamentoOdontologico({
     return (
       <section className="plano-tratamento-assinatura plano-tratamento-assinatura--concluida">
         <header className="plano-tratamento-assinatura-cabecalho">
-          <div className="plano-tratamento-assinatura-icone plano-tratamento-assinatura-icone--sucesso">
+          <div role="status" className="plano-tratamento-assinatura-icone plano-tratamento-assinatura-icone--sucesso">
             <FiCheckCircle />
           </div>
 

@@ -23,6 +23,9 @@ interface GerarPdfAnamneseOdontologicaParametros {
   nomeClinica?:
     string;
 
+  identidadeClinica?: { linhaContato?: string | null } | null;
+  registroProfissional?: string | null;
+
   certificado?:
     CertificadoWindows | null;
 
@@ -411,6 +414,8 @@ function montarHtmlAnamneseOdontologica({
   anamnese,
   nomeProfissional,
   nomeClinica = NOME_SISTEMA_GENERICO,
+  identidadeClinica,
+  registroProfissional,
   certificado,
   dataAssinatura,
   padraoAssinatura,
@@ -471,6 +476,11 @@ function montarHtmlAnamneseOdontologica({
           <strong>
             Odontologia
           </strong>
+          ${
+            identidadeClinica?.linhaContato
+              ? `<span>${escaparHtml(identidadeClinica.linhaContato)}</span>`
+              : ""
+          }
         </div>
 
         <div>
@@ -558,8 +568,12 @@ function montarHtmlAnamneseOdontologica({
 
           ${montarItemGrade(
             "Profissional responsável",
-            anamnese.profissionalNome ||
-              nomeProfissional,
+            [
+              anamnese.profissionalNome || nomeProfissional,
+              registroProfissional,
+            ]
+              .filter(Boolean)
+              .join(" — "),
           )}
 
           <div>

@@ -335,7 +335,9 @@ function descricaoOrigem(producao: {
   const origem =
     producao.origem === "HARMONIZACAO_EVOLUCAO"
       ? "Evolução clínica"
-      : producao.origem === "ODONTOLOGIA_PLANO_ITEM"
+      : producao.origem === "ODONTOLOGIA_EVOLUCAO"
+        ? "Evolução odontológica"
+        : producao.origem === "ODONTOLOGIA_PLANO_ITEM"
         ? "Item do plano odontológico"
         : producao.origem === "MANUAL"
           ? "Lançamento manual"
@@ -439,6 +441,7 @@ export default function FechamentosRepasseAdmin({
   Props) {
   const {
     contextoTenant,
+    areaAtiva,
   } =
     useAuth();
 
@@ -561,6 +564,18 @@ export default function FechamentosRepasseAdmin({
     [erro, sucesso],
   );
 
+  // Trocar de área limpa a escolha (varredura 9): profissional da
+  // outra área/demo nunca fica pré-selecionado no fechamento.
+  useEffect(() => {
+    setFormulario((atual) =>
+      atual.profissionalId ? { ...atual, profissionalId: "" } : atual,
+    );
+    setSimulacao(null);
+    setFiltrosHistorico((atual) =>
+      atual.profissionalId ? { ...atual, profissionalId: "" } : atual,
+    );
+  }, [areaAtiva]);
+
   useEffect(
     () => {
       let ativo =
@@ -618,7 +633,7 @@ export default function FechamentosRepasseAdmin({
           false;
       };
     },
-    [],
+    [areaAtiva],
   );
 
   function alterarFormulario(
@@ -1429,12 +1444,16 @@ export default function FechamentosRepasseAdmin({
 
                 <SeletorBuscavel
                   ariaLabel="Profissional"
-                  placeholder="Digite o nome do profissional..."
+                  placeholder="Selecione o profissional"
+                  rotuloVazio="Selecione o profissional"
+                  required
                   disabled={carregandoOpcoes}
                   valor={formulario.profissionalId}
                   opcoes={profissionais.map((profissional) => ({
                     valor: profissional.id,
-                    rotulo: profissional.nome,
+                    rotulo:
+                      profissional.nome +
+                      (profissional.semLogin ? " (sem login)" : ""),
                   }))}
                   onChange={(valor) =>
                     alterarFormulario(

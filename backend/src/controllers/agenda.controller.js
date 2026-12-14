@@ -6,6 +6,7 @@ import prisma from "../lib/prisma.js";
 import prismaMultiarea from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
+  bloqueioDeOutraArea,
   comSeloEscopoArea,
   escopoVisivelNaArea,
   registroLegadoDeOutraArea,
@@ -114,9 +115,29 @@ const includeBloqueio = {
       nome: true,
       email: true,
       perfil: true,
+      // Varredura 9: sem profissao/areasPermitidas a tela não tinha
+      // como filtrar o bloqueio legado do profissional da outra área.
+      profissao: true,
+      areasPermitidas: true,
+      acessoSistema: true,
     },
   },
 };
+
+// Primeiro bloqueio conflitante DESTA área: legado Ambas de título/
+// profissional da outra área não conflita aqui (varredura 9).
+async function buscarBloqueioConflitante(whereBloqueio) {
+  const candidatos = await prisma.bloqueioAgenda.findMany({
+    where: whereBloqueio,
+    include: includeBloqueio,
+    orderBy: { inicio: "asc" },
+  });
+  return (
+    candidatos.find(
+      (bloqueio) => !bloqueioDeOutraArea(bloqueio, obterAreaAtivaContexto()),
+    ) || null
+  );
+}
 
 function criarErroValidacao(
   mensagem,
@@ -597,13 +618,25 @@ async function montarSugestoesConflito({ inicio, fim, whereAgendamento, whereBlo
           inicio: { lt: janelaFim },
           fim: { gt: janelaInicio },
         },
-        select: { inicio: true, fim: true },
+        select: {
+          inicio: true,
+          fim: true,
+          titulo: true,
+          areaSistema: true,
+          profissional: { select: { areasPermitidas: true } },
+        },
       }),
     ]);
     const sugestoes = sugerirHorariosLivres({
       inicio,
       fim,
-      ocupados: [...agendamentos, ...bloqueios],
+      ocupados: [
+        ...agendamentos,
+        ...bloqueios.filter(
+          (bloqueio) =>
+            !bloqueioDeOutraArea(bloqueio, obterAreaAtivaContexto()),
+        ),
+      ],
     }).map((sugestao) => ({
       inicio: sugestao.inicio,
       fim: sugestao.fim,
@@ -743,23 +776,7 @@ export async function verificarDisponibilidadeAgendamento({
         },
       }),
 
-      prisma.bloqueioAgenda.findFirst({
-        where:
-          whereBloqueio,
-
-        include: {
-          profissional: {
-            select: {
-              nome: true,
-            },
-          },
-        },
-
-        orderBy: {
-          inicio:
-            "asc",
-        },
-      }),
+      buscarBloqueioConflitante(whereBloqueio),
     ]);
 
   if (
@@ -931,10 +948,7 @@ async function verificarDisponibilidadeBloqueio({
         },
       }),
 
-      prisma.bloqueioAgenda.findFirst({
-        where:
-          whereBloqueio,
-      }),
+      buscarBloqueioConflitante(whereBloqueio),
     ]);
 
   if (
@@ -1630,9 +1644,14 @@ async function listarAgendaInterna(
       },
 
       agendamentos,
-      bloqueios: bloqueios.map((bloqueio) =>
-        comSeloEscopoArea(bloqueio, obterAreaAtivaContexto()),
-      ),
+      bloqueios: bloqueios
+        .filter(
+          (bloqueio) =>
+            !bloqueioDeOutraArea(bloqueio, obterAreaAtivaContexto()),
+        )
+        .map((bloqueio) =>
+          comSeloEscopoArea(bloqueio, obterAreaAtivaContexto()),
+        ),
     });
   } catch (error) {
     return tratarErro(
@@ -2219,11 +2238,13 @@ export async function atualizarBloqueioAgenda(
           id:
             request.params.id,
         },
+        include: includeBloqueio,
       });
 
     if (
       !registroAtual ||
-      !escopoVisivelNaArea(registroAtual.areaSistema, obterAreaAtivaContexto())
+      !escopoVisivelNaArea(registroAtual.areaSistema, obterAreaAtivaContexto()) ||
+      bloqueioDeOutraArea(registroAtual, obterAreaAtivaContexto())
     ) {
       throw criarErroValidacao(
         "Bloqueio não encontrado.",
@@ -2287,12 +2308,18 @@ export async function excluirBloqueioAgenda(
   try {
     const registroAtual = await prisma.bloqueioAgenda.findUnique({
       where: { id: request.params.id },
-      select: { id: true, areaSistema: true },
+      select: {
+        id: true,
+        areaSistema: true,
+        titulo: true,
+        profissional: { select: { areasPermitidas: true } },
+      },
     });
 
     if (
       !registroAtual ||
-      !escopoVisivelNaArea(registroAtual.areaSistema, obterAreaAtivaContexto())
+      !escopoVisivelNaArea(registroAtual.areaSistema, obterAreaAtivaContexto()) ||
+      bloqueioDeOutraArea(registroAtual, obterAreaAtivaContexto())
     ) {
       throw criarErroValidacao("Bloqueio não encontrado.", 404);
     }
