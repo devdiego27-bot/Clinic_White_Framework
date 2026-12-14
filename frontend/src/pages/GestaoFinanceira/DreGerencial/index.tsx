@@ -463,7 +463,7 @@ function DreGerencial() {
                                     .despesas
                                     .total) *
                                 100
-                              ).toFixed(1)}%`
+                              ).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
                             : "—"}
                         </td>
                       </tr>

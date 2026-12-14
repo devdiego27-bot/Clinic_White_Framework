@@ -1,4 +1,10 @@
 import prisma from "../lib/prisma-multiarea.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import {
+  inferirAreaInequivocaPorTexto,
+  registroLegadoDeOutraArea,
+  rotuloAreaSistema,
+} from "../lib/escopo-area.js";
 
 function possui(objeto, propriedade) {
   return Object.prototype.hasOwnProperty.call(
@@ -227,13 +233,22 @@ async function validarTipoDocumento(tipoDocumentoId) {
       },
 
       select: {
-        id: true,
-        nome: true,
-        assinaturaPaciente: true,
-        assinaturaProfissional: true,
+        id: true, nome: true, codigo: true, areaSistema: true,
+        assinaturaPaciente: true, assinaturaProfissional: true,
       },
     });
 
+  if (
+    tipoDocumento &&
+    registroLegadoDeOutraArea(tipoDocumento, obterAreaAtivaContexto())
+  ) {
+    const erro = new Error(
+      "O tipo de documento selecionado pertence à outra área.",
+    );
+    erro.status = 422;
+    erro.codigo = "TIPO_DOCUMENTO_OUTRA_AREA";
+    throw erro;
+  }
   if (!tipoDocumento) {
     const erro = new Error(
       "O tipo de documento selecionado não existe ou está inativo.",

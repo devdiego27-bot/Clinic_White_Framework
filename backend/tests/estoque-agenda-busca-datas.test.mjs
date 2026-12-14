@@ -276,6 +276,7 @@ test("validade do lote grava data pura e saldo reconcilia com lotes no ajuste", 
   // Ajuste positivo entra em lote identificado, reconciliado.
   await ajustarInventarioEstoque(contextoEstoque(tx, {
     produtoId: "prod-1", quantidadeFisica: "8.000", observacao: "contagem 2",
+    numeroLote: "L2", dataValidade: "2027-06-01", custoUnitario: "10.0000",
   }));
   const somaFinal = estado.lotes.reduce(
     (total, lote) => total.plus(D(lote.saldoAtual)), D(0));

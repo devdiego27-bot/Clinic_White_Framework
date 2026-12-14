@@ -506,3 +506,12 @@
     grid-column: auto;
   }
 }
+/* varredura 5: ações visíveis em ~1257px (sidebar + conteúdo) */
+@media (max-width: 1400px) {
+  .categories-table { min-width: 0; }
+  .categories-table th, .categories-table td { padding-left: 8px; padding-right: 8px; overflow-wrap: anywhere; }
+  .categories-table th:last-child, .categories-table td:last-child {
+    position: sticky; right: 0; background: var(--surface, #fff);
+    box-shadow: -6px 0 8px -6px rgba(0,0,0,.25); white-space: nowrap;
+  }
+}

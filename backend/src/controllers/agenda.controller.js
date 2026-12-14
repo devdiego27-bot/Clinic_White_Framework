@@ -6,10 +6,16 @@ import prisma from "../lib/prisma.js";
 import prismaMultiarea from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
+  comSeloEscopoArea,
   escopoVisivelNaArea,
+  registroLegadoDeOutraArea,
   resolverEscopoArea,
   whereEscopoArea,
 } from "../lib/escopo-area.js";
+import {
+  profissionalAtendeArea,
+  validarProfissionalDaArea,
+} from "../lib/profissionais-area.js";
 
 // Bloqueio com área definida só aparece/conflita naquela área;
 // "Ambas" (null: clínica toda, férias de profissional das duas
@@ -428,24 +434,36 @@ function prepararDadosStatus(
 async function validarPaciente(
   pacienteId,
 ) {
+  const areaSistema = obterAreaAtivaContexto();
   const paciente =
-    await prisma.paciente.findUnique({
+    await prisma.paciente.findFirst({
       where: {
-        id:
-          pacienteId,
+        id: pacienteId,
+        // Paciente só agenda na área em que tem vínculo (PacienteArea);
+        // compartilhado agenda nas duas, explicado no cadastro.
+        ...(areaSistema
+          ? { areasAtendimento: { some: { areaSistema } } }
+          : {}),
       },
-
       select: {
         id: true,
+        responsavelAtendimento: {
+          select: {
+            id: true, nome: true, perfil: true, profissao: true,
+            ativo: true, areasPermitidas: true,
+          },
+        },
       },
     });
 
   if (!paciente) {
     throw criarErroValidacao(
-      "Paciente não encontrado.",
+      "Paciente não encontrado neste ambiente.",
       404,
+      "PACIENTE_FORA_DA_AREA",
     );
   }
+  return paciente;
 }
 
 async function validarProfissional(
@@ -454,39 +472,99 @@ async function validarProfissional(
   if (!profissionalId) {
     return null;
   }
-
-  const profissional =
-    await prisma.usuario.findFirst({
-      where: {
-        id:
-          profissionalId,
-
-        ativo:
-          true,
-      },
-
-      select: {
-        id: true,
-        areasPermitidas: true,
-      },
-    });
-
-  if (!profissional) {
-    throw criarErroValidacao(
-      "Profissional não encontrado ou inativo.",
-      404,
+  try {
+    return await validarProfissionalDaArea(
+      prisma,
+      profissionalId,
+      obterAreaAtivaContexto(),
     );
+  } catch (erro) {
+    throw criarErroValidacao(erro.message, erro.statusCode || 422, erro.codigo);
   }
-
-  return profissional;
 }
 
-// Escopo do bloqueio novo sem escolha explícita: clínica toda ou
-// profissional das duas áreas = Ambas (férias vale nos dois);
-// profissional de uma área só = aquela área.
-function escopoBloqueioNovo(profissional) {
-  const areas = profissional?.areasPermitidas || [];
-  return areas.length === 1 ? areas[0] : null;
+// Sala/equipamento da área (varredura 5): `sala` do agendamento é
+// texto; se o texto casa com uma sala cadastrada, ela precisa ser da
+// área ativa/Ambas, ativa e permitir agendamento. Texto livre sem
+// cadastro continua aceito (legado), mas sala de outra área não
+// entra disfarçada de texto. Equipamento idem quando informado.
+async function validarSalaEquipamentoAgendamento(body, dados) {
+  const areaSistema = obterAreaAtivaContexto();
+  if (dados.sala) {
+    const salas = await prisma.salaAtendimento.findMany({
+      where: { deletedAt: null },
+      select: {
+        id: true, nome: true, codigo: true, ativo: true,
+        permiteAgendamento: true, areaSistema: true,
+      },
+    });
+    const alvo = String(dados.sala).trim().toLowerCase();
+    const sala = salas.find(
+      (item) =>
+        item.nome.trim().toLowerCase() === alvo ||
+        (item.codigo && item.codigo.trim().toLowerCase() === alvo),
+    );
+    if (sala) {
+      if (
+        !escopoVisivelNaArea(sala.areaSistema, areaSistema) ||
+        registroLegadoDeOutraArea(sala, areaSistema)
+      ) {
+        throw criarErroValidacao(
+          "A sala selecionada pertence à outra área.",
+          422,
+          "SALA_OUTRA_AREA",
+        );
+      }
+      if (!sala.ativo || !sala.permiteAgendamento) {
+        throw criarErroValidacao(
+          "A sala selecionada está inativa ou não permite agendamento.",
+          422,
+          "SALA_INDISPONIVEL",
+        );
+      }
+      dados.sala = sala.nome;
+    }
+  }
+  const equipamentoId = textoOuNull(body?.equipamentoId);
+  const equipamentoNome = textoOuNull(body?.equipamento);
+  if (equipamentoId || equipamentoNome) {
+    const equipamento = await prisma.equipamento.findFirst({
+      where: {
+        deletedAt: null,
+        ...(equipamentoId
+          ? { id: equipamentoId }
+          : { nome: { equals: equipamentoNome, mode: "insensitive" } }),
+      },
+      select: { id: true, nome: true, ativo: true, areaSistema: true, statusEquipamento: true },
+    });
+    if (!equipamento) {
+      throw criarErroValidacao("Equipamento não encontrado.", 422, "EQUIPAMENTO_INVALIDO");
+    }
+    if (
+      !escopoVisivelNaArea(equipamento.areaSistema, areaSistema) ||
+      registroLegadoDeOutraArea(equipamento, areaSistema)
+    ) {
+      throw criarErroValidacao(
+        "O equipamento selecionado pertence à outra área.",
+        422,
+        "EQUIPAMENTO_OUTRA_AREA",
+      );
+    }
+    if (!equipamento.ativo) {
+      throw criarErroValidacao("O equipamento selecionado está inativo.", 422, "EQUIPAMENTO_INATIVO");
+    }
+    // Sem coluna de equipamento no agendamento (schema pendente), o
+    // vínculo validado é devolvido no payload, não gravado às cegas.
+    dados.equipamentoValidado = comSeloEscopoArea(equipamento, areaSistema);
+  }
+  return dados;
+}
+
+// Escopo do bloqueio novo sem escolha explícita (varredura 5):
+// nasce na área ativa. Ambas só com escolha explícita (AMBAS) —
+// férias nas duas áreas é decisão consciente, não padrão silencioso.
+function escopoBloqueioNovo() {
+  return obterAreaAtivaContexto();
 }
 
 // No conflito, busca os ocupados dos próximos dias (mesmos filtros
@@ -1547,7 +1625,9 @@ async function listarAgendaInterna(
       },
 
       agendamentos,
-      bloqueios,
+      bloqueios: bloqueios.map((bloqueio) =>
+        comSeloEscopoArea(bloqueio, obterAreaAtivaContexto()),
+      ),
     });
   } catch (error) {
     return tratarErro(
@@ -1606,25 +1686,19 @@ export async function listarProfissionaisAgenda(
   response,
 ) {
   try {
-    const profissionais =
+    const areaSistema = obterAreaAtivaContexto();
+    const profissionaisBrutos =
       await prisma.usuario.findMany({
         where: {
-          ativo:
-            true,
-
-          perfil: {
-            in: [
-              "ADMIN",
-              "PROFISSIONAL",
-            ],
-          },
+          ativo: true,
+          perfil: { in: ["ADMIN", "PROFISSIONAL"] },
+          ...(areaSistema
+            ? { areasPermitidas: { has: areaSistema } }
+            : {}),
         },
-
         select: {
-          id: true,
-          nome: true,
-          email: true,
-          perfil: true,
+          id: true, nome: true, email: true, perfil: true,
+          profissao: true, ativo: true, areasPermitidas: true,
         },
 
         orderBy: {
@@ -1634,7 +1708,9 @@ export async function listarProfissionaisAgenda(
       });
 
     return response.json(
-      profissionais,
+      profissionaisBrutos.filter((profissional) =>
+        profissionalAtendeArea(profissional, areaSistema),
+      ),
     );
   } catch (error) {
     return tratarErro(
@@ -1729,15 +1805,19 @@ export async function criarAgendamento(
         ),
       );
 
-    await Promise.all([
-      validarPaciente(
-        dados.pacienteId,
-      ),
-
-      validarProfissional(
-        dados.profissionalId,
-      ),
+    const [pacienteValidado] = await Promise.all([
+      validarPaciente(dados.pacienteId),
+      validarProfissional(dados.profissionalId),
     ]);
+    // Padrão seguro: sem profissional informado, vale o responsável
+    // do paciente se ele atende nesta área — nunca o logado demo.
+    if (!dados.profissionalId) {
+      const responsavel = pacienteValidado?.responsavelAtendimento;
+      if (responsavel && profissionalAtendeArea(responsavel, obterAreaAtivaContexto())) {
+        dados.profissionalId = responsavel.id;
+      }
+    }
+    await validarSalaEquipamentoAgendamento(request.body, dados);
 
     if (
       statusQueOcupamAgenda.includes(
@@ -1769,10 +1849,11 @@ export async function criarAgendamento(
           .motivoCancelamento,
       );
 
+    const { equipamentoValidado, ...dadosGravaveis } = dados;
     const agendamento =
       await prismaMultiarea.agendamento.create({
         data: {
-          ...dados,
+          ...dadosGravaveis,
           ...dadosStatus,
         },
 
@@ -1821,15 +1902,19 @@ export async function atualizarAgendamento(
         ),
       );
 
-    await Promise.all([
-      validarPaciente(
-        dados.pacienteId,
-      ),
-
-      validarProfissional(
-        dados.profissionalId,
-      ),
+    const [pacienteValidado] = await Promise.all([
+      validarPaciente(dados.pacienteId),
+      validarProfissional(dados.profissionalId),
     ]);
+    // Padrão seguro: sem profissional informado, vale o responsável
+    // do paciente se ele atende nesta área — nunca o logado demo.
+    if (!dados.profissionalId && !propriedadeExiste(request.body, "profissionalId")) {
+      const responsavel = pacienteValidado?.responsavelAtendimento;
+      if (responsavel && profissionalAtendeArea(responsavel, obterAreaAtivaContexto())) {
+        dados.profissionalId = responsavel.id;
+      }
+    }
+    await validarSalaEquipamentoAgendamento(request.body, dados);
 
     if (
       statusQueOcupamAgenda.includes(
@@ -1871,6 +1956,7 @@ export async function atualizarAgendamento(
         registroAtual,
       );
 
+    const { equipamentoValidado, ...dadosGravaveis } = dados;
     const agendamento =
       await prismaMultiarea.agendamento.update({
         where: {
@@ -1879,7 +1965,7 @@ export async function atualizarAgendamento(
         },
 
         data: {
-          ...dados,
+          ...dadosGravaveis,
           ...dadosStatus,
         },
 
@@ -2086,7 +2172,7 @@ export async function criarBloqueioAgenda(
     );
 
     if (dados.areaSistema === undefined) {
-      dados.areaSistema = escopoBloqueioNovo(profissional);
+      dados.areaSistema = escopoBloqueioNovo();
     }
 
     await verificarDisponibilidadeBloqueio({

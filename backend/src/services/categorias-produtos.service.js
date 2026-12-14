@@ -37,6 +37,7 @@ async function garantirNomeCategoriaDisponivel(
 
         nome:
           true,
+        areaSistema: true,
       },
     });
 

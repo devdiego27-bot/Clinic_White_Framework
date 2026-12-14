@@ -32,12 +32,16 @@
 
 html {
   min-width: 320px;
+  /* Sem rolagem horizontal da página; tabelas largas rolam dentro
+     do próprio contêiner. clip (não hidden) preserva sticky. */
+  overflow-x: clip;
   min-height: 100%;
   background: #f8f7f4;
 }
 
 body {
   min-width: 320px;
+  overflow-x: clip;
   min-height: 100vh;
   margin: 0;
 
@@ -103,4 +107,36 @@ input[type="radio"] {
 
 .swal2-popup {
   opacity: 1 !important;
+}
+
+/* Diálogos SweetAlert2 sem cor explícita usam o roxo padrão da
+   biblioteca (#7066e0), fora do tema da clínica (varredura 5).
+   Sem estilo inline de fundo, o botão principal segue o tema;
+   confirmação de perigo com cor própria inline não é tocada. */
+.swal2-styled.swal2-confirm:not([style*="background"]) {
+  background-color: var(--primary) !important;
+  color: var(--primary-foreground) !important;
+}
+
+.swal2-styled.swal2-cancel:not([style*="background"]) {
+  background-color: #777067 !important;
+  color: #ffffff !important;
+}
+
+.swal2-popup {
+  border-radius: 18px;
+  font-family: inherit;
+}
+
+.swal2-title {
+  color: #25221d;
+}
+
+.swal2-html-container {
+  color: #57534b;
+}
+
+/* Tabelas nunca estouram a página: quem rola é o contêiner delas. */
+:where(main) table {
+  max-width: 100%;
 }

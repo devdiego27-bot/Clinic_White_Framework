@@ -1325,3 +1325,9 @@
 
 /* Varredura 4: cabeçalho não fica sob o topo fixo */
 .auditoria-page,.auditoria-page h1,.auditoria-page section{scroll-margin-top:84px}
+
+/* varredura 5: ações visíveis em ~1257px */
+@media (max-width: 1400px) {
+  .auditoria-date-cell, .auditoria-user-cell, .auditoria-description-cell { min-width: 0; }
+  .auditoria-description-cell { overflow-wrap: anywhere; }
+}

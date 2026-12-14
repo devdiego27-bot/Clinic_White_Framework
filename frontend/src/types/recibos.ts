@@ -149,6 +149,12 @@ export interface RespostaRecibosPaciente {
 
 export interface NovoReciboManual {
   pacienteId: string;
+  // Vínculo opcional com a parcela/pagamento (defensivo: se o
+  // backend ainda não aceitar, ele precisa passar a aceitar e
+  // gravar — ver necessidades backend no relatório).
+  parcelaId?: string | null;
+  contaReceberId?: string | null;
+  pagamentoReceberId?: string | null;
 
   valor: string;
 

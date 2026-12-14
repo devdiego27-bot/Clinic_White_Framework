@@ -55,6 +55,11 @@ export interface OpcoesPacienteCadastro {
 
 export interface Paciente {
   id: string;
+  // Código público/slug para URL e exibição (backend pendente:
+  // hoje a API só devolve o id interno; quando slug/codigoPublico
+  // existir, as telas usam ele e o id sai da URL — ver relatório).
+  slug?: string | null;
+  codigoPublico?: string | null;
 
   nome: string | null;
   cpf: string | null;

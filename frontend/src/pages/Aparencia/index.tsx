@@ -4,7 +4,7 @@ import Swal from "sweetalert2";
 import { useAuth } from "../../contexts/AuthContext";
 import api from "../../services/api";
 import type { UsuarioAutenticado } from "../../types/auth";
-import { aplicarTema, COR_PRINCIPAL_PADRAO, corPrincipalValida } from "../../utils/tema";
+import { aplicarTema, COR_PRINCIPAL_PADRAO, corPrincipalValida, marcarTemaUsuarioExplicito, resolverCorTema } from "../../utils/tema";
 import "./aparencia.css";
 
 const presets = [
@@ -15,23 +15,42 @@ const presets = [
 ] as const;
 
 export default function Aparencia() {
-  const { usuario, atualizarUsuario } = useAuth();
+  const { usuario, atualizarUsuario, contextoTenant } = useAuth();
   const corSalva = usuario?.corPrincipal || COR_PRINCIPAL_PADRAO;
   const [cor, setCor] = useState(corSalva);
   const [salvando, setSalvando] = useState(false);
   const corSalvaRef = useRef(corSalva);
   corSalvaRef.current = corSalva;
-  const alterada = cor.toUpperCase() !== corSalva.toUpperCase();
 
-  // Prévia não é salvamento: sair da tela sem salvar volta à cor salva.
-  useEffect(() => () => aplicarTema(corSalvaRef.current), []);
+  // A cor aplicada de verdade (usuário salvo vence a clínica).
+  const corAplicada = resolverCorTema({
+    corUsuario: corSalva,
+    corClinica: contextoTenant?.tema.corPrimaria,
+    usuarioId: usuario?.id,
+  });
+  const corAplicadaRef = useRef(corAplicada);
+  corAplicadaRef.current = corAplicada;
+  const alterada = cor.toUpperCase() !== corAplicada.toUpperCase();
+
+  // Sessão carregada depois da montagem: acompanha a cor salva
+  // enquanto a pessoa ainda não mexeu na prévia.
+  const tocouRef = useRef(false);
+  useEffect(() => {
+    if (!tocouRef.current) setCor(corAplicada);
+  }, [corAplicada]);
+
+  // Prévia não é salvamento: sair da tela sem salvar volta à cor
+  // aplicada (a mesma que o restante do sistema usa).
+  useEffect(() => () => aplicarTema(corAplicadaRef.current), []);
 
   function cancelar() {
-    setCor(corSalva);
-    aplicarTema(corSalva);
+    tocouRef.current = false;
+    setCor(corAplicada);
+    aplicarTema(corAplicada);
   }
 
   function visualizar(novaCor: string) {
+    tocouRef.current = true;
     const normalizada = novaCor.toUpperCase();
     setCor(normalizada);
     if (corPrincipalValida(normalizada)) aplicarTema(normalizada);
@@ -44,11 +63,25 @@ export default function Aparencia() {
     }
     setSalvando(true);
     try {
-      const resposta = await api.patch<{ usuario: UsuarioAutenticado }>("/auth/preferencia-tema", { corPrincipal: novaCor });
+      const resposta = await api.patch<{ usuario: UsuarioAutenticado }>("/auth/preferencia-tema", { corPrincipal: novaCor.toUpperCase() });
+      // Marca antes de atualizar o usuário: o efeito do AuthContext
+      // já resolve a cor salva como vencedora sobre o tema da
+      // clínica, sem depender de recarregar a página.
+      marcarTemaUsuarioExplicito(
+        resposta.data.usuario.id,
+        resposta.data.usuario.corPrincipal,
+      );
       atualizarUsuario(resposta.data.usuario);
       aplicarTema(resposta.data.usuario.corPrincipal);
+      tocouRef.current = false;
       setCor(resposta.data.usuario.corPrincipal);
       await Swal.fire("Tema salvo", "Sua preferência foi aplicada à sua conta.", "success");
+    } catch {
+      // Não salvou: a prévia não pode fingir que valeu.
+      tocouRef.current = false;
+      setCor(corAplicadaRef.current);
+      aplicarTema(corAplicadaRef.current);
+      await Swal.fire("Não foi possível salvar", "A cor anterior foi mantida. Confira a conexão e tente novamente.", "error");
     } finally {
       setSalvando(false);
     }

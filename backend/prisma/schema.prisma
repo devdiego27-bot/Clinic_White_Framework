@@ -515,6 +515,7 @@ model EvolucaoClinica {
   assinaturaPadrao      String?
 
   pontosAplicacao EvolucaoPontoAplicacao[]
+  contaReceber    ContaReceber? @relation("ContaReceberEvolucaoClinica")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -706,6 +707,11 @@ model ContaReceber {
   orcamentoId String?    @unique
   orcamento   Orcamento? @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
 
+  // Cobrança única (varredura 5): a conta nascida da evolução/fechamento
+  // é a mesma reaproveitada pelo orçamento manual do mesmo procedimento.
+  evolucaoClinicaId String?          @unique
+  evolucaoClinica   EvolucaoClinica? @relation("ContaReceberEvolucaoClinica", fields: [evolucaoClinicaId], references: [id], onDelete: SetNull)
+
   planoTratamentoOdontologicoItemId String?                          @unique
   planoTratamentoOdontologicoItem   PlanoTratamentoOdontologicoItem? @relation("ContaReceberItemPlanoOdontologico", fields: [planoTratamentoOdontologicoItemId], references: [id], onDelete: SetNull)
 
@@ -786,6 +792,8 @@ model PagamentoReceber {
   valor Decimal @db.Decimal(12, 2)
 
   formaPagamento FormaPagamentoFinanceiro
+  // Nome da forma cadastrada escolhida (varredura 5); o enum guarda a família.
+  formaPagamentoNome String?
 
   numeroDocumento String?
 
@@ -846,6 +854,7 @@ model ReciboPagamento {
   valor          Decimal                   @db.Decimal(12, 2)
   dataPagamento  DateTime
   formaPagamento FormaPagamentoFinanceiro
+  formaPagamentoNome String?
 
   referenteA String @db.Text
 
@@ -983,7 +992,8 @@ model BloqueioAgenda {
 }
 
 model Auditoria {
-  id            String  @id @default(cuid())
+  id            String       @id @default(cuid())
+  areaSistema   AreaSistema?
   usuarioId     String?
   usuarioNome   String?
   usuarioEmail  String?
@@ -1010,6 +1020,7 @@ model Auditoria {
   @@index([modulo, createdAt])
   @@index([acao, createdAt])
   @@index([entidade, entidadeId])
+  @@index([areaSistema, createdAt])
   @@map("auditorias")
 }
 
@@ -1112,7 +1123,7 @@ model Fornecedor {
   nomeFantasia String
   razaoSocial  String?
 
-  cpfCnpj String? @unique
+  cpfCnpj String?
 
   telefone String?
   whatsapp String?
@@ -1140,6 +1151,7 @@ model Fornecedor {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([cpfCnpj, areaSistema])
   @@index([nomeFantasia])
   @@index([razaoSocial])
   @@index([ativo])
@@ -1309,12 +1321,13 @@ model FormaPagamento {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   deletedAt            DateTime?
-  nome                 String    @unique
+  nome                 String
   tipo                 String
   taxaPercentual       Decimal?
   prazoRecebimentoDias Int?
   observacoes          String?
   ativo                Boolean   @default(true)
+  @@unique([nome, areaSistema])
   @@index([areaSistema])
 
   @@map("formas_pagamento")
@@ -1425,8 +1438,8 @@ model Produto {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
   deletedAt        DateTime?
-  nome             String    @unique
-  codigoInterno    String?   @unique
+  nome             String    
+  codigoInterno    String?   
   categoria        String
   fabricante       String?
   fornecedor       String?
@@ -1459,6 +1472,8 @@ model Produto {
   itensPedidoCompra                        PedidoCompraItem[]
   pontosAplicacaoEvolucao                  EvolucaoPontoAplicacao[]
 
+  @@unique([nome, areaSistema])
+  @@unique([codigoInterno, areaSistema])
   @@index([areaSistema])
   @@index([categoriaId])
   @@index([marcaId])
@@ -1476,8 +1491,8 @@ model CategoriaProduto {
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
   deletedAt              DateTime?
-  nome                   String    @unique
-  codigo                 String?   @unique
+  nome                   String    
+  codigo                 String?   
   grupo                  String
   controlaLote           Boolean   @default(false)
   controlaValidade       Boolean   @default(false)
@@ -1486,6 +1501,8 @@ model CategoriaProduto {
   ativo                  Boolean   @default(true)
   produtos               Produto[]
 
+  @@unique([nome, areaSistema])
+  @@unique([codigo, areaSistema])
   @@index([areaSistema])
   @@map("categorias_produtos")
 }
@@ -1501,8 +1518,8 @@ model MarcaProduto {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
-  nome       String    @unique
-  codigo     String?   @unique
+  nome       String    
+  codigo     String?   
   fabricante String?
   paisOrigem String?
   telefone   String?
@@ -1511,6 +1528,8 @@ model MarcaProduto {
   descricao  String?
   ativo      Boolean   @default(true)
   produtos   Produto[]
+  @@unique([nome, areaSistema])
+  @@unique([codigo, areaSistema])
   @@index([areaSistema])
 
   @@map("marcas_produtos")
@@ -1527,14 +1546,16 @@ model UnidadeMedida {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   deletedAt            DateTime?
-  nome                 String    @unique
-  sigla                String    @unique
+  nome                 String    
+  sigla                String    
   tipo                 String
   permiteFracionamento Boolean   @default(false)
   casasDecimais        Int
   descricao            String?
   ativo                Boolean   @default(true)
   produtos             Produto[]
+  @@unique([nome, areaSistema])
+  @@unique([sigla, areaSistema])
   @@index([areaSistema])
 
   @@map("unidades_medida")
@@ -1549,8 +1570,8 @@ model SalaAtendimento {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   deletedAt          DateTime?
-  nome               String    @unique
-  codigo             String?   @unique
+  nome               String    
+  codigo             String?   
   tipo               String
   localizacao        String?
   capacidade         Int
@@ -1560,6 +1581,8 @@ model SalaAtendimento {
   observacoes        String?
   ativo              Boolean   @default(true)
 
+  @@unique([nome, areaSistema])
+  @@unique([codigo, areaSistema])
   @@index([areaSistema])
   @@map("salas_atendimento")
 }
@@ -1575,7 +1598,7 @@ model Equipamento {
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
   deletedAt                   DateTime?
-  nome                        String    @unique
+  nome                        String    
   codigoPatrimonio            String?   @unique
   tipo                        String
   marca                       String?
@@ -1592,6 +1615,7 @@ model Equipamento {
   statusEquipamento           String
   observacoes                 String?
   ativo                       Boolean   @default(true)
+  @@unique([nome, areaSistema])
   @@index([areaSistema])
 
   @@map("equipamentos")
@@ -1608,8 +1632,8 @@ model OrigemPaciente {
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
   deletedAt                   DateTime?
-  nome                        String    @unique
-  codigo                      String?   @unique
+  nome                        String    
+  codigo                      String?   
   grupo                       String
   canal                       String?
   permiteIdentificarIndicador Boolean   @default(false)
@@ -1619,6 +1643,8 @@ model OrigemPaciente {
   ativo                       Boolean   @default(true)
 
   pacientes Paciente[]
+  @@unique([nome, areaSistema])
+  @@unique([codigo, areaSistema])
   @@index([areaSistema])
 
   @@map("origens_pacientes")
@@ -1761,8 +1787,8 @@ model TipoDocumento {
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
   deletedAt                DateTime?
-  nome                     String    @unique
-  codigo                   String?   @unique
+  nome                     String
+  codigo                   String?
   categoriaDocumento       String
   aplicacao                String
   exigeAssinatura          Boolean   @default(false)
@@ -1778,6 +1804,8 @@ model TipoDocumento {
 
   modelosDocumento   ModeloDocumento[]
   documentosEmitidos DocumentoEmitido[]
+  @@unique([nome, areaSistema])
+  @@unique([codigo, areaSistema])
   @@index([areaSistema])
 
   @@map("tipos_documentos")
@@ -2526,6 +2554,11 @@ model ProducaoProfissional {
 model FechamentoRepasseProfissional {
   id String @id @default(cuid())
 
+  // Área do fechamento (varredura 5): produções de áreas distintas nunca
+  // se misturam; a conta a pagar nasce nesta área. Null só em legado
+  // sem produção vinculada que prove a área.
+  areaSistema AreaSistema?
+
   numero Int
 
   profissionalId   String
@@ -2574,8 +2607,9 @@ model FechamentoRepasseProfissional {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([profissionalId, numero])
+  @@unique([profissionalId, areaSistema, numero])
   @@index([profissionalId])
+  @@index([areaSistema])
   @@index([status])
   @@index([periodoInicio])
   @@index([periodoFim])

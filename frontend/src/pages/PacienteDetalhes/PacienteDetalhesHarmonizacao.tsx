@@ -13,6 +13,7 @@ import {
 import {
   useAuth,
 } from "../../contexts/AuthContext";
+import { aplicarIdentificadorPublicoNaUrl } from "../../utils/texto-legivel";
 import api from "../../services/api";
 
 import type {
@@ -379,9 +380,8 @@ function PacienteDetalhes() {
           ),
         ]);
 
-      setPaciente(
-        pacienteResponse.data,
-      );
+      setPaciente(pacienteResponse.data);
+      aplicarIdentificadorPublicoNaUrl(pacienteResponse.data);
 
       setAnamneses(
         anamnesesResponse.data,
@@ -457,15 +457,14 @@ function PacienteDetalhes() {
       return "Não informado";
     }
 
-    const ruaNumero = [
-      paciente.rua,
-      paciente.numero,
-    ]
-      .filter(Boolean)
-      .join(", ");
-
-    return ruaNumero ||
-      "Não informado";
+    const partes = [
+      [paciente.rua, paciente.numero].filter(Boolean).join(", "),
+      paciente.complemento,
+      paciente.bairro,
+      [paciente.cidade, paciente.estado].filter(Boolean).join(" - "),
+      paciente.cep ? `CEP ${paciente.cep}` : null,
+    ].filter(Boolean);
+    return partes.join(" — ") || "Não informado";
   }
 
   function formatarCidadeEstado() {

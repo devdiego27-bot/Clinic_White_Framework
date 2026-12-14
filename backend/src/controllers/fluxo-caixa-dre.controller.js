@@ -652,6 +652,11 @@ export function calcularFluxoCaixa(
   };
 }
 
+export function percentualSobreReceitas(valorCentavos, receitasCentavos) {
+  if (!receitasCentavos) return null;
+  return Number(((valorCentavos / receitasCentavos) * 100).toFixed(1));
+}
+
 export function calcularDre(
   {
     receitasRealizadas,
@@ -710,6 +715,7 @@ export function calcularDre(
         centavosParaNumero(
           receitasCentavos,
         ),
+      percentual: receitasCentavos ? 100 : null,
     },
 
     despesas: {
@@ -718,10 +724,18 @@ export function calcularDre(
           despesasCentavos,
         ),
 
+      percentual: percentualSobreReceitas(despesasCentavos, receitasCentavos),
+
       porCategoria:
         agruparDespesasPorCategoria(
           despesasRealizadas,
-        ),
+        ).map((categoria) => ({
+          ...categoria,
+          percentual: percentualSobreReceitas(
+            decimalParaCentavos(categoria.total),
+            receitasCentavos,
+          ),
+        })),
     },
 
     resultado:
@@ -729,6 +743,11 @@ export function calcularDre(
         receitasCentavos -
           despesasCentavos,
       ),
+
+    resultadoPercentual: percentualSobreReceitas(
+      receitasCentavos - despesasCentavos,
+      receitasCentavos,
+    ),
 
     previsto: {
       receitas:
@@ -936,6 +955,32 @@ export async function obterFluxoCaixa(
           dataParaTexto(
             dataFim,
           ),
+      },
+
+      criterio: {
+        areaSistema:
+          request.areaAtiva || request.usuario?.areaAtiva || null,
+        regime: "caixa",
+
+      criterio: {
+        areaSistema:
+          request.areaAtiva || request.usuario?.areaAtiva || null,
+        regime: "caixa",
+        receitasDespesas:
+          "Pagamentos não estornados com dataPagamento no período, de contas não canceladas (mesmo critério dos relatórios gerenciais e do dashboard).",
+        previsto:
+          "Saldo das parcelas PENDENTE/PARCIAL/ATRASADA com vencimento dentro do período.",
+        percentuais:
+          "Percentual sobre a receita realizada do período; null quando não há receita.",
+        despesas:
+          "Valor pago registrado (desconto/juros/multa informativos do pagamento não são somados).",
+      },
+        realizado:
+          "Pagamentos não estornados com dataPagamento no período, de contas não canceladas.",
+        previsto:
+          "Saldo das parcelas PENDENTE/PARCIAL/ATRASADA com vencimento dentro do período.",
+        despesas:
+          "Valor pago registrado (desconto/juros/multa informativos do pagamento não são somados).",
       },
 
       ...calcularFluxoCaixa({

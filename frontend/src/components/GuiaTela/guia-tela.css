@@ -205,7 +205,7 @@
   outline: 3px solid var(--primary, #c6a96b) !important;
   outline-offset: 3px;
   border-radius: 6px;
-  box-shadow: 0 0 0 7px rgba(198, 169, 107, 0.35) !important;
+  box-shadow: 0 0 0 7px rgba(var(--primary-rgb, 198, 169, 107), 0.35) !important;
   scroll-margin: 90px 0;
   animation: guia-tela-pulso 1.6s ease-in-out infinite;
 }
@@ -233,5 +233,34 @@
 
   .guia-tela-botao-ver {
     left: 12px;
+  }
+}
+
+/* Faixa reservada na borda direita (varredura 5): quando não há vão
+   livre, aba (52px) ou gaveta (396px) ocupam faixa que o conteúdo
+   deixa de usar — nada rolável fica embaixo do guia. Só telas
+   largas; a transição evita salto brusco do conteúdo. */
+@media (min-width: 901px) {
+  .app-layout-content {
+    transition: padding-right 0.2s ease;
+  }
+  html.guia-reserva-aba .app-layout-content {
+    padding-right: 52px;
+  }
+  html.guia-reserva-gaveta .app-layout-content {
+    padding-right: 396px;
+  }
+}
+
+/* Cartão em gaveta: encostado na faixa reservada, altura da área
+   útil, texto rolando dentro dele. */
+.guia-tela-cartao--gaveta {
+  max-height: calc(100vh - 104px);
+  height: calc(100vh - 104px);
+}
+
+@media (max-width: 900px) {
+  .guia-tela-cartao--gaveta {
+    width: min(368px, calc(100vw - 28px)) !important;
   }
 }

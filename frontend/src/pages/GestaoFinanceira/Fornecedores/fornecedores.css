@@ -389,3 +389,12 @@
     width: 100%;
   }
 }
+/* varredura 5: ações visíveis em ~1257px (sidebar + conteúdo) */
+@media (max-width: 1400px) {
+  .fornecedores-financeiro table { min-width: 0; }
+  .fornecedores-financeiro table th, .fornecedores-financeiro table td { padding-left: 8px; padding-right: 8px; overflow-wrap: anywhere; }
+  .fornecedores-financeiro table th:last-child, .fornecedores-financeiro table td:last-child {
+    position: sticky; right: 0; background: var(--surface, #fff);
+    box-shadow: -6px 0 8px -6px rgba(0,0,0,.25); white-space: nowrap;
+  }
+}

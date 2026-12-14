@@ -26,6 +26,8 @@ import {
 } from "../../../../services/fechamento-financeiro-procedimento";
 
 import { obterAreaAtivaArmazenada } from "../../../../services/auth-storage";
+import { listarFormasPagamento } from "../../../../services/formas-pagamento";
+import { montarOpcoesFormaPagamento, obterFormaPagamentoPadrao, type OpcaoFormaPagamento } from "../../../../utils/formas-pagamento-opcoes";
 import "./fechamento-procedimentos.css";
 
 interface Props {
@@ -97,7 +99,7 @@ interface FormularioFechamento {
     string;
 
   formaPagamento:
-    FormaPagamentoFinanceiro;
+    FormaPagamentoFinanceiro | "";
 
   situacaoPagamento:
     SituacaoPagamentoFechamento;
@@ -165,11 +167,6 @@ const nomesTiposCusto:
     OUTRO:
       "Outro custo",
   };
-
-const formasPagamento =
-  Object.keys(
-    nomesFormasPagamento,
-  ) as FormaPagamentoFinanceiro[];
 
 const tiposCusto =
   Object.keys(
@@ -340,8 +337,7 @@ function criarFormulario(
     justificativaAcrescimo:
       "",
 
-    formaPagamento:
-      "PIX",
+    formaPagamento: "",
 
     situacaoPagamento:
       "",
@@ -486,6 +482,14 @@ function FechamentoProcedimentosFinanceiro({
       false,
     );
 
+  const [opcoesFormaPagamento, setOpcoesFormaPagamento] = useState<OpcaoFormaPagamento[]>([]);
+  useEffect(() => {
+    let cancelado = false;
+    listarFormasPagamento({ ativo: true, limite: 100 })
+      .then((resposta) => { if (!cancelado) setOpcoesFormaPagamento(montarOpcoesFormaPagamento(resposta.itens)); })
+      .catch(() => { if (!cancelado) setOpcoesFormaPagamento([]); });
+    return () => { cancelado = true; };
+  }, []);
   const [
     profissionaisAtivos,
     setProfissionaisAtivos,
@@ -735,9 +739,13 @@ function FechamentoProcedimentosFinanceiro({
       formularioInicial.profissionalId = "";
     }
 
-    setFormulario(
-      formularioInicial,
-    );
+    if (!formularioInicial.formaPagamento) {
+      formularioInicial.formaPagamento = obterFormaPagamentoPadrao(
+        opcoesFormaPagamento,
+        item.formaPagamentoFechamento,
+      );
+    }
+    setFormulario(formularioInicial);
 
     setCustos(
       [],
@@ -901,6 +909,10 @@ function FechamentoProcedimentosFinanceiro({
       return;
     }
 
+    if (valorFinal > 0 && !formulario.formaPagamento) {
+      setErro(opcoesFormaPagamento.length ? "Selecione a forma de pagamento cadastrada." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes do fechamento.");
+      return;
+    }
     const numeroParcelas =
       Number(
         formulario
@@ -986,12 +998,7 @@ function FechamentoProcedimentosFinanceiro({
               .trim() ||
             null,
 
-          formaPagamento:
-            valorFinal >
-              0
-              ? formulario
-                  .formaPagamento
-              : null,
+          formaPagamento: valorFinal > 0 ? (formulario.formaPagamento as FormaPagamentoFinanceiro) : null,
 
           recebidoAgora:
             valorFinal >
@@ -1053,6 +1060,7 @@ function FechamentoProcedimentosFinanceiro({
       setItemSelecionado(null);
       setFormulario(null);
       setCustos([]);
+      setItens((atuais) => atuais.map((item) => item.id === itemSelecionado.id ? { ...item, statusFechamentoFinanceiro: "FECHADO" as typeof item.statusFechamentoFinanceiro } : item));
 
       const profissionalEscolhido =
         profissionaisAtivos.find(
@@ -1145,13 +1153,7 @@ function FechamentoProcedimentosFinanceiro({
               {pendentes.length}
             </strong>
 
-            <span>
-              pendente
-              {pendentes.length ===
-              1
-                ? ""
-                : "s"}
-            </span>
+            <span>{pendentes.length === 1 ? "fechamento pendente" : "fechamentos pendentes"}</span>
           </div>
         </div>
 
@@ -1839,28 +1841,14 @@ function FechamentoProcedimentosFinanceiro({
                               },
                             )
                         }
+                        required={valorFinal > 0}
                       >
-                        {formasPagamento.map(
-                          (
-                            forma,
-                          ) => (
-                            <option
-                              key={
-                                forma
-                              }
-                              value={
-                                forma
-                              }
-                            >
-                              {
-                                nomesFormasPagamento[
-                                  forma
-                                ]
-                              }
-                            </option>
-                          ),
-                        )}
+                        <option value="">Selecione a forma cadastrada</option>
+                        {opcoesFormaPagamento.map((forma) => (
+                          <option key={forma.valor} value={forma.valor}>{forma.nome}</option>
+                        ))}
                       </select>
+                      {opcoesFormaPagamento.length === 0 && <small>Nenhuma forma ativa cadastrada — cadastre em Formas de Pagamento.</small>}
                     </label>
 
                     <label>

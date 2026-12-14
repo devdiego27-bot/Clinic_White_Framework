@@ -64,6 +64,7 @@ import AssinaturaPlanoTratamentoOdontologico from "./AssinaturaPlanoTratamentoOd
 import FechamentoProcedimentosFinanceiro from "../FinanceiroPaciente/FechamentoProcedimentos";
 
 import { confirmarInterno } from "../../../utils/dialogo-interno";
+import { obterProfissionalPadraoId } from "../../../utils/profissional-padrao";
 import "./plano-tratamento-odontologico.css";
 
 interface PlanoTratamentoOdontologicoProps {
@@ -674,27 +675,31 @@ function PlanoTratamentoOdontologicoView({
    * de salvar o plano.
    */
   function obterProfissionalPadraoNovoPlano(
-    opcoesDisponiveis:
-      PlanoTratamentoOpcoes |
-      null,
+    opcoesDisponiveis: PlanoTratamentoOpcoes | null,
   ) {
-    const profissionalLogado =
-      opcoesDisponiveis
-        ?.profissionais
-        .find(
-          (
-            profissional,
-          ) =>
-            profissional.id ===
-            usuario?.id,
-        );
-
-    return (
-      profissionalLogado
-        ?.id ??
-      ""
+    return obterProfissionalPadraoId(
+      opcoesDisponiveis?.profissionais ?? [],
+      usuario?.id,
+      "ODONTOLOGIA",
     );
   }
+
+  // Odontograma mais recente pré-selecionado: dente/face habilitados
+  // sem exigir caçar o odontograma antes (continua trocável).
+  useEffect(() => {
+    const odontogramas = opcoes?.odontogramas ?? [];
+    if (!odontogramas.length) return;
+    setFormularioItem((atual) => {
+      if (atual.odontogramaId) return atual;
+      const recente = [...odontogramas].sort(
+        (a, b) =>
+          b.versao - a.versao ||
+          new Date(b.dataAvaliacao || 0).getTime() -
+            new Date(a.dataAvaliacao || 0).getTime(),
+      )[0];
+      return recente ? { ...atual, odontogramaId: recente.id } : atual;
+    });
+  }, [opcoes]);
 
   const odontogramaSelecionado =
     useMemo(
@@ -1339,12 +1344,11 @@ function PlanoTratamentoOdontologicoView({
   ) {
     event.preventDefault();
 
-    if (
-      !planoSelecionado
-    ) {
+    if (!planoSelecionado) return;
+    if (planoSelecionado.aceitePacienteEm) {
+      setErro("Plano já aceito pelo paciente: inclusão de procedimentos está bloqueada. Crie um novo plano para alterações estruturais.");
       return;
     }
-
     const procedimento =
       opcoes
         ?.procedimentos
@@ -1871,13 +1875,11 @@ function PlanoTratamentoOdontologicoView({
 
     const profissionalConclusao = profissionalAtualValido
       ? (plano.profissionalResponsavelId as string)
-      : opcoes?.profissionais.find(
-          (profissional) => profissional.id === usuario?.id,
-        )?.id || opcoes?.profissionais[0]?.id || "";
+      : obterProfissionalPadraoId(opcoes?.profissionais ?? [], usuario?.id, "ODONTOLOGIA");
 
     if (!profissionalConclusao) {
       setErro(
-        "Nenhum profissional real encontrado para concluir. Cadastre um profissional da clínica.",
+        "Selecione o profissional responsável do plano antes de concluir (nenhum padrão seguro foi encontrado).",
       );
 
       return;
@@ -2152,7 +2154,7 @@ function PlanoTratamentoOdontologicoView({
                             plano.itens
                               .length
                           }{" "}
-                          procedimento(s)
+                          procedimentos
                         </span>
 
                         <strong>
@@ -2730,10 +2732,12 @@ function PlanoTratamentoOdontologicoView({
               <>
                 <form
                   className="plano-tratamento-formulario plano-tratamento-formulario--item"
-                  onSubmit={
-                    adicionarItem
-                  }
+                  onSubmit={adicionarItem}
                 >
+                  {planoSelecionado.aceitePacienteEm && (
+                    <p role="alert">Plano aceito pelo paciente — adicionar procedimento está bloqueado.</p>
+                  )}
+                  <fieldset disabled={Boolean(planoSelecionado.aceitePacienteEm)} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
                   <div className="plano-tratamento-secao-titulo">
                     <div>
                       <span>
@@ -3283,6 +3287,7 @@ function PlanoTratamentoOdontologicoView({
                       Adicionar procedimento
                     </button>
                   </footer>
+                  </fieldset>
                 </form>
 
                 <section className="plano-tratamento-procedimentos">

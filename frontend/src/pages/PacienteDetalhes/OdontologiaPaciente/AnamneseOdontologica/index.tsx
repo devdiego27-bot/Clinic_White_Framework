@@ -1615,7 +1615,7 @@ function AnamneseOdontologicaPaciente({
               </strong>
 
               <span>
-                {anamneses.length} registro(s)
+                {anamneses.length} registros
               </span>
             </div>
           </header>
@@ -1842,7 +1842,7 @@ function AnamneseOdontologicaPaciente({
                         </small>
 
                         {versao.hashDocumento ? (
-                          <code title={versao.hashDocumento}>
+                          <code>
                             Hash:{" "}
                             {versao.hashDocumento.slice(
                               0,

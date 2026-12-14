@@ -3,7 +3,9 @@ import axios from "axios";
 import {
   type FormEvent,
   useEffect,
+  useId,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -22,6 +24,8 @@ import {
 } from "../../utils/busca-e-datas";
 
 import { confirmarInterno } from "../../utils/dialogo-interno";
+import { rotuloAreaSistema } from "../../utils/area-sistema";
+import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
 import "./modulo-crud-generico.css";
 
 export type PerfilModuloCrud =
@@ -49,6 +53,9 @@ export type TipoCampoModuloCrud =
 export interface OpcaoCampoModuloCrud {
   valor: string;
   rotulo: string;
+  detalhe?: string;
+  // Selo de área quando a API devolve areaSistema na opção.
+  areaSistema?: string | null;
 }
 
 export interface RegraVisibilidadeCampoModuloCrud {
@@ -102,6 +109,8 @@ export interface CampoAcaoModuloCrud {
   tipo: TipoCampoModuloCrud;
   obrigatorio: boolean;
   placeholder?: string;
+  ajuda?: string;
+  exibirQuando?: RegraVisibilidadeCampoModuloCrud;
   opcoes?: Array<string | OpcaoCampoModuloCrud>;
   relacao?: CampoModuloCrud["relacao"];
 }
@@ -231,6 +240,40 @@ interface RespostaListaModulo {
   paginacao: PaginacaoModulo;
 }
 
+// Número pt-BR: aceita "1.234,56", "R$ 500,00", "500,00" e também
+// o ponto decimal vindo da API ("1234.56"). Antes, Number(texto
+// .replace(",", ".")) quebrava com milhar e o input type=number
+// impedia digitar a vírgula (varredura 5).
+export function converterNumeroPtBr(valor: unknown): number {
+  let texto = String(valor ?? "")
+    .trim()
+    .replace(/R\$/gi, "")
+    .replace(/\s/g, "");
+  if (!texto) return Number.NaN;
+  if (texto.includes(",")) {
+    texto = texto.replace(/\./g, "").replace(",", ".");
+  }
+  return Number(texto);
+}
+
+export function formatarNumeroPtBr(
+  valor: number,
+  moeda: boolean,
+): string {
+  return moeda
+    ? valor.toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      })
+    : valor.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+}
+
+// Autocomplete de relação (varredura 5): respeita a busca digitada
+// (focar não apaga; resposta antiga não sobrescreve termo novo),
+// Enter escolhe a destacada/única sem clique e sem submeter o
+// formulário, lista abre para cima sem cobrir validade/campos
+// seguintes, fecha com Escape/Tab/clique fora e é acessível.
+// Selo de área quando a API devolve areaSistema; sem duplicar opção.
 function CampoRelacaoAutocomplete({ campo, rota, valor, alterar }: {
   campo: Pick<CampoModuloCrud, "nome" | "rotulo" | "obrigatorio" | "placeholder" | "relacao">;
   rota: string;
@@ -239,36 +282,177 @@ function CampoRelacaoAutocomplete({ campo, rota, valor, alterar }: {
 }) {
   const [busca, setBusca] = useState("");
   const [opcoes, setOpcoes] = useState<OpcaoCampoModuloCrud[]>([]);
+  const [aberto, setAberto] = useState(false);
+  const [destacado, setDestacado] = useState(0);
+  const [paraCima, setParaCima] = useState(false);
+  const [buscando, setBuscando] = useState(false);
+  const caixaRef = useRef<HTMLDivElement>(null);
+  const geracaoRef = useRef(0);
+  const idBase = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const idLista = `${idBase}-lista`;
 
   useEffect(() => {
     const termo = busca.trim();
-    if (termo.length < 2) { setOpcoes([]); return; }
+    // Já selecionado e texto igual ao rótulo: não busca de novo.
+    if (valor && opcoes.some((opcao) => opcao.valor === valor && opcao.rotulo === busca)) {
+      return;
+    }
+    if (termo.length < 2) { setOpcoes([]); setBuscando(false); return; }
+    const geracao = ++geracaoRef.current;
+    setBuscando(true);
     const temporizador = window.setTimeout(() => {
       void api.get<{ itens: OpcaoCampoModuloCrud[] }>(
         `/${rota}/relacoes/${campo.nome}/opcoes`,
         { params: { busca: termo, limite: 20 } },
-      ).then((resposta) => setOpcoes(resposta.data.itens)).catch(() => setOpcoes([]));
+      ).then((resposta) => {
+        // Resposta de termo antigo não sobrescreve a busca atual.
+        if (geracao !== geracaoRef.current) return;
+        const vistas = new Set<string>();
+        const unicas = (resposta.data.itens ?? []).filter((opcao) => {
+          if (vistas.has(opcao.valor)) return false;
+          vistas.add(opcao.valor);
+          return true;
+        });
+        // A API pode devolver mais do que o termo pede: o que a
+        // pessoa digitou manda no filtro exibido.
+        setOpcoes(unicas.filter((opcao) =>
+          textoCorrespondeBusca(
+            `${opcao.rotulo} ${opcao.detalhe ?? ""} ${rotuloAreaSistema(opcao.areaSistema) ?? ""}`,
+            termo,
+          ),
+        ));
+        setDestacado(0);
+      }).catch(() => {
+        if (geracao === geracaoRef.current) setOpcoes([]);
+      }).finally(() => {
+        if (geracao === geracaoRef.current) setBuscando(false);
+      });
     }, 250);
     return () => window.clearTimeout(temporizador);
-  }, [busca, campo.nome, rota]);
+    // opcoes fora das dependências: só termo/campo/rota disparam busca.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busca, campo.nome, rota, valor]);
+
+  useEffect(() => {
+    function fechar(evento: MouseEvent) {
+      if (!caixaRef.current?.contains(evento.target as Node)) {
+        setAberto(false);
+      }
+    }
+    document.addEventListener("mousedown", fechar);
+    return () => document.removeEventListener("mousedown", fechar);
+  }, []);
+
+  function abrir() {
+    const caixa = caixaRef.current?.getBoundingClientRect();
+    if (caixa) {
+      const espacoAbaixo = window.innerHeight - caixa.bottom;
+      setParaCima(espacoAbaixo < 280 && caixa.top > espacoAbaixo);
+    }
+    setAberto(true);
+  }
+
+  function escolher(opcao: OpcaoCampoModuloCrud) {
+    alterar(opcao.valor);
+    setBusca(opcao.rotulo);
+    setAberto(false);
+  }
+
+  const mostrarLista = aberto && busca.trim().length >= 2 && !valor;
 
   return (
-    <div className="modulo-crud-relation">
+    <div className="modulo-crud-relation" ref={caixaRef}>
       <input
         type="search"
-        required={campo.obrigatorio}
+        role="combobox"
+        aria-label={campo.rotulo}
+        aria-expanded={mostrarLista}
+        aria-controls={idLista}
+        aria-activedescendant={
+          mostrarLista && opcoes[destacado]
+            ? `${idBase}-opcao-${destacado}`
+            : undefined
+        }
+        aria-autocomplete="list"
+        required={campo.obrigatorio && !valor}
         value={busca}
-        onChange={(event) => { setBusca(event.target.value); alterar(""); }}
+        onFocus={abrir}
+        onChange={(event) => {
+          setBusca(event.target.value);
+          alterar("");
+          abrir();
+        }}
+        onBlur={() => {
+          window.setTimeout(() => {
+            if (!caixaRef.current?.contains(document.activeElement)) {
+              setAberto(false);
+            }
+          }, 0);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            abrir();
+            setDestacado((atual) =>
+              Math.min(atual + 1, Math.max(opcoes.length - 1, 0)));
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            abrir();
+            setDestacado((atual) => Math.max(atual - 1, 0));
+          } else if (event.key === "Enter") {
+            // Enter com busca pendente nunca submete: escolhe a
+            // destacada (ou a única) quando seguro.
+            if (!valor && busca.trim()) {
+              event.preventDefault();
+              const opcao = opcoes.length === 1 ? opcoes[0] : opcoes[destacado];
+              if (opcao) escolher(opcao);
+            }
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            setAberto(false);
+          } else if (event.key === "Tab") {
+            setAberto(false);
+          }
+        }}
         placeholder={campo.placeholder ?? `Busque ${campo.rotulo.toLowerCase()}`}
         autoComplete="off"
       />
-      {opcoes.length > 0 && (
-        <div className="modulo-crud-relation-options">
-          {opcoes.map((opcao) => (
-            <button key={opcao.valor} type="button" onClick={() => { alterar(opcao.valor); setBusca(opcao.rotulo); setOpcoes([]); }}>
-              {opcao.rotulo}
-            </button>
-          ))}
+      {mostrarLista && (
+        <div
+          id={idLista}
+          role="listbox"
+          aria-label={campo.rotulo}
+          className={`modulo-crud-relation-options${paraCima ? " modulo-crud-relation-options--cima" : ""}`}
+        >
+          {opcoes.map((opcao, indice) => {
+            const selo = rotuloAreaSistema(opcao.areaSistema);
+            return (
+              <button
+                key={opcao.valor}
+                id={`${idBase}-opcao-${indice}`}
+                type="button"
+                role="option"
+                aria-selected={opcao.valor === valor}
+                className={indice === destacado ? "destacada" : undefined}
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setDestacado(indice)}
+                onClick={() => escolher(opcao)}
+              >
+                {opcao.rotulo}
+                {selo ? (
+                  <span className="modulo-crud-area-badge">{selo}</span>
+                ) : null}
+                {opcao.detalhe ? <small>{opcao.detalhe}</small> : null}
+              </button>
+            );
+          })}
+          {opcoes.length === 0 && (
+            <div className="modulo-crud-relation-empty">
+              {buscando
+                ? "Buscando..."
+                : `Nenhum resultado para “${busca.trim()}”.`}
+            </div>
+          )}
         </div>
       )}
       <input type="hidden" value={valor} />
@@ -679,8 +863,20 @@ function formatarValorListagem(
     return campo.formatarValorListagem(valor);
   }
   if (campo.tipo === "relacao" && valor && typeof valor === "object") {
-    const rotulo = (valor as Record<string, unknown>)[campo.relacao?.campoRotulo ?? "nome"];
-    return rotulo === null || rotulo === undefined || rotulo === "" ? "Não informado" : String(rotulo);
+    const registro = valor as Record<string, unknown>;
+    const rotulo = registro[campo.relacao?.campoRotulo ?? "nome"];
+    if (rotulo === null || rotulo === undefined || rotulo === "") {
+      return "Não informado";
+    }
+    const selo = "areaSistema" in registro
+      ? rotuloAreaSistema(registro.areaSistema as string | null)
+      : null;
+    return selo ? (
+      <>
+        {String(rotulo)}
+        <span className="modulo-crud-area-badge">{selo}</span>
+      </>
+    ) : String(rotulo);
   }
   if (
     campo.tipo ===
@@ -821,15 +1017,13 @@ function obterTipoInput(
     return "datetime-local";
   }
 
-  if (
-    tipo ===
-      "inteiro" ||
-    tipo ===
-      "decimal" ||
-    tipo ===
-      "moeda"
-  ) {
+  if (tipo === "inteiro") {
     return "number";
+  }
+  // decimal/moeda como texto com teclado decimal: type=number
+  // impedia a vírgula pt-BR e exibia ponto (varredura 5).
+  if (tipo === "decimal" || tipo === "moeda") {
+    return "text";
   }
 
   return "text";
@@ -918,15 +1112,7 @@ function criarPayload(
         continue;
       }
 
-      payload[
-        campo.nome
-      ] =
-        Number(
-          texto.replace(
-            ",",
-            ".",
-          ),
-        );
+      payload[campo.nome] = converterNumeroPtBr(texto);
 
       continue;
     }
@@ -1210,7 +1396,14 @@ function ModuloCrudGenerico({
 
   function abrirAcao(acao: AcaoModulo) {
     setAcaoAberta(acao);
-    setFormularioAcao(Object.fromEntries(acao.campos.map((campo) => [campo.nome, campo.tipo === "booleano" ? false : ""])));
+    setFormularioAcao(Object.fromEntries(acao.campos.map((campo) => [
+      campo.nome,
+      campo.tipo === "booleano"
+        ? false
+        : campo.tipo === "selecao" && campo.opcoes?.length
+          ? obterValorOpcao(campo.opcoes[0])
+          : "",
+    ])));
     limparAvisos();
   }
 
@@ -1225,21 +1418,75 @@ function ModuloCrudGenerico({
     const acao = acaoAberta;
     if (!acao || executandoAcao) return;
     const entrada: Record<string, unknown> = {};
-    for (const campo of acao.campos) {
+    const camposVisiveis = acao.campos.filter((campo) =>
+      campoDeveSerExibido(
+        campo as CampoModuloCrud,
+        formularioAcao,
+      ),
+    );
+    for (const campo of camposVisiveis) {
       const valor = formularioAcao[campo.nome];
       if (campo.obrigatorio && campo.tipo !== "booleano" && !String(valor ?? "").trim()) {
-        setErro(`Informe o campo "${campo.rotulo}".`);
+        setErro(`Informe o campo “${campo.rotulo}”.`);
         return;
       }
       if (campo.tipo === "selecao" && valor && !campo.opcoes?.some((opcao) => obterValorOpcao(opcao) === String(valor))) {
-        setErro(`Selecione uma opção válida para "${campo.rotulo}".`);
+        setErro(`Selecione uma opção válida para “${campo.rotulo}”.`);
         return;
       }
-      if (["inteiro", "decimal", "moeda"].includes(campo.tipo) && valor !== "" && !Number.isFinite(Number(String(valor).replace(",", ".")))) {
-        setErro(`O campo "${campo.rotulo}" deve possuir um número válido.`);
-        return;
+      if (["inteiro", "decimal", "moeda"].includes(campo.tipo) && String(valor ?? "").trim() !== "") {
+        const numero = converterNumeroPtBr(valor);
+        if (!Number.isFinite(numero)) {
+          setErro(`O campo “${campo.rotulo}” deve possuir um número válido, por exemplo ${campo.tipo === "moeda" ? "R$ 500,00" : "10,5"}.`);
+          return;
+        }
+        if (numero < 0) {
+          setErro(`O campo “${campo.rotulo}” não pode ser negativo.`);
+          return;
+        }
+        entrada[campo.nome] = numero;
+        continue;
       }
       if (valor !== "" && valor !== null && valor !== undefined) entrada[campo.nome] = valor;
+    }
+    // Ajuste de inventário positivo (varredura 5): lote, validade e
+    // custo do lote encontrado são obrigatórios e validados em
+    // pt-BR antes de enviar — sem isso o saldo subia sem lote ou o
+    // backend recusava sem explicar o caminho.
+    if (acao.nome === "ajustarInventario") {
+      const fisica = converterNumeroPtBr(formularioAcao.quantidadeFisica);
+      const positivo = formularioAcao.ajustePositivo === "SIM";
+      if (!Number.isFinite(fisica) || fisica < 0) {
+        setErro("Informe a quantidade física contada, sem valor negativo.");
+        return;
+      }
+      if (positivo && fisica <= 0) {
+        setErro("Ajuste positivo precisa de quantidade física maior que zero.");
+        return;
+      }
+      if (positivo) {
+        const lote = String(formularioAcao.numeroLote ?? "").trim();
+        const validade = String(formularioAcao.dataValidade ?? "").trim();
+        const custo = converterNumeroPtBr(formularioAcao.custoUnitario);
+        if (!lote) {
+          setErro("Informe o número do lote encontrado na contagem.");
+          return;
+        }
+        if (!validade) {
+          setErro("Informe a data de validade do lote encontrado.");
+          return;
+        }
+        const hoje = new Date();
+        const hojeIso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+        if (validade < hojeIso) {
+          setErro("A data de validade do lote já passou. Confira o lote ou registre a baixa do material vencido.");
+          return;
+        }
+        if (!Number.isFinite(custo) || custo < 0) {
+          setErro("Informe o custo unitário do lote, por exemplo R$ 500,00.");
+          return;
+        }
+      }
     }
     if (acao.confirmacao) {
       const confirmouAcao = await confirmarInterno({
@@ -1357,10 +1604,19 @@ function ModuloCrudGenerico({
           },
         );
 
+      // Recentes primeiro: ordena a página devolvida pela data de
+      // criação/atualização quando a API a expõe (varredura 5).
       setItens(
-        resposta
-          .data
-          .itens,
+        [...resposta.data.itens].sort((a, b) => {
+          const dataA = Date.parse(
+            String(a.updatedAt ?? a.createdAt ?? ""),
+          );
+          const dataB = Date.parse(
+            String(b.updatedAt ?? b.createdAt ?? ""),
+          );
+          if (Number.isNaN(dataA) || Number.isNaN(dataB)) return 0;
+          return dataB - dataA;
+        }),
       );
 
       setPaginacao(
@@ -1489,24 +1745,11 @@ function ModuloCrudGenerico({
           campo.tipo,
         )
       ) {
-        const texto =
-          String(
-            valor ??
-            "",
-          )
-            .trim()
-            .replace(
-              ",",
-              ".",
-            );
+        const texto = String(valor ?? "").trim();
 
         if (
           texto &&
-          !Number.isFinite(
-            Number(
-              texto,
-            ),
-          )
+          !Number.isFinite(converterNumeroPtBr(texto))
         ) {
           return `O campo “${campo.rotulo}” deve possuir um número válido.`;
         }
@@ -2050,38 +2293,31 @@ function ModuloCrudGenerico({
       );
     }
 
+    const numerico =
+      campo.tipo === "decimal" || campo.tipo === "moeda";
     return (
       <input
-        type={
-          obterTipoInput(
-            campo.tipo,
-          )
+        type={obterTipoInput(campo.tipo)}
+        step={obterPassoInput(campo.tipo)}
+        inputMode={numerico ? "decimal" : undefined}
+        required={campo.obrigatorio}
+        value={String(valor ?? "")}
+        onChange={(event) =>
+          alterarCampo(campo.nome, event.target.value)
         }
-        step={
-          obterPassoInput(
-            campo.tipo,
-          )
-        }
-        required={
-          campo.obrigatorio
-        }
-        value={
-          String(
-            valor ??
-            "",
-          )
-        }
-        onChange={(
-          event,
-        ) =>
-          alterarCampo(
-            campo.nome,
-            event.target
-              .value,
-          )
-        }
+        onBlur={(event) => {
+          if (!numerico) return;
+          const numero = converterNumeroPtBr(event.target.value);
+          if (Number.isFinite(numero)) {
+            alterarCampo(
+              campo.nome,
+              formatarNumeroPtBr(numero, campo.tipo === "moeda"),
+            );
+          }
+        }}
         placeholder={
-          campo.placeholder
+          campo.placeholder ??
+          (campo.tipo === "moeda" ? "R$ 0,00" : undefined)
         }
       />
     );
@@ -2107,7 +2343,25 @@ function ModuloCrudGenerico({
     if (campo.tipo === "booleano") {
       return <select value={Boolean(valor) ? "true" : "false"} onChange={(event) => alterar(event.target.value === "true")}><option value="true">Sim</option><option value="false">Não</option></select>;
     }
-    return <input type={obterTipoInput(campo.tipo)} step={obterPassoInput(campo.tipo)} required={campo.obrigatorio} value={String(valor ?? "")} onChange={(event) => alterar(event.target.value)} placeholder={campo.placeholder} />;
+    const numerico = campo.tipo === "decimal" || campo.tipo === "moeda";
+    return (
+      <input
+        type={obterTipoInput(campo.tipo)}
+        step={obterPassoInput(campo.tipo)}
+        inputMode={numerico ? "decimal" : undefined}
+        required={campo.obrigatorio}
+        value={String(valor ?? "")}
+        onChange={(event) => alterar(event.target.value)}
+        onBlur={(event) => {
+          if (!numerico) return;
+          const numero = converterNumeroPtBr(event.target.value);
+          if (Number.isFinite(numero)) {
+            alterar(formatarNumeroPtBr(numero, campo.tipo === "moeda"));
+          }
+        }}
+        placeholder={campo.placeholder ?? (campo.tipo === "moeda" ? "R$ 0,00" : undefined)}
+      />
+    );
   }
 
   function renderizarCampoFiltro(
@@ -2327,10 +2581,20 @@ function ModuloCrudGenerico({
             )}
             <form onSubmit={executarAcaoModulo}>
               <div className="modulo-crud-form-grid">
-                {acaoAberta.campos.map((campo) => (
+                {acaoAberta.campos
+                  .filter((campo) =>
+                    campoDeveSerExibido(
+                      campo as CampoModuloCrud,
+                      formularioAcao,
+                    ),
+                  )
+                  .map((campo) => (
                   <label key={campo.nome} className={campo.tipo === "texto_longo" ? "modulo-crud-field modulo-crud-field--full" : "modulo-crud-field"}>
                     <span>{campo.rotulo}{campo.obrigatorio ? " *" : ""}</span>
                     {renderizarCampoAcao(campo)}
+                    {campo.ajuda ? (
+                      <small className="modulo-crud-field-help">{campo.ajuda}</small>
+                    ) : null}
                   </label>
                 ))}
               </div>
@@ -2579,17 +2843,7 @@ function ModuloCrudGenerico({
           ) : (
             <>
               <div className="modulo-crud-table-wrapper">
-                <table
-                  className="modulo-crud-table"
-                  style={{
-                    minWidth:
-                      `${Math.max(
-                        900,
-                        camposListagem.length *
-                          160,
-                      )}px`,
-                  }}
-                >
+                <table className="modulo-crud-table">
                   <thead>
                     <tr>
                       {camposListagem.map(

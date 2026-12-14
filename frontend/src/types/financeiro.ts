@@ -112,6 +112,12 @@ export interface ContaReceber {
 
   orcamentoId: string | null;
   orcamento: OrcamentoContaReceber | null;
+  // Vínculo único da cobrança (defensivo: backend pode passar a
+  // devolver origem/evolução/fechamento; a tela rotula sem duplicar).
+  origem?: string | null;
+  evolucaoId?: string | null;
+  fechamentoId?: string | null;
+  planoTratamentoId?: string | null;
 
   descricao: string;
 

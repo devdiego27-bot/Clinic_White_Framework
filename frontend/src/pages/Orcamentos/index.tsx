@@ -4,6 +4,7 @@ import {
   type FormEvent,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -192,11 +193,13 @@ function Orcamentos() {
     status?: StatusOrcamento;
   }>({});
 
+  const sequenciaCargaRef = useRef(0);
   const carregarOrcamentos =
     useCallback(
       async (
         pagina: number,
       ) => {
+        const sequencia = ++sequenciaCargaRef.current;
         try {
           setCarregando(true);
           setErro("");
@@ -208,23 +211,28 @@ function Orcamentos() {
               limite: 20,
             });
 
+          if (sequencia !== sequenciaCargaRef.current) return;
+          // Recentes primeiro na tela, mesmo se a API ordenar por
+          // data do orçamento: aprovado/criado agora sobe ao topo.
           setOrcamentos(
-            resposta.itens,
+            [...resposta.itens].sort(
+              (a, b) =>
+                new Date(b.updatedAt || b.createdAt || b.data).getTime() -
+                new Date(a.updatedAt || a.createdAt || a.data).getTime(),
+            ),
           );
 
           setPaginacao(
             resposta.paginacao,
           );
         } catch (error) {
-          setErro(
-            obterMensagemErro(
-              error,
-            ),
-          );
+          if (sequencia === sequenciaCargaRef.current) {
+            setErro(obterMensagemErro(error));
+          }
         } finally {
-          setCarregando(
-            false,
-          );
+          if (sequencia === sequenciaCargaRef.current) {
+            setCarregando(false);
+          }
         }
       },
       [
@@ -670,6 +678,18 @@ function Orcamentos() {
                         {orcamento.profissionalNome && (
                           <small>{orcamento.profissionalNome}</small>
                         )}
+                        {orcamento.areaSistema && (
+                          <small>
+                            {orcamento.areaSistema === "ODONTOLOGIA"
+                              ? "Odontologia"
+                              : orcamento.areaSistema === "HARMONIZACAO"
+                                ? "Harmonização"
+                                : "Ambas as áreas"}
+                          </small>
+                        )}
+                        {orcamento.contaReceber && (
+                          <small>Cobrança única vinculada a este orçamento</small>
+                        )}
                       </td>
                     </tr>
                   ),
@@ -724,6 +744,10 @@ function Orcamentos() {
         aberto={novoOrcamentoAberto}
         onFechar={() => setNovoOrcamentoAberto(false)}
         onCriado={(orcamento) => {
+          setOrcamentos((atuais) => [
+            orcamento as Orcamento,
+            ...atuais.filter((item) => item.id !== orcamento.id),
+          ]);
           setMensagem("Orçamento criado com sucesso.");
           void carregarOrcamentos(1);
           setOrcamentoParaAprovar({
@@ -744,6 +768,17 @@ function Orcamentos() {
         orcamento={orcamentoParaAprovar}
         onFechar={() => setOrcamentoParaAprovar(null)}
         onAprovado={() => {
+          // Atualiza a linha na hora (não fica "Rascunho" esperando a
+          // recarga) e depois reconcilia com a API.
+          if (orcamentoParaAprovar) {
+            setOrcamentos((atuais) =>
+              atuais.map((item) =>
+                item.id === orcamentoParaAprovar.id
+                  ? { ...item, status: "APROVADO" as StatusOrcamento, updatedAt: new Date().toISOString() }
+                  : item,
+              ),
+            );
+          }
           setMensagem("Orçamento aprovado e conta sincronizada.");
           void carregarOrcamentos(paginacao.pagina);
         }}

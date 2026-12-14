@@ -8,6 +8,7 @@ export interface MarcaProduto {
   email: string | null;
   site: string | null;
   descricao: string | null;
+  areaSistema?: string | null;
   ativo: boolean;
   deletedAt: string | null;
   createdAt: string;

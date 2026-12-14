@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma-multiarea.js";
+import { rotuloAreaSistema } from "../lib/escopo-area.js";
 
 const UM_DIA =
   24 *
@@ -1582,7 +1583,32 @@ export async function obterDashboardPacientes(
       },
     ];
 
+    // Reconciliação com a lista de pacientes da área (varredura 5):
+    // total = vínculos PacienteArea da área ativa (todos os status),
+    // igual à lista sem filtros; compartilhados são os que também
+    // estão na outra área (cadastro mestre, não vazamento).
+    const outraArea = areaSistema === "ODONTOLOGIA" ? "HARMONIZACAO" : "ODONTOLOGIA";
+    const pacientesCompartilhados = idsPacientesArea.length
+      ? await prisma.pacienteArea.count({
+          where: { areaSistema: outraArea, pacienteId: { in: idsPacientesArea } },
+        })
+      : 0;
+
     return response.json({
+      escopo: {
+        areaSistema,
+        areaSistemaRotulo: rotuloAreaSistema(areaSistema),
+        criterio:
+          "Pacientes com vínculo nesta área (PacienteArea), todos os status — mesmo critério da lista de pacientes sem filtros.",
+        pacientesCompartilhados,
+        pacientesSomenteAreaAtiva: totalPacientes - pacientesCompartilhados,
+      },
+      contadores: [
+        { chave: "totalPacientes", rotulo: `Pacientes em ${rotuloAreaSistema(areaSistema)} (todos os status)`, valor: totalPacientes },
+        { chave: "pacientesAtivos", rotulo: `Pacientes ativos em ${rotuloAreaSistema(areaSistema)}`, valor: mapaStatus.ATIVO || 0 },
+        { chave: "pacientesCompartilhados", rotulo: "Compartilhados com a outra área", valor: pacientesCompartilhados },
+        { chave: "pacientesSomenteAreaAtiva", rotulo: `Somente ${rotuloAreaSistema(areaSistema)}`, valor: totalPacientes - pacientesCompartilhados },
+      ],
       periodo: {
         dataInicio:
           dataInicio

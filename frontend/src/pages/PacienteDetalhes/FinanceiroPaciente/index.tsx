@@ -29,8 +29,9 @@ import {
 
 import {
   montarOpcoesFormaPagamento,
-  opcoesFormaPagamentoPadrao,
+  obterFormaPagamentoPadrao,
 } from "../../../utils/formas-pagamento-opcoes";
+import { limparCodigosInternos, tituloLegivel } from "../../../utils/texto-legivel";
 
 import type {
   OpcaoFormaPagamento,
@@ -86,7 +87,7 @@ interface FormularioPagamento {
   valor: string;
 
   formaPagamento:
-    FormaPagamentoFinanceiro;
+    FormaPagamentoFinanceiro | "";
 
   dataPagamento: string;
 
@@ -211,8 +212,7 @@ function criarFormularioPagamento(
         ? saldo.toFixed(2)
         : "",
 
-    formaPagamento:
-      "PIX",
+    formaPagamento: "",
 
     dataPagamento:
       obterDataLocalAtual(),
@@ -414,7 +414,7 @@ function FinanceiroPaciente({
     useState<
       OpcaoFormaPagamento[]
     >(
-      opcoesFormaPagamentoPadrao,
+      [],
     );
 
   const [
@@ -629,7 +629,9 @@ function FinanceiroPaciente({
       );
 
       setContas(
-        contasResponse.data,
+        [...new Map(contasResponse.data.map((c) => [c.id, c])).values()].sort(
+          (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime(),
+        ),
       );
 
       setRecibosPagamento(
@@ -749,39 +751,7 @@ function FinanceiroPaciente({
     [],
   );
 
-  useEffect(
-    () => {
-      if (
-        !opcoesFormaPagamento.some(
-          (
-            opcao,
-          ) =>
-            opcao.valor ===
-            formularioPagamento.formaPagamento,
-        )
-      ) {
-        const primeiraOpcao =
-          opcoesFormaPagamento[0];
-
-        if (primeiraOpcao) {
-          setFormularioPagamento(
-            (
-              estadoAtual,
-            ) => ({
-              ...estadoAtual,
-
-              formaPagamento:
-                primeiraOpcao.valor,
-            }),
-          );
-        }
-      }
-    },
-    [
-      opcoesFormaPagamento,
-      formularioPagamento.formaPagamento,
-    ],
-  );
+  // Sem forçar primeira forma/Pix: padrão só combinada ou única cadastrada.
 
   function limparAvisos() {
     setMensagem("");
@@ -1035,11 +1005,14 @@ function FinanceiroPaciente({
       parcela,
     });
 
-    setFormularioPagamento(
-      criarFormularioPagamento(
-        parcela,
+    setFormularioPagamento({
+      ...criarFormularioPagamento(parcela),
+      formaPagamento: obterFormaPagamentoPadrao(
+        opcoesFormaPagamento,
+        parcela.pagamentos?.filter((pg) => !pg.estornado).at(-1)?.formaPagamento ||
+          conta.pagamentos?.filter((pg) => !pg.estornado).at(-1)?.formaPagamento,
       ),
-    );
+    });
 
     limparAvisos();
   }
@@ -1105,6 +1078,10 @@ function FinanceiroPaciente({
       return;
     }
 
+    if (!formularioPagamento.formaPagamento) {
+      setErro(opcoesFormaPagamento.length ? "Selecione a forma de pagamento cadastrada." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de receber.");
+      return;
+    }
     try {
       setSalvandoPagamento(
         true,
@@ -1155,9 +1132,7 @@ function FinanceiroPaciente({
         {
           valor,
 
-          formaPagamento:
-            formularioPagamento
-              .formaPagamento,
+          formaPagamento: formularioPagamento.formaPagamento as FormaPagamentoFinanceiro,
 
           dataPagamento:
             formularioPagamento
@@ -2294,11 +2269,7 @@ function FinanceiroPaciente({
                         <div className="finance-account-title">
                           <span>Conta a receber</span>
 
-                          <h3>
-                            {
-                              conta.descricao
-                            }
-                          </h3>
+                          <h3>{tituloLegivel(conta.descricao, "Conta a receber")}</h3>
 
                           <p>
                             Competência em{" "}
@@ -2306,9 +2277,15 @@ function FinanceiroPaciente({
                               conta.dataCompetencia,
                             )}
 
-                            {conta.orcamento && (
-                              <>{" • "}Vinculada a orçamento aprovado</>
-                            )}
+                            {conta.orcamento ? (
+                              <>{" • "}Cobrança única vinculada ao orçamento aprovado</>
+                            ) : conta.evolucaoId ? (
+                              <>{" • "}Cobrança única vinculada à evolução clínica</>
+                            ) : conta.fechamentoId ? (
+                              <>{" • "}Cobrança única vinculada ao fechamento do procedimento</>
+                            ) : conta.origem ? (
+                              <>{" • "}Origem: {limparCodigosInternos(conta.origem)}</>
+                            ) : null}
                           </p>
                         </div>
                       </button>
@@ -2441,11 +2418,8 @@ function FinanceiroPaciente({
                           </h4>
 
                           <span>
-                            {
-                              conta.parcelas
-                                .length
-                            }{" "}
-                            parcelas
+                            {conta.parcelas.length}{" "}
+                            {conta.parcelas.length === 1 ? "parcela" : "parcelas"}
                           </span>
                         </div>
 
@@ -2539,6 +2513,14 @@ function FinanceiroPaciente({
                                       }
                                     </span>
 
+                                    {parcela.status === "PAGA" && !modoProfissional && (() => {
+                                      const pagamento = [...parcela.pagamentos].filter((pg) => !pg.estornado).at(-1);
+                                      return pagamento ? (
+                                        <button type="button" className="finance-receipt-button" disabled={processandoAcaoReciboPagamento(pagamento.id)} onClick={() => executarAcaoReciboPagamento(pagamento, conta.descricao)}>
+                                          {rotuloAcaoReciboPagamento(pagamento.id)}
+                                        </button>
+                                      ) : null;
+                                    })()}
                                     {podeReceber && (
                                       <button
                                         type="button"
@@ -3095,7 +3077,9 @@ function FinanceiroPaciente({
                           .value,
                       )
                     }
+                    required
                   >
+                    <option value="">Selecione a forma cadastrada</option>
                     {opcoesFormaPagamento.map(
                       (
                         forma,
@@ -3113,6 +3097,7 @@ function FinanceiroPaciente({
                       ),
                     )}
                   </select>
+                  {opcoesFormaPagamento.length === 0 && <small>Nenhuma forma ativa cadastrada — cadastre em Formas de Pagamento.</small>}
                 </label>
 
                 <label className="profile-field">

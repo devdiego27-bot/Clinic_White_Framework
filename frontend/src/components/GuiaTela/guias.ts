@@ -225,9 +225,9 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
         seletor: ".produtos-relacionados__listagem, .produtos-relacionados__filtros",
       },
       {
-        titulo: "Cadastrar com estoque inicial",
+        titulo: "Produto nasce sem saldo",
         texto:
-          "O formulário de cadastro fica nesta tela. Informando a quantidade inicial, o saldo já nasce certo e a entrada fica registrada nas movimentações.",
+          "O formulário de cadastro fica nesta tela e o produto nasce com saldo zero: estoque não se digita no cadastro. Depois de cadastrar, registre a entrada ou o ajuste de inventário em Movimentações de Estoque, com lote e validade.",
         seletor: ".produtos-relacionados__formulario",
       },
       {
@@ -462,6 +462,71 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
       },
     ],
   },
+
+  "/produto-lote": {
+    chave: "lotes-estoque",
+    titulo: "Lotes de Estoque",
+    passos: [
+      {
+        titulo: "Saldo por lote",
+        texto:
+          "Cada lote tem saldo, custo e validade próprios, separados por área. É daqui que sai a baixa quando um procedimento consome material.",
+        seletor: ".modulo-crud-search, .modulo-crud-table-wrapper",
+      },
+      {
+        titulo: "Validade em destaque",
+        texto:
+          "Lote vencido ou vencendo em até 60 dias ganha selo de alerta. Confira a prateleira antes de usar ou descartar.",
+        seletor: ".modulo-crud-indicator, .modulo-crud-table-wrapper",
+      },
+      {
+        titulo: "Lote não se edita aqui",
+        texto:
+          "Saldo de lote muda por entrada, saída ou ajuste de inventário em Movimentações de Estoque, sempre com histórico.",
+      },
+    ],
+  },
+  "/categorias-produtos": {
+    chave: "categorias-produtos",
+    titulo: "Categorias de Produtos",
+    passos: [
+      {
+        titulo: "Como o estoque se organiza",
+        texto:
+          "A categoria define se o produto controla lote e validade. Produto novo herda esse controle da categoria escolhida.",
+        seletor: ".modulo-crud-search, .modulo-crud-table-wrapper",
+      },
+      {
+        titulo: "Selo de área",
+        texto:
+          "Categoria pode ser de Odontologia, de Harmonização ou das duas áreas. O selo aparece ao escolher a categoria no cadastro do produto.",
+      },
+    ],
+  },
+  "/marcas-produtos": {
+    chave: "marcas-produtos",
+    titulo: "Marcas de Produtos",
+    passos: [
+      {
+        titulo: "Marca do material",
+        texto:
+          "Cadastre a marca uma vez e reutilize nos produtos. Ajuda a achar o material certo na compra e na prateleira.",
+        seletor: ".modulo-crud-search, .modulo-crud-table-wrapper",
+      },
+    ],
+  },
+  "/unidades-medida": {
+    chave: "unidades-medida",
+    titulo: "Unidades de Medida",
+    passos: [
+      {
+        titulo: "Unidade do saldo",
+        texto:
+          "Unidade, mililitro, caixa: é nela que o saldo do produto é contado. Produto com movimentação não troca de unidade.",
+        seletor: ".modulo-crud-search, .modulo-crud-table-wrapper",
+      },
+    ],
+  },
 };
 
 export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
@@ -515,12 +580,51 @@ export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
   ],
 };
 
+// Guia genérico das telas ainda sem guia próprio (varredura 5: o
+// "Ver guia" sumia nelas). Presença consistente em toda tela do
+// sistema; passo com seletor inexistente é pulado automaticamente.
+function guiaGenerico(caminho: string): GuiaDaTela {
+  return {
+    chave: `generico${caminho.replaceAll("/", "-")}`,
+    titulo: "Esta tela",
+    passos: [
+      {
+        titulo: "O que esta tela mostra",
+        texto:
+          "O título e o contador no topo resumem onde você está e quantos registros existem aqui.",
+        seletor: "main h1",
+      },
+      {
+        titulo: "Buscar e filtrar",
+        texto:
+          "Use a busca e os filtros para achar um registro sem rolar a lista inteira.",
+        seletor:
+          ".modulo-crud-search, [class*='search'], [class*='filtros']",
+      },
+      {
+        titulo: "Ações da lista",
+        texto:
+          "Editar e excluir ficam na própria linha do registro. Cadastro novo fica no formulário ou no botão principal da tela.",
+        seletor: ".modulo-crud-table-wrapper, main table",
+      },
+    ],
+  };
+}
+
 export function obterGuiaDaRota(
   caminho: string,
 ): GuiaDaTela | null {
   if (/^\/pacientes\/[^/]+$/.test(caminho)) {
     return GUIA_FICHA_PACIENTE;
   }
+  // Fora do sistema (login, painel do dono) não há guia de tela.
+  if (
+    caminho === "/login" ||
+    caminho.startsWith("/painel-dono") ||
+    caminho.includes("/callback")
+  ) {
+    return null;
+  }
 
-  return GUIAS_POR_ROTA[caminho] ?? null;
+  return GUIAS_POR_ROTA[caminho] ?? guiaGenerico(caminho);
 }

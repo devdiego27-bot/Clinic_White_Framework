@@ -11,7 +11,7 @@ import test from "node:test";
 import { Prisma } from "@prisma/client";
 
 import { prepararDados } from "../src/modules/construtor-ia/runtime/crud-generico.js";
-import { registrarSaidaEstoque } from "../src/modules/estoque/handlers-movimentacao-estoque.js";
+import { ajustarInventarioEstoque, registrarSaidaEstoque } from "../src/modules/estoque/handlers-movimentacao-estoque.js";
 import { converterDataCalendario } from "../src/services/ortodontia.service.js";
 import { CATEGORIAS_PROCEDIMENTO } from "../src/services/procedimentos.service.js";
 import { criarProduto } from "../src/services/produtos.service.js";
@@ -251,7 +251,7 @@ const entradaProduto = {
   categoriaId: "cat-1",
   unidadeMedidaId: "un-1",
   custoUnitario: "10,00",
-  estoqueAtual: 5,
+  estoqueAtual: 0,
   estoqueMinimo: 1,
 };
 const contexto = {
@@ -259,29 +259,30 @@ const contexto = {
   usuario: { id: "usuario-1", nome: "Diego" },
 };
 
-test("produto criado com estoque gera saldo operacional e movimentação SALDO_INICIAL na área ativa", async () => {
+test("produto não nasce com estoque inicial manual (varredura 5)", async () => {
   const { cliente, estado } = criarClienteFake();
-
-  const produto = await criarProduto(entradaProduto, contexto, cliente);
-
-  assert.equal(produto.estoqueAtual, 5);
-  assert.equal(estado.estoques.length, 1);
-  assert.equal(estado.estoques[0].areaSistema, "ODONTOLOGIA");
-  assert.equal(estado.estoques[0].saldoAtual.toString(), "5");
-  assert.equal(estado.movimentacoes.length, 1);
-  const movimentacao = estado.movimentacoes[0];
-  assert.equal(movimentacao.tipoMovimentacao, "SALDO_INICIAL");
-  assert.equal(movimentacao.origem, "SALDO_INICIAL");
-  assert.equal(movimentacao.areaSistema, "ODONTOLOGIA");
-  assert.equal(movimentacao.quantidade.toString(), "5");
-  assert.equal(movimentacao.saldoAnterior.toString(), "0");
-  assert.equal(movimentacao.saldoPosterior.toString(), "5");
-  assert.match(movimentacao.responsavel, /Diego/);
+  await assert.rejects(
+    criarProduto({ ...entradaProduto, estoqueAtual: 5 }, contexto, cliente),
+    (erro) => erro.codigo === "estoque_inicial_manual_nao_permitido",
+  );
+  assert.equal(estado.produtos.length, 0);
+  assert.equal(estado.movimentacoes.length, 0);
 });
 
-test("saída depois do saldo inicial funciona; outra área segue sem saldo, com mensagem acentuada", async () => {
+test("saldo nasce por movimentação (ajuste com lote) e saída funciona; outra área sem saldo", async () => {
   const { cliente, tx, estado } = criarClienteFake();
   const produto = await criarProduto(entradaProduto, contexto, cliente);
+  await ajustarInventarioEstoque({
+    prisma: tx,
+    areaSistema: "ODONTOLOGIA",
+    usuario: contexto.usuario,
+    entrada: {
+      produtoId: produto.id, quantidadeFisica: 5, observacao: "contagem inicial",
+      numeroLote: "L1", dataValidade: "2027-01-31", custoUnitario: 10,
+    },
+  });
+  assert.equal(estado.estoques[0].saldoAtual.toString(), "5");
+  assert.equal(estado.movimentacoes[0].tipoMovimentacao, "AJUSTE_POSITIVO");
 
   const saida = await registrarSaidaEstoque({
     prisma: tx,
@@ -290,7 +291,6 @@ test("saída depois do saldo inicial funciona; outra área segue sem saldo, com 
     entrada: { produtoId: produto.id, quantidade: 2 },
   });
   assert.equal(saida.estoque.saldoAtual.toString(), "3");
-  assert.equal(estado.movimentacoes.length, 2);
 
   await assert.rejects(
     registrarSaidaEstoque({
@@ -307,69 +307,57 @@ test("saída depois do saldo inicial funciona; outra área segue sem saldo, com 
 
 test("produto criado com estoque zero não gera movimentação nem saldo", async () => {
   const { cliente, estado } = criarClienteFake();
-
   await criarProduto({ ...entradaProduto, estoqueAtual: 0 }, contexto, cliente);
-
   assert.equal(estado.produtos.length, 1);
   assert.equal(estado.estoques.length, 0);
   assert.equal(estado.movimentacoes.length, 0);
 });
 
-test("estoque inicial sem contexto de área/usuário é recusado sem criar o produto", async () => {
+test("estoque inicial manual é recusado mesmo sem contexto, sem criar o produto", async () => {
   const { cliente, estado } = criarClienteFake();
-
   await assert.rejects(
-    criarProduto(entradaProduto, {}, cliente),
-    (erro) => erro.codigo === "estoque_inicial_sem_contexto",
+    criarProduto({ ...entradaProduto, estoqueAtual: 5 }, {}, cliente),
+    (erro) => erro.codigo === "estoque_inicial_manual_nao_permitido",
   );
   assert.equal(estado.produtos.length, 0);
 });
 
-test("estoque inicial em categoria com lote/validade exige lote e validade, e entra no lote", async () => {
+test("ajuste positivo em categoria com lote/validade exige lote e validade", async () => {
   const categoria = { controlaLote: true, controlaValidade: true };
-
-  const semLote = criarClienteFake({ categoria });
+  const { cliente, tx, estado } = criarClienteFake({ categoria });
+  const produto = await criarProduto(
+    { ...entradaProduto, controlaValidade: true }, contexto, cliente,
+  );
+  const base = {
+    prisma: tx, areaSistema: "ODONTOLOGIA", usuario: contexto.usuario,
+  };
   await assert.rejects(
-    criarProduto({ ...entradaProduto, controlaValidade: true }, contexto, semLote.cliente),
-    (erro) => erro.codigo === "estoque_inicial_sem_lote",
+    ajustarInventarioEstoque({ ...base, entrada: {
+      produtoId: produto.id, quantidadeFisica: 5, observacao: "contagem",
+    } }),
+    (erro) => erro.codigo === "numero_lote_obrigatorio",
   );
-  assert.equal(semLote.estado.produtos.length, 0);
-
-  const semValidade = criarClienteFake({ categoria });
   await assert.rejects(
-    criarProduto(
-      { ...entradaProduto, controlaValidade: true, lote: "L1" },
-      contexto,
-      semValidade.cliente,
-    ),
-    (erro) => erro.codigo === "estoque_inicial_sem_validade",
+    ajustarInventarioEstoque({ ...base, entrada: {
+      produtoId: produto.id, quantidadeFisica: 5, observacao: "contagem",
+      numeroLote: "L1",
+    } }),
+    (erro) => erro.codigo === "data_validade_obrigatoria",
   );
-  assert.equal(semValidade.estado.produtos.length, 0);
-
-  const completo = criarClienteFake({ categoria });
-  await criarProduto(
-    {
-      ...entradaProduto,
-      controlaValidade: true,
-      lote: "L1",
-      dataValidade: "2027-01-31",
-    },
-    contexto,
-    completo.cliente,
-  );
-  assert.equal(completo.estado.lotes.length, 1);
-  assert.equal(completo.estado.lotes[0].numeroLote, "L1");
-  assert.equal(completo.estado.lotes[0].saldoAtual.toString(), "5");
-  assert.equal(completo.estado.detalhesLote.length, 1);
-  assert.equal(completo.estado.movimentacoes[0].numeroLote, "L1");
+  await ajustarInventarioEstoque({ ...base, entrada: {
+    produtoId: produto.id, quantidadeFisica: 5, observacao: "contagem",
+    numeroLote: "L1", dataValidade: "2027-01-31", custoUnitario: 10,
+  } });
+  assert.equal(estado.lotes.length, 1);
+  assert.equal(estado.lotes[0].numeroLote, "L1");
+  assert.equal(estado.lotes[0].saldoAtual.toString(), "5");
 });
 
-test("produto inativo não nasce com estoque", async () => {
+test("produto inativo com estoque inicial manual é recusado", async () => {
   const { cliente, estado } = criarClienteFake();
-
   await assert.rejects(
-    criarProduto({ ...entradaProduto, ativo: false }, contexto, cliente),
-    (erro) => erro.codigo === "estoque_inicial_produto_inativo",
+    criarProduto({ ...entradaProduto, estoqueAtual: 5, ativo: false }, contexto, cliente),
+    (erro) => erro.codigo === "estoque_inicial_manual_nao_permitido",
   );
   assert.equal(estado.produtos.length, 0);
 });

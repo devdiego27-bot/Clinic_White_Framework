@@ -61,6 +61,9 @@ const modelosComEscopoArea =
     "categoriaFinanceira",
     "modeloMensagemWhatsApp",
     "bloqueioAgenda",
+    // Fechamento de repasse (varredura 5): área própria; legado null
+    // continua visível para o fallback de saldo, novo nasce na ativa.
+    "fechamentoRepasseProfissional",
   ]);
 
 const modelosFilhosContaReceber =

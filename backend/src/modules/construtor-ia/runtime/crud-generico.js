@@ -3,7 +3,12 @@ import { obterAreaAtivaContexto } from "../../../lib/contexto-area-requisicao.js
 import { converterDataCalendario } from "../../../utils/data-calendario.js";
 import { filtrarPorBuscaSemAcento } from "../../../utils/normalizacao-texto.js";
 import {
+  comSeloEscopoArea,
+  deduplicarPorRotulo,
+  inferirAreaInequivocaPorTexto,
+  registroLegadoDeOutraArea,
   resolverEscopoArea,
+  rotuloAreaSistema,
   whereEscopoArea,
 } from "../../../lib/escopo-area.js";
 const tiposTexto =
@@ -870,39 +875,72 @@ export function criarCrudGenerico(
       }
     }
 
-    const orderBy =
-      [];
-
-    if (
-      mapaCampos.has(
-        "ativo",
-      )
-    ) {
-      orderBy.push({
-        ativo:
-          "desc",
-      });
+    // Varredura 5: listas de cadastros/estoque mostram os mais
+    // recentes primeiro (antes era alfabético e o cadastro recém-
+    // criado "sumia" no fim da lista).
+    const modelosEstoque = new Set([
+      "movimentacaoEstoque", "produtoEstoque", "produtoLote",
+      "movimentacaoEstoqueLote", "procedimentoInsumo",
+      "consumoEstoqueProcedimento",
+    ]);
+    const recentesPrimeiro =
+      multiArea.modo === "ESCOPO" || modelosEstoque.has(clientePrisma);
+    const orderBy = recentesPrimeiro
+      ? [{ createdAt: "desc" }, { updatedAt: "desc" }]
+      : [];
+    if (!recentesPrimeiro && mapaCampos.has("ativo")) {
+      orderBy.push({ ativo: "desc" });
     }
-
-    if (
-      campoOrdenacao &&
-      mapaCampos.has(
-        campoOrdenacao,
-      )
-    ) {
-      orderBy.push({
-        [campoOrdenacao]:
-          "asc",
-      });
-    } else {
-      orderBy.push({
-        createdAt:
-          "desc",
-      });
+    if (campoOrdenacao && mapaCampos.has(campoOrdenacao)) {
+      orderBy.push({ [campoOrdenacao]: "asc" });
+    } else if (!recentesPrimeiro) {
+      orderBy.push({ createdAt: "desc" });
     }
 
     let itens;
     let total;
+    // ESCOPO: busca tudo para filtrar o legado Ambas inequívoco da
+    // outra área e contar/selar corretamente (cadastros são pequenos;
+    // a paginação é aplicada depois do filtro, sem total mentiroso).
+    const filtrarEscopoEmMemoria = multiArea.modo === "ESCOPO";
+    if (filtrarEscopoEmMemoria && !pesquisarEmMemoria) {
+      const todos = await repositorio.findMany({ where, orderBy, include });
+      const areaAtiva = obterAreaAtivaContexto();
+      const visiveis = todos.filter(
+        (item) => !registroLegadoDeOutraArea(item, areaAtiva),
+      );
+      total = visiveis.length;
+      itens = visiveis.slice(
+        (paginaSegura - 1) * limiteSeguro,
+        paginaSegura * limiteSeguro,
+      );
+      return {
+        itens: itens.map((item) => comSeloEscopoArea(item, areaAtiva)),
+        paginacao: {
+          pagina: paginaSegura,
+          limite: limiteSeguro,
+          total,
+          totalPaginas: Math.max(1, Math.ceil(total / limiteSeguro)),
+        },
+        contadores: [
+          {
+            chave: "total",
+            rotulo: `Total visível em ${rotuloAreaSistema(areaAtiva)} (inclui Ambas)`,
+            valor: total,
+          },
+          {
+            chave: "ambas",
+            rotulo: "Compartilhados (Ambas/legado)",
+            valor: visiveis.filter((item) => !item.areaSistema).length,
+          },
+          {
+            chave: "areaAtiva",
+            rotulo: `Somente ${rotuloAreaSistema(areaAtiva)}`,
+            valor: visiveis.filter((item) => item.areaSistema === areaAtiva).length,
+          },
+        ],
+      };
+    }
     if (pesquisarEmMemoria) {
       const todos = await repositorio.findMany({ where, orderBy, include });
       const camposBusca = camposPesquisaValidos.map((nome) => {
@@ -915,7 +953,12 @@ export function criarCrudGenerico(
         }
         return nome;
       });
-      const filtrados = filtrarPorBuscaSemAcento(todos, termo, camposBusca);
+      let filtrados = filtrarPorBuscaSemAcento(todos, termo, camposBusca);
+      if (multiArea.modo === "ESCOPO") {
+        filtrados = filtrados.filter(
+          (item) => !registroLegadoDeOutraArea(item, obterAreaAtivaContexto()),
+        );
+      }
       total = filtrados.length;
       itens = filtrados.slice(
         (paginaSegura - 1) * limiteSeguro,
@@ -934,8 +977,15 @@ export function criarCrudGenerico(
       ]);
     }
 
+    const semIdInterno = (item) =>
+      item && typeof item.responsavel === "string"
+        ? { ...item, responsavel: item.responsavel.replace(/\s*\([a-z0-9_-]{8,}\)$/i, "") }
+        : item;
     return {
-      itens,
+      itens: (multiArea.modo === "ESCOPO"
+        ? itens.map((item) => comSeloEscopoArea(item, obterAreaAtivaContexto()))
+        : itens
+      ).map(semIdInterno),
 
       paginacao: {
         pagina:
@@ -958,16 +1008,22 @@ export function criarCrudGenerico(
     };
   }
 
-  function buscarPorId(
+  async function buscarPorId(
     id,
   ) {
-    return repositorio.findFirst({
+    const item = await repositorio.findFirst({
       where:
         whereRegistroAtivo(
           id,
         ),
       include,
     });
+    if (!item) return item;
+    if (multiArea.modo === "ESCOPO") {
+      if (registroLegadoDeOutraArea(item, obterAreaAtivaContexto())) return null;
+      return comSeloEscopoArea(item, obterAreaAtivaContexto());
+    }
+    return item;
   }
 
   // RESTAURACAO_AUTOMATICA_EXCLUSAO_LOGICA_V1
@@ -992,6 +1048,18 @@ export function criarCrudGenerico(
         areaAtiva: obterAreaAtivaContexto(),
         criacao: true,
       });
+      // Nome/código inequívoco manda no escopo: "Receituário
+      // Odontológico" não nasce Ambas nem na Harmonização; "Termo de
+      // Harmonização" não nasce na Odontologia.
+      const inferida = inferirAreaInequivocaPorTexto(dados.nome, dados.codigo);
+      if (inferida && dados.areaSistema === null) {
+        dados.areaSistema = inferida;
+      } else if (inferida && dados.areaSistema !== inferida) {
+        throw new ErroCrudGenerico(
+          `Este cadastro é de ${rotuloAreaSistema(inferida)} pelo nome/código e não pode ser criado neste ambiente.`,
+          { status: 422, codigo: "cadastro_outra_area_pelo_nome" },
+        );
+      }
     }
 
     try {
@@ -1169,6 +1237,23 @@ export function criarCrudGenerico(
         criacao: false,
       });
     }
+    if (multiArea.modo === "ESCOPO") {
+      const inferida = inferirAreaInequivocaPorTexto(
+        dados.nome ?? existente.nome,
+        dados.codigo ?? existente.codigo,
+      );
+      const escopoFinal = Object.prototype.hasOwnProperty.call(dados, "areaSistema")
+        ? dados.areaSistema
+        : existente.areaSistema ?? null;
+      if (inferida && escopoFinal === null) {
+        dados.areaSistema = inferida;
+      } else if (inferida && escopoFinal !== inferida) {
+        throw new ErroCrudGenerico(
+          `Este cadastro é de ${rotuloAreaSistema(inferida)} pelo nome/código e não pode ficar neste ambiente.`,
+          { status: 422, codigo: "cadastro_outra_area_pelo_nome" },
+        );
+      }
+    }
 
     if (
       Object.keys(
@@ -1279,14 +1364,33 @@ export function criarCrudGenerico(
     };
     const todos = await destino.findMany({
       where: whereRelacao,
-      select: { [campo.relacao.campoValor]: true, [campo.relacao.campoRotulo]: true },
+      select: {
+        [campo.relacao.campoValor]: true,
+        [campo.relacao.campoRotulo]: true,
+        ...(campo.relacao.escopoArea ? { areaSistema: true } : {}),
+      },
       orderBy: { [campo.relacao.campoRotulo]: "asc" },
-      ...(termo ? {} : { take: limiteSeguro }),
     });
-    // Sem acento dos dois lados, como na listagem.
-    const itens = filtrarPorBuscaSemAcento(todos, termo, [campo.relacao.campoRotulo])
-      .slice(0, limiteSeguro);
-    return itens.map((item) => ({ valor: item[campo.relacao.campoValor], rotulo: item[campo.relacao.campoRotulo] }));
+    // Sem acento dos dois lados, como na listagem. Dropdown sem
+    // duplicados e sem legado inequívoco da outra área; cada opção
+    // leva o selo de escopo (área ativa x Ambas).
+    const areaAtiva = obterAreaAtivaContexto();
+    const filtrados = filtrarPorBuscaSemAcento(todos, termo, [campo.relacao.campoRotulo])
+      .filter((item) => !registroLegadoDeOutraArea(
+        { nome: item[campo.relacao.campoRotulo], areaSistema: item.areaSistema },
+        areaAtiva,
+      ));
+    const itens = deduplicarPorRotulo(filtrados, {
+      chave: (item) => item[campo.relacao.campoRotulo],
+      areaAtiva,
+    }).slice(0, limiteSeguro);
+    return itens.map((item) => ({
+      valor: item[campo.relacao.campoValor],
+      rotulo: item[campo.relacao.campoRotulo],
+      ...(campo.relacao.escopoArea
+        ? comSeloEscopoArea({ areaSistema: item.areaSistema ?? null }, areaAtiva)
+        : {}),
+    }));
   }
 
   return {

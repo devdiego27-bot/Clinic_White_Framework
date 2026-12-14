@@ -54,6 +54,7 @@ import type {
   Produto,
 } from "../../types/produtos";
 
+import { rotuloAreaSistema } from "../../utils/area-sistema";
 import "./produtos.css";
 
 interface OpcaoCadastro {
@@ -61,6 +62,26 @@ interface OpcaoCadastro {
   nome: string;
   complemento?: string;
   controlaValidade?: boolean;
+  areaSistema?: string | null;
+}
+
+function rotuloOpcao(opcao: OpcaoCadastro) {
+  const selo = "areaSistema" in opcao
+    ? rotuloAreaSistema(opcao.areaSistema)
+    : null;
+  const complemento = opcao.complemento
+    ? ` (${opcao.complemento})`
+    : "";
+  return `${opcao.nome}${complemento}${selo ? ` · ${selo}` : ""}`;
+}
+
+function semDuplicar<T extends { id: string }>(itens: T[]): T[] {
+  const vistos = new Set<string>();
+  return itens.filter((item) => {
+    if (vistos.has(item.id)) return false;
+    vistos.add(item.id);
+    return true;
+  });
 }
 
 interface FormularioProduto {
@@ -449,7 +470,7 @@ function Produtos() {
         }),
       ]);
 
-    setCategorias(
+    setCategorias(semDuplicar(
       respostaCategorias
         .itens
         .filter(
@@ -473,11 +494,14 @@ function Produtos() {
 
             controlaValidade:
               categoria.controlaValidade,
+
+            areaSistema:
+              categoria.areaSistema,
           }),
         ),
-    );
+    ));
 
-    setMarcas(
+    setMarcas(semDuplicar(
       respostaMarcas
         .itens
         .filter(
@@ -499,11 +523,14 @@ function Produtos() {
             complemento:
               marca.fabricante ||
               undefined,
+
+            areaSistema:
+              marca.areaSistema,
           }),
         ),
-    );
+    ));
 
-    setFornecedores(
+    setFornecedores(semDuplicar(
       respostaFornecedores
         .fornecedores
         .filter(
@@ -525,11 +552,14 @@ function Produtos() {
             complemento:
               fornecedor.razaoSocial ||
               undefined,
+
+            areaSistema:
+              fornecedor.areaSistema,
           }),
         ),
-    );
+    ));
 
-    setUnidades(
+    setUnidades(semDuplicar(
       respostaUnidades
         .itens
         .filter(
@@ -550,9 +580,12 @@ function Produtos() {
 
             complemento:
               unidade.sigla,
+
+            areaSistema:
+              unidade.areaSistema,
           }),
         ),
-    );
+    ));
   }
 
   async function carregarProdutos(
@@ -575,7 +608,10 @@ function Produtos() {
         );
 
       setProdutos(
-        resposta.itens,
+        [...resposta.itens].sort(
+          (a, b) =>
+            Date.parse(b.createdAt) - Date.parse(a.createdAt),
+        ),
       );
 
       setTotal(
@@ -906,10 +942,11 @@ function Produtos() {
         formulario.custoUnitario,
       );
 
-    const estoqueAtual =
-      converterNumero(
-        formulario.estoqueAtual,
-      );
+    // Produto novo nasce sem saldo: estoque inicial não se digita
+    // no cadastro (entrada/inventário com lote é o caminho).
+    const estoqueAtual = produtoEmEdicao
+      ? converterNumero(formulario.estoqueAtual)
+      : 0;
 
     const estoqueMinimo =
       converterNumero(
@@ -928,9 +965,14 @@ function Produtos() {
       )
     ) {
       setErro(
-        "Confira os valores de custo e estoque.",
+        "Confira os valores de custo e estoque, por exemplo R$ 500,00.",
       );
 
+      return;
+    }
+
+    if (custo < 0 || estoqueMinimo < 0) {
+      setErro("Custo e estoque mínimo não podem ser negativos.");
       return;
     }
 
@@ -1434,7 +1476,7 @@ function Produtos() {
                       categoria.id
                     }
                   >
-                    {categoria.nome}
+                    {rotuloOpcao(categoria)}
                   </option>
                 ),
               )}
@@ -1475,7 +1517,7 @@ function Produtos() {
                       marca.id
                     }
                   >
-                    {marca.nome}
+                    {rotuloOpcao(marca)}
                   </option>
                 ),
               )}
@@ -1516,7 +1558,7 @@ function Produtos() {
                       fornecedor.id
                     }
                   >
-                    {fornecedor.nome}
+                    {rotuloOpcao(fornecedor)}
                   </option>
                 ),
               )}
@@ -1561,10 +1603,7 @@ function Produtos() {
                       unidade.id
                     }
                   >
-                    {unidade.nome}
-                    {unidade.complemento
-                      ? ` (${unidade.complemento})`
-                      : ""}
+                    {rotuloOpcao(unidade)}
                   </option>
                 ),
               )}
@@ -1596,7 +1635,16 @@ function Produtos() {
                 )
               }
               inputMode="decimal"
-              placeholder="0,00"
+              placeholder="R$ 0,00"
+              onBlur={(evento) => {
+                const numero = converterNumero(evento.target.value);
+                if (Number.isFinite(numero)) {
+                  atualizarCampo(
+                    "custoUnitario",
+                    formatarMoeda(numero),
+                  );
+                }
+              }}
             />
           </label>
 
@@ -1621,12 +1669,12 @@ function Produtos() {
               }
               inputMode="decimal"
               placeholder="0"
-              readOnly={Boolean(produtoEmEdicao)}
+              readOnly
             />
             <small>
               {produtoEmEdicao
                 ? "O saldo não se edita aqui: use Movimentações de Estoque (entrada, saída ou ajuste de inventário) para o histórico ficar correto."
-                : "Saldo inicial entra no estoque desta área ao cadastrar."}
+                : "Produto novo nasce com saldo zero. Depois de cadastrar, registre a entrada ou o ajuste de inventário em Movimentações de Estoque, com lote e validade."}
             </small>
           </label>
 
@@ -1814,7 +1862,7 @@ function Produtos() {
               </h2>
 
               <p>
-                {total} registro(s) encontrado(s).
+                {total} {total === 1 ? "registro encontrado" : "registros encontrados"}.
               </p>
             </div>
           </div>
@@ -1879,7 +1927,7 @@ function Produtos() {
                     categoria.id
                   }
                 >
-                  {categoria.nome}
+                  {rotuloOpcao(categoria)}
                 </option>
               ),
             )}
@@ -1921,7 +1969,7 @@ function Produtos() {
                     marca.id
                   }
                 >
-                  {marca.nome}
+                  {rotuloOpcao(marca)}
                 </option>
               ),
             )}
@@ -2051,6 +2099,9 @@ function Produtos() {
                         <small>
                           {produto.codigoInterno ||
                             "Sem código"}
+                          {rotuloAreaSistema(produto.areaSistema)
+                            ? ` · ${rotuloAreaSistema(produto.areaSistema)}`
+                            : ""}
                         </small>
                       </td>
 

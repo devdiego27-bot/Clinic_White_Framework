@@ -5,10 +5,9 @@ import prisma from "../lib/prisma.js";
  *
  * Consulta somente leitura.
  *
- * O fechamento e global por profissional e periodo.
- * Ele nao possui areaSistema porque o motor atual de
- * fechamento tambem considera o profissional como unidade
- * financeira do repasse.
+ * Varredura 5: o fechamento é por profissional, período E área
+ * (areaSistema). Legados sem área exibem a área derivada das
+ * produções do snapshot/conta a pagar, sem misturar os totais.
  */
 
 const STATUS_VALIDOS =
@@ -265,6 +264,8 @@ function serializarContaPagar(
     id:
       conta.id,
 
+    areaSistema: conta.areaSistema ?? null,
+
     descricao:
       conta.descricao,
 
@@ -313,6 +314,24 @@ function serializarFechamento(
 
     numero:
       fechamento.numero,
+
+    areaSistema:
+      fechamento.areaSistema ??
+      (() => {
+        const areas = [
+          ...new Set(
+            (Array.isArray(fechamento.itensSnapshot)
+              ? fechamento.itensSnapshot
+              : []
+            )
+              .map((item) => item.areaSistema)
+              .filter(Boolean),
+          ),
+        ];
+        return areas.length === 1
+          ? areas[0]
+          : fechamento.contaPagar?.areaSistema ?? null;
+      })(),
 
     profissionalId:
       fechamento.profissionalId,
@@ -514,8 +533,29 @@ export async function listarFechamentosRepasseProfissional({
     );
   }
 
+  const areaSistema =
+    textoOpcional(filtros.areaSistema)?.toUpperCase() || null;
+
+  if (
+    areaSistema &&
+    areaSistema !== "HARMONIZACAO" &&
+    areaSistema !== "ODONTOLOGIA"
+  ) {
+    throw criarErro(
+      "Área de fechamento de repasse inválida.",
+      400,
+      "AREA_FECHAMENTO_REPASSE_INVALIDA",
+    );
+  }
+
   const where =
     {};
+
+  if (areaSistema) {
+    // Só fechamentos da área ativa; legado sem área aparece apenas
+    // sem filtro de área (backfill da migration o aloca).
+    where.areaSistema = areaSistema;
+  }
 
   if (
     profissionalId
@@ -641,6 +681,8 @@ export async function listarFechamentosRepasseProfissional({
               select: {
                 id:
                   true,
+
+                areaSistema: true,
 
                 descricao:
                   true,
@@ -783,6 +825,8 @@ export async function listarFechamentosRepasseProfissional({
 
   return {
     filtrosAplicados: {
+      areaSistema,
+
       profissionalId,
 
       status,

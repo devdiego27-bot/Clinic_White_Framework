@@ -1,4 +1,5 @@
 ﻿import prisma from "../lib/prisma-multiarea.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 
 import {
   obterRelatorioProducaoRepasses,
@@ -557,6 +558,9 @@ export async function obterOpcoesRelatorios(
     ] =
       await Promise.all([
         prisma.paciente.findMany({
+          where: obterAreaAtivaContexto()
+            ? { areasAtendimento: { some: { areaSistema: obterAreaAtivaContexto() } } }
+            : {},
           select: {
             id:
               true,
@@ -569,6 +573,8 @@ export async function obterOpcoesRelatorios(
 
             statusPaciente:
               true,
+
+            areasAtendimento: { select: { areaSistema: true } },
           },
 
           orderBy: [
@@ -597,6 +603,10 @@ export async function obterOpcoesRelatorios(
                 "PROFISSIONAL",
               ],
             },
+
+            ...(obterAreaAtivaContexto()
+              ? { areasPermitidas: { has: obterAreaAtivaContexto() } }
+              : {}),
           },
 
           select: {
@@ -698,6 +708,14 @@ export async function obterOpcoesRelatorios(
 
             statusPaciente:
               paciente.statusPaciente,
+
+            pacienteCompartilhado:
+              (paciente.areasAtendimento || []).length > 1,
+
+            escopoPacienteRotulo:
+              (paciente.areasAtendimento || []).length > 1
+                ? "Paciente das duas áreas"
+                : "Paciente desta área",
           }),
         ),
 
@@ -872,11 +890,10 @@ export async function obterRelatoriosGerenciais(
       },
     };
 
-    if (pacienteId) {
-      whereRecebimentos.contaReceber = {
-        pacienteId,
-      };
-    }
+    whereRecebimentos.contaReceber = {
+      status: { not: "CANCELADA" },
+      ...(pacienteId ? { pacienteId } : {}),
+    };
 
     const wherePagamentos = {
       estornado:
@@ -891,13 +908,16 @@ export async function obterRelatoriosGerenciais(
       },
     };
 
-    if (categoriaId) {
-      wherePagamentos.contaPagar = {
-        categoriaId,
-      };
-    }
+    wherePagamentos.contaPagar = {
+      status: { not: "CANCELADA" },
+      ...(categoriaId ? { categoriaId } : {}),
+    };
 
     const wherePacientes = {
+      ...(obterAreaAtivaContexto()
+        ? { areasAtendimento: { some: { areaSistema: obterAreaAtivaContexto() } } }
+        : {}),
+
       createdAt: {
         gte:
           dataInicio,
@@ -1151,12 +1171,10 @@ export async function obterRelatoriosGerenciais(
                 dataFim,
             },
 
-            contaReceber:
-              pacienteId
-                ? {
-                    pacienteId,
-                  }
-                : undefined,
+            contaReceber: {
+              status: { not: "CANCELADA" },
+              ...(pacienteId ? { pacienteId } : {}),
+            },
           },
 
           include: {
@@ -1220,12 +1238,10 @@ export async function obterRelatoriosGerenciais(
                 dataFim,
             },
 
-            contaPagar:
-              categoriaId
-                ? {
-                    categoriaId,
-                  }
-                : undefined,
+            contaPagar: {
+              status: { not: "CANCELADA" },
+              ...(categoriaId ? { categoriaId } : {}),
+            },
           },
 
           include: {
@@ -3154,6 +3170,27 @@ export async function obterRelatoriosGerenciais(
 
         observacao:
           "O modelo atual possui saldo de estoque, mas ainda não possui uma tabela de histórico de movimentações.",
+      },
+
+      // Reconciliação com dashboard/financeiro/DRE: mesmo corte
+      // explícito, sem divergência silenciosa de critério.
+      criterio: {
+        areaSistema:
+          request.areaAtiva || request.usuario?.areaAtiva || null,
+        periodo: {
+          dataInicio: dataInicio.toISOString().slice(0, 10),
+          dataFim: dataFim.toISOString().slice(0, 10),
+        },
+        receitasDespesas:
+          "Regime de caixa: pagamentos não estornados com dataPagamento no período, de contas não canceladas (mesmo critério do dashboard financeiro e do DRE).",
+        contasAbertas:
+          "Saldo (valor - valorPago) das parcelas PENDENTE/PARCIAL/ATRASADA com vencimento até o fim do período, incluindo vencidas anteriores ao início (estoque no corte, não fluxo do período).",
+        orcamentos:
+          "Orçamentos pela data de criação no período; valor aprovado só APROVADO/CONCLUIDO.",
+        agendaPacientes:
+          "Agendamentos pelo início e pacientes novos pela criação, dentro do período, somente pacientes com vínculo nesta área (PacienteArea); paciente das duas áreas aparece identificado como compartilhado.",
+        producaoRepasses:
+          "Produções pela data de produção no período, na área ativa; fechamentos que sobrepõem o período e são da área ativa.",
       },
 
       aplicacaoFiltros: {

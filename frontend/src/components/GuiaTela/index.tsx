@@ -48,6 +48,9 @@ import "./guia-tela.css";
 //   uma ação real (Próxima, Salvar, Cancelar, Excluir…) não é opção.
 // - A posição é reavaliada ao rolar, redimensionar e quando a tela muda
 //   sem rolar (troca de passo de assistente, aba, lista que carrega).
+// - Texto importante (custo, selo, total, saldo…) também é obstáculo.
+// - Sem vão: botão vira aba e cartão vira gaveta numa faixa reservada
+//   da borda direita (conteúdo reflui), nunca sobre o conteúdo.
 // - Com modal aberto na tela, guia e botão somem (nunca por cima do modal).
 // Concluir ou pular registra por usuário+tela+ambiente no localStorage.
 
@@ -94,7 +97,7 @@ const NIVEIS_CARTAO: Array<{
 const ALTURA_CARTAO_ESTIMADA = 320;
 
 type EstadoCartao =
-  | { oculto: false; nivel: number; left: number; top: number }
+  | { oculto: false; nivel: number; left: number; top: number; gaveta?: boolean }
   | { oculto: true };
 
 function chaveGuiaVisto(
@@ -284,6 +287,66 @@ function obstaculosInterativos(
   return obstaculos;
 }
 
+
+// Texto importante também é obstáculo (varredura 5): antes só
+// interativos contavam e o "Ver guia" pousava sobre custo/status de
+// Produtos, selo de Convênios, total do orçamento, saldo/parcela da
+// ficha, referente de Recibos e selos/cabeçalho de Contas. Entram
+// títulos, parágrafos, rótulos, células e selos visíveis com texto,
+// fora da barra lateral/cabeçalho (a área útil já os exclui).
+// Contêiner grande (card, grade) não entra inteiro: os textos e
+// interativos dentro dele já bloqueiam onde importa.
+const SELETOR_TEXTO =
+  "h1, h2, h3, h4, p, label, td, th, li, dt, dd, caption, " +
+  "[class*='badge'], [class*='selo'], [class*='status'], " +
+  "[class*='total'], [class*='saldo'], [class*='counter'], " +
+  "[class*='contador']";
+
+function obstaculosTexto(area: AreaUtil): Retangulo[] {
+  const candidatos: Array<{ elemento: HTMLElement; caixa: DOMRect }> = [];
+  const principal = document.querySelector("main");
+  if (!principal) return [];
+  const areaJanela = (area.right - area.left) * (area.bottom - area.top);
+  for (const item of principal.querySelectorAll<HTMLElement>(SELETOR_TEXTO)) {
+    if (item.closest(".guia-tela-cartao, .guia-tela-botao-ver")) continue;
+    if (item.closest("[aria-hidden='true']")) continue;
+    if (!item.textContent?.trim()) continue;
+    const caixa = item.getBoundingClientRect();
+    if (caixa.width <= 0 || caixa.height <= 0) continue;
+    if (
+      caixa.right <= area.left || caixa.left >= area.right ||
+      caixa.bottom <= area.top || caixa.top >= area.bottom
+    ) continue;
+    // Bloco que ocupa quase a tela toda não é "texto": é contêiner.
+    if (caixa.width * caixa.height > areaJanela * 0.45) continue;
+    if (!elementoVisivel(item)) continue;
+    candidatos.push({ elemento: item, caixa });
+  }
+  // Mantém o maior contêiner de cada ramo (td vence o selo dentro
+  // dele); descendente de já mantido é redundante.
+  candidatos.sort(
+    (a, b) => b.caixa.width * b.caixa.height - a.caixa.width * a.caixa.height,
+  );
+  const mantidos: HTMLElement[] = [];
+  const obstaculos: Retangulo[] = [];
+  for (const { elemento, caixa } of candidatos) {
+    if (mantidos.some((pai) => pai.contains(elemento))) continue;
+    mantidos.push(elemento);
+    obstaculos.push({
+      left: caixa.left, top: caixa.top,
+      width: caixa.width, height: caixa.height,
+    });
+  }
+  return obstaculos;
+}
+
+function todosObstaculos(area: AreaUtil, alvo: HTMLElement | null) {
+  return [
+    ...obstaculosInterativos(area, alvo),
+    ...obstaculosTexto(area),
+  ];
+}
+
 function modalAbertoNaTela() {
   return Array.from(
     document.querySelectorAll<HTMLElement>(
@@ -351,6 +414,14 @@ function GuiaTela() {
   // passo está aberto (crescer de volta a cada rolagem faria o cartão
   // piscar de tamanho); volta ao cheio na troca de passo/abertura.
   const nivelCartaoRef = useRef(0);
+  // Faixa reservada na borda direita (varredura 5): sem vão livre,
+  // o botão vira aba e o cartão vira gaveta — mas numa faixa que o
+  // conteúdo deixa de ocupar (padding no layout), nunca por cima de
+  // texto/botão rolável. A reserva fica latched até trocar de tela
+  // (aba) ou fechar o guia (gaveta) para não oscilar ao rolar.
+  const [reservaAba, setReservaAba] = useState(false);
+  const [reservaGaveta, setReservaGaveta] = useState(false);
+  const gavetaRef = useRef(false);
 
   const aplicarEstadoBotao = useCallback(
     (novo: EstadoBotao) => {
@@ -377,7 +448,7 @@ function GuiaTela() {
         atual.oculto === novo.oculto &&
         (novo.oculto ||
           (!atual.oculto &&
-            atual.nivel === novo.nivel &&
+            atual.nivel === novo.nivel && Boolean(atual.gaveta) === Boolean(novo.gaveta) &&
             Math.abs(atual.left - novo.left) < 0.5 &&
             Math.abs(atual.top - novo.top) < 0.5));
       if (igual) return;
@@ -415,7 +486,7 @@ function GuiaTela() {
     }
 
     const area = areaUtil();
-    const obstaculos = obstaculosInterativos(area, null);
+    const obstaculos = todosObstaculos(area, null);
 
     for (const modo of MODOS_BOTAO) {
       const tamanho =
@@ -456,15 +527,31 @@ function GuiaTela() {
       }
     }
 
-    aplicarEstadoBotao({ modo: "oculto" });
+    // Sem vão nem para a aba sobre o conteúdo: aba na borda, com
+    // faixa reservada — presença consistente sem cobrir nada.
+    setReservaAba(true);
+    aplicarEstadoBotao({
+      modo: "aba",
+      left: area.right - TAMANHO_BOTAO_RECOLHIDO.aba.largura,
+      top: (area.top + area.bottom) / 2 - TAMANHO_BOTAO_RECOLHIDO.aba.altura / 2,
+    });
   }, [aplicarEstadoBotao]);
 
   // Cartão do passo: mesmo princípio, descendo a escada de tamanhos
   // até caber sem cobrir interativo nem o alvo destacado.
   const posicionarCartao = useCallback(
     (alvo: HTMLElement | null) => {
+      if (gavetaRef.current) {
+        // Gaveta latched nesta abertura: fica na faixa reservada.
+        const areaGaveta = areaUtil();
+        aplicarEstadoCartao({
+          oculto: false, nivel: 0, gaveta: true,
+          left: areaGaveta.right - 368, top: areaGaveta.top,
+        });
+        return;
+      }
       const area = areaUtil();
-      const obstaculos = obstaculosInterativos(area, alvo);
+      const obstaculos = todosObstaculos(area, alvo);
       const atual = estadoCartaoRef.current;
       const cartao = cartaoRef.current;
 
@@ -515,10 +602,15 @@ function GuiaTela() {
         }
       }
 
-      // Nem o menor cartão cabe: some (o realce do alvo fica) e a
-      // próxima rolagem/mudança tenta de novo do tamanho cheio.
-      nivelCartaoRef.current = 0;
-      aplicarEstadoCartao({ oculto: true });
+      // Nem o menor cartão cabe sem cobrir texto/botão: vira
+      // gaveta na faixa reservada da direita (o conteúdo reflui,
+      // nada fica embaixo do cartão) em vez de sumir.
+      gavetaRef.current = true;
+      setReservaGaveta(true);
+      aplicarEstadoCartao({
+        oculto: false, nivel: 0, gaveta: true,
+        left: area.right - 368, top: area.top,
+      });
     },
     [aplicarEstadoCartao],
   );
@@ -564,6 +656,9 @@ function GuiaTela() {
     setPassos([]);
     setPassoAtual(0);
     nivelCartaoRef.current = 0;
+    gavetaRef.current = false;
+    setReservaAba(false);
+    setReservaGaveta(false);
     estadoBotaoRef.current = null;
     setEstadoBotao(null);
     estadoCartaoRef.current = null;
@@ -577,6 +672,18 @@ function GuiaTela() {
     return () => window.clearTimeout(temporizador);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, areaEfetiva, usuario?.id]);
+
+  // Faixa reservada: o layout encolhe o conteúdo para a aba/gaveta
+  // não cobrirem nada rolável (só em telas largas; no celular a
+  // gaveta é sobreposição temporária aberta pela pessoa).
+  useEffect(() => {
+    const raiz = document.documentElement;
+    raiz.classList.toggle("guia-reserva-aba", reservaAba);
+    raiz.classList.toggle("guia-reserva-gaveta", reservaGaveta && aberto);
+    return () => {
+      raiz.classList.remove("guia-reserva-aba", "guia-reserva-gaveta");
+    };
+  }, [reservaAba, reservaGaveta, aberto]);
 
   // Modal aberto na tela esconde guia e botão (nunca por cima do modal).
   useEffect(() => {
@@ -714,6 +821,8 @@ function GuiaTela() {
   function dispensar() {
     if (chavePersistencia) marcarGuiaVisto(chavePersistencia);
     geracaoAbertura.current += 1;
+    gavetaRef.current = false;
+    setReservaGaveta(false);
     setAberto(false);
     limparDestaque();
   }
@@ -764,18 +873,22 @@ function GuiaTela() {
       {aberto && passo && !estadoCartao?.oculto && (
         <section
           ref={cartaoRef}
-          className="guia-tela-cartao"
+          className={`guia-tela-cartao${estadoCartao && !estadoCartao.oculto && estadoCartao.gaveta ? " guia-tela-cartao--gaveta" : ""}`}
           style={
             estadoCartao && !estadoCartao.oculto
               ? {
                   left: estadoCartao.left,
                   top: estadoCartao.top,
                   width:
-                    nivelCartao > 0
-                      ? definicaoCartao.largura
-                      : undefined,
+                    estadoCartao.gaveta
+                      ? 368
+                      : nivelCartao > 0
+                        ? definicaoCartao.largura
+                        : undefined,
                   maxHeight:
-                    definicaoCartao.alturaMaxima ?? undefined,
+                    estadoCartao.gaveta
+                      ? undefined
+                      : definicaoCartao.alturaMaxima ?? undefined,
                 }
               : { visibility: "hidden" }
           }

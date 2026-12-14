@@ -1,4 +1,52 @@
 import prisma from "../lib/prisma.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import { sanitizarDescricaoAuditoria } from "../utils/auditoria.js";
+
+// Módulos exclusivos de uma área (varredura 5): Laboratório/Ortodontia
+// não aparecem na Harmonização. O filtro usa a coluna areaSistema
+// (varredura 5), o módulo exclusivo e o legado em dadosNovos.
+export const MODULOS_EXCLUSIVOS_AREA = {
+  ODONTOLOGIA: ["LABORATORIO_PROTESE", "ORTODONTIA"],
+  HARMONIZACAO: [],
+};
+export const MODULOS_AUDITORIA = [
+  "AGENDA", "PACIENTES", "CLINICA", "FINANCEIRO", "ORCAMENTOS",
+  "ESTOQUE", "CADASTROS", "MARKETING", "LABORATORIO_PROTESE",
+  "ORTODONTIA", "USUARIOS", "AUTENTICACAO",
+];
+export function modulosAuditoriaDaArea(areaSistema) {
+  const exclusivosOutra = Object.entries(MODULOS_EXCLUSIVOS_AREA)
+    .filter(([area]) => area !== areaSistema)
+    .flatMap(([, modulos]) => modulos);
+  return MODULOS_AUDITORIA.filter((modulo) => !exclusivosOutra.includes(modulo));
+}
+export function auditoriaVisivelNaArea(registro, areaSistema) {
+  if (!areaSistema) return true;
+  const exclusivosOutra = Object.entries(MODULOS_EXCLUSIVOS_AREA)
+    .filter(([area]) => area !== areaSistema)
+    .flatMap(([, modulos]) => modulos);
+  if (exclusivosOutra.includes(String(registro?.modulo || "").toUpperCase())) return false;
+  const areaGravada = registro?.areaSistema || registro?.dadosNovos?.areaSistema;
+  if (areaGravada && areaGravada !== areaSistema && areaGravada !== "AMBAS") return false;
+  return true;
+}
+function sanitizarDadosAuditoria(dados) {
+  if (!dados || typeof dados !== "object") return dados ?? null;
+  if (Array.isArray(dados)) return dados.map(sanitizarDadosAuditoria);
+  const saida = {};
+  for (const [chave, valor] of Object.entries(dados)) {
+    const normalizada = chave.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (
+      ["hash", "hashdocumento", "hashconteudo", "codigoverificacao", "senha", "token"].includes(normalizada) &&
+      typeof valor === "string" && valor.length > 12
+    ) {
+      saida[chave] = `${valor.slice(0, 8)}…[protegido]`;
+    } else {
+      saida[chave] = sanitizarDadosAuditoria(valor);
+    }
+  }
+  return saida;
+}
 
 function criarErro(
   mensagem,
@@ -138,8 +186,15 @@ export function extrairNomeRegistroAuditoria(registro) {
 }
 
 function enriquecerAuditoria(registro) {
+  const { entidadeId, ...resto } = registro;
   return {
-    ...registro,
+    ...resto,
+    // ID interno não vai para a tela; descrição sanitizada.
+    entidadeId: null,
+    descricao: sanitizarDescricaoAuditoria(registro.descricao, entidadeId),
+    dadosAnteriores: sanitizarDadosAuditoria(registro.dadosAnteriores),
+    dadosNovos: sanitizarDadosAuditoria(registro.dadosNovos),
+    areaSistema: registro.areaSistema ?? registro.dadosNovos?.areaSistema ?? null,
     nomeRegistro: extrairNomeRegistroAuditoria(registro),
   };
 }
@@ -229,11 +284,36 @@ export async function listarAuditorias(
       );
     }
 
+    const areaSistema = obterAreaAtivaContexto();
     const where = {};
+    const modulosPermitidos = modulosAuditoriaDaArea(areaSistema);
+    if (areaSistema) {
+      const exclusivosOutra = Object.entries(MODULOS_EXCLUSIVOS_AREA)
+        .filter(([area]) => area !== areaSistema)
+        .flatMap(([, modulos]) => modulos);
+      if (exclusivosOutra.length) {
+        where.modulo = { notIn: exclusivosOutra };
+      }
+      // Coluna areaSistema (varredura 5): área ativa + legado sem
+      // área; o legado com área só em dadosNovos ainda é filtrado na
+      // leitura por auditoriaVisivelNaArea.
+      where.AND = [
+        ...(where.AND || []),
+        { OR: [{ areaSistema }, { areaSistema: null }] },
+      ];
+    }
 
     if (modulo) {
-      where.modulo =
-        modulo.toUpperCase();
+      const moduloNormalizado = modulo.toUpperCase();
+      if (areaSistema && !modulosPermitidos.includes(moduloNormalizado)) {
+        return response.json({
+          auditorias: [],
+          modulosDisponiveis: modulosPermitidos,
+          areaSistema,
+          paginacao: { pagina, limite, total: 0, totalPaginas: 1 },
+        });
+      }
+      where.modulo = moduloNormalizado;
     }
 
     if (acao) {
@@ -325,15 +405,6 @@ export async function listarAuditorias(
           },
         },
 
-        {
-          entidadeId: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
       ];
     }
 
@@ -364,7 +435,11 @@ export async function listarAuditorias(
       ]);
 
     return response.json({
-      auditorias: auditorias.map(enriquecerAuditoria),
+      auditorias: auditorias
+        .filter((registro) => auditoriaVisivelNaArea(registro, areaSistema))
+        .map(enriquecerAuditoria),
+      modulosDisponiveis: modulosPermitidos,
+      areaSistema,
 
       paginacao: {
         pagina,
@@ -402,7 +477,7 @@ export async function buscarAuditoria(
         },
       });
 
-    if (!auditoria) {
+    if (!auditoria || !auditoriaVisivelNaArea(auditoria, obterAreaAtivaContexto())) {
       throw criarErro(
         "Registro de auditoria não encontrado.",
         404,

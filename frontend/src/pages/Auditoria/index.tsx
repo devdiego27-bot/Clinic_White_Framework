@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -684,15 +685,15 @@ function Auditoria() {
     }
   }
 
+  const sequenciaAuditoriaRef = useRef(0);
   async function carregarAuditorias(
     paginaSolicitada = 1,
     filtrosInformados =
       filtros,
   ) {
+    const sequencia = ++sequenciaAuditoriaRef.current;
     try {
-      setCarregando(
-        true,
-      );
+      setCarregando(true);
 
       setAviso(
         null,
@@ -755,9 +756,11 @@ function Auditoria() {
           },
         );
 
+      if (sequencia !== sequenciaAuditoriaRef.current) return;
       setAuditorias(
-        response.data
-          .auditorias,
+        [...response.data.auditorias].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        ),
       );
 
       setPaginacao(
@@ -780,9 +783,7 @@ function Auditoria() {
           ),
       });
     } finally {
-      setCarregando(
-        false,
-      );
+      if (sequencia === sequenciaAuditoriaRef.current) setCarregando(false);
     }
   }
 
@@ -1647,7 +1648,7 @@ function Auditoria() {
               <strong>
                 {paginacao.total}
               </strong>{" "}
-              encontrado(s).
+              {paginacao.total === 1 ? "registro encontrado" : "registros encontrados"} (mais recentes primeiro).
             </div>
 
             <div className="auditoria-pagination-buttons">

@@ -13,7 +13,7 @@
 }
 
 .produtos-relacionados__cabecalho span {
-  color: #8a713d;
+  color: var(--primary-active);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -41,7 +41,7 @@
   border: 0;
   border-radius: 10px;
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-foreground);
   cursor: pointer;
   font: inherit;
   font-weight: 700;
@@ -89,7 +89,7 @@
 }
 
 .produtos-relacionados__titulo-secao svg {
-  color: #a88747;
+  color: var(--primary-active);
   font-size: 1.3rem;
 }
 
@@ -193,7 +193,7 @@
 
 .produtos-relacionados table {
   width: 100%;
-  min-width: 1080px;
+  min-width: 0;
   border-collapse: collapse;
 }
 
@@ -207,7 +207,7 @@
 
 .produtos-relacionados th {
   background: #f7f4ee;
-  color: #6a5834;
+  color: var(--primary-active);
   font-size: 0.72rem;
   letter-spacing: 0.035em;
   text-transform: uppercase;
@@ -258,7 +258,7 @@
 
 .produtos-relacionados__acoes-tabela .editar {
   background: rgba(var(--primary-rgb), 0.17);
-  color: #765f30;
+  color: var(--primary-active);
 }
 
 .produtos-relacionados__acoes-tabela .excluir {
@@ -339,3 +339,46 @@
 }
 /* Varredura 4: cabeçalho não fica sob o topo fixo */
 .produtos-relacionados,.produtos-relacionados h1,.produtos-relacionados section{scroll-margin-top:84px}
+
+/* Varredura 5 (1257px): custo, status e ações dentro da tela, sem
+   rolagem horizontal — texto quebra e a coluna de ações fica fixa
+   à direita se algum nome muito longo ainda exigir rolagem. */
+.produtos-relacionados th,
+.produtos-relacionados td {
+  max-width: 210px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.produtos-relacionados td:last-child,
+.produtos-relacionados th:last-child {
+  position: sticky;
+  right: 0;
+  background: #fff;
+  box-shadow: -8px 0 12px rgba(40, 34, 22, 0.06);
+}
+.produtos-relacionados th:last-child {
+  background: #f7f4ee;
+}
+.produtos-relacionados__acoes-tabela {
+  flex-wrap: wrap;
+}
+@media (max-width: 1400px) {
+  .produtos-relacionados {
+    padding: 20px 14px;
+  }
+  .produtos-relacionados__formulario,
+  .produtos-relacionados__listagem {
+    padding: 16px;
+  }
+  .produtos-relacionados th,
+  .produtos-relacionados td {
+    padding: 10px 8px;
+    font-size: 0.85rem;
+  }
+  .produtos-relacionados__grade {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .produtos-relacionados__filtros {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

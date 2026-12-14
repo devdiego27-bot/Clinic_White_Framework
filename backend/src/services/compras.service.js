@@ -60,7 +60,7 @@ const naoNegativo = (valor, campo, escala = 2) => {
   return d;
 };
 const incluirPedido = {
-  fornecedor: { select: { id: true, nomeFantasia: true } },
+  fornecedor: { select: { id: true, nomeFantasia: true, areaSistema: true } },
   criadoPor: { select: { id: true, nome: true } },
   aprovadoPor: { select: { id: true, nome: true } },
   itens: { include: { produto: { select: { id: true, nome: true, controlaValidade: true, categoriaCadastro: { select: { controlaLote: true, controlaValidade: true } } } } }, orderBy: { createdAt: "asc" } },

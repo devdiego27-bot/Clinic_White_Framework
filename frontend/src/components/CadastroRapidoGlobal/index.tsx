@@ -746,6 +746,18 @@ const configuracoes: Record<
         tipo:
           "email",
       },
+
+      {
+        nome: "areaSistema",
+        rotulo: "Área do fornecedor",
+        tipo: "selecao",
+        obrigatorio: true,
+        opcoes: [
+          { valor: "ODONTOLOGIA", rotulo: "Somente Odontologia" },
+          { valor: "HARMONIZACAO", rotulo: "Somente Harmonização" },
+          { valor: "AMBAS", rotulo: "Ambas as áreas (compartilhado)" },
+        ],
+      },
     ],
 
     montarPayload:
@@ -777,6 +789,9 @@ const configuracoes: Record<
 
         ativo:
           true,
+
+        areaSistema:
+          valores.areaSistema,
       }),
   },
 
@@ -1485,6 +1500,9 @@ function campoFixo(
   texto: string,
 ) {
   const termos = [
+    "area",
+    "area do fornecedor",
+    "area de utilizacao",
     "situacao",
     "status",
     "ativo",
@@ -1543,6 +1561,11 @@ function resolverCadastro(
   ) {
     return null;
   }
+
+  // Campo de área (ex.: "Área do fornecedor") é seleção fixa de
+  // área, nunca cadastro de fornecedor: sem isso o cadastro rápido
+  // injetava fornecedores/opções dentro do select de área.
+  if (texto.startsWith("area ") || texto === "area") return null;
 
   const rota =
     normalizarTexto(
@@ -1985,28 +2008,29 @@ function CadastroRapidoGlobal() {
     select: HTMLSelectElement,
     opcao: OpcaoExtra,
   ) {
+    // Remove duplicados já presentes (mesmo valor) e não duplica
+    // por rótulo igual com valor diferente.
+    const vistos = new Set<string>();
+    Array.from(select.options).forEach((item) => {
+      if (item.value && vistos.has(item.value)) item.remove();
+      else vistos.add(item.value);
+    });
     const opcaoExistente =
-      Array.from(
-        select.options,
-      ).find(
-        (
-          item,
-        ) =>
-          item.value ===
-          opcao.id,
+      Array.from(select.options).find(
+        (item) =>
+          item.value === opcao.id ||
+          (item.value !== "" &&
+            normalizarTexto(item.textContent || "") ===
+              normalizarTexto(opcao.rotulo)),
       );
 
-    if (
-      opcaoExistente
-    ) {
+    if (opcaoExistente) {
       if (
-        opcaoExistente.textContent !==
-        opcao.rotulo
+        opcaoExistente.value === opcao.id &&
+        opcaoExistente.textContent !== opcao.rotulo
       ) {
-        opcaoExistente.textContent =
-          opcao.rotulo;
+        opcaoExistente.textContent = opcao.rotulo;
       }
-
       return;
     }
 
@@ -2208,7 +2232,9 @@ function CadastroRapidoGlobal() {
         campo.nome
       ] =
         // Grupo padrão da categoria = área ativa.
-        configuracao.id === "categoria-produto" && campo.nome === "grupo"
+        configuracao.id === "fornecedor" && campo.nome === "areaSistema"
+          ? obterAreaAtivaArmazenada() || ""
+          : configuracao.id === "categoria-produto" && campo.nome === "grupo"
           ? obterAreaAtivaArmazenada() === "ODONTOLOGIA"
             ? "Odontologia"
             : "Harmonização facial"
@@ -2953,7 +2979,15 @@ function CadastroRapidoGlobal() {
                           campo.obrigatorio
                         }
                       >
-                        {campo.opcoes?.map(
+                        {campo.opcoes
+                          ?.filter(
+                            (opcao) =>
+                              campo.nome !== "grupo" ||
+                              (obterAreaAtivaArmazenada() === "ODONTOLOGIA"
+                                ? opcao.valor !== "Harmonização facial"
+                                : opcao.valor !== "Odontologia"),
+                          )
+                          .map(
                           (
                             opcao,
                           ) => (

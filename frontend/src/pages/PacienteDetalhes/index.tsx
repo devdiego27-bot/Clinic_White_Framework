@@ -26,6 +26,7 @@ import OdontologiaPaciente
 import PacienteDetalhesHarmonizacao
   from "./PacienteDetalhesHarmonizacao";
 
+import { aplicarIdentificadorPublicoNaUrl } from "../../utils/texto-legivel";
 import "./paciente-detalhes.css";
 
 function obterMensagemErro(
@@ -166,9 +167,8 @@ function PacienteDetalhes() {
             return;
           }
 
-          setPacienteOdontologia(
-            resposta.data,
-          );
+          setPacienteOdontologia(resposta.data);
+          aplicarIdentificadorPublicoNaUrl(resposta.data);
         }
         catch (
           error

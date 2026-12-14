@@ -1,8 +1,11 @@
 import prisma from "../lib/prisma.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
+  comSeloEscopoArea,
+  deduplicarPorRotulo,
   escopoVisivelNaArea,
   resolverEscopoArea,
+  rotuloAreaSistema,
   whereEscopoArea,
 } from "../lib/escopo-area.js";
 
@@ -31,9 +34,48 @@ const selecaoFornecedor = {
   _count: {
     select: {
       contasPagar: true,
+      produtos: true,
+      pedidosCompra: true,
     },
   },
 };
+
+function serializarFornecedor(fornecedor, contagensArea = null) {
+  if (!fornecedor) return fornecedor;
+  const { _count, ...resto } = fornecedor;
+  return comSeloEscopoArea(
+    {
+      ...resto,
+      // Contadores rotulados e só da área ativa (varredura 5).
+      contadores: contagensArea
+        ? [
+            { chave: "contasPagar", rotulo: "Contas a pagar nesta área", valor: contagensArea.contasPagar },
+            { chave: "produtos", rotulo: "Produtos nesta área", valor: contagensArea.produtos },
+            { chave: "pedidosCompra", rotulo: "Pedidos de compra nesta área", valor: contagensArea.pedidosCompra },
+          ]
+        : undefined,
+      contasPagarAreaAtiva: contagensArea?.contasPagar,
+      produtosAreaAtiva: contagensArea?.produtos,
+      pedidosCompraAreaAtiva: contagensArea?.pedidosCompra,
+    },
+    obterAreaAtivaContexto(),
+  );
+}
+
+async function contagensFornecedoresAreaAtiva(ids) {
+  const areaSistema = obterAreaAtivaContexto();
+  const mapa = new Map(ids.map((id) => [id, { contasPagar: 0, produtos: 0, pedidosCompra: 0 }]));
+  if (!ids.length || !areaSistema) return mapa;
+  const [contas, produtos, pedidos] = await Promise.all([
+    prisma.contaPagar.groupBy({ by: ["fornecedorId"], where: { fornecedorId: { in: ids }, areaSistema }, _count: { _all: true } }),
+    prisma.produto.groupBy({ by: ["fornecedorId"], where: { fornecedorId: { in: ids }, deletedAt: null, OR: [{ areaSistema }, { areaSistema: null }] }, _count: { _all: true } }),
+    prisma.pedidoCompra.groupBy({ by: ["fornecedorId"], where: { fornecedorId: { in: ids }, areaSistema }, _count: { _all: true } }),
+  ]);
+  for (const linha of contas) if (mapa.has(linha.fornecedorId)) mapa.get(linha.fornecedorId).contasPagar = linha._count._all;
+  for (const linha of produtos) if (mapa.has(linha.fornecedorId)) mapa.get(linha.fornecedorId).produtos = linha._count._all;
+  for (const linha of pedidos) if (mapa.has(linha.fornecedorId)) mapa.get(linha.fornecedorId).pedidosCompra = linha._count._all;
+  return mapa;
+}
 
 function criarErro(
   mensagem,
@@ -311,12 +353,16 @@ async function verificarCpfCnpjDuplicado({
       select: {
         id: true,
         nomeFantasia: true,
+        areaSistema: true,
       },
     });
 
   if (fornecedorExistente) {
+    // cpfCnpj é @unique global: o mesmo fornecedor não pode ser
+    // recadastrado na outra área. A saída é tornar o cadastro Ambas
+    // (escolha consciente) — ver necessidade de schema no relatório.
     throw criarErro(
-      `O CPF/CNPJ informado já está vinculado ao fornecedor ${fornecedorExistente.nomeFantasia}.`,
+      `O CPF/CNPJ informado já está vinculado ao fornecedor ${fornecedorExistente.nomeFantasia} (${rotuloAreaSistema(fornecedorExistente.areaSistema)}). Edite esse cadastro e escolha Ambas se ele atende as duas áreas, em vez de duplicar.`,
       409,
     );
   }
@@ -538,15 +584,9 @@ export async function listarFornecedores(
             selecaoFornecedor,
 
           orderBy: [
-            {
-              ativo:
-                "desc",
-            },
-
-            {
-              nomeFantasia:
-                "asc",
-            },
+            { createdAt: "desc" },
+            { updatedAt: "desc" },
+            { nomeFantasia: "asc" },
           ],
         }),
 
@@ -564,24 +604,41 @@ export async function listarFornecedores(
           where: {
             ...escopo,
             contasPagar: {
-              some: {},
+              some: { areaSistema: obterAreaAtivaContexto() },
             },
           },
         }),
       ]);
 
+    // Dropdown/API sem duplicados: mesmo CPF/CNPJ ou mesmo nome
+    // normalizado aparece uma vez (área ativa vence Ambas).
+    // ?incluirDuplicados=true mostra todos para saneamento.
+    const incluirDuplicados = request.query.incluirDuplicados === "true";
+    const semDuplicados = incluirDuplicados
+      ? fornecedores
+      : deduplicarPorRotulo(fornecedores, {
+          chave: (f) => f.cpfCnpj || f.nomeFantasia,
+          areaAtiva: obterAreaAtivaContexto(),
+        });
+    const contagens = await contagensFornecedoresAreaAtiva(
+      semDuplicados.map((f) => f.id),
+    );
+    const areaAtiva = obterAreaAtivaContexto();
     return response.json({
-      fornecedores,
-
+      fornecedores: semDuplicados.map((f) =>
+        serializarFornecedor(f, contagens.get(f.id)),
+      ),
+      duplicadosOcultos: fornecedores.length - semDuplicados.length,
       resumo: {
         total,
         ativos,
-
-        inativos:
-          total - ativos,
-
-        vinculadosContasPagar:
-          vinculados,
+        inativos: total - ativos,
+        vinculadosContasPagar: vinculados,
+        contadores: [
+          { chave: "total", rotulo: `Fornecedores visíveis em ${rotuloAreaSistema(areaAtiva)} (inclui Ambas)`, valor: total },
+          { chave: "ativos", rotulo: "Ativos visíveis nesta área", valor: ativos },
+          { chave: "vinculadosContasPagar", rotulo: "Com contas a pagar nesta área", valor: vinculados },
+        ],
       },
     });
   } catch (error) {
@@ -609,7 +666,7 @@ export async function buscarFornecedor(
       prisma.pagamentoPagar.aggregate({ where: { estornado: false, contaPagar: { fornecedorId: fornecedor.id, areaSistema } }, _sum: { valor: true } }),
     ]);
     const abertas = contas.filter((conta) => ["PENDENTE", "PARCIAL", "ATRASADA"].includes(conta.status));
-    return response.json({ ...fornecedor, historicoFinanceiro: {
+    return response.json({ ...serializarFornecedor(fornecedor), historicoFinanceiro: {
       compras: compras.map((compra) => ({ ...compra, valorTotal: Number(compra.valorTotal) })),
       contas: contas.map((conta) => ({ id: conta.id, descricao: conta.descricao, status: conta.status, origem: conta.origem, valorTotal: Number(conta.valorTotal), saldo: conta.parcelas.reduce((s, parcela) => s + Number(parcela.valor) - Number(parcela.valorPago), 0) })),
       totalAberto: abertas.flatMap((conta) => conta.parcelas).reduce((s, parcela) => s + Number(parcela.valor) - Number(parcela.valorPago), 0),
@@ -801,9 +858,7 @@ export async function criarFornecedor(
 
     return response
       .status(201)
-      .json(
-        fornecedor,
-      );
+      .json(serializarFornecedor(fornecedor));
   } catch (error) {
     return tratarErro(
       error,
@@ -1084,9 +1139,7 @@ export async function atualizarFornecedor(
           selecaoFornecedor,
       });
 
-    return response.json(
-      fornecedor,
-    );
+    return response.json(serializarFornecedor(fornecedor));
   } catch (error) {
     return tratarErro(
       error,
@@ -1142,7 +1195,7 @@ export async function alterarStatusFornecedor(
           ? "Fornecedor ativado com sucesso."
           : "Fornecedor desativado com sucesso.",
 
-      fornecedor,
+      fornecedor: serializarFornecedor(fornecedor),
     });
   } catch (error) {
     return tratarErro(

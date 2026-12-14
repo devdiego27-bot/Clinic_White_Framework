@@ -33,3 +33,71 @@ export function aplicarTema(corInformada?: string | null) {
 export function obterCorPrincipalTema() {
   return getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || COR_PRINCIPAL_PADRAO;
 }
+
+// Prioridade do tema (varredura 5): a cor salva pelo usuário em
+// Aparência vence o tema da clínica. Antes o tema do tenant (dourado
+// padrão) sobrescrevia a cor salva logo depois do salvamento e a
+// cada recarregamento: "Azul" ficava salvo, mas a tela seguia
+// dourada nas duas áreas. Sem preferência explícita do usuário, vale
+// a identidade da clínica (tema do tenant, inclusive antes do login).
+// Preferência explícita = cor diferente do padrão dourado (só chega
+// aí salvando em Aparência) ou marca local de salvamento — esta
+// cobre salvar justamente o dourado numa clínica de outra cor.
+// Limite conhecido: a marca é local ao navegador; noutro aparelho,
+// salvar o dourado padrão volta a ceder ao tema da clínica até o
+// backend expor um sinal de "preferência definida".
+const PREFIXO_TEMA_EXPLICITO = "tema-usuario-explicito";
+
+export function marcarTemaUsuarioExplicito(
+  usuarioId: string | null | undefined,
+  cor: string,
+) {
+  if (!usuarioId || !corPrincipalValida(cor)) return;
+  try {
+    window.localStorage.setItem(
+      `${PREFIXO_TEMA_EXPLICITO}:${usuarioId}`,
+      cor.toUpperCase(),
+    );
+  } catch {
+    // Sem armazenamento, a cor fora do padrão continua vencendo.
+  }
+}
+
+export function temaUsuarioExplicito(
+  usuarioId: string | null | undefined,
+  corUsuario: string | null | undefined,
+) {
+  if (!corUsuario || !corPrincipalValida(corUsuario)) return false;
+  if (corUsuario.toUpperCase() !== COR_PRINCIPAL_PADRAO) return true;
+  if (!usuarioId) return false;
+  try {
+    return (
+      window.localStorage.getItem(
+        `${PREFIXO_TEMA_EXPLICITO}:${usuarioId}`,
+      ) === corUsuario.toUpperCase()
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function resolverCorTema({
+  corUsuario,
+  corClinica,
+  usuarioId,
+}: {
+  corUsuario?: string | null;
+  corClinica?: string | null;
+  usuarioId?: string | null;
+}): string {
+  if (temaUsuarioExplicito(usuarioId, corUsuario)) {
+    return (corUsuario as string).toUpperCase();
+  }
+  if (corClinica && corPrincipalValida(corClinica)) {
+    return corClinica.toUpperCase();
+  }
+  if (corUsuario && corPrincipalValida(corUsuario)) {
+    return corUsuario.toUpperCase();
+  }
+  return COR_PRINCIPAL_PADRAO;
+}

@@ -65,9 +65,11 @@ export async function listarFechamentosRepasse(
         usuario:
           request.usuario,
 
-        filtros:
-          request.query ||
-          {},
+        filtros: {
+          ...(request.query || {}),
+          areaSistema:
+            request.query?.areaSistema || request.areaAtiva || null,
+        },
       });
 
     return response.json(
@@ -102,6 +104,9 @@ export async function simularFechamentoRepasse(
         dataFim:
           request.query
             .dataFim,
+
+        areaSistema:
+          request.query.areaSistema || request.areaAtiva || null,
 
         usuario:
           request.usuario,
@@ -139,6 +144,9 @@ export async function fecharRepasse(
         dataFim:
           request.body
             ?.dataFim,
+
+        areaSistema:
+          request.body?.areaSistema || request.areaAtiva || null,
 
         vencimento:
           request.body

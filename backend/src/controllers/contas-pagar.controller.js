@@ -11,6 +11,7 @@ import {
 import {
   sincronizarFechamentoRepassePorContaPagar,
 } from "../services/sincronizacao-fechamento-repasse.service.js";
+import { limparTextoFinanceiroVisivel } from "../services/cobranca-unica.service.js";
 
 /*
  * SINCRONIZACAO_PAGAMENTO_REPASSE_PROFISSIONAL
@@ -606,6 +607,10 @@ function serializarConta(
 ) {
   return {
     ...conta,
+
+    descricao:
+      limparTextoFinanceiroVisivel(conta.descricao) || conta.descricao,
+    observacoes: limparTextoFinanceiroVisivel(conta.observacoes),
 
     valorTotal:
       Number(

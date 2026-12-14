@@ -25,11 +25,14 @@ export type OrigemAgendamento =
 
 export interface PacienteAgenda {
   id: string;
+  slug?: string | null;
+  codigoPublico?: string | null;
   nome: string | null;
   cpf?: string | null;
   telefone?: string | null;
   whatsapp?: string | null;
   email?: string | null;
+  responsavelAtendimentoId?: string | null;
 }
 
 export interface ProfissionalAgenda {
@@ -37,6 +40,10 @@ export interface ProfissionalAgenda {
   nome: string;
   email: string;
   perfil: string;
+  profissao?: string | null;
+  areasPermitidas?: string[] | null;
+  areaSistema?: string | null;
+  ativo?: boolean;
 }
 
 export interface Agendamento {

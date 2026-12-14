@@ -2,6 +2,12 @@ import prisma from "../lib/prisma-multiarea.js";
 import {
   calcularRepasseProcedimento,
 } from "./repasse-procedimento.js";
+import { buscarContaManualCompativel } from "./cobranca-unica.service.js";
+import {
+  formaPagamentoParaEnum,
+  validarFormaPagamentoCadastrada,
+} from "./orcamento-unificado.service.js";
+import { liberarProducoesDaContaQuitada } from "./gestao-repasse-profissional.service.js";
 
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
@@ -1020,21 +1026,34 @@ export async function fecharFinanceiroProcedimento({
       new Date(),
     );
 
-  const formaPagamento =
-    textoOpcional(
-      dados.formaPagamento,
-    );
-
-  if (
-    valorFinal >
-      0
-  ) {
-    if (
-      !formaPagamento ||
-      !FORMAS_PAGAMENTO.has(
-        formaPagamento,
-      )
-    ) {
+  const formaInformada = textoOpcional(dados.formaPagamento);
+  let formaPagamento = null;
+  let formaPagamentoNome = null;
+  if (valorFinal > 0) {
+    if (!formaInformada) {
+      throw criarErro(
+        "Informe uma forma de pagamento válida.",
+        422,
+        "FORMA_PAGAMENTO_FECHAMENTO_INVALIDA",
+      );
+    }
+    // Forma cadastrada (nome ou tipo) validada, não só o enum genérico.
+    try {
+      const forma = await validarFormaPagamentoCadastrada(prisma, formaInformada);
+      formaPagamentoNome = forma?.nome || null;
+      formaPagamento = formaPagamentoParaEnum(forma?.tipo || forma?.nome || formaInformada);
+    } catch (erro) {
+      if (FORMAS_PAGAMENTO.has(formaInformada.toUpperCase()) && !erro.codigo) {
+        formaPagamento = formaInformada.toUpperCase();
+      } else {
+        throw criarErro(
+          erro.message || "Informe uma forma de pagamento válida.",
+          422,
+          erro.codigo || "FORMA_PAGAMENTO_FECHAMENTO_INVALIDA",
+        );
+      }
+    }
+    if (!formaPagamento || !FORMAS_PAGAMENTO.has(formaPagamento)) {
       throw criarErro(
         "Informe uma forma de pagamento válida.",
         422,
@@ -1129,30 +1148,76 @@ export async function fecharFinanceiroProcedimento({
         );
       }
 
-      const contaExistente =
-        await cliente
-          .contaReceber
-          .findUnique({
-            where: {
-              planoTratamentoOdontologicoItemId:
-                itemId,
-            },
-          });
-
-      if (contaExistente) {
+      // Cobrança única (varredura 5): conta do item, do plano
+      // aprovado, do orçamento aprovado ou manual compatível já é
+      // A cobrança deste procedimento — reutiliza, não duplica.
+      const includeParcelas = {
+        parcelas: { orderBy: { numero: "asc" } },
+        pagamentos: true,
+      };
+      let contaReutilizada = await cliente.contaReceber.findUnique({
+        where: { planoTratamentoOdontologicoItemId: itemId },
+        include: includeParcelas,
+      });
+      let origemContaReutilizada = contaReutilizada ? "ITEM_PLANO" : null;
+      if (contaReutilizada?.status === "CANCELADA") {
         throw criarErro(
-          "Já existe uma conta a receber vinculada a este procedimento.",
+          "A conta a receber vinculada a este procedimento foi cancelada; reative ou ajuste pelo financeiro do paciente antes de fechar.",
           409,
-          "CONTA_PROCEDIMENTO_JA_EXISTENTE",
+          "CONTA_PROCEDIMENTO_CANCELADA",
         );
       }
+      if (!contaReutilizada && valorFinal > 0) {
+        contaReutilizada = await cliente.contaReceber.findFirst({
+          where: {
+            planoTratamentoOdontologicoId: itemInicial.plano.id,
+            status: { not: "CANCELADA" },
+          },
+          include: includeParcelas,
+        }).catch(() => null);
+        if (contaReutilizada) origemContaReutilizada = "PLANO_TRATAMENTO";
+      }
+      if (!contaReutilizada && valorFinal > 0 && cliente.orcamento?.findMany) {
+        const orcamentos = await cliente.orcamento.findMany({
+          where: {
+            pacienteId,
+            areaSistema: AREA_ODONTOLOGIA,
+            status: { in: ["APROVADO", "CONCLUIDO"] },
+          },
+          include: { itens: true, contaReceber: { include: includeParcelas } },
+          orderBy: [{ aprovadoEm: "desc" }, { createdAt: "desc" }],
+        }).catch(() => []);
+        const comProcedimento = (orcamentos || []).filter((orcamento) =>
+          orcamento.contaReceber &&
+          orcamento.contaReceber.status !== "CANCELADA" &&
+          (orcamento.itens || []).some((itemOrcamento) =>
+            (itemInicial.procedimentoId &&
+              itemOrcamento.procedimentoId === itemInicial.procedimentoId) ||
+            (!itemOrcamento.procedimentoId &&
+              String(itemOrcamento.procedimento || "").trim().toLowerCase() ===
+                String(itemAtual.procedimentoNome || "").trim().toLowerCase())));
+        if (comProcedimento.length === 1) {
+          contaReutilizada = comProcedimento[0].contaReceber;
+          origemContaReutilizada = "ORCAMENTO";
+        }
+      }
+      if (!contaReutilizada && valorFinal > 0) {
+        contaReutilizada = await buscarContaManualCompativel(cliente, {
+          pacienteId,
+          areaSistema: AREA_ODONTOLOGIA,
+          procedimentoNome: itemAtual.procedimentoNome,
+          valorCentavos: Math.round(valorFinal * 100),
+          referenciaEm: agora,
+        });
+        if (contaReutilizada) origemContaReutilizada = "MANUAL";
+      }
 
-      let contaReceber =
-        null;
+      let contaReceber = contaReutilizada;
 
       if (
         valorFinal >
-        0
+        0 &&
+        !contaReceber
       ) {
         const parcelas =
           criarParcelas({
@@ -1192,6 +1257,8 @@ export async function fecharFinanceiroProcedimento({
                 status:
                   "PENDENTE",
 
+                formaPagamento: formaPagamentoNome,
+
                 observacoes:
                   textoOpcional(
                     dados.observacoes,
@@ -1216,7 +1283,79 @@ export async function fecharFinanceiroProcedimento({
 
       if (
         recebidoAgora &&
-        contaReceber
+        contaReceber &&
+        origemContaReutilizada
+      ) {
+        // Pagamento cai na conta que já existia (orçamento/plano/
+        // manual), limitado ao saldo dela; conta já quitada não
+        // recebe pagamento duplicado.
+        let restanteCentavos = Math.round(valorFinal * 100);
+        for (const parcela of contaReceber.parcelas) {
+          if (restanteCentavos <= 0) break;
+          if (parcela.status === "CANCELADA" || parcela.status === "PAGA") continue;
+          const saldoParcelaCentavos = Math.max(
+            0,
+            Math.round(Number(parcela.valor) * 100) -
+              Math.round(Number(parcela.valorPago || 0) * 100),
+          );
+          if (saldoParcelaCentavos <= 0) continue;
+          const valorPagamentoCentavos = Math.min(restanteCentavos, saldoParcelaCentavos);
+          await cliente.pagamentoReceber.create({
+            data: {
+              contaReceberId: contaReceber.id,
+              parcelaId: parcela.id,
+              dataPagamento: agora,
+              valor: valorPagamentoCentavos / 100,
+              formaPagamento,
+              numeroDocumento: null,
+              observacoes:
+                "Pagamento registrado no fechamento financeiro do procedimento, na conta já existente.",
+              estornado: false,
+            },
+          });
+          const novoValorPagoCentavos =
+            Math.round(Number(parcela.valorPago || 0) * 100) + valorPagamentoCentavos;
+          await cliente.parcelaReceber.update({
+            where: { id: parcela.id },
+            data: {
+              valorPago: novoValorPagoCentavos / 100,
+              status:
+                novoValorPagoCentavos >= Math.round(Number(parcela.valor) * 100)
+                  ? "PAGA"
+                  : "PARCIAL",
+              dataQuitacao:
+                novoValorPagoCentavos >= Math.round(Number(parcela.valor) * 100)
+                  ? agora
+                  : null,
+            },
+          });
+          restanteCentavos -= valorPagamentoCentavos;
+        }
+        const parcelasAtualizadas = await cliente.parcelaReceber.findMany({
+          where: { contaReceberId: contaReceber.id },
+        });
+        const statusConta = parcelasAtualizadas.every((parcela) => parcela.status === "PAGA")
+          ? "PAGA"
+          : parcelasAtualizadas.some((parcela) => ["PAGA", "PARCIAL"].includes(parcela.status))
+            ? "PARCIAL"
+            : contaReceber.status;
+        await cliente.contaReceber.update({
+          where: { id: contaReceber.id },
+          data: { status: statusConta },
+        });
+        contaReceber = await cliente.contaReceber.findUnique({
+          where: { id: contaReceber.id },
+          include: {
+            parcelas: { orderBy: { numero: "asc" } },
+            pagamentos: { orderBy: { dataPagamento: "asc" } },
+          },
+        });
+      }
+
+      if (
+        recebidoAgora &&
+        contaReceber &&
+        !origemContaReutilizada
       ) {
         for (
           const parcela
@@ -1644,7 +1783,17 @@ export async function fecharFinanceiroProcedimento({
           });
       }
 
+      if (contaReceber?.status === "PAGA") {
+        await liberarProducoesDaContaQuitada(cliente, contaReceber.id);
+        producaoAtualizada = await cliente.producaoProfissional.findUnique({
+          where: { id: producaoAtualizada.id },
+        }).catch(() => producaoAtualizada);
+      }
+
       return {
+        contaReutilizada: Boolean(origemContaReutilizada),
+        origemContaReutilizada,
+
         item:
           itemFechado,
 

@@ -10,6 +10,14 @@ import {
   formaPagamentoParaEnum,
   validarFormaPagamentoCadastrada,
 } from "../services/orcamento-unificado.service.js";
+import {
+  limparTextoFinanceiroVisivel,
+  origemContaReceber,
+} from "../services/cobranca-unica.service.js";
+import {
+  liberarProducoesDaContaQuitada,
+  reverterLiberacaoProducoesDaConta,
+} from "../services/gestao-repasse-profissional.service.js";
 
 const formasPagamentoPermitidas =
   new Set([
@@ -738,8 +746,17 @@ function serializarConta(
         0,
       );
 
+  const { origem, vinculos } = origemContaReceber(conta);
   return {
     ...conta,
+
+    // Origem/vínculos explícitos para a tela mostrar de onde veio a
+    // cobrança (orçamento/evolução/fechamento/manual) sem ID no título.
+    origem,
+    vinculos,
+    descricao:
+      limparTextoFinanceiroVisivel(conta.descricao) || conta.descricao,
+    observacoes: limparTextoFinanceiroVisivel(conta.observacoes),
 
     valorTotal,
 
@@ -1484,6 +1501,59 @@ export async function criarContaReceber(
         },
       );
 
+    if (orcamentoId) {
+      const contaDoOrcamento = await prisma.contaReceber.findFirst({
+        where: { orcamentoId, status: { not: "CANCELADA" } },
+        include: includeContaReceber,
+      });
+      if (contaDoOrcamento) {
+        return response.status(200).json({
+          ...serializarConta(contaDoOrcamento),
+          contaExistente: true,
+          idempotente: true,
+        });
+      }
+    } else if (request.body.confirmarCobrancaDistinta !== true) {
+      // Manual x evolução/fechamento/orçamento: mesma descrição+valor
+      // do paciente/área nos últimos 90 dias provavelmente é a mesma
+      // cobrança. Não junta sozinho nem duplica em silêncio: devolve a
+      // existente e só cria outra com confirmarCobrancaDistinta=true.
+      const areaAtiva = request.areaAtiva || request.usuario?.areaAtiva || null;
+      const inicioJanela = new Date(Date.now() - 90 * 86400000);
+      const candidatas = await prisma.contaReceber.findMany({
+        where: {
+          pacienteId,
+          ...(areaAtiva ? { areaSistema: areaAtiva } : {}),
+          status: { not: "CANCELADA" },
+          dataCompetencia: { gte: inicioJanela },
+        },
+        include: includeContaReceber,
+        orderBy: { dataCompetencia: "desc" },
+      }).catch(() => []);
+      const normalizarDescricao = (texto) =>
+        String(limparTextoFinanceiroVisivel(texto) || "")
+          .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+          .trim().toLowerCase()
+          .replace(/^procedimento\s+/, "");
+      const descricaoNormalizada = normalizarDescricao(descricao);
+      const duplicada = (candidatas || []).find((candidata) => {
+        if (decimalParaCentavos(candidata.valorTotal) !== valorTotalCentavos) return false;
+        const existente = normalizarDescricao(candidata.descricao);
+        return existente === descricaoNormalizada ||
+          (descricaoNormalizada.length >= 4 &&
+            (existente.includes(descricaoNormalizada) ||
+             descricaoNormalizada.includes(existente)));
+      });
+      if (duplicada) {
+        return response.status(409).json({
+          erro:
+            "Já existe uma conta a receber com a mesma descrição e valor para este paciente nesta área. Use a conta existente ou confirme que é uma cobrança distinta.",
+          codigo: "CONTA_POSSIVEL_DUPLICADA",
+          contaExistente: serializarConta(duplicada),
+        });
+      }
+    }
+
     const conta =
       await prisma.contaReceber.create({
         data: {
@@ -2145,13 +2215,22 @@ export async function registrarPagamento(
             parcela.id,
           );
 
-          await sincronizarConta(
+          const contaSincronizada = await sincronizarConta(
             transaction,
             parcela
               .contaReceberId,
           );
 
-          return pagamento;
+          // Quitação (inclusive conta do orçamento) libera o repasse.
+          let producoesLiberadas = 0;
+          if (contaSincronizada?.status === "PAGA") {
+            producoesLiberadas = await liberarProducoesDaContaQuitada(
+              transaction,
+              parcela.contaReceberId,
+            );
+          }
+
+          return { ...pagamento, producoesLiberadas };
         },
       );
 
@@ -2289,11 +2368,18 @@ export async function estornarPagamento(
           );
         }
 
-        await sincronizarConta(
+        const contaSincronizada = await sincronizarConta(
           transaction,
           pagamento
             .contaReceberId,
         );
+
+        if (contaSincronizada?.status !== "PAGA") {
+          await reverterLiberacaoProducoesDaConta(
+            transaction,
+            pagamento.contaReceberId,
+          );
+        }
       },
     );
 

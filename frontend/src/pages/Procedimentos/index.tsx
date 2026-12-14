@@ -20,6 +20,7 @@ interface Opcao {
   id: string;
   nome: string;
   ativo?: boolean;
+  areaSistema?: string | null;
   estoqueAtual?: number;
   unidadeMedida?: string;
   status?: string;
@@ -48,7 +49,11 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
       const totalPaginas = Number(resposta.data.paginacao?.totalPaginas || 1);
       if (pagina >= totalPaginas || lote.length === 0) break;
     }
-    return itens.filter((item) => item.ativo !== false);
+    return [...new Map(itens.map((item) => [item.id, item])).values()].filter(
+      (item) =>
+        item.ativo !== false &&
+        (!item.areaSistema || item.areaSistema === area || item.areaSistema === "AMBAS"),
+    );
   };
 
   const recarregarListas = () => {
@@ -105,7 +110,8 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
   };
 
   return <section className="procedimento-insumos">
-    <header><div><span>INSUMOS / CONSUMO DE ESTOQUE</span><h2>Ficha de insumos — baixa automática no estoque</h2></div></header>
+    <header><div><span>INSUMOS / CONSUMO DE ESTOQUE</span><h2>Ficha de insumos — baixa automática no estoque</h2>
+    <p>A baixa automática só acontece para os produtos desta ficha, ao lançar o procedimento realizado. Sem ficha, nenhum produto é baixado — marcar “Controla estoque” no procedimento não substitui a ficha.</p></div></header>
     <label>Procedimento
       <select value={procedimentoId} onFocus={recarregarListas} onChange={(evento) => setProcedimentoId(evento.target.value)}>
         <option value="">Selecione...</option>
@@ -127,6 +133,7 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
         </div>)}
       </div>
       <footer><button type="button" onClick={adicionar}>Adicionar produto</button><button type="button" onClick={() => void salvar()}>Salvar insumos</button></footer>
+      {itens.length === 0 && <p>Este procedimento ainda não tem ficha: nenhuma baixa automática ocorrerá até adicionar produtos e salvar.</p>}
       {mensagem && <p>{mensagem}</p>}
     </>}
   </section>;
@@ -604,7 +611,7 @@ const configuracaoBase:
         "ativo",
 
       rotulo:
-        "Procedimento ativo",
+        "Situação do procedimento",
 
       tipo:
         "booleano",
@@ -615,8 +622,9 @@ const configuracaoBase:
       unico:
         false,
 
+      // Coluna "Status" do CRUD genérico já mostra; sem duplicar.
       exibirNaListagem:
-        true,
+        false,
 
       permitirFiltro:
         true,

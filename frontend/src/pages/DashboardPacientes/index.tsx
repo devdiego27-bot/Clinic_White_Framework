@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
 } from "react";
 
 import axios from "axios";
@@ -249,12 +250,14 @@ function DashboardPacientes() {
   ] =
     useState("");
 
+  const sequenciaDashboardRef = useRef(0);
   async function carregarDashboard(
     filtroAtual =
       filtro,
     primeiraCarga =
       false,
   ) {
+    const sequencia = ++sequenciaDashboardRef.current;
     try {
       if (primeiraCarga) {
         setCarregando(true);
@@ -273,9 +276,8 @@ function DashboardPacientes() {
           },
         );
 
-      setDashboard(
-        response.data,
-      );
+      if (sequencia !== sequenciaDashboardRef.current) return;
+      setDashboard(response.data);
     } catch (error) {
       console.error(error);
 
@@ -294,8 +296,10 @@ function DashboardPacientes() {
         );
       }
     } finally {
-      setCarregando(false);
-      setAtualizando(false);
+      if (sequencia === sequenciaDashboardRef.current) {
+        setCarregando(false);
+        setAtualizando(false);
+      }
     }
   }
 
@@ -445,7 +449,7 @@ function DashboardPacientes() {
             ) =>
               `${formatarNumero(
                 valor,
-              )} paciente(s)`,
+               )} ${valor === 1 ? "paciente" : "pacientes"}`,
           },
         },
       }),
@@ -663,7 +667,7 @@ function DashboardPacientes() {
           ) =>
             `${formatarNumero(
               valor,
-            )} paciente(s)`,
+             )} ${valor === 1 ? "paciente" : "pacientes"}`,
         },
       },
     };
@@ -869,7 +873,7 @@ function DashboardPacientes() {
                 .pacientesAtivos,
             )
           }
-          descricao="Relacionamento ativo"
+          descricao="Status ativo nesta área (subconjunto do total cadastrado)"
           Icone={
             FiUserCheck
           }
@@ -935,7 +939,7 @@ function DashboardPacientes() {
                 .receitaPeriodo,
             )
           }
-          descricao="Pagamentos não estornados"
+          descricao="Pagamentos não estornados no período filtrado, nesta área"
           Icone={
             FiDollarSign
           }
@@ -966,7 +970,7 @@ function DashboardPacientes() {
                 .taxaComparecimento,
             )
           }
-          descricao="Atendidos sobre atendidos e faltas"
+          descricao="No período filtrado: atendidos sobre atendidos + faltas (cancelados fora)"
           Icone={
             FiCheckCircle
           }
@@ -981,7 +985,7 @@ function DashboardPacientes() {
                 .taxaRetorno,
             )
           }
-          descricao="Pacientes com dois ou mais atendimentos"
+          descricao="Pacientes desta área com dois ou mais atendimentos no período"
           Icone={
             FiActivity
           }
@@ -1001,7 +1005,7 @@ function DashboardPacientes() {
               </h2>
 
               <p>
-                Ultimos doze meses com base na data de cadastro.
+                Últimos doze meses com base na data de cadastro.
               </p>
             </div>
 
@@ -1582,7 +1586,7 @@ function DashboardPacientes() {
                         {aniversariante.dias ===
                         0
                           ? "Hoje"
-                          : `Em ${aniversariante.dias} dia(s)`}
+                          : `Em ${aniversariante.dias} ${aniversariante.dias === 1 ? "dia" : "dias"}`}
                       </small>
                     </Link>
                   ),
@@ -1740,7 +1744,7 @@ function DashboardPacientes() {
                       </div>
 
                       <small>
-                        {retorno.diasAtraso} dia(s)
+                        {retorno.diasAtraso} {retorno.diasAtraso === 1 ? "dia" : "dias"} de atraso
                       </small>
                     </Link>
                   ),
@@ -1806,7 +1810,7 @@ function DashboardPacientes() {
                         </strong>
 
                         <small>
-                          {item.pagamentos} pagamento(s)
+                          {item.pagamentos} {item.pagamentos === 1 ? "pagamento" : "pagamentos"}
                         </small>
                       </div>
 

@@ -8,7 +8,8 @@
 //   - valor -> só aparece naquela área (listas, selects, pedidos de
 //              compra e financeiro).
 // Cadastro novo nasce na área ativa, salvo escolha explícita de
-// "Ambas" (AMBAS / vazio enviado de propósito). O campo Área é
+// "Ambas" (somente o token AMBAS/COMPARTILHADO; campo vazio/ausente
+// NUNCA vira Ambas silenciosamente — varredura 5). O campo Área é
 // travado na área ativa (varredura 4): não dá para cadastrar nem
 // mover um registro para a outra área a partir deste ambiente —
 // só área ativa ou Ambas. O saldo do produto continua separado
@@ -29,16 +30,18 @@ export function ehEscopoAmbas(valor) {
 }
 
 // Resolve o escopo a gravar.
-// - campo ausente na entrada: criação usa a área ativa; edição mantém
+// - campo ausente/vazio/null: criação usa a área ativa; edição mantém
 //   o escopo atual (nunca move o registro de área sozinho);
-// - "AMBAS"/vazio explícito: compartilhado (null);
-// - área válida: aquela área.
+// - "AMBAS"/"COMPARTILHADO" explícito: compartilhado (null), escolha
+//   consciente de quem cadastra;
+// - área válida: aquela área (travada na área ativa).
 export function resolverEscopoArea({ entrada, areaAtiva, escopoAtual, criacao }) {
   const informado = entrada && Object.prototype.hasOwnProperty.call(entrada, "areaSistema");
-  if (!informado) {
+  const valorBruto = informado ? entrada.areaSistema : undefined;
+  if (!informado || valorBruto === null || String(valorBruto ?? "").trim() === "") {
     return criacao ? normalizarAreaSistema(areaAtiva) : (escopoAtual ?? null);
   }
-  if (ehEscopoAmbas(entrada.areaSistema) || String(entrada.areaSistema ?? "").trim() === "") {
+  if (ehEscopoAmbas(valorBruto)) {
     return null;
   }
   const area = normalizarAreaSistema(entrada.areaSistema);
@@ -92,4 +95,99 @@ export function areaDoGrupoCategoria(grupo) {
   if (texto === "odontologia") return "ODONTOLOGIA";
   if (texto.startsWith("harmoniza")) return "HARMONIZACAO";
   return null;
+}
+
+export function rotuloAreaSistema(area) {
+  const normalizada = normalizarAreaSistema(area);
+  if (normalizada === "ODONTOLOGIA") return "Odontologia";
+  if (normalizada === "HARMONIZACAO") return "Harmonização";
+  return "Ambas";
+}
+
+// Selo de escopo para a API/frontend (varredura 5): toda listagem de
+// uso devolve areaSistema + rótulo + origem do escopo, para o legado
+// "Ambas" nunca aparecer sem selo na outra área. Sem coluna de
+// confirmação no schema, null é "AMBAS_OU_LEGADO" (não dá para provar
+// se foi escolha consciente ou legado anterior à separação).
+export function seloEscopoArea(registro, areaAtiva) {
+  const escopo = normalizarAreaSistema(registro?.areaSistema);
+  const ativa = normalizarAreaSistema(areaAtiva);
+  return {
+    areaSistema: escopo,
+    areaSistemaRotulo: rotuloAreaSistema(escopo),
+    escopoArea: escopo === null ? "AMBAS" : escopo === ativa ? "AREA_ATIVA" : "OUTRA_AREA",
+    origemEscopo: escopo === null ? "AMBAS_OU_LEGADO" : "AREA_DEFINIDA",
+    compartilhadoAmbas: escopo === null,
+  };
+}
+
+export function comSeloEscopoArea(registro, areaAtiva) {
+  if (!registro || typeof registro !== "object") return registro;
+  return { ...registro, ...seloEscopoArea(registro, areaAtiva) };
+}
+
+function normalizarTextoInferencao(valor) {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+// Inferência INEQUÍVOCA de área pelo nome/código (varredura 5): só
+// termos que só existem em uma área. Genérico ("Termo de
+// consentimento", "Confirmação de consulta", "Unidade") retorna null
+// e continua Ambas com selo — nunca inventa área sem prova.
+const TERMOS_ODONTOLOGIA = [
+  "odontolog", "ortodont", "endodont", "periodont", "implantodont",
+  "protese dentaria", "laboratorio de protese", "receituario odontologico",
+  "canal radicular", "extracao dentaria", "clareamento dental",
+];
+const TERMOS_HARMONIZACAO = [
+  "harmonizac", "toxina botulinica", "botox", "preenchimento facial",
+  "acido hialuronico", "bioestimulador", "skinbooster", "fios de pdo",
+  "lipo de papada", "rinomodelacao",
+];
+
+export function inferirAreaInequivocaPorTexto(...textos) {
+  const texto = normalizarTextoInferencao(textos.filter(Boolean).join(" "));
+  if (!texto) return null;
+  const odonto = TERMOS_ODONTOLOGIA.some((termo) => texto.includes(termo));
+  const harmo = TERMOS_HARMONIZACAO.some((termo) => texto.includes(termo));
+  if (odonto === harmo) return null; // nenhum ou os dois: ambíguo
+  return odonto ? "ODONTOLOGIA" : "HARMONIZACAO";
+}
+
+// Registro legado Ambas cujo nome/código prova ser da outra área não
+// entra na listagem de uso da área ativa (ex.: Receituário
+// Odontológico na Harmonização, Termo de Harmonização na Odontologia).
+export function registroLegadoDeOutraArea(registro, areaAtiva) {
+  const ativa = normalizarAreaSistema(areaAtiva);
+  if (!ativa || normalizarAreaSistema(registro?.areaSistema)) return false;
+  const inferida = inferirAreaInequivocaPorTexto(
+    registro?.nome, registro?.codigo, registro?.nomeFantasia, registro?.titulo,
+  );
+  return Boolean(inferida && inferida !== ativa);
+}
+
+// Deduplica opções de dropdown (varredura 5): mesmo rótulo normalizado
+// (ou mesma chave) aparece uma vez, preferindo o registro da área
+// ativa sobre o Ambas/legado, e o ativo sobre o inativo.
+export function deduplicarPorRotulo(itens, { chave, areaAtiva } = {}) {
+  const ativa = normalizarAreaSistema(areaAtiva);
+  const melhores = new Map();
+  const ordem = [];
+  for (const item of itens || []) {
+    const bruto = chave ? chave(item) : item?.nome ?? item?.rotulo ?? item?.nomeFantasia;
+    const id = normalizarTextoInferencao(bruto);
+    if (!id) { ordem.push(item); continue; }
+    const atual = melhores.get(id);
+    if (!atual) { melhores.set(id, item); ordem.push(id); continue; }
+    const pontos = (registro) =>
+      (normalizarAreaSistema(registro?.areaSistema) === ativa && ativa ? 2 : 0) +
+      (registro?.ativo === false ? 0 : 1);
+    if (pontos(item) > pontos(atual)) melhores.set(id, item);
+  }
+  return ordem.map((entrada) => (typeof entrada === "string" ? melhores.get(entrada) : entrada));
 }

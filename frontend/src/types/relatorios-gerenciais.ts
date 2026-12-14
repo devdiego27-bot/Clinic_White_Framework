@@ -18,6 +18,8 @@ export interface PacienteResumoRelatorio {
   cidade: string | null;
   statusPaciente: string;
   classificacaoPaciente: string;
+  areaSistema?: string | null;
+  areasAtendimento?: Array<{ areaSistema: string }> | null;
 }
 
 export interface ProfissionalResumoRelatorio {
@@ -25,6 +27,9 @@ export interface ProfissionalResumoRelatorio {
   nome: string;
   email: string;
   perfil: string;
+  profissao?: string | null;
+  areasPermitidas?: string[] | null;
+  areaSistema?: string | null;
 }
 
 export interface OpcoesRelatoriosGerenciais {
@@ -33,6 +38,8 @@ export interface OpcoesRelatoriosGerenciais {
     nome: string;
     cpf: string | null;
     statusPaciente: string;
+    areaSistema?: string | null;
+    areasAtendimento?: Array<{ areaSistema: string }> | null;
   }>;
 
   profissionais:

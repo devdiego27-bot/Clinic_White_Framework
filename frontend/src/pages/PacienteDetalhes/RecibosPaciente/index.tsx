@@ -42,6 +42,11 @@ import type {
 } from "../../../types/recibos";
 
 import ReciboDocumentoAcoes from "./ReciboDocumentoAcoes";
+import api from "../../../services/api";
+import { listarFormasPagamento } from "../../../services/formas-pagamento";
+import { montarOpcoesFormaPagamento, obterFormaPagamentoPadrao, type OpcaoFormaPagamento } from "../../../utils/formas-pagamento-opcoes";
+import { tituloLegivel } from "../../../utils/texto-legivel";
+import type { ContaReceber } from "../../../types/financeiro";
 
 import {
   confirmarInterno,
@@ -62,9 +67,8 @@ interface FormularioRecibo {
 
   dataPagamento: string;
 
-  formaPagamento:
-    FormaPagamentoFinanceiro;
-
+  formaPagamento: FormaPagamentoFinanceiro | "";
+  vinculoPagamentoId: string;
   referenteA: string;
 
   observacoes: string;
@@ -119,77 +123,6 @@ const nomesFormaPagamento: Record<
     "Outro",
 };
 
-const formasPagamento: Array<{
-  valor:
-    FormaPagamentoFinanceiro;
-
-  nome:
-    string;
-}> = [
-  {
-    valor:
-      "PIX",
-
-    nome:
-      "Pix",
-  },
-  {
-    valor:
-      "DINHEIRO",
-
-    nome:
-      "Dinheiro",
-  },
-  {
-    valor:
-      "CARTAO_CREDITO",
-
-    nome:
-      "Cartão de crédito",
-  },
-  {
-    valor:
-      "CARTAO_DEBITO",
-
-    nome:
-      "Cartão de débito",
-  },
-  {
-    valor:
-      "TRANSFERENCIA",
-
-    nome:
-      "Transferência",
-  },
-  {
-    valor:
-      "BOLETO",
-
-    nome:
-      "Boleto",
-  },
-  {
-    valor:
-      "CHEQUE",
-
-    nome:
-      "Cheque",
-  },
-  {
-    valor:
-      "MISTO",
-
-    nome:
-      "Pagamento misto",
-  },
-  {
-    valor:
-      "OUTRO",
-
-    nome:
-      "Outro",
-  },
-];
 
 function dataLocalHoje() {
   const agora =
@@ -219,8 +152,8 @@ function formularioInicial():
     dataPagamento:
       dataLocalHoje(),
 
-    formaPagamento:
-      "PIX",
+    formaPagamento: "",
+    vinculoPagamentoId: "",
 
     referenteA:
       "",
@@ -435,6 +368,44 @@ function RecibosPaciente({
     );
 
   const feedbackRef = useRef<HTMLDivElement>(null);
+  const [opcoesFormaPagamento, setOpcoesFormaPagamento] = useState<OpcaoFormaPagamento[]>([]);
+  const [contasPaciente, setContasPaciente] = useState<ContaReceber[]>([]);
+  useEffect(() => {
+    let cancelado = false;
+    listarFormasPagamento({ ativo: true, limite: 100 })
+      .then((r) => { if (!cancelado) setOpcoesFormaPagamento(montarOpcoesFormaPagamento(r.itens)); })
+      .catch(() => { if (!cancelado) setOpcoesFormaPagamento([]); });
+    api.get<ContaReceber[]>(`/pacientes/${pacienteId}/contas-receber`)
+      .then((r) => { if (!cancelado) setContasPaciente(Array.isArray(r.data) ? r.data : []); })
+      .catch(() => { if (!cancelado) setContasPaciente([]); });
+    return () => { cancelado = true; };
+  }, [pacienteId]);
+  const pagamentosVinculaveis = useMemo(
+    () =>
+      contasPaciente.flatMap((conta) =>
+        conta.parcelas.flatMap((parcela) =>
+          parcela.pagamentos
+            .filter((pagamento) => !pagamento.estornado)
+            .map((pagamento) => ({ conta, parcela, pagamento })),
+        ),
+      ),
+    [contasPaciente],
+  );
+  function selecionarVinculo(pagamentoId: string) {
+    const vinculo = pagamentosVinculaveis.find((item) => item.pagamento.id === pagamentoId);
+    setFormulario((atual) => ({
+      ...atual,
+      vinculoPagamentoId: pagamentoId,
+      valor: vinculo ? String(vinculo.pagamento.valor) : atual.valor,
+      dataPagamento: vinculo ? String(vinculo.pagamento.dataPagamento).slice(0, 10) : atual.dataPagamento,
+      formaPagamento: vinculo
+        ? obterFormaPagamentoPadrao(opcoesFormaPagamento, vinculo.pagamento.formaPagamento) || atual.formaPagamento
+        : atual.formaPagamento,
+      referenteA: vinculo && !atual.referenteA
+        ? tituloLegivel(vinculo.conta.descricao, `Parcela ${vinculo.parcela.numero}`)
+        : atual.referenteA,
+    }));
+  }
 
   useEffect(() => {
     if (erro || sucesso) {
@@ -508,7 +479,7 @@ function RecibosPaciente({
         );
 
       setRecibos(
-        resposta.recibos,
+        [...resposta.recibos].sort((a, b) => new Date(b.updatedAt || b.createdAt || b.dataPagamento).getTime() - new Date(a.updatedAt || a.createdAt || a.dataPagamento).getTime()),
       );
     } catch (
       error
@@ -577,19 +548,15 @@ function RecibosPaciente({
       return;
     }
 
+    if (!formulario.formaPagamento) {
+      setErro(opcoesFormaPagamento.length ? "Selecione a forma de pagamento cadastrada." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de criar o recibo.");
+      return;
+    }
     try {
-      setSalvando(
-        true,
-      );
-
-      setErro(
-        "",
-      );
-
-      setSucesso(
-        "",
-      );
-
+      setSalvando(true);
+      setErro("");
+      setSucesso("");
+      const vinculo = pagamentosVinculaveis.find((item) => item.pagamento.id === formulario.vinculoPagamentoId);
       const criado =
         await criarReciboManual({
           pacienteId,
@@ -601,9 +568,14 @@ function RecibosPaciente({
             formulario
               .dataPagamento,
 
-          formaPagamento:
-            formulario
-              .formaPagamento,
+          formaPagamento: formulario.formaPagamento as FormaPagamentoFinanceiro,
+          ...(vinculo
+            ? {
+                parcelaId: vinculo.parcela.id,
+                contaReceberId: vinculo.conta.id,
+                pagamentoReceberId: vinculo.pagamento.id,
+              }
+            : {}),
 
           referenteA:
             formulario
@@ -1261,7 +1233,8 @@ function RecibosPaciente({
                       )
                     }
                   >
-                    {formasPagamento.map(
+                    <option value="">Selecione a forma cadastrada</option>
+                    {opcoesFormaPagamento.map(
                       (
                         item,
                       ) => (
@@ -1278,6 +1251,20 @@ function RecibosPaciente({
                       ),
                     )}
                   </select>
+                  {opcoesFormaPagamento.length === 0 && <small>Nenhuma forma ativa cadastrada — cadastre em Formas de Pagamento.</small>}
+                </label>
+
+                <label className="recibos-form-grid__completo">
+                  <span>Vincular a parcela paga (opcional)</span>
+                  <select value={formulario.vinculoPagamentoId} onChange={(event) => selecionarVinculo(event.target.value)}>
+                    <option value="">Sem vínculo — recibo manual avulso</option>
+                    {pagamentosVinculaveis.map(({ conta, parcela, pagamento }) => (
+                      <option key={pagamento.id} value={pagamento.id}>
+                        {tituloLegivel(conta.descricao, "Conta a receber")} — parcela {parcela.numero} — {formatarMoeda(pagamento.valor)} em {formatarData(pagamento.dataPagamento)}
+                      </option>
+                    ))}
+                  </select>
+                  <small>Ao vincular, valor, data e forma vêm do pagamento da parcela.</small>
                 </label>
 
                 <label className="recibos-form-grid__completo">

@@ -32,7 +32,7 @@ import {
 
 import {
   montarOpcoesFormaPagamento,
-  opcoesFormaPagamentoPadrao,
+  obterFormaPagamentoPadrao,
 } from "../../../utils/formas-pagamento-opcoes";
 
 import type {
@@ -60,7 +60,7 @@ interface RegistrarPagamentoModalProps {
 
 interface FormularioPagamento {
   valor: string;
-  formaPagamento: FormaPagamentoFinanceiro;
+  formaPagamento: FormaPagamentoFinanceiro | "";
   dataPagamento: string;
   numeroDocumento: string;
   comprovanteUrl: string;
@@ -216,8 +216,7 @@ function RegistrarPagamentoModal({
       valor:
         "",
 
-      formaPagamento:
-        "PIX",
+      formaPagamento: "",
 
       dataPagamento:
         obterDataAtual(),
@@ -247,7 +246,7 @@ function RegistrarPagamentoModal({
     useState<
       OpcaoFormaPagamento[]
     >(
-      opcoesFormaPagamentoPadrao,
+      [],
     );
 
   const saldoParcela =
@@ -290,10 +289,12 @@ function RegistrarPagamentoModal({
             });
 
           if (!cancelado) {
-            setOpcoesFormaPagamento(
-              montarOpcoesFormaPagamento(
-                resposta.itens,
-              ),
+            const opcoes = montarOpcoesFormaPagamento(resposta.itens);
+            setOpcoesFormaPagamento(opcoes);
+            setFormulario((atual) =>
+              atual.formaPagamento
+                ? atual
+                : { ...atual, formaPagamento: obterFormaPagamentoPadrao(opcoes, conta?.pagamentos?.filter((pg) => !pg.estornado).at(-1)?.formaPagamento) },
             );
           }
         } catch (error) {
@@ -344,8 +345,7 @@ function RegistrarPagamentoModal({
             saldoAtual,
           ),
 
-        formaPagamento:
-          "PIX",
+        formaPagamento: "",
 
         dataPagamento:
           obterDataAtual(),
@@ -563,6 +563,10 @@ function RegistrarPagamentoModal({
       return;
     }
 
+    if (!formulario.formaPagamento) {
+      await Swal.fire({ icon: "warning", title: "Selecione a forma de pagamento", text: opcoesFormaPagamento.length ? "Escolha uma forma cadastrada para registrar o pagamento." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de registrar.", confirmButtonColor: "#946d32" });
+      return;
+    }
     if (
       !formulario
         .dataPagamento
@@ -592,9 +596,7 @@ function RegistrarPagamentoModal({
           {
             valor,
 
-            formaPagamento:
-              formulario
-                .formaPagamento,
+            formaPagamento: formulario.formaPagamento as FormaPagamentoFinanceiro,
 
             dataPagamento:
               formulario
@@ -864,7 +866,9 @@ function RegistrarPagamentoModal({
                       .value,
                   )
                 }
+                required
               >
+                <option value="">Selecione a forma cadastrada</option>
                 {opcoesFormaPagamento.map(
                   (
                     opcao,
@@ -882,6 +886,9 @@ function RegistrarPagamentoModal({
                   ),
                 )}
               </select>
+              {opcoesFormaPagamento.length === 0 && (
+                <small>Nenhuma forma ativa cadastrada — cadastre em Formas de Pagamento.</small>
+              )}
             </label>
 
             <label className="payment-modal-field">

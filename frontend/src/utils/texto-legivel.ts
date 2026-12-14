@@ -11,7 +11,9 @@ export function limparCodigosInternos(texto: unknown): string {
   if (!bruto) return "";
   return bruto
     .replace(PADRAO_CODIGO_PEDIDO, "pedido de compra")
-    .replace(/\s*-\s*evolucao\s+\S+/gi, "")
+    .replace(/\s*-\s*evolu[cç][aã]o\s+\S+/gi, "")
+    .replace(/\b(?:MOV|MOVIMENTACAO|MOVIMENTAÇÃO)[-_ ]?\d{4,}[-_A-Z0-9]*\b/gi, "movimentação")
+    .replace(/\b(?:ODONTOLOGIA|HARMONIZACAO)_EVOLUCAO\s*:\s*/gi, "")
     .replace(/\bevolucao\s+(?=c[a-z0-9]{20,}\b)/gi, "evolução ")
     .replace(PADRAO_ID_INTERNO, "")
     .replace(/\s{2,}/g, " ")
@@ -38,4 +40,49 @@ export function rotuloPedidoCompra(
 export function ehCodigoInterno(valor: unknown): boolean {
   const texto = String(valor ?? "").trim();
   return /^PC-\d/i.test(texto) || /^(?:c[a-z0-9]{20,}|[0-9a-f-]{36})$/i.test(texto);
+}
+
+// Hash de aceite/documento na tela: só o começo, para conferência
+// visual. O hash completo fica no PDF/registro, não na interface.
+export function abreviarHash(hash: unknown): string {
+  const texto = String(hash ?? "").trim();
+  if (!texto) return "";
+  return texto.length > 16 ? `${texto.slice(0, 12)}…${texto.slice(-4)}` : texto;
+}
+
+// Título legível: remove ID interno e códigos de origem do título
+// gravado (ex.: "Conta - evolução <cuid>").
+export function tituloLegivel(texto: unknown, padrao = "Registro"): string {
+  return limparCodigosInternos(texto) || padrao;
+}
+
+// URL do paciente: usa slug/código público quando a API devolver;
+// hoje só há id interno (necessidade backend registrada), então a
+// URL ainda carrega o id, mas ele nunca aparece em título/tela.
+export function identificadorPublicoPaciente(paciente: {
+  id: string;
+  slug?: string | null;
+  codigoPublico?: string | null;
+}): string {
+  return paciente.slug || paciente.codigoPublico || paciente.id;
+}
+
+export function aplicarIdentificadorPublicoNaUrl(paciente: {
+  id: string;
+  slug?: string | null;
+  codigoPublico?: string | null;
+  nome?: string | null;
+}) {
+  if (paciente.nome) document.title = `${paciente.nome} — Paciente`;
+  const publico = paciente.slug || paciente.codigoPublico;
+  if (!publico || publico === paciente.id) return;
+  const atual = window.location.pathname;
+  const esperado = `/pacientes/${encodeURIComponent(publico)}`;
+  if (atual !== esperado) {
+    window.history.replaceState(
+      {},
+      "",
+      `${esperado}${window.location.search}${window.location.hash}`,
+    );
+  }
 }

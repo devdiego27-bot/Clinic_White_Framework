@@ -15,6 +15,7 @@ export interface MarcaProdutoRelacionada {
   nome: string;
   fabricante: string | null;
   ativo: boolean;
+  areaSistema?: string | null;
 }
 
 export interface FornecedorProdutoRelacionado {
@@ -22,6 +23,7 @@ export interface FornecedorProdutoRelacionado {
   nomeFantasia: string;
   razaoSocial: string | null;
   ativo: boolean;
+  areaSistema?: string | null;
 }
 
 export interface UnidadeProdutoRelacionada {
@@ -32,6 +34,7 @@ export interface UnidadeProdutoRelacionada {
   permiteFracionamento: boolean;
   casasDecimais: number;
   ativo: boolean;
+  areaSistema?: string | null;
 }
 
 export interface Produto {

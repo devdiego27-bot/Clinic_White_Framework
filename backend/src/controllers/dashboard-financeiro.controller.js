@@ -925,6 +925,17 @@ export async function obterDashboardFinanceiro(
           ),
       },
 
+      criterio: {
+        areaSistema:
+          request.areaAtiva || request.usuario?.areaAtiva || null,
+        totalContratado:
+          "Competência: contas não canceladas com dataCompetencia no período.",
+        totalRecebido:
+          "Caixa: pagamentos não estornados com dataPagamento no período, de contas não canceladas (mesmo critério de relatórios/DRE).",
+        totalPendenteAtrasado:
+          "Estoque atual: saldo de todas as parcelas em aberto, sem corte de período.",
+      },
+
       resumo: {
         totalContratado:
           centavosParaNumero(

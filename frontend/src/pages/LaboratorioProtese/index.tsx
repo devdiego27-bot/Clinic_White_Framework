@@ -237,7 +237,7 @@ function interpretarValor(valor: string | null) {
 }
 
 function PaginaLaboratorioProtese() {
-  const { usuario } = useAuth();
+  const { usuario, areaAtiva } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const atalhoConsumidoRef = useRef(false);
   const profissionalPadraoAplicadoRef = useRef(false);
@@ -271,6 +271,10 @@ function PaginaLaboratorioProtese() {
     [],
   );
   const [buscandoPacientes, setBuscandoPacientes] = useState(false);
+  const [termoBuscaConcluido, setTermoBuscaConcluido] = useState("");
+  const sequenciaListaRef = useRef(0);
+  const sequenciaDetalheRef = useRef(0);
+  const sequenciaBuscaPacienteRef = useRef(0);
   const [pacienteSelecionado, setPacienteSelecionado] =
     useState<Paciente | null>(null);
 
@@ -307,6 +311,7 @@ function PaginaLaboratorioProtese() {
   const [observacaoStatus, setObservacaoStatus] = useState("");
 
   const carregarLista = useCallback(async () => {
+    const sequencia = ++sequenciaListaRef.current;
     setCarregando(true);
     setAviso(null);
 
@@ -321,11 +326,18 @@ function PaginaLaboratorioProtese() {
         atrasados: somenteAtrasados ? "1" : undefined,
       });
 
-      setPedidos(resultado.pedidos);
+      if (sequencia !== sequenciaListaRef.current) return;
+      setPedidos(
+        [...resultado.pedidos].sort(
+          (a, b) =>
+            new Date(b.updatedAt || b.createdAt).getTime() -
+            new Date(a.updatedAt || a.createdAt).getTime(),
+        ),
+      );
       setContadores(resultado.contadores);
     } catch (error) {
+      if (sequencia !== sequenciaListaRef.current) return;
       console.error(error);
-
       setAviso({
         tipo: "erro",
         texto: extrairMensagemErro(
@@ -334,7 +346,7 @@ function PaginaLaboratorioProtese() {
         ),
       });
     } finally {
-      setCarregando(false);
+      if (sequencia === sequenciaListaRef.current) setCarregando(false);
     }
   }, [
     busca,
@@ -374,6 +386,8 @@ function PaginaLaboratorioProtese() {
   const profissionalPadraoId = obterProfissionalPadraoId(
     profissionais,
     usuario?.id,
+    areaAtiva,
+    pacienteSelecionado?.responsavelAtendimentoId,
   );
 
   useEffect(() => {
@@ -384,6 +398,19 @@ function PaginaLaboratorioProtese() {
     profissionalPadraoAplicadoRef.current = true;
     setNovoProfissionalId((atual) => atual || profissionalPadraoId);
   }, [profissionalPadraoId]);
+
+  useEffect(() => {
+    if (pacienteSelecionado?.responsavelAtendimentoId && !novoProfissionalId) {
+      const responsavel = obterProfissionalPadraoId(
+        profissionais,
+        null,
+        areaAtiva,
+        pacienteSelecionado.responsavelAtendimentoId,
+      );
+      if (responsavel) setNovoProfissionalId(responsavel);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pacienteSelecionado, profissionais]);
 
   // Atalho do Atendimento:
   // /laboratorio-protese?novo=1&pacienteId=<id>&pacienteNome=<nome>
@@ -471,24 +498,37 @@ function PaginaLaboratorioProtese() {
 
     if (!termo || pacienteSelecionado) {
       setPacientesEncontrados([]);
+      setBuscandoPacientes(false);
+      setTermoBuscaConcluido("");
       return;
     }
 
+    // "Buscando" desde a digitação: antes do debounce a lista vazia
+    // fazia a tela dizer "nenhum paciente" para nome exato existente.
+    setBuscandoPacientes(true);
+    const sequencia = ++sequenciaBuscaPacienteRef.current;
     const timer = window.setTimeout(() => {
       void (async () => {
-        setBuscandoPacientes(true);
-
         try {
           const response = await api.get<Paciente[]>("/pacientes", {
             params: { pesquisa: termo },
           });
-
-          setPacientesEncontrados(response.data);
+          if (sequencia !== sequenciaBuscaPacienteRef.current) return;
+          const lista = Array.isArray(response.data)
+            ? response.data
+            : ((response.data as unknown as { pacientes?: Paciente[]; itens?: Paciente[] })?.pacientes ??
+              (response.data as unknown as { itens?: Paciente[] })?.itens ??
+              []);
+          setPacientesEncontrados(lista);
         } catch (error) {
+          if (sequencia !== sequenciaBuscaPacienteRef.current) return;
           console.error(error);
           setPacientesEncontrados([]);
         } finally {
-          setBuscandoPacientes(false);
+          if (sequencia === sequenciaBuscaPacienteRef.current) {
+            setBuscandoPacientes(false);
+            setTermoBuscaConcluido(termo);
+          }
         }
       })();
     }, 300);
@@ -538,10 +578,9 @@ function PaginaLaboratorioProtese() {
   }
 
   async function recarregarDetalhe(id: string) {
+    const sequencia = ++sequenciaDetalheRef.current;
     const atualizado = await obterPedidoProtese(id);
-
-    setDetalhe(atualizado);
-
+    if (sequencia === sequenciaDetalheRef.current) setDetalhe(atualizado);
     return atualizado;
   }
 
@@ -694,11 +733,31 @@ function PaginaLaboratorioProtese() {
     setAviso(null);
 
     try {
+      const statusAnterior = detalhe.status;
       await atualizarPedidoProtese(detalhe.id, {
         status: statusPendente,
         observacaoStatus: observacaoStatus.trim() || null,
       });
-
+      // Otimista: detalhe, lista e contadores mudam na hora (pedido
+      // recebido não continua "aprovado/aguardando" na tela).
+      setDetalhe((atual) => (atual ? { ...atual, status: statusPendente } : atual));
+      setPedidos((atuais) =>
+        atuais.map((pedido) =>
+          pedido.id === detalhe.id ? { ...pedido, status: statusPendente } : pedido,
+        ),
+      );
+      setContadores((atual) =>
+        atual
+          ? {
+              ...atual,
+              porStatus: {
+                ...atual.porStatus,
+                [statusAnterior]: Math.max(0, (atual.porStatus[statusAnterior] ?? 0) - 1),
+                [statusPendente]: (atual.porStatus[statusPendente] ?? 0) + 1,
+              },
+            }
+          : atual,
+      );
       await recarregarDetalhe(detalhe.id);
       await carregarLista();
       setStatusPendente(null);
@@ -1393,7 +1452,7 @@ function PaginaLaboratorioProtese() {
 
                 {!pacienteSelecionado && buscaPaciente.trim() && (
                   <div className="protese-patient-results protese-field-wide">
-                    {buscandoPacientes ? (
+                    {buscandoPacientes || termoBuscaConcluido !== buscaPaciente.trim() ? (
                       <span className="protese-searching">
                         Buscando pacientes...
                       </span>

@@ -310,10 +310,9 @@ function obterProfissoesPerfil(
 }
 
 function obterProfissaoPadrao(
-  perfil:
-    PerfilUsuario,
-):
-  ProfissaoUsuario {
+  perfil: PerfilUsuario,
+  areaAtiva?: string | null,
+): ProfissaoUsuario {
   if (
     perfil ===
     "ADMIN"
@@ -335,17 +334,16 @@ function obterProfissaoPadrao(
     return "FINANCEIRO";
   }
 
-  return "HARMONIZADOR";
+  // Profissional novo nasce na profissão da área ativa, nunca
+  // Harmonizador dentro da Odontologia.
+  return areaAtiva === "ODONTOLOGIA" ? "DENTISTA" : "HARMONIZADOR";
 }
 
 function obterAreasPadrao(
-  perfil:
-    PerfilUsuario,
-
-  profissao:
-    ProfissaoUsuario,
-):
-  AreaSistema[] {
+  perfil: PerfilUsuario,
+  profissao: ProfissaoUsuario,
+  areaAtiva?: string | null,
+): AreaSistema[] {
   if (
     perfil ===
     "ADMIN"
@@ -365,9 +363,10 @@ function obterAreasPadrao(
     ];
   }
 
-  return [
-    "HARMONIZACAO",
-  ];
+  if (profissao === "HARMONIZADOR" || profissao === "BIOMEDICO") {
+    return ["HARMONIZACAO"];
+  }
+  return areaAtiva === "ODONTOLOGIA" ? ["ODONTOLOGIA"] : ["HARMONIZACAO"];
 }
 
 const profissoesComRegistroProfissional:
@@ -499,8 +498,7 @@ function validarSenhaCadastro(
   return "";
 }
 
-function criarFormularioInicial():
-  FormularioUsuario {
+function criarFormularioInicial(areaAtiva?: string | null): FormularioUsuario {
   return {
     nome:
       "",
@@ -517,8 +515,7 @@ function criarFormularioInicial():
     perfil:
       "PROFISSIONAL",
 
-    profissao:
-      "HARMONIZADOR",
+    profissao: obterProfissaoPadrao("PROFISSIONAL", areaAtiva),
 
     conselhoProfissional:
       "",
@@ -532,12 +529,8 @@ function criarFormularioInicial():
     especialidadeProfissional:
       "",
 
-    areaInicial:
-      "HARMONIZACAO",
-
-    areasPermitidas: [
-      "HARMONIZACAO",
-    ],
+    areaInicial: areaAtiva === "ODONTOLOGIA" ? "ODONTOLOGIA" : "HARMONIZACAO",
+    areasPermitidas: [areaAtiva === "ODONTOLOGIA" ? "ODONTOLOGIA" : "HARMONIZACAO"],
 
     modulosPermitidos:
       obterModulosPadraoUsuario(
@@ -637,10 +630,9 @@ function Usuarios() {
     usuario:
       usuarioLogado,
 
-    atualizarUsuario:
-      atualizarUsuarioAutenticado,
-  } =
-    useAuth();
+    atualizarUsuario: atualizarUsuarioAutenticado,
+    areaAtiva,
+  } = useAuth();
 
   const [
     usuarios,
@@ -727,7 +719,7 @@ function Usuarios() {
     useState<
       FormularioUsuario
     >(
-      criarFormularioInicial(),
+      criarFormularioInicial(areaAtiva),
     );
 
   const areasHabilitadas:
@@ -781,8 +773,9 @@ function Usuarios() {
         );
 
       setUsuarios(
-        response.data
-          .usuarios,
+        [...new Map(response.data.usuarios.map((u) => [u.id, u])).values()].sort(
+          (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime(),
+        ),
       );
 
       setResumo(
@@ -821,7 +814,7 @@ function Usuarios() {
     );
 
     setFormulario(
-      criarFormularioInicial(),
+      criarFormularioInicial(areaAtiva),
     );
 
     setModalAberto(
@@ -944,7 +937,7 @@ function Usuarios() {
     );
 
     setFormulario(
-      criarFormularioInicial(),
+      criarFormularioInicial(areaAtiva),
     );
   }
 
@@ -953,15 +946,10 @@ function Usuarios() {
       PerfilUsuario,
   ) {
     const profissao =
-      obterProfissaoPadrao(
-        perfil,
-      );
+      obterProfissaoPadrao(perfil, areaAtiva);
 
     const areas =
-      obterAreasPadrao(
-        perfil,
-        profissao,
-      );
+      obterAreasPadrao(perfil, profissao, areaAtiva);
 
     setFormulario(
       (
@@ -991,10 +979,7 @@ function Usuarios() {
       ProfissaoUsuario,
   ) {
     const areas =
-      obterAreasPadrao(
-        formulario.perfil,
-        profissao,
-      );
+      obterAreasPadrao(formulario.perfil, profissao, areaAtiva);
 
     setFormulario(
       (
@@ -1906,9 +1891,7 @@ function Usuarios() {
       <section className="users-summary-grid">
         <article className="users-summary-card">
           <div>
-            <span>
-              Usuários
-            </span>
+            <span>Usuários cadastrados (todas as áreas)</span>
 
             <strong>
               {resumo.total}
@@ -1920,9 +1903,7 @@ function Usuarios() {
 
         <article className="users-summary-card">
           <div>
-            <span>
-              Ativos
-            </span>
+            <span>Usuários ativos (todas as áreas)</span>
 
             <strong>
               {resumo.ativos}
@@ -1934,22 +1915,10 @@ function Usuarios() {
 
         <article className="users-summary-card">
           <div>
-            <span>
-              Profissionais
-            </span>
+            <span>Profissionais ativos (todas as áreas)</span>
 
             <strong>
-              {Math.max(
-                resumo.profissionais,
-                usuarios.filter(
-                  (usuario) =>
-                    usuario.ativo &&
-                    (usuario.perfil === "PROFISSIONAL" ||
-                      ["DENTISTA", "BIOMEDICO", "HARMONIZADOR"].includes(
-                        String(usuario.profissao || ""),
-                      )),
-                ).length,
-              )}
+              {resumo.profissionais}
             </strong>
           </div>
 
@@ -1958,9 +1927,7 @@ function Usuarios() {
 
         <article className="users-summary-card">
           <div>
-            <span>
-              Harmonização
-            </span>
+            <span>Com acesso à Harmonização</span>
 
             <strong>
               {resumo
@@ -1974,9 +1941,7 @@ function Usuarios() {
 
         <article className="users-summary-card">
           <div>
-            <span>
-              Odontologia
-            </span>
+            <span>Com acesso à Odontologia</span>
 
             <strong>
               {resumo

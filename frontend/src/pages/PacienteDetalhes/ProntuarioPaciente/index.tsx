@@ -62,6 +62,8 @@ import type {
 
 import AcoesPdfEvolucao from "./AcoesPdfEvolucao";
 import { confirmarInterno } from "../../../utils/dialogo-interno";
+import { obterProfissionalPadraoId } from "../../../utils/profissional-padrao";
+import { formatarRotuloClinica } from "../../../utils/rotulos-clinica";
 import "./prontuario-paciente.css";
 
 interface ProntuarioPacienteProps {
@@ -295,20 +297,36 @@ function ProntuarioPaciente({
   const [procedimentoSelecionado, setProcedimentoSelecionado] =
     useState<ProcedimentoBusca | null>(null);
   const [profissionais, setProfissionais] = useState<ProfissionalReal[]>([]);
+  // Profissional nas DUAS áreas (evolução odontológica também escolhe):
+  // padrão = agendamento, depois responsável do paciente, depois
+  // logado clínico seguro; demo/OUTRO/outra área nunca.
   useEffect(() => {
-    if (!ehHarmonizacao) return;
     listarProfissionaisReais()
       .then(({ itens, profissionalPadraoId }) => {
-        setProfissionais(itens);
+        const daArea = itens.filter(
+          (profissional) =>
+            !profissional.areasPermitidas?.length ||
+            profissional.areasPermitidas.includes(areaAtiva || "") ||
+            profissional.areasPermitidas.includes("AMBAS"),
+        );
+        setProfissionais(daArea);
         setFormulario((atual) =>
           atual.profissionalId
             ? atual
-            : { ...atual, profissionalId: profissionalPadraoId || "" },
+            : {
+                ...atual,
+                profissionalId: obterProfissionalPadraoId(
+                  daArea,
+                  profissionalPadraoId,
+                  areaAtiva,
+                  contextoFluxo.profissionalId || paciente.responsavelAtendimentoId,
+                ),
+              },
         );
       })
       .catch(() => setProfissionais([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ehHarmonizacao]);
+  }, [areaAtiva]);
   const [tituloEditadoManualmente, setTituloEditadoManualmente] =
     useState(false);
   const [conferenciaBaixa, setConferenciaBaixa] = useState<
@@ -559,7 +577,6 @@ function ProntuarioPaciente({
     }
 
     if (
-      ehHarmonizacao &&
       formulario.tipo === "PROCEDIMENTO" &&
       !formulario.profissionalId
     ) {
@@ -1337,9 +1354,9 @@ function ProntuarioPaciente({
                 </select>
               </label>
 
-              {ehHarmonizacao && (
+              {(
                 <label>
-                  <span>Profissional que realizou *</span>
+                  <span>Profissional que realizou {formulario.tipo === "PROCEDIMENTO" ? "*" : ""}</span>
                   <select
                     required={formulario.tipo === "PROCEDIMENTO"}
                     value={formulario.profissionalId || ""}
@@ -1352,7 +1369,7 @@ function ProntuarioPaciente({
                       <option key={profissional.id} value={profissional.id}>
                         {profissional.nome}
                         {profissional.profissao
-                          ? ` — ${profissional.profissao}`
+                          ? ` — ${formatarRotuloClinica(profissional.profissao)}`
                           : ""}
                       </option>
                     ))}
@@ -1555,6 +1572,8 @@ function ProntuarioPaciente({
                 Confira o que será baixado ao finalizar (ficha de insumos
                 {ehHarmonizacao ? " + pontos de aplicação" : ""}). Ajuste as
                 quantidades se necessário — zero significa não baixar o item.
+                {conferenciaBaixa.length === 0 &&
+                  " Nenhum produto na ficha de insumos deste procedimento: nenhuma baixa automática será feita. Cadastre a ficha em Procedimentos para baixar estoque."}
               </p>
               <table>
                 <thead>
@@ -1626,7 +1645,7 @@ function ProntuarioPaciente({
                 {resultadoBaixa.idempotente
                   ? "Baixa já registrada anteriormente (sem baixar de novo)."
                   : resultadoBaixa.movimentacoes > 0
-                    ? `Baixa de estoque realizada (${resultadoBaixa.movimentacoes} movimentação${resultadoBaixa.movimentacoes > 1 ? "ões" : ""}).`
+                    ? `Baixa de estoque realizada (${resultadoBaixa.movimentacoes} ${resultadoBaixa.movimentacoes === 1 ? "movimentação" : "movimentações"}).`
                     : "Finalizada sem movimentação de estoque."}
               </strong>
               {resultadoBaixa.transferencias.length > 0 && (

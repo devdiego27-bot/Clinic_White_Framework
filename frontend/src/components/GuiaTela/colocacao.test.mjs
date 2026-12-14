@@ -206,3 +206,60 @@ test("propriedade: resultado sempre livre e completo vs. busca em grade", () => 
     }
   }
 });
+
+// Varredura 5: texto importante (células/selos/totais) também é
+// obstáculo, nas larguras citadas (1257px e 1920px, já descontados
+// barra lateral de 260px e cabeçalho).
+for (const larguraJanela of [1257, 1920]) {
+  test(`tabela densa em ${larguraJanela}px: sem vão, null (aba/gaveta reservada)`, () => {
+    const area = {
+      left: 274, top: 84,
+      right: larguraJanela - 14, bottom: 886,
+    };
+    // Grade de células cobrindo a área toda, como Produtos/Contas.
+    const celulas = [];
+    for (let y = area.top; y < area.bottom; y += 52) {
+      for (let x = area.left; x < area.right; x += 180) {
+        celulas.push({ left: x, top: y, width: 180, height: 52 });
+      }
+    }
+    for (const tamanho of [BOTAO, { largura: 44, altura: 44 }, CARTAO]) {
+      assert.equal(
+        escolherPosicaoLivre({ tamanho, area, obstaculos: celulas }),
+        null,
+        "não pode pousar sobre célula/selo/total",
+      );
+    }
+    // Com a faixa reservada de 52px, a aba (36x108) cabe na borda
+    // sem tocar em nenhuma célula: conteúdo termina 52px antes.
+    const aba = { largura: 36, altura: 108 };
+    const posicaoAba = {
+      left: area.right - aba.largura,
+      top: (area.top + area.bottom) / 2 - aba.altura / 2,
+    };
+    const celulasComReserva = celulas.filter(
+      (celula) => celula.left < area.right - 52,
+    ).map((celula) => ({
+      ...celula,
+      width: Math.min(celula.width, area.right - 52 - celula.left),
+    }));
+    assert.ok(
+      posicaoLivre(posicaoAba, aba, area, celulasComReserva, 0),
+      "aba na faixa reservada não cobre conteúdo",
+    );
+  });
+}
+
+test("vão entre cards é usado sem tocar no texto vizinho", () => {
+  const obstaculos = [
+    { left: 274, top: 84, width: 700, height: 300 }, // card com total
+    { left: 274, top: 500, width: 700, height: 386 }, // tabela
+    { left: 1100, top: 84, width: 326, height: 802 }, // coluna lateral
+  ];
+  const posicao = escolherPosicaoLivre({
+    tamanho: { largura: 44, altura: 44 },
+    area: AREA,
+    obstaculos,
+  });
+  assertLivre(posicao, { largura: 44, altura: 44 }, obstaculos);
+});

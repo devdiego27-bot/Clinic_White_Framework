@@ -1,6 +1,7 @@
 import {
   dadosRepasseProducaoPrevista,
 } from "./repasse-procedimento.js";
+import { buscarContaManualCompativel } from "./cobranca-unica.service.js";
 
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
@@ -311,7 +312,14 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
     return {
       ...atual,
       orcamentoVinculadoId: atual.dadosSnapshot?.orcamentoId || null,
-      contaReutilizada: Boolean(atual.dadosSnapshot?.orcamentoId),
+      contaReutilizada: Boolean(
+        atual.dadosSnapshot?.orcamentoId || atual.dadosSnapshot?.contaManualReutilizada,
+      ),
+      origemContaReutilizada: atual.dadosSnapshot?.orcamentoId
+        ? "ORCAMENTO"
+        : atual.dadosSnapshot?.contaManualReutilizada
+          ? "MANUAL"
+          : null,
       idempotente: true,
     };
   }
@@ -362,18 +370,35 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
   const repasse = calcularRepasse({ procedimento, quantidade, valorTabela, valorCobrado });
   const agora = new Date();
 
+  // Sem orçamento aprovado, conta manual já lançada para o mesmo
+  // paciente/procedimento/valor (regra conservadora) é reutilizada:
+  // uma única cobrança visível, sem duplicar evolução x manual.
+  const contaManual = vinculo
+    ? null
+    : await buscarContaManualCompativel(cliente, {
+        pacienteId: evolucao.pacienteId,
+        areaSistema: AREA_HARMONIZACAO,
+        procedimentoNome: procedimento.nome,
+        valorCentavos: Math.round(valorCobrado * 100),
+        referenciaEm: agora,
+      });
   const contaReceber = vinculo
     ? vinculo.contaReceber
-    : await cliente.contaReceber.create({
+    : contaManual
+      ? contaManual
+      : await cliente.contaReceber.create({
     data: {
       areaSistema: AREA_HARMONIZACAO,
       pacienteId: evolucao.pacienteId,
-      descricao: `Procedimento ${procedimento.nome} - evolução ${evolucao.id}`,
+      // Vínculo explícito evolução -> conta (único no schema):
+      // retry/concorrência não cria segunda cobrança da evolução.
+      evolucaoClinicaId: evolucao.id,
+      descricao: `Procedimento ${procedimento.nome}`,
       dataCompetencia: agora,
       valorTotal: valorCobrado,
       numeroParcelas: 1,
       status: "PENDENTE",
-      observacoes: `Gerada automaticamente pela evolução clínica ${evolucao.id}.`,
+      observacoes: "Gerada automaticamente pela evolução clínica.",
       parcelas: {
         create: {
           numero: 1,
@@ -417,7 +442,8 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
         valorCobrado,
         orcamentoId: vinculo?.orcamento.id || null,
         contaReceberId: contaReceber.id,
-        contaReutilizada: Boolean(vinculo),
+        contaReutilizada: Boolean(vinculo || contaManual),
+        contaManualReutilizada: Boolean(contaManual),
       },
     },
     include: { contaReceber: true },
@@ -425,7 +451,8 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
   return {
     ...producao,
     orcamentoVinculadoId: vinculo?.orcamento.id || null,
-    contaReutilizada: Boolean(vinculo),
+    contaReutilizada: Boolean(vinculo || contaManual),
+    origemContaReutilizada: vinculo ? "ORCAMENTO" : contaManual ? "MANUAL" : null,
     idempotente: false,
   };
 }
@@ -457,7 +484,8 @@ export async function cancelarFinanceiroEProducaoHarmonizacao({
   // evolucao (ela pertence ao orçamento, não a esta evolucao).
   const contaDoOrcamento = Boolean(
     producao.contaReceber?.orcamentoId
-    || producao.dadosSnapshot?.orcamentoId,
+    || producao.dadosSnapshot?.orcamentoId
+    || producao.dadosSnapshot?.contaManualReutilizada,
   );
   if (!contaDoOrcamento && producao.contaReceber?.pagamentos?.length) {
     throw criarErroProducao(

@@ -85,7 +85,7 @@ const configuracao = {
     {
       "nome": "custoUnitario",
       "rotulo": "Custo unitário",
-      "tipo": "decimal",
+      "tipo": "moeda",
       "obrigatorio": true,
       "unico": false,
       "exibirNaListagem": true,

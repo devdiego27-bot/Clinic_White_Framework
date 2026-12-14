@@ -285,14 +285,17 @@ const configuracao = {
         {
           "nome": "custoUnitario",
           "rotulo": "Custo unitário",
-          "tipo": "decimal",
-          "obrigatorio": true
+          "tipo": "moeda",
+          "obrigatorio": true,
+          "placeholder": "R$ 0,00",
+          "ajuda": "Custo de cada unidade deste lote, por exemplo R$ 500,00."
         },
         {
           "nome": "numeroLote",
           "rotulo": "Número do lote",
           "tipo": "texto",
-          "obrigatorio": false
+          "obrigatorio": false,
+          "ajuda": "Informe o lote recebido para o saldo ficar rastreável."
         },
         {
           "nome": "dataValidade",
@@ -375,15 +378,51 @@ const configuracao = {
         },
         {
           "nome": "quantidadeFisica",
-          "rotulo": "Quantidade física",
+          "rotulo": "Quantidade física contada",
           "tipo": "decimal",
-          "obrigatorio": true
+          "obrigatorio": true,
+          "ajuda": "Quantidade que está na prateleira nesta área, por exemplo 10,5."
+        },
+        {
+          "nome": "ajustePositivo",
+          "rotulo": "A contagem encontrou mais do que o saldo do sistema?",
+          "tipo": "selecao",
+          "obrigatorio": true,
+          "opcoes": [
+            { "valor": "NAO", "rotulo": "Não, é igual ou menor" },
+            { "valor": "SIM", "rotulo": "Sim, ajuste positivo" }
+          ],
+          "ajuda": "Se encontrou material a mais, informe lote, validade e custo desse lote."
+        },
+        {
+          "nome": "numeroLote",
+          "rotulo": "Número do lote encontrado",
+          "tipo": "texto",
+          "obrigatorio": true,
+          "exibirQuando": { "campo": "ajustePositivo", "valores": ["SIM"] }
+        },
+        {
+          "nome": "dataValidade",
+          "rotulo": "Data de validade do lote",
+          "tipo": "data",
+          "obrigatorio": true,
+          "exibirQuando": { "campo": "ajustePositivo", "valores": ["SIM"] }
+        },
+        {
+          "nome": "custoUnitario",
+          "rotulo": "Custo unitário do lote",
+          "tipo": "moeda",
+          "obrigatorio": true,
+          "placeholder": "R$ 0,00",
+          "ajuda": "Custo de cada unidade encontrada, por exemplo R$ 500,00.",
+          "exibirQuando": { "campo": "ajustePositivo", "valores": ["SIM"] }
         },
         {
           "nome": "observacao",
           "rotulo": "Observação",
           "tipo": "texto_longo",
-          "obrigatorio": true
+          "obrigatorio": true,
+          "ajuda": "Por que a contagem divergiu do sistema?"
         }
       ],
       "visivelNoFrontend": true

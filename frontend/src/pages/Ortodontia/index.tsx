@@ -151,7 +151,7 @@ function extrairMensagemErro(error: unknown, mensagemPadrao: string) {
 }
 
 function PaginaOrtodontia() {
-  const { usuario } = useAuth();
+  const { usuario, areaAtiva } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const atalhoConsumidoRef = useRef(false);
   const profissionalPadraoAplicadoRef = useRef(false);
@@ -269,7 +269,17 @@ function PaginaOrtodontia() {
         "/agenda/profissionais",
       );
 
-      setProfissionais(response.data);
+      // Só profissionais da área (Ortodontia = Odontologia) quando a
+      // API informar áreas; demo/OUTRO não viram padrão pelo utilitário.
+      setProfissionais(
+        (Array.isArray(response.data) ? response.data : []).filter(
+          (profissional) =>
+            profissional.ativo !== false &&
+            (!profissional.areasPermitidas?.length ||
+              profissional.areasPermitidas.includes("ODONTOLOGIA") ||
+              profissional.areasPermitidas.includes("AMBAS")),
+        ),
+      );
     } catch (error) {
       console.error(error);
     }
@@ -289,6 +299,7 @@ function PaginaOrtodontia() {
   const profissionalPadraoId = obterProfissionalPadraoId(
     profissionais,
     usuario?.id,
+    areaAtiva || "ODONTOLOGIA",
   );
 
   useEffect(() => {

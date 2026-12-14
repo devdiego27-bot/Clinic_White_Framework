@@ -58,9 +58,10 @@ export interface FormaPagamentoCadastrada {
   ativo: boolean;
 }
 
-// Sem forma cadastrada ativa, valem as formas padrão que o backend
-// aceita (Pix, Boleto...). Antes a tela mostrava "Boleto" selecionado
-// e ao mesmo tempo "nenhuma forma ativa" — contradição da varredura 3.
+// Sem forma cadastrada ativa, a lista é vazia (varredura 5): Pix/
+// Boleto não são inventados. As telas pedem o cadastro em Formas de
+// Pagamento. formasPagamentoPadrao fica só como referência de nomes,
+// não é mais devolvida como se fosse cadastro da clínica.
 export const formasPagamentoPadrao: FormaPagamentoCadastrada[] = [
   { id: "padrao-pix", nome: "Pix", tipo: "PIX", ativo: true },
   { id: "padrao-dinheiro", nome: "Dinheiro", tipo: "DINHEIRO", ativo: true },
@@ -79,9 +80,9 @@ export async function listarFormasPagamentoCadastradas(): Promise<
       { params: { pagina: 1, limite: 100, ativo: true } },
     );
     const ativas = (resposta.data.itens ?? []).filter((item) => item.ativo);
-    return ativas.length ? ativas : formasPagamentoPadrao;
+    return ativas;
   } catch {
-    return formasPagamentoPadrao;
+    return [];
   }
 }
 

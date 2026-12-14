@@ -31,6 +31,7 @@ import {
   validarTrocaTipo,
 } from "../services/ortodontia.service.js";
 import { verificarDisponibilidadeAgendamento } from "./agenda.controller.js";
+import { validarProfissionalDaArea } from "../lib/profissionais-area.js";
 
 function criarErro(mensagem, statusCode = 400) {
   const error = new Error(mensagem);
@@ -326,14 +327,12 @@ async function buscarTratamentoOu404(id) {
 
 async function verificarProfissional(profissionalId) {
   if (!profissionalId) return;
-
-  const profissional = await prisma.usuario.findUnique({
-    where: { id: profissionalId },
-    select: { id: true },
-  });
-
-  if (!profissional) {
-    throw criarErro("Profissional não encontrado.", 404);
+  // Ortodontia é Odontologia: profissional ativo, de atendimento e
+  // com ODONTOLOGIA em areasPermitidas (varredura 5).
+  try {
+    await validarProfissionalDaArea(prisma, profissionalId, "ODONTOLOGIA");
+  } catch (erro) {
+    throw criarErro(erro.message, erro.statusCode || 422);
   }
 }
 

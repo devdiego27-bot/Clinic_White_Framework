@@ -2138,7 +2138,7 @@ async function alterarStatusOdontograma(
                                 .faces
                                 .length
                             }{" "}
-                            face(s) registrada(s)
+                            {denteSelecionado.faces.length === 1 ? "face registrada" : "faces registradas"}
                           </small>
                         </header>
 

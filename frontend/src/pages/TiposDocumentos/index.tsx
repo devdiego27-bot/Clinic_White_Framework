@@ -29,7 +29,7 @@ const configuracao = {
       "tipo": "texto",
       "obrigatorio": false,
       "unico": true,
-      "exibirNaListagem": true,
+      "exibirNaListagem": false,
       "permitirFiltro": false,
       "permitirPesquisa": true,
       "placeholder": "Ex.: TERMO-CONSENT"
@@ -178,12 +178,12 @@ const configuracao = {
     },
     {
       "nome": "areaSistema",
-      "rotulo": "Área",
+      "rotulo": "Área do documento",
       "tipo": "selecao",
-      "obrigatorio": false,
+      "obrigatorio": true,
       "unico": false,
       "exibirNaListagem": true,
-      "permitirFiltro": false,
+      "permitirFiltro": true,
       "permitirPesquisa": false,
       "placeholder": "Selecione a área",
       "formatarValorListagem": (valor: unknown) =>
@@ -191,7 +191,7 @@ const configuracao = {
           ? "Odontologia"
           : valor === "HARMONIZACAO"
             ? "Harmonização"
-            : "Ambas",
+            : "Ambas as áreas",
       "opcoes": [
         { "valor": "ODONTOLOGIA", "rotulo": "Odontologia" },
         { "valor": "HARMONIZACAO", "rotulo": "Harmonização" },
@@ -200,11 +200,11 @@ const configuracao = {
     },
     {
       "nome": "ativo",
-      "rotulo": "Tipo de documento ativo",
+      "rotulo": "Situação do tipo de documento",
       "tipo": "booleano",
       "obrigatorio": true,
       "unico": false,
-      "exibirNaListagem": true,
+      "exibirNaListagem": false,
       "permitirFiltro": true,
       "permitirPesquisa": false
     }

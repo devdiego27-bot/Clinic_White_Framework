@@ -8,6 +8,7 @@ import {
 import {
   Fragment,
   useCallback,
+  useRef,
   useEffect,
   useMemo,
   useState,
@@ -458,13 +459,8 @@ function GestaoFinanceira() {
               listarFornecedoresAtivos(),
             ]);
 
-          setCategorias(
-            categoriasResposta,
-          );
-
-          setFornecedores(
-            fornecedoresResposta,
-          );
+          setCategorias([...new Map(categoriasResposta.map((c) => [c.id, c])).values()]);
+          setFornecedores([...new Map(fornecedoresResposta.map((f) => [f.id, f])).values()]);
         } catch (error) {
           setErro(
             obterMensagemErro(error),
@@ -474,9 +470,11 @@ function GestaoFinanceira() {
       [],
     );
 
+  const sequenciaContasRef = useRef(0);
   const carregarContas =
     useCallback(
       async () => {
+        const sequencia = ++sequenciaContasRef.current;
         try {
           setCarregando(true);
           setErro(null);
@@ -488,8 +486,11 @@ function GestaoFinanceira() {
               limite,
             });
 
+          if (sequencia !== sequenciaContasRef.current) return;
           setContas(
-            resposta.contas,
+            [...resposta.contas].sort(
+              (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime(),
+            ),
           );
 
           setResumo(
@@ -500,17 +501,12 @@ function GestaoFinanceira() {
             resposta.paginacao.totalPaginas,
           );
         } catch (error) {
-          setErro(
-            obterMensagemErro(error),
-          );
+          if (sequencia === sequenciaContasRef.current) setErro(obterMensagemErro(error));
         } finally {
-          setCarregando(false);
+          if (sequencia === sequenciaContasRef.current) setCarregando(false);
         }
       },
-      [
-        filtrosAplicados,
-        pagina,
-      ],
+      [filtrosAplicados, pagina],
     );
 
   useEffect(
@@ -1083,10 +1079,7 @@ function GestaoFinanceira() {
                 )
               }
             >
-              <option value="">
-                Todos
-              </option>
-
+              <option value="">Todas as situações</option>
               <option value="PENDENTE">
                 Pendente
               </option>
@@ -1127,10 +1120,7 @@ function GestaoFinanceira() {
                 )
               }
             >
-              <option value="">
-                Todas
-              </option>
-
+              <option value="">Todas as categorias</option>
               {categorias.map(
                 (categoria) => (
                   <option
@@ -1162,10 +1152,7 @@ function GestaoFinanceira() {
                 )
               }
             >
-              <option value="">
-                Todos
-              </option>
-
+              <option value="">Todos os fornecedores</option>
               {fornecedores.map(
                 (fornecedor) => (
                   <option
@@ -1173,6 +1160,9 @@ function GestaoFinanceira() {
                     value={fornecedor.id}
                   >
                     {fornecedor.nomeFantasia}
+                    {fornecedor.areaSistema
+                      ? ` — ${fornecedor.areaSistema === "ODONTOLOGIA" ? "Odontologia" : fornecedor.areaSistema === "HARMONIZACAO" ? "Harmonização" : "Ambas as áreas"}`
+                      : ""}
                   </option>
                 ),
               )}
@@ -1978,8 +1968,8 @@ function GestaoFinanceira() {
 
             <small>
               {abaAtiva === "CONTAS_RECEBER"
-                ? `${resumoReceber?.porStatus.pendentes ?? 0} pendentes e ${resumoReceber?.porStatus.parciais ?? 0} parciais`
-                : `${resumo.porStatus.pendentes} pendentes e ${resumo.porStatus.parciais} parciais`}
+                ? `${resumoReceber?.porStatus.pendentes ?? 0} contas pendentes e ${resumoReceber?.porStatus.parciais ?? 0} parciais (a receber)`
+                : `${resumo.porStatus.pendentes} contas pendentes e ${resumo.porStatus.parciais} parciais (a pagar)`}
             </small>
           </div>
         </article>

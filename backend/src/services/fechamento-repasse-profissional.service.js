@@ -1,4 +1,33 @@
 import prisma from "../lib/prisma.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import { ROTULO_AREA, areaUnicaProducoes } from "./cobranca-unica.service.js";
+
+// Varredura 5: fechamento é POR ÁREA. Antes as produções não eram
+// filtradas por área e a ContaPagar nascia sem areaSistema (default
+// ODONTOLOGIA do schema / área ativa da tela), então repasse de
+// Harmonização caía em Odontologia e misturava o DRE. Agora: área
+// obrigatória (parâmetro ou ambiente ativo), produções/saldo/número
+// só daquela área e conta gerada na área das produções.
+export function resolverAreaFechamentoRepasse(areaInformada) {
+  const informada = String(areaInformada ?? "").trim().toUpperCase() || null;
+  const ativa = obterAreaAtivaContexto();
+  const area = informada || ativa;
+  if (area !== "HARMONIZACAO" && area !== "ODONTOLOGIA") {
+    throw criarErro(
+      "Informe a área do fechamento de repasse (Odontologia ou Harmonização).",
+      422,
+      "AREA_FECHAMENTO_REPASSE_OBRIGATORIA",
+    );
+  }
+  if (ativa && area !== ativa) {
+    throw criarErro(
+      `O fechamento de ${ROTULO_AREA[area]} precisa ser feito com o ambiente de ${ROTULO_AREA[area]} ativo, para a conta a pagar nascer na área certa.`,
+      422,
+      "AREA_FECHAMENTO_DIFERENTE_DA_ATIVA",
+    );
+  }
+  return area;
+}
 
 const PERFIS_GESTAO_REPASSE =
   new Set([
@@ -465,6 +494,7 @@ async function buscarProfissional(
 async function buscarSaldoAnterior(
   cliente,
   profissionalId,
+  areaSistema,
 ) {
   const anterior =
     await cliente
@@ -472,6 +502,12 @@ async function buscarSaldoAnterior(
       .findFirst({
         where: {
           profissionalId,
+
+          // Saldo transportado é da área: negativo de Harmonização
+          // não abate repasse de Odontologia (e vice-versa).
+          // Legado sem área (pré-varredura 5) entra como candidato e
+          // só é usado se as produções dele forem todas desta área.
+          OR: [{ areaSistema }, { areaSistema: null }],
 
           status: {
             not:
@@ -499,17 +535,34 @@ async function buscarSaldoAnterior(
 
           fechadoEm:
             true,
+
+          areaSistema: true,
+
+          producoes: { select: { areaSistema: true } },
         },
       });
 
+  const areaAnterior = anterior
+    ? anterior.areaSistema ??
+      (() => {
+        try {
+          return areaUnicaProducoes(anterior.producoes || []);
+        } catch {
+          return null; // legado misto: saldo não é alocado a nenhuma área
+        }
+      })()
+    : null;
+  const anteriorDaArea =
+    anterior && areaAnterior === areaSistema ? anterior : null;
+
   return {
     fechamentoAnterior:
-      anterior,
+      anteriorDaArea,
 
     saldoAnteriorCentavos:
-      anterior
+      anteriorDaArea
         ? decimalParaCentavos(
-            anterior
+            anteriorDaArea
               .saldoTransportado,
           )
         : 0,
@@ -557,6 +610,7 @@ async function buscarProducoesDoPeriodo(
     profissionalId,
     inicio,
     fim,
+    areaSistema,
   },
 ) {
   /*
@@ -568,6 +622,7 @@ async function buscarProducoesDoPeriodo(
   const candidatas = await cliente.producaoProfissional.findMany({
     where: {
       profissionalId,
+      areaSistema,
       OR: [
         { produzidoEm: { gte: inicio, lte: fim } },
         { liberadoEm: { gte: inicio, lte: fim } },
@@ -644,6 +699,7 @@ async function montarSimulacao(
     profissionalId,
     dataInicio,
     dataFim,
+    areaSistema,
   },
 ) {
   const profissional =
@@ -674,12 +730,14 @@ async function montarSimulacao(
 
           inicio,
           fim,
+          areaSistema,
         },
       ),
 
       buscarSaldoAnterior(
         cliente,
         profissional.id,
+        areaSistema,
       ),
     ]);
 
@@ -723,6 +781,8 @@ async function montarSimulacao(
       profissao:
         profissional.profissao,
     },
+
+    areaSistema,
 
     periodo: {
       inicio,
@@ -853,6 +913,7 @@ export async function simularFechamentoRepasseProfissional({
   profissionalId,
   dataInicio,
   dataFim,
+  areaSistema = null,
   usuario,
 }) {
   exigirPermissao(
@@ -866,6 +927,7 @@ export async function simularFechamentoRepasseProfissional({
         profissionalId,
         dataInicio,
         dataFim,
+        areaSistema: resolverAreaFechamentoRepasse(areaSistema),
       },
     );
 
@@ -900,6 +962,7 @@ export async function fecharRepasseProfissional({
   profissionalId,
   dataInicio,
   dataFim,
+  areaSistema = null,
   vencimento = null,
   observacoes = null,
   usuario,
@@ -920,6 +983,7 @@ export async function fecharRepasseProfissional({
               profissionalId,
               dataInicio,
               dataFim,
+              areaSistema: resolverAreaFechamentoRepasse(areaSistema),
             },
           );
 
@@ -952,6 +1016,7 @@ export async function fecharRepasseProfissional({
                   simulacao
                     .profissional
                     .id,
+                areaSistema: simulacao.areaSistema,
               },
 
               _max: {
@@ -1075,6 +1140,8 @@ export async function fecharRepasseProfissional({
             .create({
               data: {
                 numero,
+
+                areaSistema: simulacao.areaSistema,
 
                 profissionalId:
                   simulacao
@@ -1224,7 +1291,9 @@ export async function fecharRepasseProfissional({
           "AGUARDANDO_PAGAMENTO"
         ) {
           const descricaoConta =
-            "Repasse profissional - " +
+            "Repasse profissional (" +
+            ROTULO_AREA[simulacao.areaSistema] +
+            ") - " +
             simulacao
               .profissional
               .nome +
@@ -1240,13 +1309,7 @@ export async function fecharRepasseProfissional({
               "0",
             ) +
             "-" +
-            simulacao
-              .profissional
-              .id
-              .slice(
-                -6,
-              )
-              .toUpperCase();
+            (simulacao.areaSistema === "HARMONIZACAO" ? "HAR" : "ODO");
 
           const observacoesConta =
             [
@@ -1278,6 +1341,10 @@ export async function fecharRepasseProfissional({
               .contaPagar
               .create({
                 data: {
+                  // Área das produções do fechamento, nunca o
+                  // default do schema nem a área da tela.
+                  areaSistema: simulacao.areaSistema,
+
                   descricao:
                     descricaoConta,
 
@@ -1405,6 +1472,9 @@ export async function fecharRepasseProfissional({
             numero:
               resultado.numero,
 
+            areaSistema:
+              resultado.areaSistema ?? simulacao.areaSistema,
+
             profissionalId:
               resultado
                 .profissionalId,
@@ -1506,6 +1576,9 @@ export async function fecharRepasseProfissional({
                     resultado
                       .contaPagar
                       .id,
+
+                  areaSistema:
+                    resultado.contaPagar.areaSistema,
 
                   descricao:
                     resultado

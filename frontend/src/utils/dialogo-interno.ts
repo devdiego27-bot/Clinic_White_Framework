@@ -1,4 +1,5 @@
 import Swal from "sweetalert2";
+import { obterCorPrincipalTema } from "./tema";
 
 // Diálogos internos do sistema (SweetAlert2, mesmo padrão da Gestão
 // Financeira). Substituem window.confirm/alert nos fluxos clínicos e
@@ -28,7 +29,7 @@ export async function confirmarInterno({
     showCancelButton: true,
     confirmButtonText: confirmar,
     cancelButtonText: cancelar,
-    confirmButtonColor: perigo ? "#a13e3e" : "#946d32",
+    confirmButtonColor: perigo ? "#a13e3e" : obterCorPrincipalTema(),
     cancelButtonColor: "#777067",
     reverseButtons: true,
     focusCancel: perigo,
@@ -50,6 +51,6 @@ export async function avisarInterno({
     title: titulo,
     text: texto,
     confirmButtonText: "Entendi",
-    confirmButtonColor: "#946d32",
+    confirmButtonColor: obterCorPrincipalTema(),
   });
 }

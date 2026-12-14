@@ -472,3 +472,50 @@ export async function liberarProducaoProfissional({
     },
   );
 }
+// Varredura 5: pagamento que quita a conta (orçamento/evolução/
+// fechamento/manual adotada) libera o repasse das produções
+// vinculadas automaticamente, com a mesma regra atual do
+// procedimento aplicada na liberação manual. Idempotente: só
+// PREVISTO -> LIBERADO.
+export async function liberarProducoesDaContaQuitada(cliente, contaReceberId) {
+  if (!cliente?.producaoProfissional?.findMany || !contaReceberId) return 0;
+  const producoes = await cliente.producaoProfissional.findMany({
+    where: { contaReceberId, statusRepasse: "PREVISTO" },
+  });
+  let liberadas = 0;
+  for (const producao of producoes) {
+    if (producao.procedimentoId && cliente.procedimento?.findFirst) {
+      const procedimentoAtual = await cliente.procedimento
+        .findFirst({ where: { id: producao.procedimentoId } })
+        .catch(() => null);
+      const dados = dadosRepasseProducaoPrevista(producao, procedimentoAtual);
+      if (dados && cliente.producaoProfissional.update) {
+        await cliente.producaoProfissional.update({
+          where: { id: producao.id },
+          data: dados,
+        });
+      }
+    }
+    const alteracao = await cliente.producaoProfissional.updateMany({
+      where: { id: producao.id, statusRepasse: "PREVISTO" },
+      data: { statusRepasse: "LIBERADO", liberadoEm: new Date(), pagoEm: null, canceladoEm: null },
+    });
+    liberadas += alteracao.count || 0;
+  }
+  return liberadas;
+}
+
+// Estorno que desquita a conta devolve produções ainda não fechadas
+// para PREVISTO (não mexe em EM_FECHAMENTO/PAGO/COMPENSADO).
+export async function reverterLiberacaoProducoesDaConta(cliente, contaReceberId) {
+  if (!cliente?.producaoProfissional?.updateMany || !contaReceberId) return 0;
+  const alteracao = await cliente.producaoProfissional.updateMany({
+    where: {
+      contaReceberId,
+      statusRepasse: "LIBERADO",
+      fechamentoRepasseId: null,
+    },
+    data: { statusRepasse: "PREVISTO", liberadoEm: null },
+  });
+  return alteracao.count || 0;
+}

@@ -11,7 +11,8 @@
 // em tempo de execução (emissão e provisionamento). Se o conteúdo do
 // modelo mudar, atualize os dois lugares.
 //
-// Idempotente: só cria o que falta; nunca altera um registro existente.
+// Idempotente: cria o que falta e corrige o escopo legado do tipo
+// (código inequívoco de Odontologia); não altera conteúdo existente.
 
 export const CODIGO_TIPO_RECEITUARIO = "RECEITUARIO_ODONTOLOGICO";
 export const NOME_MODELO_RECEITUARIO = "Receituário Odontológico Padrão";
@@ -183,6 +184,13 @@ export async function garantirEstruturaReceituario(clientePrisma) {
   if (!tipo) {
     tipo = await clientePrisma.tipoDocumento.create({
       data: DADOS_TIPO_RECEITUARIO,
+    });
+  } else if (tipo.areaSistema !== "ODONTOLOGIA") {
+    // Legado Ambas/errado: o código prova a área (varredura 5) —
+    // Receituário Odontológico não aparece na Harmonização.
+    tipo = await clientePrisma.tipoDocumento.update({
+      where: { id: tipo.id },
+      data: { areaSistema: "ODONTOLOGIA" },
     });
   }
 

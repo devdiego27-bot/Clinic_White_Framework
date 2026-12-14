@@ -261,8 +261,12 @@ function serializarFechamento(fechamento) {
     areasProducoes:
       areas,
 
+    areaSistema:
+      fechamento.areaSistema ??
+      (areas.length === 1 ? areas[0] : null),
+
     escopoFinanceiro:
-      "GLOBAL_PROFISSIONAL",
+      "PROFISSIONAL_POR_AREA",
   };
 }
 
@@ -344,11 +348,15 @@ export async function obterRelatorioProducaoRepasses({
         dataInicio,
     },
 
-    producoes: {
-      some: {
-        areaSistema,
+    // Fechamento da área ativa (legado sem área só entra se tiver
+    // produção da área, para não sumir do relatório).
+    OR: [
+      { areaSistema },
+      {
+        areaSistema: null,
+        producoes: { some: { areaSistema } },
       },
-    },
+    ],
   };
 
   if (profissionalId) {

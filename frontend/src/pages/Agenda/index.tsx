@@ -365,7 +365,7 @@ function criarFormularioAgendamento(
         fim,
       ),
 
-    sala: "Sala 1",
+    sala: "", // sem sala legada pré-selecionada: escolha uma sala ativa cadastrada
     observacoes: "",
 
     cor:
@@ -572,10 +572,7 @@ function extrairPacientes(
 }
 
 function Agenda() {
-  const {
-    usuario,
-  } =
-    useAuth();
+  const { usuario, areaAtiva } = useAuth();
 
   const [
     agenda,
@@ -1170,10 +1167,7 @@ function Agenda() {
 
   // Profissional padrão = usuário logado (editável no formulário).
   const profissionalPadraoId =
-    obterProfissionalPadraoId(
-      profissionais,
-      usuario?.id,
-    );
+    obterProfissionalPadraoId(profissionais, usuario?.id, areaAtiva);
 
   const [parametrosBuscaAgenda] = useSearchParams();
   const contextoFluxoAgenda = lerContextoFluxo(parametrosBuscaAgenda);
@@ -1770,9 +1764,9 @@ function Agenda() {
           ),
 
         sala:
-          formularioAgendamento
-            .sala ||
-          null,
+          salas.some((sala) => sala.nome === formularioAgendamento.sala)
+            ? formularioAgendamento.sala
+            : null,
 
         observacoes:
           formularioAgendamento
@@ -2050,13 +2044,14 @@ function Agenda() {
 
       await api.patch(
         `/agendamentos/${agendamento.id}/status`,
-        {
-          status:
-            novoStatus,
-
-          motivoCancelamento,
-        },
+        { status: novoStatus, motivoCancelamento },
       );
+      setAgenda((atual) => ({
+        ...atual,
+        agendamentos: atual.agendamentos.map((item) =>
+          item.id === agendamento.id ? { ...item, status: novoStatus } : item,
+        ),
+      }));
 
       setMensagem(
         `Agendamento alterado para ${nomesStatus[
@@ -2563,9 +2558,7 @@ function Agenda() {
             <FiCalendar />
           </div>
 
-          <span>
-            Eventos no período
-          </span>
+          <span>Eventos no período exibido (inclui cancelados/faltas)</span>
 
           <strong>
             {estatisticas.total}
@@ -2591,9 +2584,7 @@ function Agenda() {
             <FiUserCheck />
           </div>
 
-          <span>
-            Confirmados
-          </span>
+          <span>Confirmados no período exibido</span>
 
           <strong>
             {estatisticas.confirmados}
@@ -2605,9 +2596,7 @@ function Agenda() {
             <FiCheck />
           </div>
 
-          <span>
-            Atendidos
-          </span>
+          <span>Atendidos no período exibido</span>
 
           <strong>
             {estatisticas.atendidos}
@@ -2619,9 +2608,7 @@ function Agenda() {
             <FiLock />
           </div>
 
-          <span>
-            Bloqueios
-          </span>
+          <span>Bloqueios no período exibido</span>
 
           <strong>
             {estatisticas.bloqueios}
@@ -3125,12 +3112,19 @@ function Agenda() {
                         rotulo: obterNomePaciente(paciente),
                         detalhe: paciente.whatsapp || undefined,
                       }))}
-                      onChange={(valor) =>
-                        alterarCampoAgendamento(
-                          "pacienteId",
-                          valor,
-                        )
-                      }
+                      onChange={(valor) => {
+                        alterarCampoAgendamento("pacienteId", valor);
+                        const paciente = pacientes.find((item) => item.id === valor);
+                        const responsavel = obterProfissionalPadraoId(
+                          profissionais,
+                          null,
+                          areaAtiva,
+                          paciente?.responsavelAtendimentoId,
+                        );
+                        if (responsavel && !formularioAgendamento.profissionalId) {
+                          alterarCampoAgendamento("profissionalId", responsavel);
+                        }
+                      }}
                     />
                   </label>
 
@@ -3359,14 +3353,8 @@ function Agenda() {
                           {sala.localizacao ? ` — ${sala.localizacao}` : ""}
                         </option>
                       ))}
-                      {formularioAgendamento.sala &&
-                        !salas.some(
-                          (sala) => sala.nome === formularioAgendamento.sala,
-                        ) && (
-                          <option value={formularioAgendamento.sala}>
-                            {formularioAgendamento.sala} (cadastro anterior)
-                          </option>
-                        )}
+                      {/* Sala legada/indisponível não é opção válida:
+                          o aviso abaixo pede uma sala ativa. */}
                     </select>
                     {salas.length === 0 && (
                       <small>
@@ -3374,6 +3362,14 @@ function Agenda() {
                         atendimento.
                       </small>
                     )}
+                    {formularioAgendamento.sala &&
+                      salas.length > 0 &&
+                      !salas.some((sala) => sala.nome === formularioAgendamento.sala) && (
+                        <small role="alert">
+                          A sala anterior (“{formularioAgendamento.sala}”) não está
+                          ativa no cadastro. Escolha uma sala ativa ou deixe sem sala.
+                        </small>
+                      )}
                   </label>
 
                   <label className="agenda-field">

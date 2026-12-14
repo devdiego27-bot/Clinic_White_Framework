@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 
 const camposSensiveis =
   new Set([
@@ -16,6 +17,12 @@ const camposSensiveis =
     "jwtsecret",
     "secret",
     "hash",
+    "hashdocumento",
+    "hashconteudo",
+    "codigoverificacao",
+    "tokencriptografado",
+    "appsecretcriptografado",
+    "verifytoken",
   ]);
 
 const tamanhoMaximoJson =
@@ -163,6 +170,23 @@ function obterRotaRequisicao(
   );
 }
 
+// Descrição visível sem ID interno/hash completo (varredura 5):
+// remove cuid/uuid, hex longo (hash), "id: xxx" e o entidadeId.
+export function sanitizarDescricaoAuditoria(descricao, entidadeId = null) {
+  let texto = String(descricao ?? "");
+  if (entidadeId) {
+    texto = texto.split(String(entidadeId)).join("registro");
+  }
+  texto = texto
+    .replace(/\b[0-9a-f]{32,}\b/gi, "[hash protegido]")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "registro")
+    .replace(/\bc[a-z0-9]{24,}\b/gi, "registro")
+    .replace(/\b(id|entidadeId|registroId)\s*[:=]\s*\S+/gi, "registro")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return texto;
+}
+
 export async function registrarAuditoria({
   request,
   usuario = null,
@@ -226,20 +250,24 @@ export async function registrarAuditoria({
               ).trim()
             : null,
 
-        descricao:
-          String(
-            descricao,
-          ).trim(),
+        areaSistema:
+          dadosNovos && typeof dadosNovos === "object" && !Array.isArray(dadosNovos) &&
+          ["ODONTOLOGIA", "HARMONIZACAO"].includes(dadosNovos.areaSistema)
+            ? dadosNovos.areaSistema
+            : obterAreaAtivaContexto(),
+
+        descricao: sanitizarDescricaoAuditoria(descricao, entidadeId),
 
         dadosAnteriores:
           serializarDadosSeguros(
             dadosAnteriores,
           ),
 
-        dadosNovos:
-          serializarDadosSeguros(
-            dadosNovos,
-          ),
+        dadosNovos: serializarDadosSeguros(
+          dadosNovos && typeof dadosNovos === "object" && !Array.isArray(dadosNovos)
+            ? { ...dadosNovos, areaSistema: dadosNovos.areaSistema ?? obterAreaAtivaContexto() }
+            : dadosNovos,
+        ),
 
         metodoHttp:
           request?.method ||

@@ -18,7 +18,13 @@
 
 import prisma from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
-import { resolverEscopoArea } from "../lib/escopo-area.js";
+import {
+  comSeloEscopoArea,
+  inferirAreaInequivocaPorTexto,
+  registroLegadoDeOutraArea,
+  resolverEscopoArea,
+  rotuloAreaSistema,
+} from "../lib/escopo-area.js";
 
 import {
   STATUS_MENSAGEM_WHATSAPP,
@@ -117,7 +123,7 @@ function tratarErro(error, response) {
 }
 
 function serializarModelo(modelo) {
-  return {
+  return comSeloEscopoArea({
     id: modelo.id,
     nome: modelo.nome,
     tipo: modelo.tipo,
@@ -129,7 +135,7 @@ function serializarModelo(modelo) {
     templateMetaIdioma: modelo.templateMetaIdioma || "pt_BR",
     createdAt: modelo.createdAt,
     updatedAt: modelo.updatedAt,
-  };
+  }, obterAreaAtivaContexto());
 }
 
 function serializarMensagem(mensagem) {
@@ -445,11 +451,13 @@ export async function listarModelosMensagem(request, response) {
 
     const modelos = await prisma.modeloMensagemWhatsApp.findMany({
       where: apenasAtivos ? { ativo: true } : undefined,
-      orderBy: [{ sistema: "desc" }, { nome: "asc" }],
+      orderBy: [{ createdAt: "desc" }, { updatedAt: "desc" }, { nome: "asc" }],
     });
 
     return response.json({
-      modelos: modelos.map(serializarModelo),
+      modelos: modelos
+        .filter((modelo) => !registroLegadoDeOutraArea(modelo, obterAreaAtivaContexto()))
+        .map(serializarModelo),
     });
   } catch (error) {
     return tratarErro(error, response);
@@ -471,16 +479,24 @@ export async function criarModeloMensagem(request, response) {
       "o texto do modelo",
     );
 
+    const areaResolvida = resolverEscopoArea({
+      entrada: request.body || {},
+      areaAtiva: obterAreaAtivaContexto(),
+      criacao: true,
+    });
+    const inferida = inferirAreaInequivocaPorTexto(nome);
+    if (inferida && areaResolvida && areaResolvida !== inferida) {
+      throw criarErro(
+        `Este modelo é de ${rotuloAreaSistema(inferida)} pelo nome e não pode ser criado neste ambiente.`,
+        422,
+      );
+    }
     const modelo = await prisma.modeloMensagemWhatsApp.create({
       data: {
         nome,
         tipo,
         conteudo,
-        areaSistema: resolverEscopoArea({
-          entrada: request.body || {},
-          areaAtiva: obterAreaAtivaContexto(),
-          criacao: true,
-        }),
+        areaSistema: inferida && areaResolvida === null ? inferida : areaResolvida,
         ativo: request.body?.ativo !== false,
         sistema: false,
         templateMetaNome: normalizarTemplateMetaNome(
@@ -538,9 +554,15 @@ export async function atualizarModeloMensagem(request, response) {
     }
 
     if (request.body?.areaSistema !== undefined) {
+      const atual = await prisma.modeloMensagemWhatsApp.findUnique({
+        where: { id: request.params.id },
+        select: { areaSistema: true },
+      });
+      if (!atual) throw criarErro("Modelo não encontrado.", 404);
       dados.areaSistema = resolverEscopoArea({
         entrada: request.body,
         areaAtiva: obterAreaAtivaContexto(),
+        escopoAtual: atual.areaSistema ?? null,
         criacao: false,
       });
     }

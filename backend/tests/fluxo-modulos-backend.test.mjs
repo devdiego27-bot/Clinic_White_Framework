@@ -78,15 +78,14 @@ test("forma de pagamento valida contra cadastradas e grava o nome canônico", as
 });
 
 // ------------------------------------------------------------ profissionais
-test("profissionais incluem ADMIN e o usuário logado (fim do 'Não definido')", async () => {
+test("profissionais só da área ativa: ADMIN sem a área não entra (varredura 5)", async () => {
   let whereCapturado;
   const cliente = {
     usuario: {
       findMany: async ({ where }) => {
         whereCapturado = where;
         return [
-          { id: "admin-1", nome: "Diego", perfil: "ADMIN", areasPermitidas: ["HARMONIZACAO"] },
-          { id: "prof-1", nome: "Marcella", perfil: "PROFISSIONAL", areasPermitidas: ["ODONTOLOGIA"] },
+          { id: "prof-1", nome: "Marcella", perfil: "PROFISSIONAL", profissao: "DENTISTA", ativo: true, areasPermitidas: ["ODONTOLOGIA"] },
         ];
       },
     },
@@ -95,24 +94,33 @@ test("profissionais incluem ADMIN e o usuário logado (fim do 'Não definido')",
     areaSistema: "ODONTOLOGIA",
     usuarioLogado: { id: "admin-1", nome: "Diego", perfil: "ADMIN" },
   });
-  assert.equal(lista.length, 2);
-  assert.equal(lista[0].usuarioLogado, true);
-  const textoWhere = JSON.stringify(whereCapturado);
-  assert.match(textoWhere, /ADMIN/);
-  assert.match(textoWhere, /admin-1/);
+  assert.equal(lista.length, 1);
+  assert.equal(lista[0].id, "prof-1");
+  assert.equal(lista[0].usuarioLogado, false);
+  assert.match(JSON.stringify(whereCapturado), /areasPermitidas/);
 });
 
-test("profissional padrão do orçamento é o usuário logado", async () => {
-  const cliente = {
+test("profissional padrão do orçamento nunca é conta administrativa/demo", async () => {
+  const clienteDemo = {
     usuario: {
-      findFirst: async ({ where }) => ({ id: where.id, nome: "Diego", perfil: "ADMIN", areasPermitidas: [] }),
+      findFirst: async ({ where }) => ({ id: where.id, nome: "demo", perfil: "ADMIN", profissao: "OUTRO", ativo: true, areasPermitidas: ["ODONTOLOGIA"] }),
     },
   };
-  const profissional = await validarProfissionalOrcamento(cliente, null, {
+  assert.equal(await validarProfissionalOrcamento(clienteDemo, null, {
     areaSistema: "ODONTOLOGIA",
-    usuarioLogado: { id: "admin-1", nome: "Diego", perfil: "ADMIN" },
+    usuarioLogado: { id: "admin-1", nome: "demo", perfil: "ADMIN" },
+  }), null);
+
+  const clienteClinico = {
+    usuario: {
+      findFirst: async ({ where }) => ({ id: where.id, nome: "Marcella", perfil: "PROFISSIONAL", profissao: "DENTISTA", ativo: true, areasPermitidas: ["ODONTOLOGIA"] }),
+    },
+  };
+  const profissional = await validarProfissionalOrcamento(clienteClinico, null, {
+    areaSistema: "ODONTOLOGIA",
+    usuarioLogado: { id: "prof-1", nome: "Marcella", perfil: "PROFISSIONAL" },
   });
-  assert.deepEqual(profissional, { id: "admin-1", nome: "Diego" });
+  assert.deepEqual(profissional, { id: "prof-1", nome: "Marcella" });
 });
 
 // ------------------------------------------------- aprovação sem duplicar

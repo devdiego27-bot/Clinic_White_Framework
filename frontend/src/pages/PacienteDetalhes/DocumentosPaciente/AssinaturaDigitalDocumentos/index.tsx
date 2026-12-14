@@ -875,7 +875,7 @@ function AssinaturaDigitalDocumentos({
 
           <span>
             {assinadorOnline
-              ? `${certificadosValidos.length} certificado(s) válido(s)`
+              ? `${certificadosValidos.length} ${certificadosValidos.length === 1 ? "certificado válido" : "certificados válidos"}`
               : "Inicie o serviço local e clique em Atualizar"}
           </span>
         </div>
@@ -1175,7 +1175,7 @@ function AssinaturaDigitalDocumentos({
                 </strong>
 
                 <span>
-                  {certificadosValidos.length} certificado(s) disponível(is)
+                  {certificadosValidos.length} {certificadosValidos.length === 1 ? "certificado disponível" : "certificados disponíveis"}
                 </span>
               </div>
 

@@ -405,6 +405,8 @@ test(
           tipo: "DESPESA",
           natureza: "FIXA",
           total: 800,
+          // Varredura 5: percentual sobre a receita realizada.
+          percentual: 32,
         },
         {
           categoriaId: null,
@@ -412,6 +414,7 @@ test(
           tipo: null,
           natureza: null,
           total: 200,
+          percentual: 8,
         },
       ],
     );

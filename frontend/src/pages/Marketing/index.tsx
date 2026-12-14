@@ -1289,6 +1289,7 @@ function Marketing() {
 
   useEffect(
     () => {
+      if (!statusMeta?.conectado) return;
       const timer =
         window.setTimeout(
           () => {
@@ -1311,16 +1312,14 @@ function Marketing() {
       anuncioId,
       status,
       objetivo,
+      statusMeta?.conectado,
     ],
   );
 
   // EFEITO_INTELIGENCIA_MARKETING_V1
   useEffect(
     () => {
-      if (
-        aba !==
-        "INTELIGENCIA"
-      ) {
+      if (aba !== "INTELIGENCIA" || !statusMeta?.conectado) {
         return;
       }
 
@@ -1900,7 +1899,7 @@ function Marketing() {
                 </li>
                 <li>
                   Cole abaixo o ID da conta de anúncios (só números, ex.:
-                  123456789012345) e o token, e clique em Conectar conta.
+                  somente números, do Gerenciador de Anúncios) e o token, e clique em Conectar conta.
                   Não envie o token por chat ou e-mail.
                 </li>
                 <li>
@@ -1952,7 +1951,7 @@ function Marketing() {
                   setContaAnunciosId(evento.target.value);
                   setTesteConexao(null);
                 }}
-                placeholder="123456789012345"
+                placeholder="Somente números"
                 inputMode="numeric"
                 autoComplete="off"
                 aria-invalid={
@@ -2081,13 +2080,13 @@ function Marketing() {
               </h2>
 
               <p>
-                A Meta encontrou {contas.length} contas disponíveis.
+                A Meta encontrou {contas.length} {contas.length === 1 ? "conta disponível" : "contas disponíveis"}.
                 Selecione qual será utilizada pelo Marketing Intelligence.
               </p>
             </div>
 
             <span className="marketing-account-count">
-              {contas.length} contas
+              {contas.length} {contas.length === 1 ? "conta" : "contas"}
             </span>
           </div>
 
@@ -2147,6 +2146,18 @@ function Marketing() {
         </section>
       )}
 
+      {!statusMeta?.conectado ? (
+        <section className="marketing-filter-panel">
+          <h2>Meta ainda não conectada nesta clínica</h2>
+          <p>
+            Conecte a conta Meta acima (token de usuário de sistema colado
+            nesta tela) e sincronize para ver campanhas, conjuntos, anúncios
+            e leads aqui. Sem a conexão, nenhum número é exibido — zeros não
+            são dados reais.
+          </p>
+        </section>
+      ) : (
+        <>
       <section className="marketing-filter-panel">
         <div className="marketing-filter-header">
           <div>
@@ -3558,7 +3569,7 @@ function Marketing() {
 
               <input
                 type="search"
-                placeholder="Buscar por nome ou ID..."
+                placeholder="Buscar por nome..."
                 value={
                   busca
                 }
@@ -4061,6 +4072,8 @@ function Marketing() {
             </section>
           </aside>
         </div>
+      )}
+        </>
       )}
     </div>
   );

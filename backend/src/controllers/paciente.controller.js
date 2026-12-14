@@ -1,6 +1,14 @@
 import prisma from "../lib/prisma.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
-import { whereEscopoArea } from "../lib/escopo-area.js";
+import {
+  comSeloEscopoArea,
+  deduplicarPorRotulo,
+  escopoVisivelNaArea,
+  registroLegadoDeOutraArea,
+  rotuloAreaSistema,
+  whereEscopoArea,
+} from "../lib/escopo-area.js";
+import { profissionalAtendeArea } from "../lib/profissionais-area.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 const statusPermitidos = new Set([
@@ -87,13 +95,7 @@ const relacionamentosPaciente = {
   },
 
   origemPaciente: {
-    select: {
-      id: true,
-      nome: true,
-      codigo: true,
-      grupo: true,
-      canal: true,
-    },
+    select: { id: true, nome: true, codigo: true, grupo: true, canal: true, areaSistema: true },
   },
 
   responsavelAtendimento: {
@@ -571,6 +573,58 @@ function tratarErro(
     });
 }
 
+// Paciente é cadastro mestre compartilhável: o vínculo PacienteArea
+// diz em quais áreas ele aparece. A API explica o compartilhamento
+// (varredura 5) em vez de parecer vazamento entre áreas.
+export function serializarPacienteArea(paciente, areaSistema) {
+  if (!paciente) return paciente;
+  const areas = (paciente.areasAtendimento || []).map((vinculo) => vinculo.areaSistema);
+  const compartilhado = areas.length > 1;
+  return {
+    ...paciente,
+    areaSistemaAtiva: areaSistema,
+    areasAtendimentoRotulos: areas.map((area) => rotuloAreaSistema(area)),
+    pacienteCompartilhado: compartilhado,
+    escopoPaciente: compartilhado
+      ? "COMPARTILHADO_ENTRE_AREAS"
+      : "SOMENTE_AREA_ATIVA",
+    escopoPacienteRotulo: compartilhado
+      ? `Paciente compartilhado (${areas.map((area) => rotuloAreaSistema(area)).join(" e ")})`
+      : `Paciente somente de ${rotuloAreaSistema(areaSistema)}`,
+    origemPaciente: paciente.origemPaciente
+      ? comSeloEscopoArea(paciente.origemPaciente, areaSistema)
+      : paciente.origemPaciente,
+  };
+}
+
+async function validarOrigemEResponsavelPaciente(dados, areaSistema) {
+  if (dados.origemPacienteId) {
+    const origem = await prisma.origemPaciente.findFirst({
+      where: { id: dados.origemPacienteId, deletedAt: null },
+      select: { id: true, nome: true, areaSistema: true },
+    });
+    if (
+      !origem ||
+      !escopoVisivelNaArea(origem.areaSistema, areaSistema) ||
+      registroLegadoDeOutraArea(origem, areaSistema)
+    ) {
+      throw criarErroPaciente("A origem selecionada pertence à outra área.", 422);
+    }
+  }
+  if (dados.responsavelAtendimentoId) {
+    const responsavel = await prisma.usuario.findFirst({
+      where: { id: dados.responsavelAtendimentoId, ativo: true },
+      select: { id: true, perfil: true, profissao: true, ativo: true, areasPermitidas: true },
+    });
+    if (!responsavel || !profissionalAtendeArea(responsavel, areaSistema)) {
+      throw criarErroPaciente(
+        "O responsável selecionado não atende nesta área. Escolha um profissional da área ativa.",
+        422,
+      );
+    }
+  }
+}
+
 export async function listarOpcoesPaciente(
   request,
   response,
@@ -593,11 +647,8 @@ export async function listarOpcoesPaciente(
           },
 
           select: {
-            id: true,
-            nome: true,
-            codigo: true,
-            grupo: true,
-            canal: true,
+            id: true, nome: true, codigo: true, grupo: true, canal: true,
+            areaSistema: true,
           },
 
           orderBy: {
@@ -608,13 +659,14 @@ export async function listarOpcoesPaciente(
         prisma.usuario.findMany({
           where: {
             ativo: true,
+            perfil: { in: ["ADMIN", "PROFISSIONAL"] },
+            ...(obterAreaAtivaContexto()
+              ? { areasPermitidas: { has: obterAreaAtivaContexto() } }
+              : {}),
           },
-
           select: {
-            id: true,
-            nome: true,
-            email: true,
-            perfil: true,
+            id: true, nome: true, email: true, perfil: true,
+            profissao: true, ativo: true, areasPermitidas: true,
           },
 
           orderBy: {
@@ -623,9 +675,16 @@ export async function listarOpcoesPaciente(
         }),
       ]);
 
+    const areaAtiva = obterAreaAtivaContexto();
     return response.json({
-      origens,
-      profissionais,
+      origens: deduplicarPorRotulo(
+        origens.filter((origem) => !registroLegadoDeOutraArea(origem, areaAtiva)),
+        { chave: (origem) => origem.nome, areaAtiva },
+      ).map((origem) => comSeloEscopoArea(origem, areaAtiva)),
+      profissionais: profissionais.filter((profissional) =>
+        profissionalAtendeArea(profissional, areaAtiva),
+      ),
+      areaSistema: areaAtiva,
     });
   } catch (error) {
     return tratarErro(
@@ -717,7 +776,7 @@ export async function listarPacientes(
       : pacientesEncontrados;
 
     return response.json(
-      pacientes,
+      pacientes.map((paciente) => serializarPacienteArea(paciente, areaSistema)),
     );
   } catch (error) {
     return tratarErro(
@@ -761,9 +820,7 @@ export async function buscarPaciente(
         });
     }
 
-    return response.json(
-      paciente,
-    );
+    return response.json(serializarPacienteArea(paciente, areaSistema));
   } catch (error) {
     return tratarErro(
       error,
@@ -799,6 +856,8 @@ export async function criarPaciente(
         areaSistema,
       );
 
+    await validarOrigemEResponsavelPaciente(dados, areaSistema);
+
     const paciente =
       await prisma.paciente.create({
         data: {
@@ -823,9 +882,7 @@ export async function criarPaciente(
 
     return response
       .status(201)
-      .json(
-        paciente,
-      );
+      .json(serializarPacienteArea(paciente, areaSistema));
   } catch (error) {
     return tratarErro(
       error,
@@ -878,6 +935,8 @@ export async function atualizarPaciente(
         request.body,
         true,
       );
+
+    await validarOrigemEResponsavelPaciente(dados, areaSistema);
 
     const paciente =
       await prisma.$transaction(
@@ -941,9 +1000,7 @@ export async function atualizarPaciente(
         },
       );
 
-    return response.json(
-      paciente,
-    );
+    return response.json(serializarPacienteArea(paciente, areaSistema));
   } catch (error) {
     return tratarErro(
       error,

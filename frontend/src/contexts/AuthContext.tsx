@@ -31,7 +31,7 @@ import type {
   RespostaUsuarioAutenticado,
   UsuarioAutenticado,
 } from "../types/auth";
-import { aplicarTema, COR_PRINCIPAL_PADRAO } from "../utils/tema";
+import { aplicarTema, resolverCorTema } from "../utils/tema";
 
 import {
   nomeClinicaExibicao,
@@ -149,7 +149,7 @@ function AuthProvider({
       null,
     );
 
-    aplicarTema(COR_PRINCIPAL_PADRAO);
+    aplicarTema(resolverCorTema({ corClinica: contextoTenant?.tema.corPrimaria }));
   }
 
   function definirAreaAtiva(
@@ -371,12 +371,18 @@ function AuthProvider({
   }, []);
 
   useEffect(() => {
-    // A cor da clínica (tema do tenant) tem prioridade; sem tenant, vale
-    // a cor do usuário (comportamento atual).
+    // Cor salva pelo usuário em Aparência vence o tema da clínica;
+    // sem preferência explícita, vale a identidade da clínica.
+    // (Antes o tenant sobrescrevia a cor salva: Azul salvo, tela
+    // dourada, inclusive após recarregar.)
     aplicarTema(
-      contextoTenant?.tema.corPrimaria || usuario?.corPrincipal,
+      resolverCorTema({
+        corUsuario: usuario?.corPrincipal,
+        corClinica: contextoTenant?.tema.corPrimaria,
+        usuarioId: usuario?.id,
+      }),
     );
-  }, [usuario?.corPrincipal, contextoTenant?.tema.corPrimaria]);
+  }, [usuario?.corPrincipal, usuario?.id, contextoTenant?.tema.corPrimaria]);
 
   useEffect(() => {
     // Título da aba com o nome da clínica, assim que o contexto do

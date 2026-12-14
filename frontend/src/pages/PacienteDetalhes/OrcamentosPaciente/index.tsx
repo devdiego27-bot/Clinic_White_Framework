@@ -41,6 +41,7 @@ import AprovacaoOrcamentoModal, {
 } from "../../../components/FluxoModulos/AprovacaoOrcamentoModal";
 import ProximoPasso from "../../../components/FluxoModulos/ProximoPasso";
 import { confirmarInterno } from "../../../utils/dialogo-interno";
+import { obterProfissionalPadraoId } from "../../../utils/profissional-padrao";
 import {
   buscarProcedimentosArea,
   listarFormasPagamentoCadastradas,
@@ -482,10 +483,11 @@ function OrcamentosPaciente({
     listarFormasPagamentoCadastradas()
       .then((itens) => {
         setFormasPagamento(itens);
+        // Só pré-seleciona se houver uma única forma cadastrada.
         setFormulario((atual) =>
-          atual.formaPagamento
+          atual.formaPagamento || itens.length !== 1
             ? atual
-            : { ...atual, formaPagamento: itens[0]?.nome || "" },
+            : { ...atual, formaPagamento: itens[0].nome },
         );
       })
       .catch(() => setFormasPagamento([]));
@@ -497,10 +499,12 @@ function OrcamentosPaciente({
             ? atual
             : {
                 ...atual,
-                profissionalId:
-                  contextoFluxo.profissionalId ||
-                  profissionalPadraoId ||
-                  "",
+                profissionalId: obterProfissionalPadraoId(
+                  itens,
+                  profissionalPadraoId,
+                  areaAtiva,
+                  contextoFluxo.profissionalId || paciente.responsavelAtendimentoId,
+                ),
               },
         );
       })

@@ -38,7 +38,7 @@
 }
 
 .modulo-crud-eyebrow {
-  color: #a17f3d;
+  color: var(--primary-active);
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -68,7 +68,7 @@
 
 .modulo-crud-counter strong {
   display: block;
-  color: #9b793a;
+  color: var(--primary-active);
   font-size: 30px;
 }
 
@@ -191,15 +191,10 @@
 .modulo-crud-field textarea:focus,
 .modulo-crud-search input:focus,
 .modulo-crud-search select:focus {
-  border-color: #b49350;
+  border-color: var(--primary);
   box-shadow:
     0 0 0 4px
-    rgba(
-      198,
-      169,
-      107,
-      0.14
-    );
+rgba(var(--primary-rgb), 0.14);
 }
 
 .modulo-crud-form-actions {
@@ -232,21 +227,13 @@
 }
 
 .modulo-crud-button--primary {
-  background:
-    linear-gradient(
-      135deg,
-      #b08b44,
-      #cfb46f
-    );
-  color: #fff;
-  box-shadow:
-    0 10px 22px
-    rgba(
-      176,
-      139,
-      68,
-      0.22
-    );
+  background: linear-gradient(
+    135deg,
+    var(--primary-hover),
+    var(--primary)
+  );
+  color: var(--primary-foreground);
+  box-shadow: 0 10px 22px rgba(var(--primary-rgb), 0.22);
 }
 
 .modulo-crud-button--secondary {
@@ -287,7 +274,7 @@
 
 .modulo-crud-table {
   width: 100%;
-  min-width: 900px;
+  min-width: 0;
   border-collapse: collapse;
 }
 
@@ -377,8 +364,8 @@
 }
 
 .modulo-crud-action--edit {
-  background: #f3ecdd;
-  color: #8a672b;
+  background: var(--primary-muted);
+  color: var(--primary-active);
 }
 
 .modulo-crud-action--delete {
@@ -565,4 +552,78 @@
   overflow-y: auto;
   padding: 28px;
   width: 100%;
+}
+
+/* Varredura 5: tabela cabe em 1257px sem empurrar ações/selos para
+   fora — texto quebra, célula tem teto, ações ficam fixas à direita
+   se ainda houver rolagem interna. */
+.modulo-crud-table th,
+.modulo-crud-table td {
+  max-width: 230px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.modulo-crud-table td:last-child,
+.modulo-crud-table th:last-child {
+  position: sticky;
+  right: 0;
+  background: #fff;
+  box-shadow: -8px 0 12px rgba(40, 34, 22, 0.06);
+}
+.modulo-crud-table thead th:last-child {
+  background: #f7f4ed;
+}
+.modulo-crud-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 1400px) {
+  .modulo-crud-page {
+    width: calc(100% - 24px);
+    padding-top: 24px;
+  }
+  .modulo-crud-card {
+    padding: 20px;
+  }
+  .modulo-crud-table th,
+  .modulo-crud-table td {
+    padding: 11px 9px;
+    font-size: 13px;
+  }
+  .modulo-crud-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Autocomplete de relação: lista para cima, destacada, selo de área. */
+.modulo-crud-relation-options--cima {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.modulo-crud-relation-options button.destacada {
+  background: var(--primary-muted);
+}
+.modulo-crud-relation-options button small {
+  display: block;
+  color: #64748b;
+}
+.modulo-crud-relation-empty {
+  padding: 10px 12px;
+  color: #64748b;
+}
+.modulo-crud-area-badge {
+  display: inline-flex;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary-muted);
+  color: var(--primary-active);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.modulo-crud-field-help {
+  color: #7b817d;
+  font-size: 12px;
+  line-height: 1.45;
 }

@@ -629,7 +629,9 @@ function Fornecedores({
         );
 
       setFornecedores(
-        resposta.fornecedores,
+        [...new Map(resposta.fornecedores.map((f) => [f.id, f])).values()].sort(
+          (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime(),
+        ),
       );
 
       setResumo(
@@ -753,19 +755,17 @@ function Fornecedores({
       return;
     }
 
+    if (!(formulario.areaSistema || areaAtiva)) {
+      setErro("Selecione a área do fornecedor (Odontologia, Harmonização ou Ambas).");
+      return;
+    }
     try {
-      setSalvando(
-        true,
-      );
-
-      setErro(
-        "",
-      );
-
-      const dados =
-        montarDadosFornecedor(
-          formulario,
-        );
+      setSalvando(true);
+      setErro("");
+      const dados = montarDadosFornecedor({
+        ...formulario,
+        areaSistema: formulario.areaSistema || areaAtiva || "",
+      });
 
       if (
         fornecedorEmEdicao
@@ -1160,16 +1160,20 @@ function Fornecedores({
 
           <label>
             <span>
-              Área do fornecedor
+              Área do fornecedor *
             </span>
 
             <select
-              value={formulario.areaSistema || areaAtiva || "AMBAS"}
+              required
+              data-cadastro-rapido-ignorar="true"
+              aria-label="Área do fornecedor"
+              value={formulario.areaSistema || areaAtiva || ""}
               onChange={(evento) =>
                 atualizarCampo("areaSistema", evento.target.value)
               }
             >
 {/* Área travada no ambiente ativo: só área atual ou Ambas. */}
+              <option value="">Selecione a área</option>
               {areaAtiva && (
                 <option value={areaAtiva}>
                   {areaAtiva === "ODONTOLOGIA"
@@ -1692,9 +1696,7 @@ function Fornecedores({
                 )
               }
             >
-              <option value="">
-                Todos
-              </option>
+              <option value="">Todas as situações</option>
 
               {estados.map(
                 (
@@ -1743,9 +1745,7 @@ function Fornecedores({
                 )
               }
             >
-              <option value="">
-                Todos
-              </option>
+              <option value="">Todas as situações</option>
 
               <option value="true">
                 Ativos
@@ -1853,6 +1853,13 @@ function Fornecedores({
                             {fornecedor.razaoSocial}
                           </small>
                         )}
+                        <small>
+                          {fornecedor.areaSistema === "ODONTOLOGIA"
+                            ? "Somente Odontologia"
+                            : fornecedor.areaSistema === "HARMONIZACAO"
+                              ? "Somente Harmonização"
+                              : "Ambas as áreas (compartilhado)"}
+                        </small>
                       </td>
 
                       <td>

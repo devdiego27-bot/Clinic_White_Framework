@@ -5,11 +5,10 @@
 // valor enviado é o tipo do cadastro, que corresponde ao enum
 // FormaPagamentoFinanceiro gravado nos pagamentos.
 //
-// O cadastro não cobre CHEQUE e MISTO: esses dois valores do enum
-// continuam disponíveis com o nome padrão para não remover nenhuma
-// opção que já existia. Se o cadastro estiver vazio ou a consulta
-// falhar, o formulário usa a lista completa do enum, para nunca
-// travar o registro de um pagamento.
+// Só formas cadastradas e ativas aparecem. Pix/Boleto/etc. NÃO são
+// inventados quando não estão cadastrados (varredura 5): sem cadastro
+// a lista fica vazia e a tela pede o cadastro em Formas de Pagamento,
+// em vez de pré-selecionar uma forma que a clínica não usa.
 
 import type {
   FormaPagamentoFinanceiro,
@@ -96,26 +95,21 @@ export function montarOpcoesFormaPagamento(
     }
   }
 
-  if (
-    porTipo.size === 0
-  ) {
-    return opcoesFormaPagamentoPadrao;
-  }
-
-  // Valores do enum sem correspondente no cadastro continuam
-  // disponíveis com o nome padrão.
-  for (
-    const opcao of opcoesFormaPagamentoPadrao
-  ) {
-    if (
-      !porTipo.has(opcao.valor)
-    ) {
-      porTipo.set(
-        opcao.valor,
-        opcao,
-      );
-    }
-  }
-
   return [...porTipo.values()];
+}
+
+// Forma pré-selecionada segura: a combinada/última usada, se estiver
+// cadastrada; ou a única cadastrada. Nos demais casos vazio (escolha).
+export function obterFormaPagamentoPadrao(
+  opcoes: OpcaoFormaPagamento[],
+  formaCombinada?: string | null,
+): FormaPagamentoFinanceiro | "" {
+  const combinada = String(formaCombinada ?? "").trim();
+  if (combinada) {
+    const achada = opcoes.find(
+      (o) => o.valor === combinada || o.nome.toLowerCase() === combinada.toLowerCase(),
+    );
+    if (achada) return achada.valor;
+  }
+  return opcoes.length === 1 ? opcoes[0].valor : "";
 }

@@ -2,6 +2,7 @@ import {
   type FormEvent,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { formatarDataHoraBrasilia } from "../../utils/busca-e-datas";
@@ -339,6 +340,7 @@ function Relatorios() {
       null
     >(null);
 
+  const sequenciaRelatorioRef = useRef(0);
   async function carregarOpcoes() {
     const response =
       await api.get<OpcoesRelatoriosGerenciais>(
@@ -356,6 +358,7 @@ function Relatorios() {
     primeiraCarga =
       false,
   ) {
+    const sequencia = ++sequenciaRelatorioRef.current;
     try {
       if (primeiraCarga) {
         setCarregando(true);
@@ -430,9 +433,8 @@ function Relatorios() {
       // "evoluçãoMensal" (com acento) e listas podem vir
       // ausentes; sem isso o useMemo do gráfico lançava
       // TypeError e a tela ficava branca (varredura 4).
-      setRelatorio(
-        normalizarRelatorioGerencial(response.data),
-      );
+      if (sequencia !== sequenciaRelatorioRef.current) return;
+      setRelatorio(normalizarRelatorioGerencial(response.data));
     } catch (error) {
       console.error(error);
 
@@ -451,8 +453,10 @@ function Relatorios() {
         );
       }
     } finally {
-      setCarregando(false);
-      setAtualizando(false);
+      if (sequencia === sequenciaRelatorioRef.current) {
+        setCarregando(false);
+        setAtualizando(false);
+      }
     }
   }
 
@@ -1123,6 +1127,11 @@ function Relatorios() {
                     }
                   >
                     {paciente.nome}
+                    {paciente.areaSistema
+                      ? ` — ${paciente.areaSistema === "ODONTOLOGIA" ? "Odontologia" : paciente.areaSistema === "HARMONIZACAO" ? "Harmonização" : "Ambas as áreas"}`
+                      : paciente.areasAtendimento?.length
+                        ? ` — ${paciente.areasAtendimento.map((a) => a.areaSistema === "ODONTOLOGIA" ? "Odontologia" : "Harmonização").join(" + ")}`
+                        : ""}
                   </option>
                 ),
               )}
@@ -1164,6 +1173,11 @@ function Relatorios() {
                     }
                   >
                     {profissional.nome}
+                    {profissional.areasPermitidas?.length
+                      ? ` — ${profissional.areasPermitidas.map((a) => a === "ODONTOLOGIA" ? "Odontologia" : a === "HARMONIZACAO" ? "Harmonização" : "Ambas as áreas").join(" + ")}`
+                      : profissional.areaSistema
+                        ? ` — ${profissional.areaSistema === "ODONTOLOGIA" ? "Odontologia" : "Harmonização"}`
+                        : ""}
                   </option>
                 ),
               )}
@@ -1374,6 +1388,15 @@ function Relatorios() {
         </div>
       </form>
 
+      <section className="management-reports-alert" role="note">
+        Período aplicado: {formatarData(relatorio.filtros.dataInicio)} a{" "}
+        {formatarData(relatorio.filtros.dataFim)} • Gerado em{" "}
+        {formatarDataHora(relatorio.geradoEm)}.
+        {relatorio.filtros.limite > 0 &&
+          ` As listas detalhadas exibem no máximo ${relatorio.filtros.limite} registros (mais recentes primeiro quando há data); os totais dos cards consideram todo o período e os filtros, por isso podem ser maiores que a quantidade de linhas exibidas.`}
+        {" "}Estoque é a posição atual dos produtos, não a movimentação do período.
+      </section>
+
       {erro && (
         <div className="management-reports-alert">
           <FiAlertCircle />
@@ -1517,7 +1540,7 @@ function Relatorios() {
             relatorio
               .resumo
               .produtosAbaixoMinimo,
-          )} produto(s) abaixo do mínimo`}
+          )} ${relatorio.resumo.produtosAbaixoMinimo === 1 ? "produto" : "produtos"} abaixo do mínimo`}
           Icone={
             FiPackage
           }

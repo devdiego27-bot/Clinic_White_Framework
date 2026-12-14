@@ -363,7 +363,7 @@
   display: grid;
   place-items: center;
   border-radius: 10px;
-  color: #d3b979;
+  color: var(--primary-light);
   background: rgba(var(--primary-rgb), 0.12);
   font-size: 0.95rem;
 }
@@ -390,7 +390,7 @@
   margin-top: 5px !important;
   padding: 3px 7px;
   border-radius: 999px;
-  color: #cdb67f !important;
+  color: var(--primary-light) !important;
   background: rgba(var(--primary-rgb), 0.11);
   font-size: 0.58rem !important;
   font-weight: 750;

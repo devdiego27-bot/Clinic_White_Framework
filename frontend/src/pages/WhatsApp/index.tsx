@@ -386,9 +386,14 @@ function PaginaWhatsApp() {
   const modelosParaEnvio = useMemo(
     () =>
       modelos.filter(
-        (modelo) => modelo.ativo && modelo.tipo === tipoEnvio,
+        (modelo) =>
+          modelo.ativo &&
+          modelo.tipo === tipoEnvio &&
+          (!modelo.areaSistema ||
+            modelo.areaSistema === "AMBAS" ||
+            modelo.areaSistema === areaAtiva),
       ),
-    [modelos, tipoEnvio],
+    [modelos, tipoEnvio, areaAtiva],
   );
 
   function abrirModalEnvio(confirmacao: ConfirmacaoWhatsApp) {
@@ -1163,6 +1168,13 @@ function PaginaWhatsApp() {
                     <div className="whatsapp-model-header">
                       <div>
                         <strong>{modelo.nome}</strong>
+                        <small>
+                          {modelo.areaSistema === "ODONTOLOGIA"
+                            ? "Somente Odontologia"
+                            : modelo.areaSistema === "HARMONIZACAO"
+                              ? "Somente Harmonização"
+                              : "Ambas as áreas"}
+                        </small>
 
                         <span>
                           {ROTULOS_TIPO[modelo.tipo]}
@@ -1476,7 +1488,7 @@ function PaginaWhatsApp() {
                 <option value="">Mensagem padrão do sistema</option>
                 {modelosParaEnvio.map((modelo) => (
                   <option key={modelo.id} value={modelo.id}>
-                    {modelo.nome}
+                    {modelo.nome} — {modelo.areaSistema === "ODONTOLOGIA" ? "Odontologia" : modelo.areaSistema === "HARMONIZACAO" ? "Harmonização" : "Ambas as áreas"}
                   </option>
                 ))}
               </select>

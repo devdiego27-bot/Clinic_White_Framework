@@ -6,6 +6,7 @@ export interface UnidadeMedida {
   permiteFracionamento: boolean;
   casasDecimais: number;
   descricao: string | null;
+  areaSistema?: string | null;
   ativo: boolean;
   deletedAt: string | null;
   createdAt: string;

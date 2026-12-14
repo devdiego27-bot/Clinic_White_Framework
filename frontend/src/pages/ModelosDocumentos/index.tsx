@@ -407,9 +407,7 @@ function formatarData(valor: string) {
 }
 
 function ModelosDocumentos() {
-  const {
-    usuario,
-  } = useAuth();
+  const { usuario, areaAtiva } = useAuth();
 
   const editorRef =
     useRef<HTMLDivElement | null>(null);
@@ -482,7 +480,11 @@ function ModelosDocumentos() {
         listarTiposDocumentosParaModelo(),
       ]);
 
-      setModelos(respostaModelos.itens);
+      setModelos(
+        [...respostaModelos.itens].sort(
+          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+        ),
+      );
       setTiposDocumentos(respostaTipos);
     }
     catch (erroCarregamento) {
@@ -1034,16 +1036,21 @@ function ModelosDocumentos() {
                   Selecione
                 </option>
 
-                {tiposDocumentos.map(
-                  (tipo) => (
-                    <option
-                      key={tipo.id}
-                      value={tipo.id}
-                    >
+                {tiposDocumentos
+                  .filter(
+                    (tipo) =>
+                      !tipo.areaSistema ||
+                      tipo.areaSistema === "AMBAS" ||
+                      tipo.areaSistema === areaAtiva,
+                  )
+                  .map((tipo) => (
+                    <option key={tipo.id} value={tipo.id}>
                       {tipo.nome}
+                      {tipo.areaSistema
+                        ? ` — ${tipo.areaSistema === "ODONTOLOGIA" ? "Odontologia" : tipo.areaSistema === "HARMONIZACAO" ? "Harmonização" : "Ambas as áreas"}`
+                        : ""}
                     </option>
-                  ),
-                )}
+                  ))}
               </select>
               {tiposDocumentos.length === 0 && (
                 <small>
@@ -1510,10 +1517,9 @@ function ModelosDocumentos() {
                     <dt>Tipo</dt>
 
                     <dd>
-                      {
-                        modelo.tipoDocumento
-                          .nome
-                      }
+                      {modelo.tipoDocumento.nome}
+                      {(modelo.areaSistema || modelo.tipoDocumento.areaSistema) &&
+                        ` — ${(modelo.areaSistema || modelo.tipoDocumento.areaSistema) === "ODONTOLOGIA" ? "Odontologia" : (modelo.areaSistema || modelo.tipoDocumento.areaSistema) === "HARMONIZACAO" ? "Harmonização" : "Ambas as áreas"}`}
                     </dd>
                   </div>
 

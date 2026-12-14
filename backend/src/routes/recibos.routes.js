@@ -11,6 +11,7 @@ import {
   buscarReciboPorId,
   cancelarRecibo,
   criarReciboManual,
+  criarReciboPorParcela,
   criarReciboPorPagamento,
   emitirRecibo,
   listarRecibosPaciente,
@@ -77,6 +78,18 @@ router.post(
   ),
 
   criarReciboPorPagamento,
+);
+
+router.post(
+  "/parcelas/:parcelaId",
+
+  autorizarPerfis(
+    "ADMIN",
+    "RECEPCAO",
+    "FINANCEIRO",
+  ),
+
+  criarReciboPorParcela,
 );
 
 router.post(

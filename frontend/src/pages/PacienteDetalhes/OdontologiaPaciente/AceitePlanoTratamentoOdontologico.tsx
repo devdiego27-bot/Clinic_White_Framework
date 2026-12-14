@@ -1,3 +1,4 @@
+import { abreviarHash } from "../../../utils/texto-legivel";
 import axios from "axios";
 
 import {
@@ -327,9 +328,8 @@ function AceitePlanoTratamentoOdontologico({
                 Hash SHA-256 do documento
               </span>
 
-              <code>
-                {plano.hashDocumento}
-              </code>
+              <code>{abreviarHash(plano.hashDocumento)}</code>
+              <small>Hash completo no PDF do documento.</small>
             </div>
           </div>
         )}

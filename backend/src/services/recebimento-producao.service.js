@@ -451,6 +451,27 @@ export async function garantirContaReceberPlanoOdontologico({
     };
   }
 
+  // Idempotência/vínculo explícito: se já existe conta do plano
+  // (aprovação unificada ou conclusão anterior), reutiliza e vincula
+  // as produções a ela em vez de criar a segunda cobrança.
+  const contaDoPlano = await cliente.contaReceber.findFirst({
+    where: {
+      planoTratamentoOdontologicoId: plano.id,
+      status: { not: "CANCELADA" },
+    },
+    include: { parcelas: { orderBy: { numero: "asc" } } },
+  }).catch(() => null);
+  if (contaDoPlano) {
+    await cliente.producaoProfissional.updateMany({
+      where: {
+        id: { in: producoes.map((producao) => producao.id) },
+        contaReceberId: null,
+      },
+      data: { contaReceberId: contaDoPlano.id },
+    });
+    return { criada: false, conta: contaDoPlano, producoes, motivo: "CONTA_DO_PLANO_EXISTENTE" };
+  }
+
   const totalPlano =
     arredondarMoeda(
       plano.valorTotal,
@@ -507,6 +528,8 @@ export async function garantirContaReceberPlanoOdontologico({
               .prontuario
               .pacienteId,
 
+          planoTratamentoOdontologicoId: plano.id,
+
           descricao:
             descricaoContaPlano(
               plano,
@@ -524,7 +547,7 @@ export async function garantirContaReceberPlanoOdontologico({
             "PENDENTE",
 
           observacoes:
-            `Conta criada automaticamente pela conclusao do plano odontologico ${plano.id}.`,
+            "Conta criada automaticamente pela conclusão do plano odontológico.",
 
           parcelas: {
             create: {

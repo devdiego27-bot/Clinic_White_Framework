@@ -3,6 +3,7 @@
 // método HTTP, IP, IDs internos ou JSON cru).
 
 import { formatarRotuloClinica } from "../../utils/rotulos-clinica.ts";
+import { limparCodigosInternos } from "../../utils/texto-legivel.ts";
 
 export interface RegistroAuditoriaTraduzivel {
   acao: string;
@@ -134,7 +135,7 @@ export function traduzirDescricaoAuditoria(
 ): string {
   const descricao = String(registro.descricao ?? "").trim();
   if (descricao && !descricaoTecnica(descricao)) {
-    return descricao;
+    return limparCodigosInternos(descricao);
   }
 
   const quem = registro.usuarioNome?.trim() || "Alguém da equipe";
@@ -146,7 +147,7 @@ export function traduzirDescricaoAuditoria(
     return `${quem} ${verbo}.`;
   }
   if (entidade) {
-    const nome = registro.nomeRegistro?.trim();
+    const nome = registro.nomeRegistro ? limparCodigosInternos(registro.nomeRegistro) : "";
     return nome
       ? `${quem} ${verbo} ${entidade} “${nome}”.`
       : `${quem} ${verbo} ${entidade} em ${modulo}.`;
@@ -172,9 +173,11 @@ export function traduzirValorAuditoria(valor: unknown): string {
   if (valor === undefined) return "Não existia";
   if (valor === null) return "Em branco";
   if (typeof valor === "boolean") return valor ? "Sim" : "Não";
-  if (typeof valor === "number") return String(valor);
+  if (typeof valor === "number") return valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   if (typeof valor === "string") {
     if (/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(valor)) return "Registro vinculado";
+    if (/^[0-9a-f]{32,}$/i.test(valor) || /^c[a-z0-9]{20,}$/i.test(valor)) return "Registro vinculado";
+    if (/^(MOV|REC|DOC)[-_]?[A-Z0-9-]{4,}$/i.test(valor)) return "Registro vinculado";
     if (/^[A-Z][A-Z0-9_]{2,}$/.test(valor)) return formatarRotuloClinica(valor);
     if (/^\d{4}-\d{2}-\d{2}T/.test(valor)) {
       const data = new Date(valor);
@@ -185,7 +188,7 @@ export function traduzirValorAuditoria(valor: unknown): string {
         }).format(data);
       }
     }
-    return valor;
+    return limparCodigosInternos(valor);
   }
   return "Detalhe registrado";
 }

@@ -1,12 +1,15 @@
 import prisma from "../lib/prisma.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
-import { registrarEntradaEstoqueComMetadados } from "../modules/estoque/handlers-movimentacao-estoque.js";
 import { converterDataCalendario } from "../utils/data-calendario.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import {
   areaDoGrupoCategoria,
+  comSeloEscopoArea,
+  inferirAreaInequivocaPorTexto,
+  registroLegadoDeOutraArea,
   escopoVisivelNaArea,
   resolverEscopoArea,
+  rotuloAreaSistema,
   whereEscopoArea,
 } from "../lib/escopo-area.js";
 
@@ -63,21 +66,11 @@ const includeProduto = {
   },
 
   marcaCadastro: {
-    select: {
-      id: true,
-      nome: true,
-      fabricante: true,
-      ativo: true,
-    },
+    select: { id: true, nome: true, fabricante: true, ativo: true, areaSistema: true },
   },
 
   fornecedorCadastro: {
-    select: {
-      id: true,
-      nomeFantasia: true,
-      razaoSocial: true,
-      ativo: true,
-    },
+    select: { id: true, nomeFantasia: true, razaoSocial: true, ativo: true, areaSistema: true },
   },
 
   unidadeCadastro: {
@@ -89,6 +82,7 @@ const includeProduto = {
       permiteFracionamento: true,
       casasDecimais: true,
       ativo: true,
+      areaSistema: true,
     },
   },
 };
@@ -345,8 +339,23 @@ function serializarProduto(
       : null;
 
   const { _count, ...produtoSemContagem } = produto;
-  return {
+  const selarRelacao = (relacao) =>
+    relacao ? comSeloEscopoArea(relacao, areaAtiva) : relacao;
+  return comSeloEscopoArea({
     ...produtoSemContagem,
+    categoriaCadastro: selarRelacao(produto.categoriaCadastro),
+    marcaCadastro: selarRelacao(produto.marcaCadastro),
+    fornecedorCadastro: selarRelacao(produto.fornecedorCadastro),
+    unidadeCadastro: selarRelacao(produto.unidadeCadastro),
+    contadores: [
+      {
+        chave: "saldoAreaAtiva",
+        rotulo: areaAtiva
+          ? `Saldo em ${rotuloAreaSistema(areaAtiva)}`
+          : "Saldo operacional",
+        valor: saldoOperacional ?? Number(produto.estoqueAtual || 0),
+      },
+    ],
 
     saldosPorArea,
 
@@ -383,7 +392,7 @@ function serializarProduto(
       Number(
         produto.estoqueMinimo,
       ),
-  };
+  }, areaAtiva);
 }
 
 function normalizarErroPrisma(
@@ -777,6 +786,29 @@ async function prepararDados(
     );
   }
 
+  // Legado Ambas com nome inequívoco da outra área também não entra
+  // (marca/unidade/fornecedor de harmonização em produto odontológico).
+  for (const [rotulo, relacao, campoId, id] of [
+    ["A marca", relacionamentos.marca, "marcaId", marcaId],
+    ["A unidade de medida", relacionamentos.unidade, "unidadeMedidaId", unidadeMedidaId],
+    ["O fornecedor", relacionamentos.fornecedor, "fornecedorId", fornecedorId],
+  ]) {
+    if (
+      areaAtivaRelacionamentos &&
+      relacao &&
+      registroLegadoDeOutraArea(
+        { nome: relacao.nome || relacao.nomeFantasia, areaSistema: relacao.areaSistema },
+        areaAtivaRelacionamentos,
+      ) &&
+      !(produtoAtual && produtoAtual[campoId] === id)
+    ) {
+      throw new ErroCrudGenerico(
+        `${rotulo} selecionado pertence à outra área.`,
+        { status: 422, codigo: "relacionamento_outra_area" },
+      );
+    }
+  }
+
   const nome =
     propriedadeExiste(
       entrada,
@@ -894,21 +926,32 @@ async function prepararDados(
 
     // Escopo: criação nasce na área ativa (ou na categoria, se ela
     // for de uma área só); edição mantém, salvo escolha explícita.
-    areaSistema: resolverEscopoArea({
-      entrada: Object.prototype.hasOwnProperty.call(entrada, "areaSistema")
-        ? entrada
-        : produtoAtual
-          ? {}
-          : {
-              areaSistema:
-                relacionamentos.categoria.areaSistema ??
-                areaDoGrupoCategoria(relacionamentos.categoria.grupo) ??
-                obterAreaAtivaContexto(),
-            },
-      areaAtiva: obterAreaAtivaContexto(),
-      escopoAtual: produtoAtual?.areaSistema ?? null,
-      criacao: !produtoAtual,
-    }),
+    areaSistema: (() => {
+      const resolvido = resolverEscopoArea({
+        entrada: Object.prototype.hasOwnProperty.call(entrada, "areaSistema")
+          ? entrada
+          : produtoAtual
+            ? {}
+            : {
+                areaSistema:
+                  relacionamentos.categoria.areaSistema ??
+                  areaDoGrupoCategoria(relacionamentos.categoria.grupo) ??
+                  obterAreaAtivaContexto(),
+              },
+        areaAtiva: obterAreaAtivaContexto(),
+        escopoAtual: produtoAtual?.areaSistema ?? null,
+        criacao: !produtoAtual,
+      });
+      const inferida = inferirAreaInequivocaPorTexto(nome, relacionamentos.categoria.nome);
+      if (inferida && resolvido === null) return inferida;
+      if (inferida && resolvido !== inferida) {
+        throw new ErroCrudGenerico(
+          `Este produto é de ${rotuloAreaSistema(inferida)} pelo nome/categoria e não pode ser cadastrado neste ambiente.`,
+          { status: 422, codigo: "produto_outra_area_pelo_nome" },
+        );
+      }
+      return resolvido;
+    })(),
 
     categoriaId,
     categoria:
@@ -1103,7 +1146,7 @@ export async function listarProdutos({
     const todos = await prisma.produto.findMany({
       where,
       include: includeProduto,
-      orderBy: { nome: "asc" },
+      orderBy: [{ createdAt: "desc" }, { updatedAt: "desc" }, { nome: "asc" }],
     });
     const filtrados = filtrarPorBuscaSemAcento(todos, buscaNormalizada, [
       "nome",
@@ -1119,8 +1162,11 @@ export async function listarProdutos({
       (produto) => produto.unidadeCadastro?.nome,
       (produto) => produto.unidadeCadastro?.sigla,
     ]);
-    total = filtrados.length;
-    itens = filtrados.slice(
+    const visiveis = filtrados.filter(
+      (produto) => !registroLegadoDeOutraArea(produto, obterAreaAtivaContexto()),
+    );
+    total = visiveis.length;
+    itens = visiveis.slice(
       (paginaNormalizada - 1) * limiteNormalizado,
       paginaNormalizada * limiteNormalizado,
     );
@@ -1129,7 +1175,7 @@ export async function listarProdutos({
       prisma.produto.findMany({
         where,
         include: includeProduto,
-        orderBy: { nome: "asc" },
+        orderBy: [{ createdAt: "desc" }, { updatedAt: "desc" }, { nome: "asc" }],
         skip: (paginaNormalizada - 1) * limiteNormalizado,
         take: limiteNormalizado,
       }),
@@ -1137,11 +1183,18 @@ export async function listarProdutos({
     ]);
   }
 
+  const itensVisiveis = itens.filter(
+    (produto) => !registroLegadoDeOutraArea(produto, obterAreaAtivaContexto()),
+  );
   return {
-    itens:
-      itens.map(
-        serializarProduto,
-      ),
+    itens: itensVisiveis.map(serializarProduto),
+    contadores: [
+      {
+        chave: "total",
+        rotulo: `Produtos visíveis em ${rotuloAreaSistema(obterAreaAtivaContexto())} (inclui Ambas)`,
+        valor: total,
+      },
+    ],
 
     paginacao: {
       pagina:
@@ -1182,27 +1235,16 @@ export async function buscarProdutoPorId(
         includeProduto,
     });
 
-  return serializarProduto(
-    produto,
-  );
+  if (registroLegadoDeOutraArea(produto, obterAreaAtivaContexto())) return null;
+  return serializarProduto(produto);
 }
 
-// Cadastro de produto. Quando o "estoque atual" informado é maior que
-// zero, o saldo inicial entra de verdade no estoque operacional: na
-// mesma transação, gera a movimentação SALDO_INICIAL e o saldo por área
-// (ProdutoEstoque) na área ativa da requisição — o mesmo caminho da
-// entrada manual. Antes, o valor ficava só no campo legado
-// `produto.estoqueAtual` e a primeira saída falhava com "Não existe
-// saldo operacional para este produto na área ativa.".
-//
-// Escolha documentada: o saldo automático é gerado SOMENTE na criação.
-// Editar o produto depois não gera movimentação (nem por delta), porque
-// o campo legado não acompanha entradas/saídas manuais e um delta sobre
-// ele duplicaria ou desfaria movimentações reais; ajuste de saldo é
-// papel da entrada/saída/ajuste de inventário do módulo de estoque.
-//
-// `contexto` = { areaSistema, usuario } da requisição (área ativa e
-// usuário autenticado), obrigatório quando há estoque inicial.
+// Cadastro de produto (varredura 5): produto nasce SEM estoque.
+// Saldo só entra por movimentação (entrada manual, recebimento de
+// compra ou ajuste de inventário com lote/validade), nunca por campo
+// "estoque inicial" do cadastro — era saldo sem origem auditável e
+// divergia dos lotes. Legado: produtos antigos mantêm o campo
+// `estoqueAtual` e o saldo operacional existente; nada é apagado.
 // `cliente` é injetável para testes; em produção é o Prisma do tenant.
 export async function criarProduto(
   entrada,
@@ -1210,200 +1252,21 @@ export async function criarProduto(
   cliente = prisma,
 ) {
   try {
-    const dados =
-      await prepararDados(
-        cliente,
-        entrada,
-      );
-
-    const estoqueInicial =
-      Number(
-        dados.estoqueAtual,
-      );
-
-    if (
-      !(
-        estoqueInicial >
-        0
-      )
-    ) {
-      const produto =
-        await cliente.produto.create({
-          data:
-            dados,
-
-          include:
-            includeProduto,
-        });
-
-      return serializarProduto(
-        produto,
-      );
-    }
-
-    const {
-      areaSistema,
-      usuario,
-    } =
-      contexto || {};
-
-    if (
-      !areaSistema ||
-      !usuario?.id
-    ) {
+    const dados = await prepararDados(cliente, entrada);
+    const estoqueInformado = Number(dados.estoqueAtual || 0);
+    if (estoqueInformado > 0) {
       throw new ErroCrudGenerico(
-        "Para cadastrar o produto já com estoque, é preciso estar em um ambiente (área) ativo e autenticado. Informe o estoque como zero ou entre novamente e tente de novo.",
-        {
-          status:
-            422,
-
-          codigo:
-            "estoque_inicial_sem_contexto",
-        },
+        "Produto novo nasce sem estoque: cadastre o produto e registre a entrada pelo módulo de Estoque (entrada ou ajuste de inventário com lote e validade).",
+        { status: 422, codigo: "estoque_inicial_manual_nao_permitido" },
       );
     }
-
-    if (!dados.ativo) {
-      throw new ErroCrudGenerico(
-        "Produto inativo não pode nascer com estoque. Ative o produto ou informe o estoque atual como zero.",
-        {
-          status:
-            422,
-
-          codigo:
-            "estoque_inicial_produto_inativo",
-        },
-      );
-    }
-
-    const categoria =
-      await cliente.categoriaProduto.findFirst({
-        where: {
-          id:
-            dados.categoriaId,
-
-          deletedAt:
-            null,
-        },
-
-        select: {
-          controlaLote:
-            true,
-
-          controlaValidade:
-            true,
-        },
-      });
-
-    const controlaValidade =
-      Boolean(
-        dados.controlaValidade ||
-        categoria?.controlaValidade,
-      );
-
-    const controlaLote =
-      Boolean(
-        categoria?.controlaLote ||
-        controlaValidade,
-      );
-
-    if (
-      controlaLote &&
-      !dados.lote
-    ) {
-      throw new ErroCrudGenerico(
-        "Informe o lote atual para cadastrar o produto já com estoque: a categoria controla lote/validade e o saldo inicial precisa entrar em um lote.",
-        {
-          status:
-            422,
-
-          codigo:
-            "estoque_inicial_sem_lote",
-        },
-      );
-    }
-
-    if (
-      controlaValidade &&
-      !dados.dataValidade
-    ) {
-      throw new ErroCrudGenerico(
-        "Informe a data de validade para cadastrar o produto já com estoque: a categoria controla validade e o saldo inicial precisa entrar com validade.",
-        {
-          status:
-            422,
-
-          codigo:
-            "estoque_inicial_sem_validade",
-        },
-      );
-    }
-
-    const produto =
-      await cliente.$transaction(
-        async (
-          tx,
-        ) => {
-          const criado =
-            await tx.produto.create({
-              data:
-                dados,
-
-              include:
-                includeProduto,
-            });
-
-          await registrarEntradaEstoqueComMetadados(
-            {
-              prisma:
-                tx,
-
-              areaSistema,
-
-              usuario,
-
-              entrada: {
-                produtoId:
-                  criado.id,
-
-                quantidade:
-                  estoqueInicial,
-
-                custoUnitario:
-                  dados.custoUnitario,
-
-                numeroLote:
-                  dados.lote,
-
-                dataValidade:
-                  dados.dataValidade,
-
-                observacao:
-                  "Saldo inicial informado no cadastro do produto.",
-              },
-            },
-            {
-              origem:
-                "SALDO_INICIAL",
-
-              tipoMovimentacao:
-                "SALDO_INICIAL",
-            },
-          );
-
-          return criado;
-        },
-      );
-
-    return serializarProduto(
-      produto,
-    );
-  } catch (
-    error
-  ) {
-    throw normalizarErroPrisma(
-      error,
-    );
+    const produto = await cliente.produto.create({
+      data: { ...dados, estoqueAtual: "0.000" },
+      include: includeProduto,
+    });
+    return serializarProduto(produto);
+  } catch (error) {
+    throw normalizarErroPrisma(error);
   }
 }
 
@@ -1416,11 +1279,16 @@ export async function atualizarProduto(
       await prisma.produto.findFirst({
         where: {
           id,
-
-          deletedAt:
-            null,
+          deletedAt: null,
+          ...whereEscopoArea(obterAreaAtivaContexto()),
         },
       });
+    if (registroLegadoDeOutraArea(produtoAtual, obterAreaAtivaContexto())) {
+      throw new ErroCrudGenerico("Produto não encontrado.", {
+        status: 404,
+        codigo: "produto_nao_encontrado",
+      });
+    }
 
     if (!produtoAtual) {
       throw new ErroCrudGenerico(
@@ -1497,16 +1365,17 @@ export async function excluirProduto(
       await prisma.produto.findFirst({
         where: {
           id,
-
-          deletedAt:
-            null,
+          deletedAt: null,
+          ...whereEscopoArea(obterAreaAtivaContexto()),
         },
-
-        select: {
-          id:
-            true,
-        },
+        select: { id: true, nome: true, areaSistema: true },
       });
+    if (registroLegadoDeOutraArea(produto, obterAreaAtivaContexto())) {
+      throw new ErroCrudGenerico("Produto não encontrado.", {
+        status: 404,
+        codigo: "produto_nao_encontrado",
+      });
+    }
 
     if (!produto) {
       throw new ErroCrudGenerico(

@@ -109,6 +109,7 @@ export interface FornecedorFinanceiro {
   cidade?: string | null;
   estado?: string | null;
   ativo: boolean;
+  areaSistema?: string | null;
 }
 
 export interface PagamentoPagar {

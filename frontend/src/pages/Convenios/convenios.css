@@ -37,7 +37,7 @@
 }
 
 .convenios-eyebrow {
-  color: #a17f3d;
+  color: var(--primary-active);
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -67,7 +67,7 @@
 
 .convenios-counter strong {
   display: block;
-  color: #9b793a;
+  color: var(--primary-active);
   font-size: 30px;
 }
 
@@ -275,7 +275,7 @@
 
 .convenios-table {
   width: 100%;
-  min-width: 960px;
+  min-width: 0;
   border-collapse: collapse;
 }
 
@@ -356,8 +356,8 @@
 }
 
 .convenios-action--edit {
-  background: #f3ecdd;
-  color: #8a672b;
+  background: var(--primary-muted);
+  color: var(--primary-active);
 }
 
 .convenios-action--delete {
@@ -478,5 +478,32 @@
     grid-template-columns:
       1fr
       1fr;
+  }
+}
+/* Varredura 5 (1257px): selo de status e ações dentro da tela. */
+.convenios-table th,
+.convenios-table td {
+  max-width: 230px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.convenios-table td:last-child,
+.convenios-table th:last-child {
+  position: sticky;
+  right: 0;
+  background: #fff;
+  box-shadow: -8px 0 12px rgba(40, 34, 22, 0.06);
+}
+.convenios-table thead th:last-child {
+  background: #f7f4ed;
+}
+.convenios-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 1400px) {
+  .convenios-table th,
+  .convenios-table td {
+    padding: 11px 9px;
+    font-size: 13px;
   }
 }

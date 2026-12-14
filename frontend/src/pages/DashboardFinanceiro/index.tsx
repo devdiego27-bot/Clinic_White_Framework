@@ -2,6 +2,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
 } from "react";
 
 import type {
@@ -318,11 +319,13 @@ function DashboardFinanceiro() {
   ] =
     useState("");
 
+  const sequenciaDashboardRef = useRef(0);
   async function carregarDashboard(
     periodo:
       FiltroPeriodo,
     mostrarCarregamento = true,
   ) {
+    const sequencia = ++sequenciaDashboardRef.current;
     try {
       if (
         mostrarCarregamento
@@ -351,9 +354,8 @@ function DashboardFinanceiro() {
         },
       );
 
-      setDashboard(
-        response.data,
-      );
+      if (sequencia !== sequenciaDashboardRef.current) return;
+      setDashboard(response.data);
 
       // Alertas de estoque são opcionais: se o módulo estiver desligado
       // para a clínica, a API responde 403 e a seção é escondida — sem
@@ -390,13 +392,10 @@ function DashboardFinanceiro() {
         ),
       );
     } finally {
-      setCarregando(
-        false,
-      );
-
-      setAtualizando(
-        false,
-      );
+      if (sequencia === sequenciaDashboardRef.current) {
+        setCarregando(false);
+        setAtualizando(false);
+      }
     }
   }
 
@@ -689,7 +688,7 @@ function DashboardFinanceiro() {
           </h1>
 
           <p>
-            Acompanhe os recebimentos, contas em aberto e vencimentos da clínica.
+            Recebimentos e contratado do período filtrado; a receber/atrasado são o saldo atual em aberto nesta área.
           </p>
         </div>
 
@@ -828,7 +827,7 @@ function DashboardFinanceiro() {
               {dashboard?.resumo
                 .contasNovas ||
                 0}{" "}
-              novas contas
+              {dashboard?.resumo.contasNovas === 1 ? "nova conta a receber no período" : "novas contas a receber no período"}
             </small>
           </div>
         </article>
@@ -855,7 +854,7 @@ function DashboardFinanceiro() {
               {dashboard?.resumo
                 .pagamentosRealizados ||
                 0}{" "}
-              recebimentos
+              {dashboard?.resumo.pagamentosRealizados === 1 ? "recebimento no período" : "recebimentos no período"}
             </small>
           </div>
         </article>
@@ -867,7 +866,7 @@ function DashboardFinanceiro() {
 
           <div>
             <span>
-              Total a receber
+              Total a receber (saldo atual)
             </span>
 
             <strong>
@@ -882,7 +881,7 @@ function DashboardFinanceiro() {
               {dashboard?.resumo
                 .parcelasAbertas ||
                 0}{" "}
-              parcelas em aberto
+              {dashboard?.resumo.parcelasAbertas === 1 ? "parcela em aberto nesta área" : "parcelas em aberto nesta área"}
             </small>
           </div>
         </article>
@@ -894,7 +893,7 @@ function DashboardFinanceiro() {
 
           <div>
             <span>
-              Total atrasado
+              Total atrasado (saldo atual)
             </span>
 
             <strong>
@@ -909,7 +908,7 @@ function DashboardFinanceiro() {
               {dashboard?.resumo
                 .parcelasAtrasadas ||
                 0}{" "}
-              parcelas vencidas
+              {dashboard?.resumo.parcelasAtrasadas === 1 ? "parcela vencida nesta área" : "parcelas vencidas nesta área"}
             </small>
           </div>
         </article>

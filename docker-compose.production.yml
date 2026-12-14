@@ -31,8 +31,8 @@ services:
 
   frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: frontend/Dockerfile
       args:
         VITE_API_URL: /api
 
@@ -41,8 +41,9 @@ services:
     ports:
       - "127.0.0.1:8080:80"
 
-    volumes:
-      - ./agenda-pwa/dist:/usr/share/nginx/html/agenda-app:ro
+    # Sem bind mount da agenda PWA: ela vai embutida na imagem
+    # (o mount de ./agenda-pwa/dist, gitignored e ausente no clone,
+    # sombreava a PWA com diretório vazio e gerava 403 no nginx).
 
     depends_on:
       backend:

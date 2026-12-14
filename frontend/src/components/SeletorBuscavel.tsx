@@ -1,15 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { textoCorrespondeBusca } from "../utils/busca-e-datas";
+import { rotuloAreaSistema } from "../utils/area-sistema";
 
-// Seletor com busca digitável (2026-12-12): substitui o <select> puro
-// em paciente/profissional/produto, onde navegar por teclado escolhia
-// a pessoa errada. Digite parte do nome, use ↑/↓ e Enter, ou clique.
+// Seletor com busca digitável (2026-12-12; varredura 5): substitui o
+// <select> puro em paciente/profissional/produto. Regras:
+// - A busca digitada é respeitada: focar/sair e voltar não apaga o
+//   termo nem troca o texto pelo rótulo selecionado no meio da busca.
+// - Enter escolhe a opção destacada (ou a única restante) sem exigir
+//   clique; sem opção segura, Enter não submete o formulário.
+// - A lista abre para cima quando não há espaço embaixo, para não
+//   cobrir validade/campos seguintes nem sair da tela.
+// - Fecha com Escape, Tab, clique fora ou seleção; acessível
+//   (combobox/listbox, aria-activedescendant, setas/Home/End).
 // O valor guardado continua sendo o id; texto sem seleção não vale.
 
 export interface OpcaoSeletorBuscavel {
   valor: string;
   rotulo: string;
   detalhe?: string;
+  // Selo de área quando a API devolve areaSistema.
+  areaSistema?: string | null;
 }
 
 interface SeletorBuscavelProps {
@@ -34,94 +44,162 @@ export default function SeletorBuscavel({
   ariaLabel,
 }: SeletorBuscavelProps) {
   const selecionada = opcoes.find((opcao) => opcao.valor === valor);
-  const [busca, setBusca] = useState("");
+  const [busca, setBusca] = useState<string | null>(null);
   const [aberto, setAberto] = useState(false);
   const [destacado, setDestacado] = useState(0);
+  const [paraCima, setParaCima] = useState(false);
   const caixaRef = useRef<HTMLDivElement>(null);
+  const entradaRef = useRef<HTMLInputElement>(null);
+  const idBase = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const idLista = `${idBase}-lista`;
+
+  // Sem duplicar (ex.: fornecedor devolvido duas vezes pela API).
+  const opcoesUnicas = useMemo(() => {
+    const vistas = new Set<string>();
+    return opcoes.filter((opcao) => {
+      if (vistas.has(opcao.valor)) return false;
+      vistas.add(opcao.valor);
+      return true;
+    });
+  }, [opcoes]);
 
   const filtradas = useMemo(() => {
-    // Qualquer termo, em qualquer ordem, sem acento dos dois lados
-    // ("silva maria" e "maria silva" acham "Maria da Silva").
-    const lista = busca.trim()
-      ? opcoes.filter((opcao) =>
+    const termo = (busca ?? "").trim();
+    const lista = termo
+      ? opcoesUnicas.filter((opcao) =>
           textoCorrespondeBusca(
-            `${opcao.rotulo} ${opcao.detalhe ?? ""}`,
-            busca,
+            `${opcao.rotulo} ${opcao.detalhe ?? ""} ${rotuloAreaSistema(opcao.areaSistema) ?? ""}`,
+            termo,
           ),
         )
-      : opcoes;
+      : opcoesUnicas;
     return lista.slice(0, 30);
-  }, [busca, opcoes]);
+  }, [busca, opcoesUnicas]);
 
   useEffect(() => {
     function fechar(evento: MouseEvent) {
       if (!caixaRef.current?.contains(evento.target as Node)) {
         setAberto(false);
-        setBusca("");
       }
     }
     document.addEventListener("mousedown", fechar);
     return () => document.removeEventListener("mousedown", fechar);
   }, []);
 
+  function abrir() {
+    if (disabled) return;
+    const caixa = caixaRef.current?.getBoundingClientRect();
+    if (caixa) {
+      const espacoAbaixo = window.innerHeight - caixa.bottom;
+      setParaCima(espacoAbaixo < 280 && caixa.top > espacoAbaixo);
+    }
+    setAberto(true);
+  }
+
+  function fechar() {
+    setAberto(false);
+    // Busca sem seleção não vale: volta ao rótulo selecionado.
+    setBusca(null);
+  }
+
   function escolher(opcao: OpcaoSeletorBuscavel) {
     onChange(opcao.valor);
-    setBusca("");
+    setBusca(null);
     setAberto(false);
   }
+
+  const textoExibido = busca ?? selecionada?.rotulo ?? "";
+  const opcaoDestacada = filtradas[destacado];
 
   return (
     <div ref={caixaRef} style={{ position: "relative" }}>
       <input
+        ref={entradaRef}
         type="search"
+        role="combobox"
         aria-label={ariaLabel}
+        aria-expanded={aberto}
+        aria-controls={idLista}
+        aria-activedescendant={
+          aberto && opcaoDestacada
+            ? `${idBase}-opcao-${destacado}`
+            : undefined
+        }
+        aria-autocomplete="list"
         required={required && !valor}
         disabled={disabled}
-        value={aberto ? busca : selecionada?.rotulo ?? ""}
+        value={textoExibido}
         placeholder={selecionada ? selecionada.rotulo : placeholder}
         autoComplete="off"
         onFocus={() => {
-          setAberto(true);
-          setBusca("");
-          setDestacado(0);
+          // Respeita a busca digitada: focar não apaga o termo.
+          abrir();
+          if (busca === null) setDestacado(0);
         }}
         onChange={(evento) => {
           setBusca(evento.target.value);
-          setAberto(true);
+          abrir();
           setDestacado(0);
           if (!evento.target.value) onChange("");
+        }}
+        onBlur={() => {
+          // Clique numa opção dispara mousedown antes do blur; o
+          // fechamento por clique fora já tratou. Aqui só fecha se o
+          // foco saiu da caixa inteira.
+          window.setTimeout(() => {
+            if (!caixaRef.current?.contains(document.activeElement)) {
+              fechar();
+            }
+          }, 0);
         }}
         onKeyDown={(evento) => {
           if (evento.key === "ArrowDown") {
             evento.preventDefault();
-            setAberto(true);
+            abrir();
             setDestacado((atual) =>
-              Math.min(atual + 1, filtradas.length - 1),
+              Math.min(atual + 1, Math.max(filtradas.length - 1, 0)),
             );
           } else if (evento.key === "ArrowUp") {
             evento.preventDefault();
+            abrir();
             setDestacado((atual) => Math.max(atual - 1, 0));
-          } else if (evento.key === "Enter" && aberto) {
-            const opcao = filtradas[destacado];
-            if (opcao) {
+          } else if (evento.key === "Home" && aberto) {
+            evento.preventDefault();
+            setDestacado(0);
+          } else if (evento.key === "End" && aberto) {
+            evento.preventDefault();
+            setDestacado(Math.max(filtradas.length - 1, 0));
+          } else if (evento.key === "Enter") {
+            // Enter nunca submete com busca pendente: escolhe a
+            // destacada/única quando seguro; senão, só impede o
+            // envio acidental do formulário.
+            if (aberto || busca !== null) {
               evento.preventDefault();
-              escolher(opcao);
+              const opcao =
+                filtradas.length === 1 ? filtradas[0] : opcaoDestacada;
+              if (opcao && (aberto || busca?.trim())) escolher(opcao);
             }
           } else if (evento.key === "Escape") {
-            setAberto(false);
-            setBusca("");
+            evento.preventDefault();
+            fechar();
+          } else if (evento.key === "Tab") {
+            fechar();
           }
         }}
       />
       {aberto && !disabled && (
         <div
+          id={idLista}
           role="listbox"
+          aria-label={ariaLabel}
           style={{
             position: "absolute",
             zIndex: 60,
             left: 0,
             right: 0,
-            top: "calc(100% + 4px)",
+            ...(paraCima
+              ? { bottom: "calc(100% + 4px)" }
+              : { top: "calc(100% + 4px)" }),
             maxHeight: 260,
             overflowY: "auto",
             background: "#fff",
@@ -133,33 +211,57 @@ export default function SeletorBuscavel({
           {rotuloVazio && (
             <button
               type="button"
+              role="option"
+              aria-selected={valor === ""}
               style={estiloOpcao(false)}
+              onMouseDown={(evento) => evento.preventDefault()}
               onClick={() => escolher({ valor: "", rotulo: rotuloVazio })}
             >
               {rotuloVazio}
             </button>
           )}
-          {filtradas.map((opcao, indice) => (
-            <button
-              key={opcao.valor}
-              type="button"
-              role="option"
-              aria-selected={opcao.valor === valor}
-              style={estiloOpcao(indice === destacado)}
-              onMouseEnter={() => setDestacado(indice)}
-              onClick={() => escolher(opcao)}
-            >
-              {opcao.rotulo}
-              {opcao.detalhe ? (
-                <small style={{ display: "block", color: "#64748b" }}>
-                  {opcao.detalhe}
-                </small>
-              ) : null}
-            </button>
-          ))}
+          {filtradas.map((opcao, indice) => {
+            const selo = rotuloAreaSistema(opcao.areaSistema);
+            return (
+              <button
+                key={opcao.valor}
+                id={`${idBase}-opcao-${indice}`}
+                type="button"
+                role="option"
+                aria-selected={opcao.valor === valor}
+                style={estiloOpcao(indice === destacado)}
+                onMouseDown={(evento) => evento.preventDefault()}
+                onMouseEnter={() => setDestacado(indice)}
+                onClick={() => escolher(opcao)}
+              >
+                {opcao.rotulo}
+                {selo ? (
+                  <span
+                    style={{
+                      marginLeft: 8,
+                      padding: "2px 8px",
+                      borderRadius: 999,
+                      background: "var(--primary-muted, rgba(198,169,107,.14))",
+                      color: "var(--primary-active, #967f51)",
+                      fontSize: "0.72rem",
+                      fontWeight: 800,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {selo}
+                  </span>
+                ) : null}
+                {opcao.detalhe ? (
+                  <small style={{ display: "block", color: "#64748b" }}>
+                    {opcao.detalhe}
+                  </small>
+                ) : null}
+              </button>
+            );
+          })}
           {filtradas.length === 0 && (
             <div style={{ padding: "10px 12px", color: "#64748b" }}>
-              Nenhum resultado para “{busca}”.
+              Nenhum resultado para “{busca ?? ""}”.
             </div>
           )}
         </div>
@@ -175,7 +277,9 @@ function estiloOpcao(destacado: boolean): React.CSSProperties {
     textAlign: "left",
     padding: "9px 12px",
     border: "none",
-    background: destacado ? "rgba(198,169,107,.18)" : "transparent",
+    background: destacado
+      ? "var(--primary-muted, rgba(198,169,107,.18))"
+      : "transparent",
     cursor: "pointer",
     font: "inherit",
     color: "#0f172a",

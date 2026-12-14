@@ -7,6 +7,7 @@ export interface TipoDocumentoModelo {
   assinaturaPaciente: boolean;
   assinaturaProfissional: boolean;
   ativo: boolean;
+  areaSistema?: string | null;
 }
 
 export interface UsuarioResumoModelo {
@@ -44,6 +45,7 @@ export interface ModeloDocumento {
   exigeAssinaturaProfissional: boolean;
 
   ativo: boolean;
+  areaSistema?: string | null;
   versaoAtual: number;
 
   criadoPorId: string | null;

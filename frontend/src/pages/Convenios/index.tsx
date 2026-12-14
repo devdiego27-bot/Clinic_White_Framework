@@ -363,8 +363,11 @@ function Convenios() {
             undefined,
         });
 
+      // Recentes primeiro (varredura 5).
       setItens(
-        resposta.itens,
+        [...resposta.itens].sort(
+          (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+        ),
       );
 
       setPaginacao(

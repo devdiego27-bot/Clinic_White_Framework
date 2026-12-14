@@ -1,8 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import axios from "axios";
 
@@ -68,7 +64,7 @@ const nomesStatus: Record<
   string
 > = {
   AGENDADO:
-    "Aguardando confirmação",
+    "Aguardando confirmação (hoje e amanhã)",
 
   CONFIRMADO:
     "Confirmado",
@@ -425,9 +421,9 @@ function CentralConfirmacoes() {
       null,
     );
 
-  async function carregarConfirmacoes(
-    exibirCarregamento = true,
-  ) {
+  const sequenciaCargaRef = useRef(0);
+  async function carregarConfirmacoes(exibirCarregamento = true) {
+    const sequencia = ++sequenciaCargaRef.current;
     try {
       if (
         exibirCarregamento
@@ -460,6 +456,7 @@ function CentralConfirmacoes() {
           },
         );
 
+      if (sequencia !== sequenciaCargaRef.current) return;
       setAgendamentos(
         response.data
           .agendamentos
@@ -827,9 +824,14 @@ function CentralConfirmacoes() {
           },
         );
 
+      const atualizado =
+        (response.data as unknown as { agendamento?: Agendamento })?.agendamento ??
+        response.data;
       atualizarAgendamentoLocal(
-        response.data,
+        atualizado?.id ? atualizado : { ...agendamento, status: "CONFIRMADO" },
       );
+      // Sem recarga imediata: contadores derivam do estado local e
+      // uma resposta antiga não desfaz a confirmação na tela.
 
       setAviso({
         tipo:
@@ -1466,7 +1468,7 @@ function CentralConfirmacoes() {
           </div>
 
           <span>
-            Atendimentos hoje
+            Atendimentos hoje (sem cancelados/faltas)
           </span>
 
           <strong>
@@ -1480,7 +1482,7 @@ function CentralConfirmacoes() {
           </div>
 
           <span>
-            Atendimentos amanhã
+            Atendimentos amanhã (sem cancelados/faltas)
           </span>
 
           <strong>
@@ -1494,7 +1496,7 @@ function CentralConfirmacoes() {
           </div>
 
           <span>
-            Aguardando confirmação
+            Aguardando confirmação (hoje e amanhã)
           </span>
 
           <strong>
@@ -1508,7 +1510,7 @@ function CentralConfirmacoes() {
           </div>
 
           <span>
-            Sem mensagem enviada
+            Sem mensagem de confirmação (hoje e amanhã)
           </span>
 
           <strong>
@@ -1522,7 +1524,7 @@ function CentralConfirmacoes() {
           </div>
 
           <span>
-            Confirmados
+            Confirmados (hoje e amanhã)
           </span>
 
           <strong>

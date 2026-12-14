@@ -111,6 +111,24 @@ const acoes = {
         "obrigatorio": true
       },
       {
+        "nome": "numeroLote",
+        "rotulo": "Número do lote",
+        "tipo": "texto",
+        "obrigatorio": false
+      },
+      {
+        "nome": "dataValidade",
+        "rotulo": "Data de validade",
+        "tipo": "data",
+        "obrigatorio": false
+      },
+      {
+        "nome": "custoUnitario",
+        "rotulo": "Custo unitário",
+        "tipo": "decimal",
+        "obrigatorio": false
+      },
+      {
         "nome": "observacao",
         "rotulo": "Observação",
         "tipo": "texto_longo",

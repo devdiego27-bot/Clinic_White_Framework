@@ -12,7 +12,7 @@ import {
   registrarFinanceiroEProducaoHarmonizacao,
 } from "../services/producao-profissional.service.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
-import { validarProfissionalOrcamento } from "../services/orcamento-unificado.service.js";
+import { resolverProfissionalEfetivo } from "../lib/profissionais-area.js";
 import { converterDataCalendario } from "../utils/data-calendario.js";
 
 /*
@@ -181,17 +181,25 @@ function obterProfissional(
   };
 }
 
-// Profissional que realizou (varredura 4): a tela de harmonização
-// escolhe; sem escolha, vale o usuário logado. Valida existência,
-// perfil de atendimento e acesso à área (mesma regra do orçamento).
-async function resolverProfissionalEvolucao(cliente, request, profissionalIdInformado, areaSistema) {
-  const informado = textoOpcional(profissionalIdInformado);
-  if (!informado) return obterProfissional(request);
-  const validado = await validarProfissionalOrcamento(cliente, informado, {
+// Profissional que realizou (varredura 5): informado é validado na
+// área (ativo + atendimento + areasPermitidas, sem curinga ADMIN).
+// Sem escolha, o padrão é agendamento > responsável do paciente >
+// logado clínico da área — nunca demo/OUTRO. Sem candidato, devolve
+// null: rascunho fica sem profissional e finalizar exige a escolha.
+async function resolverProfissionalEvolucao(
+  cliente, request, profissionalIdInformado, areaSistema,
+  { pacienteId = null, agendamentoId = null } = {},
+) {
+  const profissional = await resolverProfissionalEfetivo(cliente, {
+    profissionalIdInformado,
     areaSistema,
+    pacienteId,
+    agendamentoId: agendamentoId || request.body?.agendamentoId || null,
     usuarioLogado: request.usuario,
   });
-  return { id: validado.id, nome: validado.nome, perfil: null };
+  return profissional
+    ? { id: profissional.id, nome: profissional.nome, perfil: profissional.perfil || null }
+    : null;
 }
 
 function prepararDados(
@@ -635,7 +643,7 @@ export async function criarEvolucao(request, response) {
 
     const resultado = await prisma.$transaction(async (cliente) => {
       const areaSistema = obterAreaAtivaContexto() || "HARMONIZACAO";
-      const profissional = await resolverProfissionalEvolucao(cliente, request, request.body?.profissionalId, areaSistema);
+      const profissional = await resolverProfissionalEvolucao(cliente, request, request.body?.profissionalId, areaSistema, { pacienteId });
       await validarProcedimentoEvolucao(cliente, dados.procedimentoId, areaSistema);
       const pontosResolvidos = await resolverPontosAplicacao(cliente, pontos);
       const evolucao = await cliente.evolucaoClinica.create({
@@ -643,8 +651,8 @@ export async function criarEvolucao(request, response) {
           pacienteId,
           ...dados,
           status: "RASCUNHO",
-          profissionalId: profissional.id,
-          profissionalNome: profissional.nome,
+          profissionalId: profissional?.id || null,
+          profissionalNome: profissional?.nome || null,
         },
       });
       await substituirPontosAplicacao(cliente, evolucao.id, pontosResolvidos);
@@ -690,7 +698,7 @@ export async function atualizarEvolucao(request, response) {
         await validarProcedimentoEvolucao(cliente, dados.procedimentoId, atual.areaSistema);
       }
       if (possuiPropriedade(request.body, "profissionalId") && textoOpcional(request.body.profissionalId)) {
-        const profissional = await resolverProfissionalEvolucao(cliente, request, request.body.profissionalId, atual.areaSistema);
+        const profissional = await resolverProfissionalEvolucao(cliente, request, request.body.profissionalId, atual.areaSistema, { pacienteId: atual.pacienteId });
         dados.profissionalId = profissional.id;
         dados.profissionalNome = profissional.nome;
       }
@@ -814,7 +822,7 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
       await validarProcedimentoEvolucao(cliente, dados.procedimentoId, evolucao.areaSistema);
     }
     if (textoOpcional(profissionalIdSalvar)) {
-      const profissional = await resolverProfissionalEvolucao(cliente, request, profissionalIdSalvar, evolucao.areaSistema);
+      const profissional = await resolverProfissionalEvolucao(cliente, request, profissionalIdSalvar, evolucao.areaSistema, { pacienteId: evolucao.pacienteId });
       dados.profissionalId = profissional.id;
       dados.profissionalNome = profissional.nome;
     }
@@ -840,9 +848,17 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
   if (texto(evolucao.descricao).length < 3) {
     throw criarErro("A evolução não possui uma descrição clínica válida.", 400, "DESCRICAO_EVOLUCAO_INVALIDA");
   }
-  const profissional = evolucao.profissionalId
-    ? await resolverProfissionalEvolucao(cliente, request, evolucao.profissionalId, evolucao.areaSistema)
-    : obterProfissional(request);
+  const profissional = await resolverProfissionalEvolucao(
+    cliente, request, evolucao.profissionalId, evolucao.areaSistema,
+    { pacienteId: evolucao.pacienteId },
+  );
+  if (!profissional) {
+    throw criarErro(
+      "Selecione o profissional que realizou o atendimento antes de finalizar a evolução.",
+      422,
+      "PROFISSIONAL_OBRIGATORIO",
+    );
+  }
   if (evolucao.tipo === "PROCEDIMENTO") {
     if (!evolucao.procedimentoId) {
       throw criarErro("Selecione o procedimento realizado antes de finalizar a evolução.", 422, "PROCEDIMENTO_OBRIGATORIO");
@@ -909,8 +925,11 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
         contaReceberId: producao?.contaReceberId || producao?.contaReceber?.id || null,
         orcamentoId: producao?.orcamentoVinculadoId || null,
         contaReutilizada: Boolean(producao?.contaReutilizada),
+        origemContaReutilizada: producao?.origemContaReutilizada || null,
         mensagem: producao?.contaReutilizada
-          ? "Evolução vinculada ao orçamento aprovado: nenhuma conta nova foi gerada."
+          ? producao?.origemContaReutilizada === "MANUAL"
+            ? "Evolução vinculada à conta manual já lançada: nenhuma cobrança duplicada foi gerada."
+            : "Evolução vinculada ao orçamento aprovado: nenhuma conta nova foi gerada."
           : "Conta a receber gerada para esta evolução.",
       };
     }
