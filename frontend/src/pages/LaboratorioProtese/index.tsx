@@ -71,6 +71,7 @@ import type {
 
 import { formatarDataPura } from "../../utils/busca-e-datas";
 import { confirmarInterno } from "../../utils/dialogo-interno";
+import AvisoSemProfissionais from "../../components/AvisoSemProfissionais";
 import "./laboratorio-protese.css";
 
 interface AvisoTela {
@@ -916,6 +917,9 @@ function PaginaLaboratorioProtese() {
             </option>
           ))}
         </select>
+        {profissionais.length === 0 && (
+          <AvisoSemProfissionais areaRotulo="Odontologia" />
+        )}
       </label>
 
       <label>

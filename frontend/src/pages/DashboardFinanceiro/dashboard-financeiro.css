@@ -225,7 +225,9 @@
 
 .dashboard-kpi strong {
   display: block;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
   color: #342f29;
   font-size: clamp(18px, 2vw, 25px);
   line-height: 1.1;
@@ -831,3 +833,24 @@
 .dashboard-kpi.stock-watch { color: #946619; }
 .dashboard-kpi.stock-soon .dashboard-kpi-icon,
 .dashboard-kpi.stock-watch .dashboard-kpi-icon { background: #fff1d6; color: #946619; }
+
+/* Varredura 8: em 1257px (sidebar + conteúdo) 4 KPIs espremiam o
+   valor até quebrar; 2 colunas e ícone menor mantêm legível. */
+@media (max-width: 1400px) {
+  .dashboard-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .dashboard-kpi {
+    gap: 12px;
+    padding: 16px;
+  }
+  .dashboard-kpi-icon {
+    width: 42px;
+    height: 42px;
+  }
+  .dashboard-kpi strong {
+    font-size: 20px;
+  }
+}

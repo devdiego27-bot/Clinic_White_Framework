@@ -252,7 +252,8 @@ function configuracaoComArea(
       campo.nome === "areaSistema"
         ? {
             ...campo,
-            valorPadrao: areaAtiva || "AMBAS",
+            obrigatorio: true,
+            placeholder: "Selecione a área (somente esta área ou Ambas)",
             opcoes: areaAtiva
               ? [
                   {

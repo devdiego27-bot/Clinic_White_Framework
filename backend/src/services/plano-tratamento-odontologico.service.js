@@ -19,6 +19,7 @@ import {
 
 import { converterDataCalendario } from "../utils/data-calendario.js";
 import { listarProfissionaisClinica } from "./orcamento-unificado.service.js";
+import { profissionalAtendeArea } from "../lib/profissionais-area.js";
 
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
@@ -944,23 +945,24 @@ async function validarProfissional({
 
           ativo:
             true,
-
-          OR: [
-            { perfil: "ADMIN" },
-            {
-              perfil: "PROFISSIONAL",
-              areasPermitidas: { has: AREA_ODONTOLOGIA },
-            },
-          ],
         },
 
         select: {
-          id:
-            true,
+          id: true,
+          perfil: true,
+          profissao: true,
+          ativo: true,
+          acessoSistema: true,
+          areasPermitidas: true,
         },
       });
 
-  if (!profissional) {
+  // Regra única: ADMIN sem Odontologia não é curinga; legado sem
+  // áreas e profissional sem login atendem normalmente.
+  if (
+    !profissional ||
+    !profissionalAtendeArea(profissional, AREA_ODONTOLOGIA)
+  ) {
     throw criarErro(
       "O profissional responsável não possui acesso ativo à Odontologia.",
       422,

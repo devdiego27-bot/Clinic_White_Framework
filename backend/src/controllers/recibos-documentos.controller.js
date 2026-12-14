@@ -7,6 +7,8 @@ import {
   prepararDocumentoRecibo,
 } from "../services/recibos-documentos.service.js";
 
+import { identidadeClinicaDeContexto } from "../utils/nome-sistema.js";
+
 function responderErro(
   error,
   response,
@@ -188,9 +190,14 @@ export async function prepararDocumentoDoRecibo(
             request,
           ),
 
-        nomeClinica:
-          request.contextoClinica
-            ?.nomeSistema,
+        // Identidade real da clínica (tenant + cadastro) para o
+        // cabeçalho do recibo — nunca nomeSistema genérico/cidade
+        // presumida (varredura 8).
+        identidadeClinica:
+          identidadeClinicaDeContexto(
+            request,
+            areaAtiva(request),
+          ),
       });
 
     return response

@@ -1,6 +1,9 @@
 import type {
   CertificadoWindows,
 } from "../../../../services/documentos-pacientes";
+// Default genérico só sem clínica: quem chama passa o nome real
+// (nomeClinicaExibicao/identidadeClinicaExibicao do tenant).
+import { NOME_SISTEMA_GENERICO } from "../../../../utils/identidade-clinica";
 
 import type {
   AnamneseOdontologica,
@@ -407,7 +410,7 @@ function montarComprovanteDigital(
 function montarHtmlAnamneseOdontologica({
   anamnese,
   nomeProfissional,
-  nomeClinica = "Sistema da clínica",
+  nomeClinica = NOME_SISTEMA_GENERICO,
   certificado,
   dataAssinatura,
   padraoAssinatura,
@@ -466,7 +469,7 @@ function montarHtmlAnamneseOdontologica({
           </span>
 
           <strong>
-            Odontologia e Estética
+            Odontologia
           </strong>
         </div>
 

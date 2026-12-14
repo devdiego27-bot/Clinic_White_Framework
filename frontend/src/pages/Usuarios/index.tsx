@@ -94,11 +94,13 @@ interface FormularioUsuario {
   senha: string;
   confirmarSenha: string;
 
+  // "" = ainda não escolhido (cadastro novo sem presumir
+  // perfil/profissão/área, varredura 8).
   perfil:
-    PerfilUsuario;
+    PerfilUsuario | "";
 
   profissao:
-    ProfissaoUsuario;
+    ProfissaoUsuario | "";
 
   conselhoProfissional: string;
   numeroRegistroProfissional: string;
@@ -106,7 +108,7 @@ interface FormularioUsuario {
   especialidadeProfissional: string;
 
   areaInicial:
-    AreaSistema;
+    AreaSistema | "";
 
   areasPermitidas:
     AreaSistema[];
@@ -385,10 +387,11 @@ const profissoesComRegistroProfissional:
 
 function profissaoPossuiRegistroProfissional(
   profissao:
-    ProfissaoUsuario,
+    ProfissaoUsuario | "",
 ) {
-  return profissoesComRegistroProfissional.includes(
-    profissao,
+  return (
+    profissao !== "" &&
+    profissoesComRegistroProfissional.includes(profissao)
   );
 }
 
@@ -505,53 +508,23 @@ function validarSenhaCadastro(
   return "";
 }
 
-function criarFormularioInicial(areaAtiva?: string | null): FormularioUsuario {
+function criarFormularioInicial(): FormularioUsuario {
   return {
-    nome:
-      "",
-
-    email:
-      "",
-
-    senha:
-      "",
-
-    confirmarSenha:
-      "",
-
-    perfil:
-      "PROFISSIONAL",
-
-    profissao: obterProfissaoPadrao("PROFISSIONAL", areaAtiva),
-
-    conselhoProfissional:
-      "",
-
-    numeroRegistroProfissional:
-      "",
-
-    ufRegistroProfissional:
-      "",
-
-    especialidadeProfissional:
-      "",
-
-    areaInicial: areaAtiva === "ODONTOLOGIA" ? "ODONTOLOGIA" : "HARMONIZACAO",
-    areasPermitidas: [areaAtiva === "ODONTOLOGIA" ? "ODONTOLOGIA" : "HARMONIZACAO"],
-
-    modulosPermitidos:
-      obterModulosPadraoUsuario(
-        "PROFISSIONAL",
-        [
-          "HARMONIZACAO",
-        ],
-      ),
-
-    ativo:
-      true,
-
-    semAcesso:
-      false,
+    nome: "",
+    email: "",
+    senha: "",
+    confirmarSenha: "",
+    perfil: "",
+    profissao: "",
+    conselhoProfissional: "",
+    numeroRegistroProfissional: "",
+    ufRegistroProfissional: "",
+    especialidadeProfissional: "",
+    areaInicial: "",
+    areasPermitidas: [],
+    modulosPermitidos: [],
+    ativo: true,
+    semAcesso: false,
   };
 }
 
@@ -726,7 +699,7 @@ function Usuarios() {
     useState<
       FormularioUsuario
     >(
-      criarFormularioInicial(areaAtiva),
+      criarFormularioInicial(),
     );
 
   const areasHabilitadas:
@@ -821,7 +794,7 @@ function Usuarios() {
     );
 
     setFormulario(
-      criarFormularioInicial(areaAtiva),
+      criarFormularioInicial(),
     );
 
     setModalAberto(
@@ -944,68 +917,73 @@ function Usuarios() {
     );
 
     setFormulario(
-      criarFormularioInicial(areaAtiva),
+      criarFormularioInicial(),
     );
   }
 
   function alterarPerfil(
     perfil:
-      PerfilUsuario,
+      PerfilUsuario | "",
   ) {
-    const profissao =
-      obterProfissaoPadrao(perfil, areaAtiva);
-
-    const areas =
-      obterAreasPadrao(perfil, profissao, areaAtiva);
-
     setFormulario(
       (
         atual,
       ) => ({
         ...atual,
         perfil,
-        profissao,
-
+        // Profissão clínica e áreas são escolha explícita; só
+        // perfis de função única (admin/recepção/financeiro) têm
+        // profissão determinada pelo próprio perfil.
+        profissao:
+          perfil && perfil !== "PROFISSIONAL"
+            ? obterProfissaoPadrao(perfil, areaAtiva)
+            : "",
+        // Administrador acessa as duas áreas por definição do
+        // perfil; os demais marcam as áreas à mão.
         areasPermitidas:
-          areas,
-
-        modulosPermitidos:
-          obterModulosPadraoUsuario(
-            perfil,
-            areas,
-          ),
-
+          perfil === "ADMIN"
+            ? obterAreasPadrao(perfil, "ADMINISTRADOR", areaAtiva)
+            : [],
+        modulosPermitidos: [],
         areaInicial:
-          areas[0],
+          perfil === "ADMIN"
+            ? obterAreasPadrao(perfil, "ADMINISTRADOR", areaAtiva)[0]
+            : "",
       }),
     );
   }
 
   function alterarProfissao(
     profissao:
-      ProfissaoUsuario,
+      ProfissaoUsuario | "",
   ) {
-    const areas =
-      obterAreasPadrao(formulario.perfil, profissao, areaAtiva);
-
     setFormulario(
       (
         atual,
       ) => ({
         ...atual,
         profissao,
-
-        areasPermitidas:
-          areas,
-
-        modulosPermitidos:
-          obterModulosPadraoUsuario(
-            atual.perfil,
-            areas,
-          ),
-
-        areaInicial:
-          areas[0],
+        // A área da profissão entra sempre (senão o profissional some
+        // dos seletores da própria área — varredura 8); a outra área
+        // continua bloqueada pela profissão, como antes.
+        areasPermitidas: Array.from(
+          new Set([
+            ...atual.areasPermitidas.filter(
+              (area) =>
+                !(
+                  (area === "ODONTOLOGIA" &&
+                    ["BIOMEDICO", "HARMONIZADOR"].includes(profissao)) ||
+                  (area === "HARMONIZACAO" && profissao === "DENTISTA")
+                ),
+            ),
+            ...(profissao === "DENTISTA"
+              ? ["ODONTOLOGIA" as const]
+              : ["BIOMEDICO", "HARMONIZADOR"].includes(profissao)
+                ? ["HARMONIZACAO" as const]
+                : []),
+          ]),
+        ),
+        modulosPermitidos: [],
       }),
     );
   }
@@ -1030,6 +1008,24 @@ function Usuarios() {
       ].includes(
         formulario.profissao,
       )
+    ) {
+      return true;
+    }
+
+    if (
+      area === "HARMONIZACAO" &&
+      formulario.profissao === "DENTISTA"
+    ) {
+      return true;
+    }
+
+    // Área da própria profissão fica travada marcada: desmarcar
+    // escondia o profissional de todos os seletores (varredura 8).
+    if (
+      (area === "ODONTOLOGIA" &&
+        formulario.profissao === "DENTISTA") ||
+      (area === "HARMONIZACAO" &&
+        ["BIOMEDICO", "HARMONIZADOR"].includes(formulario.profissao))
     ) {
       return true;
     }
@@ -1077,12 +1073,6 @@ function Usuarios() {
                 area,
               ];
 
-        if (
-          novasAreas.length ===
-          0
-        ) {
-          return atual;
-        }
 
         const areasOrdenadas =
           todasAreas.filter(
@@ -1101,12 +1091,13 @@ function Usuarios() {
             areasOrdenadas,
 
           areaInicial:
+            atual.areaInicial &&
             areasOrdenadas.includes(
               atual.areaInicial,
             )
               ? atual
                   .areaInicial
-              : areasOrdenadas[0],
+              : (areasOrdenadas[0] ?? ""),
         };
       },
     );
@@ -1168,6 +1159,15 @@ function Usuarios() {
       FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
+
+    if (!formulario.perfil || !formulario.profissao || !formulario.areaInicial) {
+      await Swal.fire({
+        icon: "warning",
+        title: "Perfil e profissão obrigatórios",
+        text: "Selecione o perfil de permissão, a profissão e a área inicial do usuário.",
+      });
+      return;
+    }
 
     const modulosValidos =
       filtrarModulosPermitidosUsuario(
@@ -1241,8 +1241,7 @@ function Usuarios() {
       !formulario
         .areasPermitidas
         .includes(
-          formulario
-            .areaInicial,
+          formulario.areaInicial as AreaSistema,
         )
     ) {
       await Swal.fire({
@@ -1293,7 +1292,7 @@ function Usuarios() {
               area,
             ) =>
               !possuiModuloSelecionadoNaArea(
-                formulario.perfil,
+                formulario.perfil as PerfilUsuario,
                 area,
                 modulosValidos,
               ),
@@ -1413,9 +1412,9 @@ function Usuarios() {
               formulario,
             ),
 
+            // Validado acima: área inicial escolhida explicitamente.
             areaInicial:
-              formulario
-                .areaInicial,
+              formulario.areaInicial as AreaSistema,
 
             areasPermitidas:
               formulario
@@ -1492,9 +1491,9 @@ function Usuarios() {
               formulario,
             ),
 
+            // Validado acima: área inicial escolhida explicitamente.
             areaInicial:
-              formulario
-                .areaInicial,
+              formulario.areaInicial as AreaSistema,
 
             areasPermitidas:
               formulario
@@ -1803,7 +1802,9 @@ function Usuarios() {
   }
 
   const profissoesFormulario =
-    formulario.perfil ===
+    !formulario.perfil
+      ? []
+      : formulario.perfil ===
     "ADMIN"
       ? ([
           "ADMINISTRADOR",
@@ -1827,12 +1828,12 @@ function Usuarios() {
           ),
       );
 
-  const modulosDisponiveisFormulario =
-    obterModulosConfiguraveisUsuario(
-      formulario.perfil,
-      formulario
-        .areasPermitidas,
-    );
+  const modulosDisponiveisFormulario = formulario.perfil
+    ? obterModulosConfiguraveisUsuario(
+        formulario.perfil,
+        formulario.areasPermitidas,
+      )
+    : [];
 
   return (
     <main className="users-page">
@@ -2609,6 +2610,9 @@ function Usuarios() {
                       )
                     }
                   >
+                    <option value="">
+                      Selecione o perfil de permissão
+                    </option>
                     {Object.entries(
                       nomesPerfil,
                     ).map(
@@ -2652,6 +2656,11 @@ function Usuarios() {
                       )
                     }
                   >
+                    <option value="">
+                      {formulario.perfil
+                        ? "Selecione a profissão"
+                        : "Selecione primeiro o perfil"}
+                    </option>
                     {profissoesFormulario.map(
                       (
                         profissao,
@@ -3121,6 +3130,9 @@ function Usuarios() {
                       )
                     }
                   >
+                    <option value="">
+                      Selecione a área inicial
+                    </option>
                     {formulario
                       .areasPermitidas
                       .map(

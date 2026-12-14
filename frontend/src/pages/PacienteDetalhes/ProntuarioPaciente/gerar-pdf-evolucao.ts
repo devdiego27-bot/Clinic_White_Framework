@@ -1,6 +1,12 @@
 import type {
   CertificadoWindows,
 } from "../../../services/documentos-pacientes";
+// Default genérico só sem clínica: quem chama passa o nome real
+// (nomeClinicaExibicao/identidadeClinicaExibicao do tenant).
+import {
+  NOME_SISTEMA_GENERICO,
+  subtituloAreaClinica,
+} from "../../../utils/identidade-clinica";
 
 import type {
   EvolucaoClinica,
@@ -334,7 +340,7 @@ function montarHtmlEvolucao({
   certificado = null,
   dataAssinatura = null,
   padraoAssinatura = "",
-  nomeClinica = "Sistema da clínica",
+  nomeClinica = NOME_SISTEMA_GENERICO,
 }: GerarPdfEvolucaoParametros) {
   const dadosPaciente =
     paciente as Paciente & {
@@ -423,9 +429,15 @@ function montarHtmlEvolucao({
             ${nomeClinica.toUpperCase()}
           </span>
 
-          <strong>
-            Odontologia e Estética
-          </strong>
+          ${
+            subtituloAreaClinica(
+              (evolucao as { areaSistema?: string }).areaSistema,
+            )
+              ? `<strong>${subtituloAreaClinica(
+                  (evolucao as { areaSistema?: string }).areaSistema,
+                )}</strong>`
+              : ""
+          }
         </div>
 
         <div>

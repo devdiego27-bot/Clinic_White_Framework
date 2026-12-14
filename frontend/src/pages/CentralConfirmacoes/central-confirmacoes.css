@@ -103,7 +103,7 @@
 .central-summary-card {
   display: grid;
   min-width: 0;
-  min-height: 112px;
+  min-height: 0;
   grid-template-columns:
     45px
     minmax(0, 1fr);
@@ -627,7 +627,7 @@
 
 .confirmation-empty {
   display: flex;
-  min-height: 190px;
+  min-height: 0;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -657,7 +657,7 @@
 
 .central-confirmations-loading {
   display: flex;
-  min-height: 420px;
+  min-height: 160px;
   align-items: center;
   justify-content: center;
   gap: 10px;
@@ -815,4 +815,30 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+/* Varredura 8: nome longo não sobrepõe situação/WhatsApp em
+   1257px; quebra entre palavras dentro do próprio espaço. */
+.confirmation-patient-header > div > div {
+  min-width: 0;
+  flex: 1;
+}
+.confirmation-patient-header a {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.confirmation-patient-header > div > div > span,
+.confirmation-procedure strong,
+.confirmation-procedure span {
+  overflow-wrap: break-word;
+}
+.confirmation-appointment-card {
+  align-items: start;
+}
+@media (max-width: 1400px) {
+  .central-summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

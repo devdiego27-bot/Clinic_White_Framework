@@ -691,12 +691,54 @@ async function obterPaciente(
   return paciente;
 }
 
+// Dentistas selecionáveis no prescritor (varredura 8): ativos da
+// Odontologia (ou legado sem áreas), com ou sem login. Quem não tem
+// conselho/número aparece com a pendência indicada — a emissão é que
+// exige registro completo, a lista não some com a pessoa.
+export async function listarProfissionaisPrescritores(cliente = prisma) {
+  const profissionais = await cliente.usuario.findMany({
+    where: {
+      ativo: true,
+      perfil: { in: ["ADMIN", "PROFISSIONAL"] },
+      profissao: "DENTISTA",
+      OR: [
+        { areasPermitidas: { has: AREA_ODONTOLOGIA } },
+        { areasPermitidas: { isEmpty: true } },
+      ],
+    },
+    select: {
+      id: true,
+      nome: true,
+      email: true,
+      perfil: true,
+      profissao: true,
+      ativo: true,
+      acessoSistema: true,
+      areasPermitidas: true,
+      conselhoProfissional: true,
+      numeroRegistroProfissional: true,
+      ufRegistroProfissional: true,
+      especialidadeProfissional: true,
+    },
+    orderBy: { nome: "asc" },
+  });
+  return profissionais.map((profissional) => ({
+    ...profissional,
+    semLogin: profissional.acessoSistema === false,
+    registroCompleto: Boolean(
+      profissional.conselhoProfissional &&
+        profissional.numeroRegistroProfissional,
+    ),
+  }));
+}
+
 async function obterProfissional(
   usuario,
+  profissionalIdInformado = null,
 ) {
   const usuarioId =
     textoOpcional(
-      usuario?.id,
+      profissionalIdInformado || usuario?.id,
       120,
     );
 
@@ -1583,6 +1625,7 @@ function materializarItem(
 async function prepararContextoClinico(
   pacienteId,
   usuario,
+  profissionalIdInformado = null,
 ) {
   const [
     paciente,
@@ -1596,6 +1639,7 @@ async function prepararContextoClinico(
 
       obterProfissional(
         usuario,
+        profissionalIdInformado,
       ),
 
       obterAnamneseClinica(
@@ -1681,11 +1725,10 @@ export async function obterContextoPrescritorOdontologico({
 }) {
   garantirAreaOdontologia();
 
-  const contexto =
-    await prepararContextoClinico(
-      pacienteId,
-      usuario,
-    );
+  const [contexto, profissionais] = await Promise.all([
+    prepararContextoClinico(pacienteId, usuario),
+    listarProfissionaisPrescritores(),
+  ]);
 
   return {
     paciente:
@@ -1693,6 +1736,15 @@ export async function obterContextoPrescritorOdontologico({
 
     profissional:
       contexto.profissional,
+
+    profissionais,
+
+    mensagemProfissionaisVazio:
+      profissionais.length === 0
+        ? "Nenhum dentista ativo da Odontologia cadastrado. Cadastre o profissional (com ou sem login, com conselho e número de registro) em Usuários para ele aparecer aqui."
+        : null,
+
+    caminhoCadastroProfissional: "/usuarios",
 
     alertasClinicos:
       contexto.alertasClinicos,
@@ -2049,6 +2101,7 @@ export async function criarRascunhoPrescricaoOdontologica({
     await prepararContextoClinico(
       pacienteId,
       usuario,
+      dados?.profissionalId || null,
     );
 
   const medicamentos =
@@ -2148,6 +2201,7 @@ export async function atualizarRascunhoPrescricaoOdontologica({
     await prepararContextoClinico(
       pacienteId,
       usuario,
+      dados?.profissionalId || null,
     );
 
   const dadosAtualizacao = {
@@ -2182,6 +2236,10 @@ export async function atualizarRascunhoPrescricaoOdontologica({
             normalizado
               .observacoes,
         }
+      : {}),
+
+    ...(dados?.profissionalId
+      ? { profissionalId: contexto.profissional?.id ?? null }
       : {}),
 
     alertasClinicos:

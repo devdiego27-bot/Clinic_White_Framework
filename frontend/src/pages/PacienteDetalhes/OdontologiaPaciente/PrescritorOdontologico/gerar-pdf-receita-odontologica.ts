@@ -1,6 +1,9 @@
 import {
   gerarPdfDocumento,
 } from "../../DocumentosPaciente/gerar-pdf-documento";
+// Default genérico só sem clínica: quem chama passa o nome real
+// (nomeClinicaExibicao/identidadeClinicaExibicao do tenant).
+import { NOME_SISTEMA_GENERICO } from "../../../../utils/identidade-clinica";
 
 interface AssinaturaVisualReceita {
   titular: string;
@@ -157,7 +160,7 @@ function inserirAssinaturaVisual(
   assinatura:
     AssinaturaVisualReceita,
   nomeClinica:
-    string = "Sistema da clínica",
+    string = NOME_SISTEMA_GENERICO,
 ) {
   const titular =
     limparTitularCertificado(
@@ -345,7 +348,7 @@ function criarElementoPdf(
     AssinaturaVisualReceita,
 
   nomeClinica:
-    string = "Sistema da clínica",
+    string = NOME_SISTEMA_GENERICO,
 ) {
   const hospedeiro =
     document.createElement(
@@ -474,7 +477,7 @@ function baixarBlob(
 export async function gerarPdfReceitaOdontologica({
   conteudoHtml,
   assinaturaVisual,
-  nomeClinica = "Sistema da clínica",
+  nomeClinica = NOME_SISTEMA_GENERICO,
 }: DadosPdfReceitaOdontologica) {
   const conteudo =
     conteudoHtml.trim();
@@ -508,7 +511,7 @@ export async function gerarPdfReceitaOdontologica({
 export async function baixarPdfReceitaOdontologica({
   conteudoHtml,
   titulo,
-  nomeClinica = "Sistema da clínica",
+  nomeClinica = NOME_SISTEMA_GENERICO,
 }: DadosPdfReceitaOdontologica) {
   const blob =
     await gerarPdfReceitaOdontologica({

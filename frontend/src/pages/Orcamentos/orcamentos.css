@@ -3,7 +3,9 @@
   flex-direction: column;
   gap: 1.25rem;
   padding: 1.5rem;
-  max-width: 1200px;
+  max-width: min(1540px, 100%);
+  min-width: 0;
+  box-sizing: border-box;
   margin: 0 auto;
   width: 100%;
 }
@@ -192,6 +194,8 @@
 }
 
 .orcamentos-table-wrapper {
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--hatch-widget-border, #e5e7eb);
   border-radius: 0.75rem;
@@ -310,9 +314,41 @@
 /* varredura 5: ações visíveis em ~1257px (sidebar + conteúdo) */
 @media (max-width: 1400px) {
   .orcamentos-table { min-width: 0; }
-  .orcamentos-table th, .orcamentos-table td { padding-left: 8px; padding-right: 8px; overflow-wrap: anywhere; }
+  .orcamentos-table th, .orcamentos-table td { padding-left: 8px; padding-right: 8px; overflow-wrap: break-word; }
   .orcamentos-table th:last-child, .orcamentos-table td:last-child {
     position: sticky; right: 0; background: var(--surface, #fff);
     box-shadow: -6px 0 8px -6px rgba(0,0,0,.25); white-space: nowrap;
+  }
+}
+
+/* Varredura 8: tabela não corta em 1920px nem 1257px; valor/data/
+   situação inteiros, nome/título quebram entre palavras. */
+.orcamentos-page > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.orcamentos-table td:nth-child(3),
+.orcamentos-table td:nth-child(4),
+.orcamentos-table td:nth-child(5),
+.orcamentos-table td:nth-child(6) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.orcamentos-table td:first-child strong,
+.orcamentos-table td:nth-child(2) {
+  overflow-wrap: break-word;
+}
+.orcamentos-filter-field select {
+  min-width: min(13rem, 100%);
+}
+@media (max-width: 640px) {
+  .orcamentos-page {
+    padding: 1rem 0.75rem;
+  }
+  .orcamentos-filters > * {
+    flex: 1 1 100%;
+  }
+  .orcamentos-pagination {
+    flex-wrap: wrap;
   }
 }

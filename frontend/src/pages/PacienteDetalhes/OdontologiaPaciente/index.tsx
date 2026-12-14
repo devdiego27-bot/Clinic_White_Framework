@@ -408,10 +408,7 @@ function OdontologiaPaciente({
                   )}
 
                   <span>
-                    Paciente desde{" "}
-                    {formatarDataPerfil(
-                      paciente.createdAt,
-                    )}
+                    {`Paciente desde ${formatarDataPerfil(paciente.createdAt)}`}
                   </span>
                 </div>
               </div>

@@ -1,5 +1,6 @@
 import prisma from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import { garantirEstruturaDocumentoPrescritor } from "../services/seed-documentos-prescritor.js";
 import {
   inferirAreaInequivocaPorTexto,
   registroLegadoDeOutraArea,
@@ -361,6 +362,15 @@ export async function listarModelosDocumentos(
         true,
       );
     }
+
+    // Atestado padrão da área ativa sempre listável p/ emissão
+    // (clínica nova/migrada sem seed — varredura 8).
+    await garantirEstruturaDocumentoPrescritor(
+      prisma,
+      obterAreaAtivaContexto() === "ODONTOLOGIA"
+        ? "ATESTADO"
+        : "ATESTADO_HARMONIZACAO",
+    ).catch(() => null);
 
     const [itens, total] = await Promise.all([
       prisma.modeloDocumento.findMany({

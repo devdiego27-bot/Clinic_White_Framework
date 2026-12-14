@@ -1,5 +1,5 @@
 import {
-  normalizarNomeSistemaExibicao,
+  resolverIdentidadeClinica,
 } from "../utils/nome-sistema.js";
 
 const configuracoesEmissao = Object.freeze({
@@ -225,20 +225,28 @@ function montarCabecalho({
   prescricao,
   emitidaEm,
   nomeClinica,
+  identidadeClinica = null,
 }) {
+  const identidade =
+    identidadeClinica ||
+    resolverIdentidadeClinica({
+      configuracaoClinica: { nomeSistema: nomeClinica },
+      areaSistema: "ODONTOLOGIA",
+    });
   return `
     <header style="padding-bottom:16px;border-bottom:2px solid #b99a60;text-align:center;">
       <h1 style="margin:0;font-size:22px;color:#111827;">
-        ${escaparHtml(
-          normalizarNomeSistemaExibicao(
-            nomeClinica,
-          ),
-        )}
+        ${escaparHtml(identidade.nome)}
       </h1>
 
       <p style="margin:5px 0 0;color:#4b5563;">
-        Formosa - GO
+        ${escaparHtml(identidade.subtituloArea || "Odontologia")}
       </p>
+      ${
+        identidade.linhaContato
+          ? `<p style="margin:3px 0 0;color:#4b5563;font-size:12px;">${escaparHtml(identidade.linhaContato)}</p>`
+          : ""
+      }
     </header>
 
     <section style="margin-top:24px;text-align:center;">
@@ -320,6 +328,7 @@ function montarHtmlFormula({
   codigoVerificacao,
   emitidaEm,
   nomeClinica,
+  identidadeClinica = null,
 }) {
   const item =
     prescricao.itens.find(
@@ -349,6 +358,7 @@ function montarHtmlFormula({
         prescricao,
         emitidaEm,
         nomeClinica,
+        identidadeClinica,
       })}
 
       <section style="margin-top:24px;">
@@ -486,6 +496,7 @@ function montarHtmlExamesCirurgias({
   codigoVerificacao,
   emitidaEm,
   nomeClinica,
+  identidadeClinica = null,
 }) {
   const itensHtml =
     prescricao.itens
@@ -505,6 +516,7 @@ function montarHtmlExamesCirurgias({
         prescricao,
         emitidaEm,
         nomeClinica,
+        identidadeClinica,
       })}
 
       <section style="margin-top:24px;">
@@ -569,6 +581,7 @@ function montarHtmlAtestado({
   codigoVerificacao,
   emitidaEm,
   nomeClinica,
+  identidadeClinica = null,
 }) {
   const item =
     prescricao.itens.find(
@@ -611,6 +624,7 @@ function montarHtmlAtestado({
         prescricao,
         emitidaEm,
         nomeClinica,
+        identidadeClinica,
       })}
 
       <section style="margin-top:30px;">
@@ -866,6 +880,7 @@ export function montarHtmlDocumentoPrescritor({
   codigoVerificacao,
   emitidaEm,
   nomeClinica,
+  identidadeClinica = null,
 }) {
   if (
     prescricao.tipo ===
@@ -877,6 +892,7 @@ export function montarHtmlDocumentoPrescritor({
       codigoVerificacao,
       emitidaEm,
       nomeClinica,
+      identidadeClinica,
     });
   }
 
@@ -890,6 +906,7 @@ export function montarHtmlDocumentoPrescritor({
       codigoVerificacao,
       emitidaEm,
       nomeClinica,
+      identidadeClinica,
     });
   }
 
@@ -903,6 +920,7 @@ export function montarHtmlDocumentoPrescritor({
       codigoVerificacao,
       emitidaEm,
       nomeClinica,
+      identidadeClinica,
     });
   }
 

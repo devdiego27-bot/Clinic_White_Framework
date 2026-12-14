@@ -158,7 +158,7 @@ const parametrosDocumento: ParametroDocumento[] = [
     grupo: "Paciente",
     chave: "paciente.cidade",
     rotulo: "Cidade",
-    exemplo: "Formosa",
+    exemplo: "Cidade do paciente",
   },
   {
     grupo: "Paciente",
@@ -231,7 +231,19 @@ const parametrosDocumento: ParametroDocumento[] = [
     grupo: "Clínica",
     chave: "clinica.endereco",
     rotulo: "Endereço da clínica",
-    exemplo: "Praça Anísio Lobo, nº 167",
+exemplo: "Rua Exemplo, nº 100, Centro",
+  },
+  {
+    grupo: "Clínica",
+    chave: "clinica.cidade",
+    rotulo: "Cidade da clínica",
+    exemplo: "Cidade da clínica",
+  },
+  {
+    grupo: "Clínica",
+    chave: "clinica.estado",
+    rotulo: "UF da clínica",
+    exemplo: "UF",
   },
   {
     grupo: "Clínica",
@@ -358,7 +370,7 @@ function exemploParametro(parametro: ParametroDocumento): string {
       month: "long",
       year: "numeric",
     }).format(agora);
-    return `Formosa, ${extenso}`;
+    return extenso;
   }
   return parametro.exemplo;
 }

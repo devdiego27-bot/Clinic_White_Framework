@@ -524,6 +524,13 @@ export async function removerDominio(request, response) {
 const esquemaModeloClinica = z.object({
   modoClinica: z.enum(["HARMONIZACAO", "ODONTOLOGIA", "AMBOS"]),
   nomeSistema: z.string().min(2).max(80).optional(),
+  // Identidade real p/ documentos (varredura 8): opcionais, vazio limpa.
+  nomeClinica: z.string().max(120).nullable().optional(),
+  endereco: z.string().max(200).nullable().optional(),
+  telefone: z.string().max(40).nullable().optional(),
+  cnpj: z.string().max(30).nullable().optional(),
+  cidade: z.string().max(80).nullable().optional(),
+  estado: z.string().max(2).nullable().optional(),
 });
 
 export async function obterConfiguracaoTenant(request, response) {

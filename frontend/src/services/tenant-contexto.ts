@@ -4,8 +4,14 @@
 // (cor, logo, fontes, nome) sem rebuild por clínica.
 
 import api from "./api";
+import {
+  NOME_SISTEMA_GENERICO,
+  enderecoCompletoClinica,
+  linhaContatoClinica,
+  nomeRealClinica,
+} from "../utils/identidade-clinica";
 
-export const NOME_SISTEMA_GENERICO = "Sistema da clínica";
+export { NOME_SISTEMA_GENERICO };
 
 // Legado: nome da marca antiga do produto, que pode existir em dados
 // antigos do backend. Tratado como "sem nome" — nunca exibido.
@@ -33,10 +39,28 @@ export interface TemaTenant {
   nomeExibicao: string | null;
 }
 
+export interface IdentidadeClinica {
+  nome: string;
+  endereco: string | null;
+  telefone: string | null;
+  // Contexto público não expõe CNPJ; presente só quando a fonte
+  // autenticada informar (documento omite quando ausente).
+  cnpj?: string | null;
+  cidade: string | null;
+  estado: string | null;
+  // Derivados (identidadeClinicaExibicao): null sem cadastro real —
+  // documento omite a linha, nunca presume endereço/cidade.
+  enderecoCompleto?: string | null;
+  linhaContato?: string | null;
+}
+
 export interface ContextoTenant {
   modo: "single-tenant" | "multi-tenant";
   slug?: string;
   nomeSistema: string;
+  // Nome real da clínica (tenant/painel do dono) — vence o genérico.
+  nomeClinica?: string | null;
+  identidade?: IdentidadeClinica | null;
   tema: TemaTenant;
   // null em single-tenant = todos os módulos do código estão disponíveis.
   modulos: string[] | null;
@@ -45,18 +69,43 @@ export interface ContextoTenant {
 // Nome da clínica para exibição: nome de exibição do tema tem
 // prioridade, depois o nome do sistema; nunca a marca antiga e nunca
 // vazio — o genérico neutro é o último recurso.
+function nomeReal(valor: string | null | undefined): string | null {
+  return nomeRealClinica(valor);
+}
+
+// Prioridade (varredura 8): nome de exibição do tema > nome real da
+// clínica (tenant/painel do dono) > identidade > nomeSistema real >
+// genérico (só sem clínica/nome nenhum).
 export function nomeClinicaExibicao(
   contexto: ContextoTenant | null | undefined,
 ): string {
   if (!contexto) return NOME_SISTEMA_GENERICO;
 
-  const exibicao = (contexto.tema.nomeExibicao || "").trim();
+  return (
+    nomeReal(contexto.tema.nomeExibicao) ||
+    nomeReal(contexto.nomeClinica) ||
+    nomeReal(contexto.identidade?.nome) ||
+    nomeReal(contexto.nomeSistema) ||
+    NOME_SISTEMA_GENERICO
+  );
+}
 
-  if (exibicao && !NOME_MARCA_ANTIGA.test(exibicao)) {
-    return exibicao;
-  }
-
-  return normalizarNomeSistema(contexto.nomeSistema);
+export function identidadeClinicaExibicao(
+  contexto: ContextoTenant | null | undefined,
+): IdentidadeClinica {
+  const identidade = {
+    nome: nomeClinicaExibicao(contexto),
+    endereco: contexto?.identidade?.endereco || null,
+    telefone: contexto?.identidade?.telefone || null,
+    cnpj: contexto?.identidade?.cnpj || null,
+    cidade: contexto?.identidade?.cidade || null,
+    estado: contexto?.identidade?.estado || null,
+  };
+  return {
+    ...identidade,
+    enderecoCompleto: enderecoCompletoClinica(identidade),
+    linhaContato: linhaContatoClinica(identidade),
+  };
 }
 
 let contextoEmCache: ContextoTenant | null = null;
@@ -76,7 +125,8 @@ function normalizarContexto(
 ): ContextoTenant {
   return {
     ...contexto,
-    nomeSistema: normalizarNomeSistema(contexto.nomeSistema),
+    nomeSistema: nomeClinicaExibicao(contexto),
+    nomeClinica: nomeReal(contexto.nomeClinica) || nomeReal(contexto.identidade?.nome),
     tema: {
       ...contexto.tema,
       nomeExibicao:

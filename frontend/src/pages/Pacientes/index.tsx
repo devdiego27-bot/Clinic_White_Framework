@@ -1631,7 +1631,7 @@ dataUltimoContato:
                       event.target.value,
                     )
                   }
-                  placeholder="Informacoes adicionais sobre a origem"
+                  placeholder="Informações adicionais sobre a origem"
                 />
               </label>
             </div>
@@ -1969,7 +1969,7 @@ dataUltimoContato:
                       event.target.value,
                     )
                   }
-                  placeholder="Apartamento, sala ou referencia"
+                  placeholder="Apartamento, sala ou referência"
                 />
               </label>
 
@@ -1991,7 +1991,7 @@ dataUltimoContato:
                       event.target.value,
                     )
                   }
-                  placeholder="Informacoes adicionais sobre o paciente"
+                  placeholder="Informações adicionais sobre o paciente"
                 />
               </label>
             </div>
@@ -2237,12 +2237,12 @@ dataUltimoContato:
                   event.target.value,
                 )
               }
-              placeholder="Nome, CPF, telefone, email ou cidade"
+              placeholder="Nome, CPF, telefone, e-mail ou cidade"
             />
           </label>
 
           <label>
-            <span>Status</span>
+            <span>Situação</span>
 
             <select
               value={

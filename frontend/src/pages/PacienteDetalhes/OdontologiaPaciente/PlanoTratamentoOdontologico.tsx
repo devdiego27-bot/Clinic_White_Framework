@@ -65,6 +65,7 @@ import FechamentoProcedimentosFinanceiro from "../FinanceiroPaciente/FechamentoP
 
 import { confirmarInterno } from "../../../utils/dialogo-interno";
 import { obterProfissionalPadraoId } from "../../../utils/profissional-padrao";
+import AvisoSemProfissionais from "../../../components/AvisoSemProfissionais";
 import "./plano-tratamento-odontologico.css";
 
 interface PlanoTratamentoOdontologicoProps {
@@ -2454,6 +2455,9 @@ function PlanoTratamentoOdontologicoView({
                       ),
                     )}
                 </select>
+                {(opcoes?.profissionais.length ?? 0) === 0 && (
+                  <AvisoSemProfissionais areaRotulo="Odontologia" />
+                )}
               </label>
 
               <label className="plano-tratamento-campo">

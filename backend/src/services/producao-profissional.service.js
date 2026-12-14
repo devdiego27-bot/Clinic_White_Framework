@@ -362,7 +362,11 @@ export async function registrarFinanceiroEProducaoEvolucao({
     where: {
       id: profissional.id,
       ativo: true,
-      areasPermitidas: { has: areaSistema },
+      // Legado sem áreas = Ambas; sem login também produz.
+      OR: [
+        { areasPermitidas: { has: areaSistema } },
+        { areasPermitidas: { isEmpty: true } },
+      ],
     },
     select: { id: true, nome: true },
   });
@@ -766,10 +770,10 @@ export async function registrarProducaoOdontologiaPlanoItem({
             ativo:
               true,
 
-            areasPermitidas: {
-              has:
-                AREA_ODONTOLOGIA,
-            },
+            OR: [
+              { areasPermitidas: { has: AREA_ODONTOLOGIA } },
+              { areasPermitidas: { isEmpty: true } },
+            ],
           },
 
           select: {

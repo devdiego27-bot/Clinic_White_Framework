@@ -10,28 +10,34 @@ import {
 } from "../lib/profissionais-area.js";
 
 import {
-  normalizarNomeSistemaExibicao,
+  identidadeClinicaDeContexto,
+  resolverIdentidadeClinica,
 } from "../utils/nome-sistema.js";
+import {
+  garantirEstruturaDocumentoPrescritor,
+} from "../services/seed-documentos-prescritor.js";
 
-// Dados da clínica usados nas variáveis automáticas dos modelos de
-// documento (clinica.nome etc.). O nome vem do contexto da requisição
-// (ConfiguracaoClinica via autenticarUsuario); sem ele, o genérico
-// neutro — nunca a marca antiga do produto nem a clínica original.
-function configuracaoClinicaExibicao(nomeSistema) {
+// Identidade real da clínica (varredura 8) nas variáveis automáticas
+// dos modelos (clinica.nome etc.): nome do tenant/painel do dono
+// vence nomeSistema genérico; endereço/telefone/CNPJ só quando
+// cadastrados — omitidos (vazio) em vez de cidade presumida.
+function configuracaoClinicaExibicao(identidade) {
+  const resolvida =
+    identidade && typeof identidade === "object"
+      ? identidade
+      : resolverIdentidadeClinica({
+          configuracaoClinica: { nomeSistema: identidade },
+        });
   return {
-    nome:
-      normalizarNomeSistemaExibicao(
-        nomeSistema,
-      ),
-
-    cnpj:
-      "Não informado",
-
+    nome: resolvida.nome,
+    cnpj: resolvida.cnpj || "",
     endereco:
-      "Formosa - GO",
-
-    telefone:
-      "Não informado",
+      resolvida.endereco ||
+      [resolvida.cidade, resolvida.estado].filter(Boolean).join(" - "),
+    telefone: resolvida.telefone || "",
+    cidade: resolvida.cidade || "",
+    estado: resolvida.estado || "",
+    subtituloArea: resolvida.subtituloArea || "",
   };
 }
 
@@ -149,6 +155,7 @@ function formatarData(
 
 function formatarDataExtenso(
   data,
+  cidade = null,
 ) {
   const dataFormatada =
     new Intl.DateTimeFormat(
@@ -163,7 +170,8 @@ function formatarDataExtenso(
       data,
     );
 
-  return `Formosa, ${dataFormatada}`;
+  // Cidade só quando cadastrada de verdade (nunca presumida).
+  return cidade ? `${cidade}, ${dataFormatada}` : dataFormatada;
 }
 
 function calcularIdade(
@@ -321,7 +329,11 @@ function construirValoresAutomaticos({
   codigo,
   data,
   nomeClinica,
+  identidadeClinica = null,
 }) {
+  const clinica = configuracaoClinicaExibicao(
+    identidadeClinica || nomeClinica,
+  );
   return {
     "paciente.nome":
       texto(paciente.nome),
@@ -407,25 +419,23 @@ function construirValoresAutomaticos({
         profissional,
       ),
 
-    "clinica.nome":
-      normalizarNomeSistemaExibicao(
-        nomeClinica,
-      ),
+    "clinica.nome": clinica.nome,
 
-    "clinica.cnpj":
-      "Não informado",
+    "clinica.cnpj": clinica.cnpj,
 
-    "clinica.endereco":
-      "Formosa - GO",
+    "clinica.endereco": clinica.endereco,
 
-    "clinica.telefone":
-      "Não informado",
+    "clinica.telefone": clinica.telefone,
+
+    "clinica.cidade": clinica.cidade,
+
+    "clinica.estado": clinica.estado,
 
     "documento.data":
       formatarData(data),
 
     "documento.data_extenso":
-      formatarDataExtenso(data),
+      formatarDataExtenso(data, clinica.cidade || null),
 
     "documento.codigo":
       codigo,
@@ -578,11 +588,16 @@ async function resolverProfissionalDocumento(request, paciente, modelo) {
   const informadoId = texto(request.body?.profissionalId, "");
   const candidatoId = informadoId || paciente?.responsavelAtendimentoId || null;
   const profissional = candidatoId ? await buscarProfissional(candidatoId) : null;
+  // Informado explicitamente: basta atender na área (ativo + perfil
+  // de atendimento + área; sem login e nome de teste incluídos).
+  // Padrão pelo responsável do paciente continua exigindo profissão
+  // clínica e nunca demo (varredura 8).
   const valido =
     profissional &&
     profissional.ativo !== false &&
     profissionalAtendeArea(profissional, areaSistema) &&
-    profissionalPodeSerPadrao(profissional, areaSistema);
+    (informadoId ||
+      profissionalPodeSerPadrao(profissional, areaSistema));
   if (informadoId && !valido) {
     throw criarErro(
       "O profissional selecionado não atende nesta área. Escolha um profissional clínico da área ativa.",
@@ -658,6 +673,15 @@ export async function listarDocumentosPaciente(
       request.params.pacienteId,
     );
 
+    // Atestado padrão da área ativa sempre disponível p/ emissão
+    // (clínica nova/migrada sem seed — varredura 8).
+    await garantirEstruturaDocumentoPrescritor(
+      prisma,
+      obterAreaAtivaContexto() === "ODONTOLOGIA"
+        ? "ATESTADO"
+        : "ATESTADO_HARMONIZACAO",
+    ).catch(() => null);
+
     const itens =
       await prisma.documentoEmitido.findMany({
         where: {
@@ -716,9 +740,8 @@ export async function emitirDocumentoPaciente(
     const dataEmissao = new Date();
     const codigo = gerarCodigoDocumento();
 
-    const nomeClinica =
-      request.contextoClinica
-        ?.nomeSistema;
+    const identidadeClinica = identidadeClinicaDeContexto(request);
+    const nomeClinica = identidadeClinica.nome;
 
     const valoresAutomaticos =
       construirValoresAutomaticos({
@@ -727,6 +750,7 @@ export async function emitirDocumentoPaciente(
         codigo,
         data: dataEmissao,
         nomeClinica,
+        identidadeClinica,
       });
 
     const parametros =
@@ -819,7 +843,7 @@ export async function emitirDocumentoPaciente(
             profissional,
             clinica:
               configuracaoClinicaExibicao(
-                nomeClinica,
+                identidadeClinica,
               ),
 
             camposAdicionais,

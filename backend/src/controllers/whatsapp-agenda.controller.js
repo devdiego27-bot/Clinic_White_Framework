@@ -2,7 +2,9 @@ import prisma from "../lib/prisma-multiarea.js";
 
 import {
   NOME_SISTEMA_GENERICO,
-  normalizarNomeSistemaExibicao,
+  identidadeClinicaDeContexto,
+  nomeRealClinica,
+  resolverIdentidadeClinica,
 } from "../utils/nome-sistema.js";
 
 const tiposMensagemPermitidos =
@@ -17,70 +19,68 @@ const timezoneClinica =
   process.env.CLINICA_TIMEZONE ||
   "America/Sao_Paulo";
 
+// Genérico neutro só sem nome cadastrado; ambiente é override
+// explícito (varredura 8).
 export const nomeClinicaPadrao =
   process.env.NOME_CLINICA ||
-  "Sistema da clínica";
+  NOME_SISTEMA_GENERICO;
 
-// Nome da clínica para as mensagens: o tenant resolvido pela rota tem
-// prioridade; depois a ConfiguracaoClinica do banco; depois o nome
-// configurado por ambiente; por último, o genérico neutro — nunca a
-// marca antiga do produto.
-async function obterNomeClinica(request) {
-  const doTenant =
-    normalizarNomeSistemaExibicao(
-      request?.tenant?.tema
-        ?.nomeExibicao ||
-        request?.tenant
-          ?.nomeSistema,
-    );
-
-  if (
-    doTenant !==
-    NOME_SISTEMA_GENERICO
-  ) {
-    return doTenant;
-  }
-
-  try {
-    const configuracao =
-      await prisma
-        .configuracaoClinica
-        .findUnique({
-          where: {
-            id:
-              "principal",
-          },
-
-          select: {
-            nomeSistema:
-              true,
-          },
-        });
-
-    const doBanco =
-      normalizarNomeSistemaExibicao(
-        configuracao
-          ?.nomeSistema,
-      );
-
-    if (
-      doBanco !==
-      NOME_SISTEMA_GENERICO
-    ) {
-      return doBanco;
-    }
-  } catch {
-    // Segue para o fallback por ambiente.
-  }
-
-  return normalizarNomeSistemaExibicao(
-    nomeClinicaPadrao,
-  );
-}
-
+// Sem endereço presumido: só o override explícito por ambiente. O
+// endereço da mensagem vem do cadastro da clínica (identidade).
 export const enderecoClinica =
   process.env.ENDERECO_CLINICA ||
-  "Praça Anísio Lobo, nº 167, em frente ao Giraffas — Formosa/GO";
+  null;
+
+// Identidade da clínica para as mensagens (varredura 8): tenant +
+// contexto cadastrado (ConfiguracaoClinica via autenticação); se o
+// contexto não trouxer identidade, busca a ConfiguracaoClinica do
+// banco; ambiente só como override; genérico/sem endereço por
+// último — nunca nome/endereço da clínica original presumidos.
+export async function obterIdentidadeClinicaMensagem(request) {
+  const doContexto = identidadeClinicaDeContexto(request);
+  let identidade = doContexto;
+
+  if (
+    !nomeRealClinica(doContexto.nome) ||
+    !doContexto.enderecoCompleto
+  ) {
+    try {
+      const configuracao =
+        await prisma.configuracaoClinica.findUnique({
+          where: { id: "principal" },
+          select: {
+            nomeClinica: true,
+            nomeSistema: true,
+            endereco: true,
+            cidade: true,
+            estado: true,
+          },
+        });
+      const doBanco = resolverIdentidadeClinica({
+        tenant: request?.tenant || null,
+        configuracaoClinica: configuracao,
+      });
+      identidade = {
+        nome: nomeRealClinica(doContexto.nome) || doBanco.nome,
+        enderecoCompleto:
+          doContexto.enderecoCompleto || doBanco.enderecoCompleto,
+      };
+    } catch {
+      // Segue com contexto/ambiente.
+    }
+  }
+
+  return {
+    nome:
+      nomeRealClinica(identidade.nome) ||
+      nomeRealClinica(process.env.NOME_CLINICA) ||
+      NOME_SISTEMA_GENERICO,
+    endereco:
+      identidade.enderecoCompleto ||
+      enderecoClinica ||
+      null,
+  };
+}
 
  const simbolos = {
   sorriso:
@@ -294,6 +294,7 @@ function obterDescricaoAtendimento(
 
 function criarRodapeMensagem(
   agendamento,
+  endereco = null,
 ) {
   const linhas = [];
 
@@ -314,11 +315,12 @@ function criarRodapeMensagem(
     );
   }
 
+  // Sem endereço cadastrado, a linha some (nada presumido).
   if (
-    enderecoClinica
+    endereco
   ) {
     linhas.push(
-      `${simbolos.localizacao} ${enderecoClinica}`,
+      `${simbolos.localizacao} ${endereco}`,
     );
   }
 
@@ -333,6 +335,7 @@ function criarRodapeMensagem(
 function criarMensagemConfirmacao(
   agendamento,
   nomeClinica,
+  endereco = null,
 ) {
   const primeiroNome =
     obterPrimeiroNome(
@@ -365,6 +368,7 @@ function criarMensagemConfirmacao(
     `Você consegue confirmar sua presença? ${simbolos.coracaoAmarelo}`,
     criarRodapeMensagem(
       agendamento,
+      endereco,
     ),
   ].join("\n");
 }
@@ -372,6 +376,7 @@ function criarMensagemConfirmacao(
 function criarMensagemLembrete(
   agendamento,
   nomeClinica,
+  endereco = null,
 ) {
   const primeiroNome =
     obterPrimeiroNome(
@@ -404,6 +409,7 @@ function criarMensagemLembrete(
     `Estamos te aguardando! Caso precise reagendar, pedimos que nos avise com antecedência. ${simbolos.brilho}`,
     criarRodapeMensagem(
       agendamento,
+      endereco,
     ),
   ].join("\n");
 }
@@ -411,6 +417,7 @@ function criarMensagemLembrete(
 function criarMensagemReagendamento(
   agendamento,
   nomeClinica,
+  endereco = null,
 ) {
   const primeiroNome =
     obterPrimeiroNome(
@@ -445,6 +452,7 @@ function criarMensagemReagendamento(
     `Pode nos confirmar se o novo horário está bom para você? ${simbolos.coracaoAmarelo}`,
     criarRodapeMensagem(
       agendamento,
+      endereco,
     ),
   ].join("\n");
 }
@@ -487,6 +495,7 @@ export function criarMensagem(
   tipo,
   agendamento,
   nomeClinica,
+  endereco = null,
 ) {
   if (
     tipo ===
@@ -495,6 +504,7 @@ export function criarMensagem(
     return criarMensagemConfirmacao(
       agendamento,
       nomeClinica,
+      endereco,
     );
   }
 
@@ -505,6 +515,7 @@ export function criarMensagem(
     return criarMensagemLembrete(
       agendamento,
       nomeClinica,
+      endereco,
     );
   }
 
@@ -515,6 +526,7 @@ export function criarMensagem(
     return criarMensagemReagendamento(
       agendamento,
       nomeClinica,
+      endereco,
     );
   }
 
@@ -650,8 +662,8 @@ export async function obterMensagemWhatsAppAgendamento(
             .telefone,
       );
 
-    const nomeClinica =
-      await obterNomeClinica(
+    const identidadeMensagem =
+      await obterIdentidadeClinicaMensagem(
         request,
       );
 
@@ -659,7 +671,8 @@ export async function obterMensagemWhatsAppAgendamento(
       criarMensagem(
         tipo,
         agendamento,
-        nomeClinica,
+        identidadeMensagem.nome,
+        identidadeMensagem.endereco,
       );
 
     const url =

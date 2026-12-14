@@ -4,6 +4,7 @@ import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
   obterRelatorioProducaoRepasses,
 } from "../services/relatorios-producao-repasses.service.js";
+import { whereProfissionaisDaArea } from "../lib/profissionais-area.js";
 
 const UM_DIA =
   24 *
@@ -593,21 +594,7 @@ export async function obterOpcoesRelatorios(
         }),
 
         prisma.usuario.findMany({
-          where: {
-            ativo:
-              true,
-
-            perfil: {
-              in: [
-                "ADMIN",
-                "PROFISSIONAL",
-              ],
-            },
-
-            ...(obterAreaAtivaContexto()
-              ? { areasPermitidas: { has: obterAreaAtivaContexto() } }
-              : {}),
-          },
+          where: whereProfissionaisDaArea(obterAreaAtivaContexto()),
 
           select: {
             id:

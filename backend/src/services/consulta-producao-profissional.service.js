@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { whereProfissionaisDaArea } from "../lib/profissionais-area.js";
 
 const STATUS_REPASSE_PERMITIDOS =
   new Set([
@@ -1226,23 +1227,11 @@ export async function listarOpcoesProducoesProfissionais({
 
   const profissionais =
     await prisma.usuario.findMany({
-      where: {
-        // Quem produz nem sempre tem perfil PROFISSIONAL: a dona da
-        // clínica costuma ser ADMIN e também produz/recebe repasse.
-        // Sem o ADMIN aqui, o seletor de "Fechar repasse" ficava vazio
-        // e a produção dela aparecia zerada.
-        perfil: {
-          in: ["PROFISSIONAL", "ADMIN"],
-        },
-
-        ativo:
-          true,
-
-        areasPermitidas: {
-          has:
-            areaSistema,
-        },
-      },
+      // Quem produz nem sempre tem perfil PROFISSIONAL: a dona da
+      // clínica costuma ser ADMIN e também produz/recebe repasse.
+      // Regra única (varredura 8): ativo + ADMIN/PROFISSIONAL + área
+      // ou legado sem áreas; sem login também produz/seleciona.
+      where: whereProfissionaisDaArea(areaSistema),
 
       select: {
         id:

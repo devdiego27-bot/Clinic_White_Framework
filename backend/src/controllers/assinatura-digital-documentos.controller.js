@@ -20,6 +20,7 @@ import {
 } from "node:url";
 
 import prisma from "../lib/prisma-multiarea.js";
+import { identidadeClinicaDeContexto } from "../utils/nome-sistema.js";
 
 import {
   baixarBufferStorage,
@@ -806,6 +807,7 @@ async function executarAssinatura({
   pdfSaida,
   certificado,
   senha,
+  localAssinatura = null,
 }) {
   const java =
     await localizarJava();
@@ -845,8 +847,10 @@ async function executarAssinatura({
         "--signature-reason",
         "Documento clínico assinado digitalmente",
 
-        "--signature-location",
-        "Formosa - GO",
+        // Local só quando a clínica tem cidade/UF cadastrados.
+        ...(localAssinatura
+          ? ["--signature-location", localAssinatura]
+          : []),
 
         "--timezone",
         "America/Sao_Paulo",
@@ -1269,6 +1273,15 @@ export async function assinarDocumentoA1(
         caminhoCertificado,
 
       senha,
+
+      localAssinatura: (() => {
+        const identidade = identidadeClinicaDeContexto(request);
+        return identidade.cidade
+          ? [identidade.cidade, identidade.estado]
+              .filter(Boolean)
+              .join(" - ")
+          : null;
+      })(),
     });
 
     const pdfAssinado =

@@ -8,7 +8,12 @@ import {
   rotuloAreaSistema,
   whereEscopoArea,
 } from "../lib/escopo-area.js";
-import { profissionalAtendeArea } from "../lib/profissionais-area.js";
+import {
+  SELECAO_PROFISSIONAL_SELETOR,
+  comFlagsProfissional,
+  profissionalAtendeArea,
+  whereProfissionaisDaArea,
+} from "../lib/profissionais-area.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 const statusPermitidos = new Set([
@@ -675,17 +680,8 @@ export async function listarOpcoesPaciente(
         }),
 
         prisma.usuario.findMany({
-          where: {
-            ativo: true,
-            perfil: { in: ["ADMIN", "PROFISSIONAL"] },
-            ...(obterAreaAtivaContexto()
-              ? { areasPermitidas: { has: obterAreaAtivaContexto() } }
-              : {}),
-          },
-          select: {
-            id: true, nome: true, email: true, perfil: true,
-            profissao: true, ativo: true, areasPermitidas: true,
-          },
+          where: whereProfissionaisDaArea(obterAreaAtivaContexto()),
+          select: SELECAO_PROFISSIONAL_SELETOR,
 
           orderBy: {
             nome: "asc",
@@ -699,9 +695,13 @@ export async function listarOpcoesPaciente(
         origens.filter((origem) => !registroLegadoDeOutraArea(origem, areaAtiva)),
         { chave: (origem) => origem.nome, areaAtiva },
       ).map((origem) => comSeloEscopoArea(origem, areaAtiva)),
-      profissionais: profissionais.filter((profissional) =>
-        profissionalAtendeArea(profissional, areaAtiva),
-      ),
+      profissionais: profissionais
+        .filter((profissional) =>
+          profissionalAtendeArea(profissional, areaAtiva),
+        )
+        .map((profissional) =>
+          comFlagsProfissional(profissional, areaAtiva),
+        ),
       areaSistema: areaAtiva,
     });
   } catch (error) {

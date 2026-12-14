@@ -13,12 +13,30 @@ function misturar(cor: string, destino: number, proporcao: number) {
   return `#${canais.map((canal) => canal.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
 }
 
+// Contraste WCAG da cor principal com texto claro/escuro: o texto
+// sobre a cor (aba ativa, botão principal) usa o que contrasta mais
+// — Azul claro/Verde/Laranja com texto branco ficavam ilegíveis
+// (varredura 8); Dourado continua com texto escuro, Azul com branco.
+function luminanciaRelativa(cor: string) {
+  const canais = rgb(cor).map((canal) => {
+    const s = canal / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * canais[0] + 0.7152 * canais[1] + 0.0722 * canais[2];
+}
+
+export function corTextoSobrePrincipal(cor: string): string {
+  const luminancia = luminanciaRelativa(cor);
+  const contrasteBranco = 1.05 / (luminancia + 0.05);
+  const contrasteEscuro = (luminancia + 0.05) / (luminanciaRelativa("#211F1B") + 0.05);
+  return contrasteEscuro >= contrasteBranco ? "#211F1B" : "#FFFFFF";
+}
+
 export function aplicarTema(corInformada?: string | null) {
   const cor = corInformada && corPrincipalValida(corInformada)
     ? corInformada.toUpperCase()
     : COR_PRINCIPAL_PADRAO;
   const [r, g, b] = rgb(cor);
-  const luminancia = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   const raiz = document.documentElement;
   raiz.style.setProperty("--primary", cor);
   raiz.style.setProperty("--primary-rgb", `${r}, ${g}, ${b}`);
@@ -26,8 +44,10 @@ export function aplicarTema(corInformada?: string | null) {
   raiz.style.setProperty("--primary-active", misturar(cor, 0, 0.24));
   raiz.style.setProperty("--primary-light", misturar(cor, 255, 0.84));
   raiz.style.setProperty("--primary-muted", `rgba(${r}, ${g}, ${b}, 0.14)`);
-  raiz.style.setProperty("--primary-foreground", luminancia > 0.62 ? "#211F1B" : "#FFFFFF");
+  raiz.style.setProperty("--primary-foreground", corTextoSobrePrincipal(cor));
   raiz.style.setProperty("--focus-ring", `rgba(${r}, ${g}, ${b}, 0.34)`);
+  const metaTema = document.querySelector?.('meta[name="theme-color"]');
+  if (metaTema) metaTema.setAttribute("content", cor);
 }
 
 export function obterCorPrincipalTema() {

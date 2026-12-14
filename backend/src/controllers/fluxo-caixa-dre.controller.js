@@ -16,6 +16,11 @@ const STATUS_PARCELA_EM_ABERTO = [
 
 const MESES_MAXIMOS_PERIODO = 24;
 
+const ENUMS_FORMA_PAGAMENTO = new Set([
+  "DINHEIRO", "PIX", "CARTAO_CREDITO", "CARTAO_DEBITO",
+  "BOLETO", "TRANSFERENCIA", "CHEQUE", "MISTO", "OUTRO",
+]);
+
 function criarErroValidacao(
   mensagem,
   statusCode = 400,
@@ -383,10 +388,23 @@ export function agruparPorFormaPagamento(
   for (
     const pagamento of pagamentos
   ) {
-    // Nome cadastrado manda no agrupamento (varredura 7): duas
+    // Nome cadastrado manda no agrupamento (varreduras 7/8): duas
     // formas Pix diferentes não viram uma só, e nome não vira Outro.
+    // Pagamento antigo sem nome gravado usa a forma combinada na
+    // conta (nome cadastrado); enum solto não é nome.
+    const nomeConta = String(
+      pagamento.contaReceber?.formaPagamento ||
+        pagamento.contaPagar?.formaPagamento ||
+        "",
+    ).trim();
+    const nomeGravado = String(pagamento.formaPagamentoNome || "").trim();
     const forma =
-      pagamento.formaPagamentoNome ||
+      (nomeGravado && !ENUMS_FORMA_PAGAMENTO.has(nomeGravado.toUpperCase())
+        ? nomeGravado
+        : null) ||
+      (nomeConta && !ENUMS_FORMA_PAGAMENTO.has(nomeConta.toUpperCase())
+        ? nomeConta
+        : null) ||
       pagamento.formaPagamento ||
       "OUTRO";
 
@@ -801,6 +819,9 @@ async function buscarPagamentosReceber(
       dataPagamento: true,
       formaPagamento: true,
       formaPagamentoNome: true,
+      contaReceber: {
+        select: { formaPagamento: true },
+      },
     },
 
     orderBy: {

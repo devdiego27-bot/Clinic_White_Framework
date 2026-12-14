@@ -25,7 +25,7 @@ import {
 } from "../lib/registro.js";
 import { obterClientePrisma } from "../lib/prisma-tenant.js";
 import { garantirPastaClinica } from "../lib/arquivos-clinica.js";
-import { garantirEstruturaReceituario } from "./seed-documentos-prescritor.js";
+import { garantirEstruturasDocumentosClinica } from "./seed-documentos-prescritor.js";
 import { garantirEstruturaRecibo } from "./seed-documentos-recibo.js";
 import { criarHashSenha } from "../utils/senha.js";
 import {
@@ -149,16 +149,17 @@ export async function executarMigrationsBanco(databaseUrl) {
   return { stdout, stderr };
 }
 
-async function criarAdminClinica(clienteClinica, { nome, email, senhaTemporaria, nomeSistema }) {
+async function criarAdminClinica(clienteClinica, { nome, email, senhaTemporaria, nomeSistema, nomeClinica }) {
   const hash = await criarHashSenha(senhaTemporaria);
 
   await clienteClinica.$transaction(async (tx) => {
     await tx.configuracaoClinica.upsert({
       where: { id: "principal" },
-      update: { nomeSistema },
+      update: { nomeSistema, nomeClinica: nomeClinica || null },
       create: {
         id: "principal",
         nomeSistema,
+        nomeClinica: nomeClinica || null,
         modoClinica: "AMBOS",
         areasHabilitadas: ["HARMONIZACAO", "ODONTOLOGIA"],
       },
@@ -277,12 +278,14 @@ export async function provisionarClinica({
       email: adminEmail,
       senhaTemporaria,
       nomeSistema,
+      nomeClinica: nome,
     });
 
-    // Semeia tipo + modelo do Receituário Odontológico: sem eles, a
-    // emissão de receitas da clínica nova falha com 422.
-    await registrarLog(registro, tenant.id, "seed_documentos", "ok", "Tipo e modelo do Receituário Odontológico");
-    await garantirEstruturaReceituario(clienteClinica);
+    // Semeia tipos + modelos do prescritor (receita, fórmula,
+    // exames/cirurgias, atestado odontológico) e do atestado da
+    // Harmonização: sem eles, a emissão da clínica nova falha 422.
+    await registrarLog(registro, tenant.id, "seed_documentos", "ok", "Tipos e modelos do prescritor e atestados");
+    await garantirEstruturasDocumentosClinica(clienteClinica);
 
     // Idem para o Recibo de Pagamento (tipo + modelo padrão nas duas
     // áreas): sem ele, o PDF do recibo da clínica nova falha com 422.

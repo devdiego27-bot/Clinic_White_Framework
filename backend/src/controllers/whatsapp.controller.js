@@ -30,7 +30,7 @@ import {
   STATUS_MENSAGEM_WHATSAPP,
   TIPOS_MENSAGEM_WHATSAPP,
   garantirModelosPadrao,
-  obterNomeClinicaTenant,
+  obterIdentidadeClinicaWhatsApp,
   confirmacaoSemMensagem,
   obterStatusConfirmacao,
   resumirConfirmacoes,
@@ -775,6 +775,13 @@ export async function enviarMensagemWhatsApp(request, response) {
       }
     }
 
+    // Nome/endereço cadastrados da clínica (tenant + contexto);
+    // sem endereço cadastrado, a linha é omitida (varredura 8).
+    const identidadeWhatsApp = obterIdentidadeClinicaWhatsApp(
+      request.tenant,
+      request.contextoClinica,
+    );
+
     const {
       agendamento,
       telefone,
@@ -786,8 +793,8 @@ export async function enviarMensagemWhatsApp(request, response) {
       agendamentoId,
       tipo,
       modelo,
-      // Nome da clínica do tenant da requisição (ou o padrão).
-      nomeClinica: obterNomeClinicaTenant(request.tenant),
+      nomeClinica: identidadeWhatsApp.nome,
+      enderecoClinica: identidadeWhatsApp.endereco,
     });
 
     const registro = await prisma.mensagemWhatsApp.create({

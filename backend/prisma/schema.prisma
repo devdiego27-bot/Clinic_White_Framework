@@ -268,6 +268,16 @@ model ConfiguracaoClinica {
 
   nomeSistema String @default("Sistema da clínica")
 
+  // Identidade real da clínica para documentos (varredura 8): nome
+  // exibido no cabeçalho e dados de contato. Todos opcionais — sem
+  // cadastro, o documento omite a linha (nunca presume cidade/UF).
+  nomeClinica String?
+  endereco    String?
+  telefone    String?
+  cnpj        String?
+  cidade      String?
+  estado      String?
+
   modoClinica      ModoClinica   @default(HARMONIZACAO)
   areasHabilitadas AreaSistema[] @default([HARMONIZACAO])
 

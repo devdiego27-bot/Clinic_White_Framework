@@ -1799,22 +1799,7 @@ function ProducaoRepasse() {
             </button>
 
             <span>
-              Página{" "}
-              <strong>
-                {
-                  resposta
-                    .paginacao
-                    .pagina
-                }
-              </strong>{" "}
-              de{" "}
-              <strong>
-                {
-                  resposta
-                    .paginacao
-                    .totalPaginas
-                }
-              </strong>
+              {`Página ${resposta.paginacao.pagina} de ${resposta.paginacao.totalPaginas}`}
             </span>
 
             <button

@@ -5,8 +5,13 @@ import {
 } from "../../../contexts/AuthContext";
 
 import {
-  nomeClinicaExibicao,
+  identidadeClinicaExibicao,
 } from "../../../services/tenant-contexto";
+
+import {
+  iniciaisClinica,
+  subtituloAreaClinica,
+} from "../../../utils/identidade-clinica";
 
 import type { Paciente } from "../../../types/paciente";
 
@@ -110,8 +115,15 @@ const DocumentoOrcamento = forwardRef<
   } =
     useAuth();
 
-  const nomeClinica =
-    nomeClinicaExibicao(contextoTenant);
+  // Cabeçalho pela identidade cadastrada da clínica (varredura 8):
+  // nome real, iniciais do nome, subtítulo da área do orçamento e
+  // endereço só quando cadastrado — nada da clínica original fixo.
+  const identidadeClinica =
+    identidadeClinicaExibicao(contextoTenant);
+  const nomeClinica = identidadeClinica.nome;
+  const subtituloArea = subtituloAreaClinica(
+    orcamento.areaSistema || areaAtiva,
+  );
 
   // Mapa de aplicação é só da Harmonização (e só com pontos): no
   // orçamento odontológico ele não aparece nem no documento/PDF.
@@ -165,23 +177,25 @@ const DocumentoOrcamento = forwardRef<
       <header className="budget-document-header">
         <div className="budget-brand">
           <div className="budget-brand-symbol">
-            MC
+            {iniciaisClinica(nomeClinica)}
           </div>
 
           <div>
-            <span>
-              ODONTOLOGIA E ESTÉTICA
-            </span>
+            {subtituloArea && (
+              <span>
+                {subtituloArea.toUpperCase()}
+              </span>
+            )}
 
             <h1>
               {nomeClinica}
             </h1>
 
-            <p>
-              Praça Anísio Lobo, nº 167,
-              em frente ao Giraffas —
-              Formosa, Goiás
-            </p>
+            {identidadeClinica.linhaContato && (
+              <p>
+                {identidadeClinica.linhaContato}
+              </p>
+            )}
           </div>
         </div>
 

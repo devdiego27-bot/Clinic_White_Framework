@@ -178,8 +178,6 @@ const configuracoes: Record<
         obrigatorio:
           true,
 
-        valorInicial:
-          "Harmonização facial",
 
         opcoes: [
           {
@@ -2219,16 +2217,9 @@ function CadastroRapidoGlobal() {
       iniciais[
         campo.nome
       ] =
-        // Grupo padrão da categoria = área ativa.
-        configuracao.id === "fornecedor" && campo.nome === "areaSistema"
-          ? obterAreaAtivaArmazenada() || ""
-          : configuracao.id === "categoria-produto" && campo.nome === "grupo"
-          ? obterAreaAtivaArmazenada() === "ODONTOLOGIA"
-            ? "Odontologia"
-            : obterAreaAtivaArmazenada() === "HARMONIZACAO"
-              ? "Harmonização facial"
-              : ""
-          : campo.valorInicial ??
+        // Sem área/grupo presumidos (varredura 8): fornecedor e
+        // categoria nascem sem área/grupo, exigindo escolha.
+        campo.valorInicial ??
             (
               campo.tipo ===
               "booleano"

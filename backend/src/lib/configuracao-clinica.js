@@ -7,6 +7,8 @@
 //   ODONTOLOGIA  -> [ODONTOLOGIA]
 //   AMBOS        -> [HARMONIZACAO, ODONTOLOGIA]
 
+import { NOME_SISTEMA_GENERICO } from "../utils/nome-sistema.js";
+
 export const CONFIGURACAO_ID = "principal";
 
 export const MODOS_CLINICA = ["HARMONIZACAO", "ODONTOLOGIA", "AMBOS"];
@@ -55,14 +57,43 @@ export async function obterOuCriarConfiguracao(clientePrisma) {
   return clientePrisma.configuracaoClinica.create({
     data: {
       id: CONFIGURACAO_ID,
-      nomeSistema: "Sistema da clínica",
+      nomeSistema: NOME_SISTEMA_GENERICO,
       modoClinica: "AMBOS",
       areasHabilitadas: ["HARMONIZACAO", "ODONTOLOGIA"],
     },
   });
 }
 
-// Grava o modelo da clínica (modo + nome). As áreas são derivadas do modo.
+// Campos de identidade da clínica (documentos): texto opcional,
+// vazio limpa o campo (documento omite a linha em vez de presumir).
+export const CAMPOS_IDENTIDADE_CLINICA = [
+  "nomeClinica",
+  "endereco",
+  "telefone",
+  "cnpj",
+  "cidade",
+  "estado",
+];
+
+export function normalizarIdentidadeClinica(dados) {
+  const campos = {};
+  for (const campo of CAMPOS_IDENTIDADE_CLINICA) {
+    if (dados?.[campo] === undefined) continue;
+    const valor = dados[campo] === null ? "" : String(dados[campo]).trim();
+    if (valor.length > 200) {
+      throw new Error("IDENTIDADE_CLINICA_LONGA");
+    }
+    campos[campo] = valor
+      ? campo === "estado"
+        ? valor.toUpperCase().slice(0, 2)
+        : valor
+      : null;
+  }
+  return campos;
+}
+
+// Grava o modelo da clínica (modo + nome + identidade). As áreas são
+// derivadas do modo.
 export async function atualizarConfiguracaoClinica(clientePrisma, dados) {
   const modoClinica = normalizarModoClinica(dados?.modoClinica);
 
@@ -75,6 +106,7 @@ export async function atualizarConfiguracaoClinica(clientePrisma, dados) {
   const campos = {
     modoClinica,
     areasHabilitadas: AREAS_POR_MODO[modoClinica],
+    ...normalizarIdentidadeClinica(dados),
   };
 
   if (nomeSistema !== undefined) {
@@ -86,7 +118,7 @@ export async function atualizarConfiguracaoClinica(clientePrisma, dados) {
     update: campos,
     create: {
       id: CONFIGURACAO_ID,
-      nomeSistema: nomeSistema || "Sistema da clínica",
+      nomeSistema: nomeSistema || NOME_SISTEMA_GENERICO,
       ...campos,
     },
   });

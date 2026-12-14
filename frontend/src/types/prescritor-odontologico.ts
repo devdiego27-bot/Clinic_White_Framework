@@ -51,6 +51,9 @@ export interface ProfissionalResumoPrescritor {
   email?: string | null;
   perfil?: string | null;
   profissao?: string | null;
+  acessoSistema?: boolean;
+  semLogin?: boolean;
+  registroCompleto?: boolean;
   conselhoProfissional?: string | null;
   numeroRegistroProfissional?: string | null;
   ufRegistroProfissional?: string | null;
@@ -75,6 +78,9 @@ export interface AlertasClinicosPrescritor {
 export interface ContextoPrescritorOdontologico {
   paciente: PacienteResumoPrescritor;
   profissional: ProfissionalResumoPrescritor | null;
+  // Dentistas selecionáveis (com/sem login) — varredura 8.
+  profissionais?: ProfissionalResumoPrescritor[];
+  mensagemProfissionaisVazio?: string | null;
   alertasClinicos: AlertasClinicosPrescritor;
 
   tiposPrescricao: Array<
@@ -215,6 +221,7 @@ export interface ItemPrescricaoOdontologicaInput {
 }
 
 export interface CriarPrescricaoOdontologicaInput {
+  profissionalId?: string | null;
   tipo: TipoPrescricaoOdontologica;
   titulo?: string | null;
   conteudoLivre?: string | null;
@@ -223,6 +230,7 @@ export interface CriarPrescricaoOdontologicaInput {
 }
 
 export interface AtualizarPrescricaoOdontologicaInput {
+  profissionalId?: string | null;
   tipo?: TipoPrescricaoOdontologica;
   titulo?: string | null;
   conteudoLivre?: string | null;

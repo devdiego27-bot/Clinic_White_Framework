@@ -1633,7 +1633,7 @@ function CentralConfirmacoes() {
             }
           >
             <option value="TODOS">
-              Todos os status
+              Todas as situações
             </option>
 
             {statusDisponiveis.map(

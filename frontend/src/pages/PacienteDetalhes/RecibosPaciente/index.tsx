@@ -30,6 +30,7 @@ import {
   criarReciboManual,
   emitirRecibo,
   listarRecibosPaciente,
+  vincularReciboAParcela,
 } from "../../../services/recibos";
 
 
@@ -339,6 +340,13 @@ function RecibosPaciente({
       "",
     );
 
+  // Vínculo posterior (varredura 8): recibo avulso ganha botão para
+  // vincular a parcela paga depois — antes só existia a API.
+  const [vinculando, setVinculando] = useState<ReciboPagamento | null>(null);
+  const [vinculoPosteriorPagamentoId, setVinculoPosteriorPagamentoId] =
+    useState("");
+  const [salvandoVinculo, setSalvandoVinculo] = useState(false);
+
   const feedbackRef = useRef<HTMLDivElement>(null);
   const [opcoesFormaPagamento, setOpcoesFormaPagamento] = useState<OpcaoFormaPagamentoArea[]>([]);
   const [contasPaciente, setContasPaciente] = useState<ContaReceber[]>([]);
@@ -386,8 +394,16 @@ function RecibosPaciente({
       vinculoPagamentoId: pagamentoId,
       valor: vinculo ? String(vinculo.pagamento.valor) : atual.valor,
       dataPagamento: vinculo ? String(vinculo.pagamento.dataPagamento).slice(0, 10) : atual.dataPagamento,
+      // Forma pelo NOME cadastrado do pagamento (ou da conta):
+      // pelo enum, forma customizada tipo OUTRO não casava com
+      // nenhuma opção e a forma se perdia/“Outro”.
       formaPagamento: vinculo
-        ? obterFormaPagamentoPadrao(opcoesFormaPagamento, vinculo.pagamento.formaPagamento) || atual.formaPagamento
+        ? obterFormaPagamentoPadrao(
+            opcoesFormaPagamento,
+            vinculo.pagamento.formaPagamentoNome ||
+              vinculo.conta.formaPagamento ||
+              vinculo.pagamento.formaPagamento,
+          ) || atual.formaPagamento
         : atual.formaPagamento,
       referenteA: vinculo && !atual.referenteA
         ? tituloLegivel(vinculo.conta.descricao, `Parcela ${vinculo.parcela.numero}`)
@@ -536,10 +552,6 @@ function RecibosPaciente({
       return;
     }
 
-    if (!formulario.formaPagamento) {
-      setErro(opcoesFormaPagamento.length ? "Selecione a forma de pagamento cadastrada." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de criar o recibo.");
-      return;
-    }
     const vinculoPrevio = pagamentosVinculaveis.find((item) => item.pagamento.id === formulario.vinculoPagamentoId);
     const existentePrevio = vinculoPrevio
       ? reciboAtivoDoVinculo(vinculoPrevio.pagamento.id, vinculoPrevio.parcela.id)
@@ -553,6 +565,10 @@ function RecibosPaciente({
         `Esta parcela já tem o recibo ${existentePrevio.numero || "em rascunho"} (${nomesStatus[existentePrevio.status]}). Nenhum recibo novo foi criado.`,
       );
       setVisualizando(existentePrevio);
+      return;
+    }
+    if (!formulario.formaPagamento && !vinculoPrevio) {
+      setErro(opcoesFormaPagamento.length ? "Selecione a forma de pagamento cadastrada." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de criar o recibo.");
       return;
     }
     try {
@@ -774,6 +790,53 @@ function RecibosPaciente({
       setProcessandoId(
         "",
       );
+    }
+  }
+
+  async function confirmarVinculoPosterior(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+    if (!vinculando || !podeGerenciar) return;
+    const vinculo = pagamentosVinculaveis.find(
+      (item) => item.pagamento.id === vinculoPosteriorPagamentoId,
+    );
+    if (!vinculo) {
+      setErro("Selecione a parcela paga para vincular este recibo.");
+      return;
+    }
+    const existente = reciboAtivoDoVinculo(
+      vinculo.pagamento.id,
+      vinculo.parcela.id,
+    );
+    if (existente && existente.id !== vinculando.id) {
+      setErro(
+        `Esta parcela já tem o recibo ${existente.numero || "em rascunho"}. ` +
+          "Nenhum vínculo foi feito para não duplicar; cancele o excedente antes de vincular outro.",
+      );
+      return;
+    }
+    try {
+      setSalvandoVinculo(true);
+      setErro("");
+      setSucesso("");
+      const atualizado = await vincularReciboAParcela(vinculando.id, {
+        parcelaId: vinculo.parcela.id,
+        contaReceberId: vinculo.conta.id,
+        pagamentoReceberId: vinculo.pagamento.id,
+      });
+      substituirRecibo(atualizado);
+      setVinculando(null);
+      setVinculoPosteriorPagamentoId("");
+      setSucesso(
+        `Recibo vinculado à parcela ${vinculo.parcela.numero} — forma de pagamento: ${rotuloFormaPagamento(atualizado)}. Nenhum recibo novo foi criado.`,
+      );
+    } catch (error) {
+      setErro(
+        extrairErro(error, "Não foi possível vincular o recibo à parcela."),
+      );
+    } finally {
+      setSalvandoVinculo(false);
     }
   }
 
@@ -1049,6 +1112,25 @@ function RecibosPaciente({
                         <FiEye />
                         Visualizar
                       </button>
+
+                      {podeGerenciar &&
+                        recibo.status !== "CANCELADO" &&
+                        !recibo.parcelaReceberId &&
+                        !recibo.pagamentoReceberId &&
+                        !recibo.pagamentoReceber && (
+                          <button
+                            type="button"
+                            className="recibos-acao"
+                            onClick={() => {
+                              setErro("");
+                              setSucesso("");
+                              setVinculoPosteriorPagamentoId("");
+                              setVinculando(recibo);
+                            }}
+                          >
+                            Vincular a parcela
+                          </button>
+                        )}
 
                       {podeGerenciar &&
                         recibo.status ===
@@ -1500,6 +1582,17 @@ function RecibosPaciente({
               </div>
 
               <div>
+                <small>Vínculo</small>
+                <strong>
+                  {visualizando.parcelaReceberId ||
+                  visualizando.pagamentoReceberId ||
+                  visualizando.pagamentoReceber
+                    ? "Vinculado a parcela paga"
+                    : "Avulso (sem parcela vinculada)"}
+                </strong>
+              </div>
+
+              <div>
                 <small>
                   Criado por
                 </small>
@@ -1572,6 +1665,102 @@ function RecibosPaciente({
                 Fechar
               </button>
             </footer>
+          </div>
+        </div>
+      )}
+
+      {vinculando && (
+        <div className="recibos-modal">
+          <div
+            className="recibos-modal__painel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-vincular-recibo"
+          >
+            <header>
+              <div>
+                <span>VÍNCULO POSTERIOR</span>
+                <h3 id="titulo-vincular-recibo">
+                  Vincular recibo a parcela paga
+                </h3>
+                <p>
+                  Recibo {vinculando.numero || "em rascunho"} de{" "}
+                  {formatarMoeda(vinculando.valor)} — ao vincular, a forma
+                  de pagamento vem do pagamento da parcela e nenhum recibo
+                  novo é criado.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="recibos-modal__fechar"
+                aria-label="Fechar"
+                onClick={() => setVinculando(null)}
+              >
+                <FiX />
+              </button>
+            </header>
+            <form onSubmit={confirmarVinculoPosterior}>
+              <div className="recibos-form-grid">
+                <label className="recibos-form-grid__completo">
+                  <span>Parcela paga</span>
+                  <select
+                    required
+                    value={vinculoPosteriorPagamentoId}
+                    onChange={(event) =>
+                      setVinculoPosteriorPagamentoId(event.target.value)
+                    }
+                  >
+                    <option value="">Selecione a parcela paga</option>
+                    {pagamentosVinculaveis.map(({ conta, parcela, pagamento }) => {
+                      const existente = reciboAtivoDoVinculo(
+                        pagamento.id,
+                        parcela.id,
+                      );
+                      const ocupado =
+                        existente && existente.id !== vinculando.id;
+                      return (
+                        <option
+                          key={pagamento.id}
+                          value={pagamento.id}
+                          disabled={Boolean(ocupado)}
+                        >
+                          {tituloLegivel(conta.descricao, "Conta a receber")} —
+                          parcela {parcela.numero} —{" "}
+                          {formatarMoeda(pagamento.valor)} em{" "}
+                          {formatarData(pagamento.dataPagamento)} —{" "}
+                          {rotuloFormaPagamento(pagamento)}
+                          {ocupado
+                            ? ` — já tem recibo ${existente.numero || "em rascunho"}`
+                            : ""}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  {pagamentosVinculaveis.length === 0 && (
+                    <small>
+                      Nenhuma parcela paga deste paciente nesta área para
+                      vincular.
+                    </small>
+                  )}
+                </label>
+              </div>
+              <footer>
+                <button
+                  type="button"
+                  className="recibos-botao recibos-botao--secundario"
+                  onClick={() => setVinculando(null)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="recibos-botao recibos-botao--primario"
+                  disabled={salvandoVinculo || !vinculoPosteriorPagamentoId}
+                >
+                  {salvandoVinculo ? "Vinculando..." : "Vincular recibo"}
+                </button>
+              </footer>
+            </form>
           </div>
         </div>
       )}

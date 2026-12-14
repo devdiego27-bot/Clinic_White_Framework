@@ -553,7 +553,7 @@ function ListaTenants({
               type="search"
               value={busca}
               onChange={(event) => setBusca(event.target.value)}
-              placeholder="Buscar por nome, slug ou domínio..."
+              placeholder="Buscar por nome, endereço ou domínio..."
               aria-label="Buscar clínica"
             />
           </label>
@@ -1089,6 +1089,14 @@ function DetalheTenant({ id }: { id: string }) {
     useState<ConfiguracaoTenantPainel | null>(null);
   const [erroModelo, setErroModelo] = useState("");
   const [nomeSistemaModelo, setNomeSistemaModelo] = useState("");
+  const [identidadeModelo, setIdentidadeModelo] = useState({
+    nomeClinica: "",
+    endereco: "",
+    telefone: "",
+    cnpj: "",
+    cidade: "",
+    estado: "",
+  });
   const [modoSelecionado, setModoSelecionado] =
     useState<ModoClinica>("AMBOS");
   const [salvandoModelo, setSalvandoModelo] = useState(false);
@@ -1204,6 +1212,14 @@ function DetalheTenant({ id }: { id: string }) {
 
       setConfiguracao(dados);
       setNomeSistemaModelo(dados.nomeSistema);
+      setIdentidadeModelo({
+        nomeClinica: dados.nomeClinica ?? "",
+        endereco: dados.endereco ?? "",
+        telefone: dados.telefone ?? "",
+        cnpj: dados.cnpj ?? "",
+        cidade: dados.cidade ?? "",
+        estado: dados.estado ?? "",
+      });
       setModoSelecionado(dados.modoClinica);
     } catch (error) {
       setErroModelo(extrairErroPainel(error));
@@ -1370,6 +1386,12 @@ function DetalheTenant({ id }: { id: string }) {
       const atualizada = await atualizarModeloClinica(tenant.id, {
         modoClinica: modoSelecionado,
         nomeSistema: nome,
+        nomeClinica: identidadeModelo.nomeClinica.trim() || null,
+        endereco: identidadeModelo.endereco.trim() || null,
+        telefone: identidadeModelo.telefone.trim() || null,
+        cnpj: identidadeModelo.cnpj.trim() || null,
+        cidade: identidadeModelo.cidade.trim() || null,
+        estado: identidadeModelo.estado.trim() || null,
       });
 
       setConfiguracao(atualizada);
@@ -1847,6 +1869,40 @@ function DetalheTenant({ id }: { id: string }) {
                 </div>
               </label>
 
+              <p className="painel-dono-muted">
+                Identidade nos documentos (atestado, receituário): nome
+                real da clínica e contato. Campo vazio é omitido no
+                documento — nada é presumido.
+              </p>
+              {(
+                [
+                  ["nomeClinica", "Nome da clínica nos documentos", 120],
+                  ["endereco", "Endereço", 200],
+                  ["telefone", "Telefone", 40],
+                  ["cnpj", "CNPJ", 30],
+                  ["cidade", "Cidade", 80],
+                  ["estado", "UF", 2],
+                ] as const
+              ).map(([campo, rotulo, maximo]) => (
+                <label className="painel-dono-field" key={campo}>
+                  <span>{rotulo}</span>
+                  <div>
+                    <input
+                      type="text"
+                      value={identidadeModelo[campo]}
+                      onChange={(event) =>
+                        setIdentidadeModelo((atual) => ({
+                          ...atual,
+                          [campo]: event.target.value,
+                        }))
+                      }
+                      maxLength={maximo}
+                      disabled={salvandoModelo}
+                    />
+                  </div>
+                </label>
+              ))}
+
               <div className="painel-dono-modulos-grid">
                 {OPCOES_MODELO.map((opcao) => {
                   const selecionada = modoSelecionado === opcao.valor;
@@ -1891,7 +1947,19 @@ function DetalheTenant({ id }: { id: string }) {
                 disabled={
                   salvandoModelo ||
                   (configuracao.modoClinica === modoSelecionado &&
-                    configuracao.nomeSistema === nomeSistemaModelo.trim())
+                    configuracao.nomeSistema === nomeSistemaModelo.trim() &&
+                    (configuracao.nomeClinica ?? "") ===
+                      identidadeModelo.nomeClinica.trim() &&
+                    (configuracao.endereco ?? "") ===
+                      identidadeModelo.endereco.trim() &&
+                    (configuracao.telefone ?? "") ===
+                      identidadeModelo.telefone.trim() &&
+                    (configuracao.cnpj ?? "") ===
+                      identidadeModelo.cnpj.trim() &&
+                    (configuracao.cidade ?? "") ===
+                      identidadeModelo.cidade.trim() &&
+                    (configuracao.estado ?? "") ===
+                      identidadeModelo.estado.trim())
                 }
               >
                 <FiSave />

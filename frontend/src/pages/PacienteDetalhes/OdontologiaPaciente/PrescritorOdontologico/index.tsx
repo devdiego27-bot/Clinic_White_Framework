@@ -54,6 +54,8 @@ import {
 import {
   nomeClinicaExibicao,
 } from "../../../../services/tenant-contexto";
+import { nomeProfissionalExibicao } from "../../../../utils/profissional-padrao";
+import AvisoSemProfissionais from "../../../../components/AvisoSemProfissionais";
 
 import type {
   ContextoPrescritorOdontologico,
@@ -284,8 +286,11 @@ function obterRegistroProfissional(
   const profissional =
     contexto?.profissional;
 
-  if (!profissional) {
-    return "Profissional não identificado";
+  if (
+    !profissional ||
+    nomeProfissionalExibicao(profissional, "") === ""
+  ) {
+    return "Selecione o profissional responsável";
   }
 
   const conselho =
@@ -311,12 +316,8 @@ function obterRegistroProfissional(
       )
       .join(" ");
 
-  return (
-    registro ||
-    profissional
-      .profissao ||
-    "Registro profissional não informado"
-  );
+  // Profissão crua (OUTRO/DENTISTA) nunca é o "registro" exibido.
+  return registro || "Registro profissional não informado";
 }
 
 function PrescritorOdontologico({
@@ -338,6 +339,11 @@ function PrescritorOdontologico({
     >(
       null,
     );
+
+  const [
+    profissionalPrescritorId,
+    setProfissionalPrescritorId,
+  ] = useState("");
 
   const [
     prescricoes,
@@ -481,6 +487,28 @@ function PrescritorOdontologico({
           setContexto(
             novoContexto,
           );
+
+          // Prescritor selecionável (varredura 8): padrão é o
+          // profissional do contexto quando ele é dentista da lista,
+          // ou o único dentista com registro completo.
+          setProfissionalPrescritorId((atual) => {
+            const lista = novoContexto.profissionais ?? [];
+            if (atual && lista.some((item) => item.id === atual)) {
+              return atual;
+            }
+            if (
+              novoContexto.profissional &&
+              lista.some(
+                (item) => item.id === novoContexto.profissional?.id,
+              )
+            ) {
+              return novoContexto.profissional.id;
+            }
+            const comRegistro = lista.filter(
+              (item) => item.registroCompleto,
+            );
+            return comRegistro.length === 1 ? comRegistro[0].id : "";
+          });
 
           // Histórico do receituário não zera após salvar:
           // recarga vazia tendo registros é resposta parcial.
@@ -1097,6 +1125,7 @@ function PrescritorOdontologico({
         await emitirPrescricaoOdontologica(
           pacienteId,
           prescricao.id,
+          profissionalPrescritorId || null,
         );
 
       setPrescricoes(
@@ -1488,10 +1517,11 @@ function PrescritorOdontologico({
             </small>
 
             <strong>
-              {contexto
-                ?.profissional
-                ?.nome ||
-                "Não identificado"}
+              {nomeProfissionalExibicao(
+                (contexto?.profissionais ?? []).find(
+                  (item) => item.id === profissionalPrescritorId,
+                ) || contexto?.profissional,
+              )}
             </strong>
 
             <p>
@@ -1499,6 +1529,35 @@ function PrescritorOdontologico({
                 contexto,
               )}
             </p>
+
+            <label>
+              <span>Profissional prescritor</span>
+              <select
+                value={profissionalPrescritorId}
+                onChange={(evento) =>
+                  setProfissionalPrescritorId(evento.target.value)
+                }
+              >
+                <option value="">
+                  Selecione o profissional prescritor
+                </option>
+                {(contexto?.profissionais ?? []).map((profissional) => (
+                  <option key={profissional.id} value={profissional.id}>
+                    {profissional.nome}
+                    {profissional.semLogin ? " (sem login)" : ""}
+                    {profissional.registroCompleto === false
+                      ? " — registro incompleto"
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {(contexto?.profissionais ?? []).length === 0 && (
+              <AvisoSemProfissionais
+                mensagem={contexto?.mensagemProfissionaisVazio}
+                areaRotulo="Odontologia"
+              />
+            )}
           </div>
         </article>
 

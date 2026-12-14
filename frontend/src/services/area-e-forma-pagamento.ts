@@ -196,3 +196,69 @@ export function deduplicarPorIdENumero<
   }
   return resultado;
 }
+
+// Escopo de um registro em relação à tela (varredura 8): o selo e o
+// filtro de Estoque/Formas distinguem "só desta área" de
+// "compartilhado (Ambas)" — produto Ambas (ex.: anestésico) aparece
+// na Harmonização legitimamente, mas nunca disfarçado de item
+// exclusivo da área.
+export type EscopoAreaRegistro = "PROPRIA" | "AMBAS" | "OUTRA";
+
+export function escopoAreaRegistro(
+  areaSistema: string | null | undefined,
+  areaTela: string | null | undefined,
+): EscopoAreaRegistro {
+  if (ehAreaAmbas(areaSistema)) return "AMBAS";
+  return registroDaArea(areaSistema, areaTela) ? "PROPRIA" : "OUTRA";
+}
+
+export function rotuloEscopoArea(
+  areaSistema: string | null | undefined,
+  areaTela: string | null | undefined,
+): string {
+  const escopo = escopoAreaRegistro(areaSistema, areaTela);
+  if (escopo === "AMBAS") return "Ambas as áreas (compartilhado)";
+  const area = normalizarAreaSistema(areaSistema);
+  if (area === "ODONTOLOGIA") return "Somente Odontologia";
+  if (area === "HARMONIZACAO") return "Somente Harmonização";
+  return "Área não informada";
+}
+
+// Registro de agenda (agendamento/bloqueio) pertence à tela?
+// Bloqueio legado sem areaSistema, mas de profissional só da outra
+// área (área declarada, areasPermitidas ou profissão DENTISTA/
+// HARMONIZADOR), não vaza para a Harmonização/Odontologia.
+// Bloqueio geral (sem profissional) e Ambas continuam nas duas.
+export interface RegistroAgendaAreaMinimo {
+  areaSistema?: string | null;
+  profissional?: {
+    areaSistema?: string | null;
+    areasPermitidas?: string[] | null;
+    profissao?: string | null;
+  } | null;
+}
+
+export function registroAgendaDaArea(
+  item: RegistroAgendaAreaMinimo,
+  areaTela: string | null | undefined,
+): boolean {
+  if (!registroDaArea(item.areaSistema, areaTela)) return false;
+  const profissional = item.profissional;
+  if (!profissional) return true;
+  if (!registroDaArea(profissional.areaSistema, areaTela)) return false;
+  const permitidas = profissional.areasPermitidas?.filter(Boolean) ?? [];
+  if (
+    permitidas.length > 0 &&
+    areaTela &&
+    !permitidas.includes(areaTela) &&
+    !permitidas.includes("AMBAS")
+  ) {
+    return false;
+  }
+  if (permitidas.length === 0 && ehAreaAmbas(profissional.areaSistema)) {
+    const profissao = String(profissional.profissao ?? "").toUpperCase();
+    if (areaTela === "HARMONIZACAO" && profissao === "DENTISTA") return false;
+    if (areaTela === "ODONTOLOGIA" && profissao === "HARMONIZADOR") return false;
+  }
+  return true;
+}

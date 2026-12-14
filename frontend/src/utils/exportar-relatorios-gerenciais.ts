@@ -1,6 +1,9 @@
 import type {
   jsPDF,
 } from "jspdf";
+// Default genérico só sem clínica: quem chama passa o nome real
+// (nomeClinicaExibicao/identidadeClinicaExibicao do tenant).
+import { NOME_SISTEMA_GENERICO } from "./identidade-clinica";
 import { formatarDataHoraBrasilia } from "./busca-e-datas";
 import { formatarRotuloClinica } from "./rotulos-clinica";
 
@@ -390,7 +393,7 @@ function sanitizarNomeCabecalhoExcel(nome: string): string {
   return nome
     .replace(/[&"]/g, "")
     .trim()
-    .slice(0, 40) || "Sistema da clínica";
+    .slice(0, 40) || NOME_SISTEMA_GENERICO;
 }
 
 function adicionarCabecalhoPdf(
@@ -399,7 +402,7 @@ function adicionarCabecalhoPdf(
   relatorio:
     RelatoriosGerenciais,
   nomeClinica:
-    string = "Sistema da clínica",
+    string = NOME_SISTEMA_GENERICO,
 ) {
   const larguraPagina =
     documento
@@ -530,7 +533,7 @@ function adicionarRodapesPdf(
   documento:
     DocumentoPdf,
   nomeClinica:
-    string = "Sistema da clínica",
+    string = NOME_SISTEMA_GENERICO,
 ) {
   const quantidadePaginas =
     documento
@@ -596,7 +599,7 @@ export async function exportarRelatorioPdf(
   relatorio:
     RelatoriosGerenciais,
   nomeClinica:
-    string = "Sistema da clínica",
+    string = NOME_SISTEMA_GENERICO,
 ) {
   const [
     moduloJsPdf,
@@ -1716,7 +1719,7 @@ function estilizarPlanilha(
   cabecalhos:
     string[],
   nomeClinica:
-    string = "Sistema da clínica",
+    string = NOME_SISTEMA_GENERICO,
 ) {
   planilha.views = [
     {
@@ -2112,7 +2115,7 @@ function adicionarPlanilha(
   larguras:
     number[],
   nomeClinica:
-    string = "Sistema da clínica",
+    string = NOME_SISTEMA_GENERICO,
 ) {
   const linhasNormalizadas =
     linhas.length >
@@ -2207,7 +2210,7 @@ export async function exportarRelatorioExcel(
   relatorio:
     RelatoriosGerenciais,
   nomeClinica:
-    string = "Sistema da clínica",
+    string = NOME_SISTEMA_GENERICO,
 ) {
   const ExcelJS =
     await import(

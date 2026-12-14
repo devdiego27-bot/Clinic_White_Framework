@@ -1,9 +1,11 @@
 import prisma from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
+  SELECAO_PROFISSIONAL_SELETOR,
   comFlagsProfissional,
   escolherProfissionalPadrao,
   filtrarProfissionaisDaArea,
+  whereProfissionaisDaArea,
 } from "../lib/profissionais-area.js";
 
 // GET /api/profissionais — profissionais da ÁREA ATIVA (varredura 5):
@@ -17,15 +19,8 @@ export async function listarProfissionais(request, response) {
   try {
     const areaSistema = obterAreaAtivaContexto();
     const profissionaisBrutos = await prisma.usuario.findMany({
-      where: {
-        ativo: true,
-        perfil: { in: ["ADMIN", "PROFISSIONAL"] },
-        ...(areaSistema ? { areasPermitidas: { has: areaSistema } } : {}),
-      },
-      select: {
-        id: true, nome: true, email: true, perfil: true,
-        profissao: true, ativo: true, areasPermitidas: true, areaInicial: true,
-      },
+      where: whereProfissionaisDaArea(areaSistema),
+      select: SELECAO_PROFISSIONAL_SELETOR,
       orderBy: { nome: "asc" },
     });
     const profissionais = filtrarProfissionaisDaArea(profissionaisBrutos, areaSistema)
@@ -38,7 +33,7 @@ export async function listarProfissionais(request, response) {
     let responsavelPaciente = null;
     const selecao = {
       id: true, nome: true, perfil: true, profissao: true,
-      ativo: true, areasPermitidas: true,
+      ativo: true, acessoSistema: true, areasPermitidas: true,
     };
     if (request.query.agendamentoId) {
       const agendamento = await prisma.agendamento.findFirst({
@@ -66,6 +61,14 @@ export async function listarProfissionais(request, response) {
       itens: profissionais,
       areaSistema,
       profissionalPadraoId: padrao?.id || null,
+      // Estado vazio explicado (varredura 8): a tela mostra o caminho
+      // de cadastro em vez de um seletor vazio sem explicação.
+      vazio: profissionais.length === 0,
+      mensagemVazio:
+        profissionais.length === 0
+          ? `Nenhum profissional ativo atende nesta área. Cadastre um profissional (com ou sem login) em Usuários, com esta área permitida, para ele aparecer aqui.`
+          : null,
+      caminhoCadastro: "/usuarios",
     });
   } catch (erro) {
     console.error("Erro ao listar profissionais:", erro);

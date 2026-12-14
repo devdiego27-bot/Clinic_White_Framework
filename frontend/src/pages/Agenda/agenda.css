@@ -1159,3 +1159,31 @@
 /* Varredura 4: cabeçalho não fica sob o topo fixo */
 .agenda-page,.agenda-page h1,.agenda-page section{scroll-margin-top:84px}
 .agenda-upcoming-card{top:84px;max-height:calc(100vh - 104px)}
+
+/* Varredura 8: abertura dos contadores e nome sem sobrepor. */
+.agenda-summary-card > small {
+  grid-column: 1 / -1;
+  color: #7b746a;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.agenda-upcoming-description strong,
+.agenda-upcoming-description span {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+@media (max-width: 1400px) {
+  .agenda-summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .agenda-summary-card.total {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 680px) {
+  .agenda-summary-card.total {
+    grid-column: auto;
+  }
+}

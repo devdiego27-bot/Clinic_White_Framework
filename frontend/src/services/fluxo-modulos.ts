@@ -36,19 +36,32 @@ export interface ProfissionalReal {
   areasPermitidas: string[];
   areaInicial: string | null;
   usuarioLogado: boolean;
+  // Sem login também atende/produz e é selecionável (varredura 8).
+  acessoSistema?: boolean;
+  semLogin?: boolean;
+  ehDemo?: boolean;
+  podeSerPadrao?: boolean;
 }
 
 export async function listarProfissionaisReais(): Promise<{
   itens: ProfissionalReal[];
   profissionalPadraoId: string | null;
+  mensagemVazio: string | null;
 }> {
   const resposta = await api.get<{
     itens: ProfissionalReal[];
     profissionalPadraoId: string | null;
+    mensagemVazio?: string | null;
   }>("/profissionais");
+  const itens = resposta.data.itens ?? [];
   return {
-    itens: resposta.data.itens ?? [],
+    itens,
     profissionalPadraoId: resposta.data.profissionalPadraoId ?? null,
+    mensagemVazio:
+      resposta.data.mensagemVazio ??
+      (itens.length === 0
+        ? "Nenhum profissional ativo atende nesta área. Cadastre um profissional (com ou sem login) em Usuários, com esta área permitida, para ele aparecer aqui."
+        : null),
   };
 }
 

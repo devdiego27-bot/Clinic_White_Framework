@@ -55,7 +55,11 @@ import type {
 } from "../../types/produtos";
 
 import { exemplosPorArea, rotuloAreaSistema } from "../../utils/area-sistema";
-import { filtrarPorAreaSistema } from "../../services/area-e-forma-pagamento";
+import {
+  escopoAreaRegistro,
+  filtrarPorAreaSistema,
+  rotuloEscopoArea,
+} from "../../services/area-e-forma-pagamento";
 import "./produtos.css";
 
 interface OpcaoCadastro {
@@ -413,6 +417,12 @@ function Produtos() {
     useState(
       1,
     );
+
+  // Filtro de escopo (varredura 8): distingue item só desta área de
+  // compartilhado "Ambas" (ex.: anestésico na Harmonização).
+  const [escopoArea, setEscopoArea] = useState<
+    "TODOS" | "PROPRIA" | "AMBAS"
+  >("TODOS");
 
   const [
     carregando,
@@ -1231,6 +1241,8 @@ function Produtos() {
       filtrosVazios,
     );
 
+    setEscopoArea("TODOS");
+
     void carregarProdutos(
       filtrosVazios,
     );
@@ -1264,6 +1276,14 @@ function Produtos() {
       novosFiltros,
     );
   }
+
+  const produtosVisiveis = produtos.filter(
+    (produto) =>
+      escopoArea === "TODOS" ||
+      escopoAreaRegistro(produto.areaSistema, areaAtiva) === escopoArea,
+  );
+  const categoriasFiltro = filtrarPorAreaSistema(categorias, areaAtiva);
+  const marcasFiltro = filtrarPorAreaSistema(marcas, areaAtiva);
 
   return (
     <main className="produtos-relacionados">
@@ -1874,7 +1894,7 @@ function Produtos() {
               </h2>
 
               <p>
-                {total} {total === 1 ? "registro encontrado" : "registros encontrados"}.
+                {`${produtosVisiveis.length} ${produtosVisiveis.length === 1 ? "produto exibido" : "produtos exibidos"} nesta página, de ${total} ${total === 1 ? "registro encontrado" : "registros encontrados"} na busca. Item “Ambas” é compartilhado entre Odontologia e Harmonização.`}
               </p>
             </div>
           </div>
@@ -1927,7 +1947,7 @@ function Produtos() {
               Todas as categorias
             </option>
 
-            {categorias.map(
+            {categoriasFiltro.map(
               (
                 categoria,
               ) => (
@@ -1969,7 +1989,7 @@ function Produtos() {
               Todas as marcas
             </option>
 
-            {marcas.map(
+            {marcasFiltro.map(
               (
                 marca,
               ) => (
@@ -2023,6 +2043,26 @@ function Produtos() {
             </option>
           </select>
 
+          <select
+            aria-label="Escopo de área dos produtos"
+            value={escopoArea}
+            onChange={(evento) =>
+              setEscopoArea(
+                evento.target.value as "TODOS" | "PROPRIA" | "AMBAS",
+              )
+            }
+          >
+            <option value="TODOS">
+              {`Área: ${rotuloAreaAtiva} + compartilhados`}
+            </option>
+            <option value="PROPRIA">
+              {`Somente ${rotuloAreaAtiva}`}
+            </option>
+            <option value="AMBAS">
+              Somente compartilhados (Ambas)
+            </option>
+          </select>
+
           <button
             type="button"
             onClick={
@@ -2049,10 +2089,14 @@ function Produtos() {
           <div className="produtos-relacionados__vazio">
             Carregando produtos...
           </div>
-        ) : produtos.length ===
+        ) : produtosVisiveis.length ===
           0 ? (
           <div className="produtos-relacionados__vazio">
-            Nenhum produto encontrado.
+            {escopoArea === "AMBAS"
+              ? "Nenhum produto compartilhado (Ambas) nesta página."
+              : escopoArea === "PROPRIA"
+                ? `Nenhum produto somente de ${rotuloAreaAtiva} nesta página.`
+                : "Nenhum produto encontrado."}
           </div>
         ) : (
           <div className="produtos-relacionados__tabela">
@@ -2061,6 +2105,10 @@ function Produtos() {
                 <tr>
                   <th>
                     Produto
+                  </th>
+
+                  <th>
+                    Área
                   </th>
 
                   <th>
@@ -2084,7 +2132,7 @@ function Produtos() {
                   </th>
 
                   <th>
-                    Status
+                    Situação
                   </th>
 
                   <th>
@@ -2094,7 +2142,7 @@ function Produtos() {
               </thead>
 
               <tbody>
-                {produtos.map(
+                {produtosVisiveis.map(
                   (
                     produto,
                   ) => (
@@ -2109,12 +2157,26 @@ function Produtos() {
                         </strong>
 
                         <small>
-                          {produto.codigoInterno ||
-                            "Sem código"}
-                          {rotuloAreaSistema(produto.areaSistema)
-                            ? ` · ${rotuloAreaSistema(produto.areaSistema)}`
-                            : ""}
+                          {produto.codigoInterno || "Sem código"}
                         </small>
+                      </td>
+
+                      <td>
+                        <span
+                          className={
+                            escopoAreaRegistro(
+                              produto.areaSistema,
+                              areaAtiva,
+                            ) === "AMBAS"
+                              ? "produtos-area-selo produtos-area-selo--ambas"
+                              : "produtos-area-selo"
+                          }
+                        >
+                          {rotuloEscopoArea(
+                            produto.areaSistema,
+                            areaAtiva,
+                          )}
+                        </span>
                       </td>
 
                       <td>
@@ -2144,10 +2206,7 @@ function Produtos() {
                         </strong>
 
                         <small>
-                          Mínimo:{" "}
-                          {formatarQuantidade(
-                            produto.estoqueMinimo,
-                          )}
+                          {`Mínimo: ${formatarQuantidade(produto.estoqueMinimo)}`}
                         </small>
                       </td>
 
@@ -2240,10 +2299,7 @@ function Produtos() {
           </button>
 
           <span>
-            Página{" "}
-            {filtrosAplicados.pagina ||
-              1}{" "}
-            de {totalPaginas}
+            {`Página ${filtrosAplicados.pagina || 1} de ${totalPaginas}`}
           </span>
 
           <button

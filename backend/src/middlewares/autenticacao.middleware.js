@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { NOME_SISTEMA_GENERICO } from "../utils/nome-sistema.js";
 
 import authConfig from "../config/auth.js";
 import prisma from "../lib/prisma.js";
@@ -12,7 +13,7 @@ const configuracaoClinicaPadrao = {
     "principal",
 
   nomeSistema:
-    "Sistema da clínica",
+    NOME_SISTEMA_GENERICO,
 
   modoClinica: "AMBOS",
 
@@ -81,17 +82,26 @@ function calcularAreasAcesso(
           ),
       );
 
-  return permitidasUsuario
-    .filter(
+  const permitidasValidas =
+    permitidasUsuario.filter(
       (area) =>
         areasSistema.has(
           area,
-        ) &&
-        habilitadasClinica
-          .includes(
-            area,
-          ),
+        ),
     );
+
+  // Legado sem áreas gravadas = Ambas (varredura 8): não bloqueia o
+  // login nem esconde o profissional dos seletores.
+  if (permitidasValidas.length === 0) {
+    return habilitadasClinica;
+  }
+
+  return permitidasValidas.filter(
+    (area) =>
+      habilitadasClinica.includes(
+        area,
+      ),
+  );
 }
 
 export async function autenticarUsuario(
@@ -304,6 +314,20 @@ export async function autenticarUsuario(
       nomeSistema:
         configuracaoClinica
           .nomeSistema,
+
+      // Identidade real p/ documentos (varredura 8).
+      nomeClinica:
+        configuracaoClinica.nomeClinica || null,
+      endereco:
+        configuracaoClinica.endereco || null,
+      telefone:
+        configuracaoClinica.telefone || null,
+      cnpj:
+        configuracaoClinica.cnpj || null,
+      cidade:
+        configuracaoClinica.cidade || null,
+      estado:
+        configuracaoClinica.estado || null,
 
       modoClinica:
         configuracaoClinica

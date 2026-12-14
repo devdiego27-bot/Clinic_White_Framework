@@ -40,6 +40,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import SeletorProcedimento from "../../components/FluxoModulos/SeletorProcedimento";
+import AvisoSemProfissionais from "../../components/AvisoSemProfissionais";
 import SeletorBuscavel from "../../components/SeletorBuscavel";
 import ProximoPasso from "../../components/FluxoModulos/ProximoPasso";
 import {
@@ -61,6 +62,7 @@ import {
 
 import {
   obterProfissionalPadraoId,
+  profissionalVisivelNaArea,
 } from "../../utils/profissional-padrao";
 
 import WhatsAppAgendaActions from "../../components/WhatsAppAgendaActions";
@@ -78,7 +80,7 @@ import type {
 
 import { confirmarInterno } from "../../utils/dialogo-interno";
 import "./agenda.css";
-import { registroDaArea } from "../../services/area-e-forma-pagamento";
+import { registroAgendaDaArea } from "../../services/area-e-forma-pagamento";
 
 type TipoModal =
   | "AGENDAMENTO"
@@ -779,16 +781,8 @@ function Agenda() {
       );
 
       setProfissionais(
-        (profissionaisResponse.data ?? []).filter(
-          (profissional) =>
-            !/\bdemo\b|demonstra[cç][aã]o|\bteste\b|^outro$/i.test(
-              profissional.nome || "",
-            ) &&
-            registroDaArea(profissional.areaSistema, areaAtiva) &&
-            (!(profissional.areasPermitidas?.length) ||
-              !areaAtiva ||
-              profissional.areasPermitidas.includes(areaAtiva) ||
-              profissional.areasPermitidas.includes("AMBAS")),
+        (profissionaisResponse.data ?? []).filter((profissional) =>
+          profissionalVisivelNaArea(profissional, areaAtiva),
         ),
       );
     } catch (error) {
@@ -849,25 +843,38 @@ function Agenda() {
       // deste estado e ficavam desatualizados após salvar.
       if (sequencia !== sequenciaAgendaRef.current) return;
       // Separação de áreas na tela: bloqueio/agendamento só da outra
-      // área nunca aparece aqui, mesmo se a API devolver tudo.
-      const daArea = <
-        T extends {
-          areaSistema?: string | null;
-          profissional?: { areaSistema?: string | null; areasPermitidas?: string[] | null } | null;
-        },
-      >(
-        item: T,
-      ) =>
-        registroDaArea(item.areaSistema, areaAtiva) &&
-        registroDaArea(item.profissional?.areaSistema, areaAtiva) &&
-        (!(item.profissional?.areasPermitidas?.length) ||
-          !areaAtiva ||
-          item.profissional.areasPermitidas.includes(areaAtiva) ||
-          item.profissional.areasPermitidas.includes("AMBAS"));
+      // área nunca aparece aqui, mesmo se a API devolver tudo —
+      // inclusive bloqueio legado sem areaSistema de profissional
+      // só da outra área (profissão denuncia). Deduplica por id e
+      // recorta pelo período exibido: grade e contadores contam
+      // exatamente o mesmo conjunto (varredura 8).
+      const inicioPeriodo = new Date(periodo.inicio).getTime();
+      const fimPeriodo = new Date(periodo.fim).getTime();
+      const noPeriodo = (item: { inicio: string; fim: string }) =>
+        new Date(item.inicio).getTime() < fimPeriodo &&
+        new Date(item.fim).getTime() > inicioPeriodo;
+      const semDuplicar = <T extends { id: string }>(itens: T[]) => {
+        const vistos = new Set<string>();
+        return itens.filter((item) => {
+          if (vistos.has(item.id)) return false;
+          vistos.add(item.id);
+          return true;
+        });
+      };
       setAgenda({
         ...response.data,
-        agendamentos: (response.data.agendamentos ?? []).filter(daArea),
-        bloqueios: (response.data.bloqueios ?? []).filter(daArea),
+        agendamentos: semDuplicar(
+          (response.data.agendamentos ?? []).filter(
+            (item) =>
+              registroAgendaDaArea(item, areaAtiva) && noPeriodo(item),
+          ),
+        ),
+        bloqueios: semDuplicar(
+          (response.data.bloqueios ?? []).filter(
+            (item) =>
+              registroAgendaDaArea(item, areaAtiva) && noPeriodo(item),
+          ),
+        ),
       });
     } catch (error) {
       console.error(
@@ -1017,62 +1024,40 @@ function Agenda() {
       ],
     );
 
-  const estatisticas =
-    useMemo(
-      () => {
-        const hoje =
-          obterDataLocalTexto(
-            new Date().toISOString(),
-          );
-
-        return {
-          total:
-            agenda.agendamentos
-              .length,
-
-          hoje:
-            agenda.agendamentos.filter(
-              (
-                agendamento,
-              ) =>
-                obterDataLocalTexto(
-                  agendamento.inicio,
-                ) === hoje &&
-                ![
-                  "CANCELADO",
-                  "FALTOU",
-                ].includes(
-                  agendamento.status,
-                ),
-            ).length,
-
-          confirmados:
-            agenda.agendamentos.filter(
-              (
-                agendamento,
-              ) =>
-                agendamento.status ===
-                "CONFIRMADO",
-            ).length,
-
-          atendidos:
-            agenda.agendamentos.filter(
-              (
-                agendamento,
-              ) =>
-                agendamento.status ===
-                "ATENDIDO",
-            ).length,
-
-          bloqueios:
-            agenda.bloqueios
-              .length,
-        };
-      },
-      [
-        agenda,
-      ],
-    );
+  // Contadores fecham com a grade (varredura 8): total é só
+  // agendamentos do período exibido (deduplicados, com os filtros
+  // atuais); a abertura por situação soma o total; bloqueios são
+  // itens à parte da grade; quem começa fora de 08h–20h não aparece
+  // na grade semana/dia e é avisado, não escondido na conta.
+  const estatisticas = useMemo(() => {
+    const hoje = obterDataLocalTexto(new Date().toISOString());
+    const contar = (status: string[]) =>
+      agenda.agendamentos.filter((agendamento) =>
+        status.includes(agendamento.status),
+      ).length;
+    const foraHorarioGrade = [
+      ...agenda.agendamentos,
+      ...agenda.bloqueios,
+    ].filter((item) => {
+      const hora = new Date(item.inicio).getHours();
+      return hora < 8 || hora >= 20;
+    }).length;
+    return {
+      total: agenda.agendamentos.length,
+      hoje: agenda.agendamentos.filter(
+        (agendamento) =>
+          obterDataLocalTexto(agendamento.inicio) === hoje &&
+          !["CANCELADO", "FALTOU"].includes(agendamento.status),
+      ).length,
+      confirmados: contar(["CONFIRMADO"]),
+      agendados: contar(["AGENDADO", "EM_ATENDIMENTO"]),
+      atendidos: contar(["ATENDIDO"]),
+      canceladosFaltas: contar(["CANCELADO", "FALTOU"]),
+      bloqueios: agenda.bloqueios.length,
+      grade: agenda.agendamentos.length + agenda.bloqueios.length,
+      foraHorarioGrade,
+    };
+  }, [agenda]);
 
   // Recorte exibido no calendário (semana/mês/dia visível): os
   // "próximos atendimentos" só consideram esse período e os
@@ -2659,11 +2644,18 @@ function Agenda() {
             <FiCalendar />
           </div>
 
-          <span>Eventos no período exibido (inclui cancelados/faltas)</span>
+          <span>Agendamentos no período exibido</span>
 
           <strong>
             {estatisticas.total}
           </strong>
+
+          <small>
+            {`${estatisticas.confirmados} confirmados · ${estatisticas.agendados} agendados/em atendimento · ${estatisticas.atendidos} atendidos · ${estatisticas.canceladosFaltas} cancelados/faltas`}
+          </small>
+          <small>
+            {`Na grade: ${estatisticas.grade} itens (${estatisticas.total} agendamentos + ${estatisticas.bloqueios} bloqueios)${estatisticas.foraHorarioGrade > 0 ? ` · ${estatisticas.foraHorarioGrade} começam fora de 08h–20h e não aparecem na grade semana/dia` : ""}`}
+          </small>
         </article>
 
         <article className="agenda-summary-card today">
@@ -2690,6 +2682,10 @@ function Agenda() {
           <strong>
             {estatisticas.confirmados}
           </strong>
+
+          <small>
+            {`de ${estatisticas.total} agendamentos no período, com os filtros atuais`}
+          </small>
         </article>
 
         <article className="agenda-summary-card attended">
@@ -2752,6 +2748,11 @@ function Agenda() {
                   }
                 >
                   {profissional.nome}
+                  {profissional.areasPermitidas?.includes("AMBAS") ||
+                  (profissional.areasPermitidas?.includes("ODONTOLOGIA") &&
+                    profissional.areasPermitidas?.includes("HARMONIZACAO"))
+                    ? " · Ambas"
+                    : ""}
                 </option>
               ),
             )}
@@ -2760,7 +2761,7 @@ function Agenda() {
 
         <label>
           <span>
-            Status
+            Situação
           </span>
 
           <select
@@ -2778,7 +2779,7 @@ function Agenda() {
             }
           >
             <option value="TODOS">
-              Todos os status
+              Todas as situações
             </option>
 
             {statusAgendamento.map(
@@ -3438,6 +3439,9 @@ function Agenda() {
                         )
                       }
                     />
+                    {profissionais.length === 0 && (
+                      <AvisoSemProfissionais />
+                    )}
                   </label>
 
                   <label className="agenda-field">

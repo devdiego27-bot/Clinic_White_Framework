@@ -145,6 +145,18 @@ export function descreverOperacaoAuditoria({ usuarioNome, acao, entidade, nomeRe
   return `${quem} ${verbo} ${alvo}.`;
 }
 
+// Uma entrada por ação (varredura 8): o middleware geral só grava
+// quando a operação teve efeito (2xx, usuário) e ainda não foi
+// auditada explicitamente pelo controller nem é resposta
+// idempotente sem efeito (recibo já existia/já emitido).
+export function deveAuditarOperacaoGeral({ request, statusCode } = {}) {
+  if (!request?.usuario) return false;
+  if (statusCode < 200 || statusCode >= 300) return false;
+  if (request.auditoriaExplicitaRegistrada) return false;
+  if (request.auditoriaSuprimida) return false;
+  return true;
+}
+
 export function auditarOperacoesGerais(request, response, next) {
   const metodo = String(request.method || "").toUpperCase();
   const acaoMetodo = ACOES_POR_METODO[metodo];
@@ -184,10 +196,12 @@ export function auditarOperacoesGerais(request, response, next) {
   }
 
   response.on("finish", () => {
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      return;
-    }
-    if (!request.usuario) {
+    if (
+      !deveAuditarOperacaoGeral({
+        request,
+        statusCode: response.statusCode,
+      })
+    ) {
       return;
     }
     // Último segmento parecido com id vira entidadeId (best-effort),

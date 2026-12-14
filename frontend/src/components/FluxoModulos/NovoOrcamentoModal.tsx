@@ -4,6 +4,7 @@ import api from "../../services/api";
 import SeletorBuscavel from "../SeletorBuscavel";
 import { useAuth } from "../../contexts/AuthContext";
 import SeletorProcedimento from "./SeletorProcedimento";
+import AvisoSemProfissionais from "../AvisoSemProfissionais";
 import {
   formatarMoedaFluxo,
   listarFormasPagamentoCadastradas,
@@ -13,6 +14,7 @@ import {
   type ProfissionalReal,
 } from "../../services/fluxo-modulos";
 import type { Orcamento } from "../../types/orcamento";
+import { profissionalVisivelNaArea } from "../../utils/profissional-padrao";
 import "./fluxo-modulos.css";
 
 interface PacienteOpcao {
@@ -24,6 +26,11 @@ interface PacienteOpcao {
 interface ItemNovo {
   localId: string;
   procedimento: ProcedimentoBusca | null;
+  // Item livre (varredura 8): nome digitado sem vincular procedimento
+  // cadastrado. Antes a linha sem procedimento era descartada em
+  // silêncio no salvar, mesmo contando no total exibido (R$ 300 no
+  // formulário virava orçamento de R$ 188,88).
+  nomeLivre: string;
   quantidade: string;
   valorUnitario: string;
 }
@@ -45,7 +52,7 @@ interface NovoOrcamentoModalProps {
 
 // Criar orçamento pela tela de Orçamentos (duas áreas): paciente
 // buscado, item do cadastro (nome+valor+duração), forma da lista
-// fechada, profissional padrão = logado.
+// fechada, profissional escolhido explicitamente.
 function NovoOrcamentoModal({
   aberto,
   pacienteInicial,
@@ -58,7 +65,13 @@ function NovoOrcamentoModal({
   const [listaPacientesAberta, setListaPacientesAberta] = useState(false);
   const [titulo, setTitulo] = useState("");
   const [itens, setItens] = useState<ItemNovo[]>([
-    { localId: "1", procedimento: null, quantidade: "1", valorUnitario: "" },
+    {
+      localId: "1",
+      procedimento: null,
+      nomeLivre: "",
+      quantidade: "1",
+      valorUnitario: "",
+    },
   ]);
   const [formaPagamento, setFormaPagamento] = useState("");
   const [formas, setFormas] = useState<FormaPagamentoCadastrada[]>([]);
@@ -83,23 +96,38 @@ function NovoOrcamentoModal({
     listarFormasPagamentoCadastradas(areaAtiva)
       .then((lista) => setFormas(lista))
       .catch(() => setFormas([]));
+    // Sem profissional presumido (varredura 8): nem o logado nem o
+    // padrão da API entram sozinhos; demo/Outro e só da outra área
+    // nem aparecem. A escolha é explícita e obrigatória no salvar.
     listarProfissionaisReais()
-      .then(({ itens: lista, profissionalPadraoId }) => {
-        setProfissionais(lista);
-        setProfissionalId((atual) => atual || profissionalPadraoId || "");
+      .then(({ itens: lista }) => {
+        setProfissionais(
+          lista.filter((profissional) =>
+            profissionalVisivelNaArea(profissional, areaAtiva),
+          ),
+        );
       })
       .catch(() => setProfissionais([]));
   }, [aberto, pacienteInicial?.id]);
 
   if (!aberto) return null;
 
-  const total = itens.reduce(
-    (soma, item) =>
-      soma +
-      (Number(item.quantidade) || 0) *
-        (Number(String(item.valorUnitario).replace(",", ".")) || 0),
-    0,
-  );
+  const valorItem = (item: ItemNovo) =>
+    (Number(String(item.quantidade).replace(",", ".")) || 0) *
+    (Number(String(item.valorUnitario).replace(",", ".")) || 0);
+  // Linha que entra no orçamento: procedimento cadastrado OU nome
+  // livre. Linha totalmente vazia é ignorada; linha com valor/
+  // quantidade mas sem nome nem procedimento bloqueia no salvar —
+  // nunca é descartada em silêncio nem entra no total exibido.
+  const itemEntra = (item: ItemNovo) =>
+    Boolean(item.procedimento || item.nomeLivre.trim());
+  const itemVazio = (item: ItemNovo) =>
+    !itemEntra(item) &&
+    !(Number(String(item.valorUnitario).replace(",", ".")) || 0) &&
+    (item.quantidade.trim() === "" || Number(item.quantidade) === 1);
+  const total = itens
+    .filter(itemEntra)
+    .reduce((soma, item) => soma + valorItem(item), 0);
 
   function buscarPacientes(texto: string) {
     if (temporizador.current) window.clearTimeout(temporizador.current);
@@ -127,9 +155,44 @@ function NovoOrcamentoModal({
       setErro("Selecione o paciente do orçamento.");
       return;
     }
-    const itensValidos = itens.filter((item) => item.procedimento);
+    if (!profissionalId) {
+      setErro("Selecione o profissional responsável pelo orçamento.");
+      return;
+    }
+    const incompleto = itens.findIndex(
+      (item) => !itemEntra(item) && !itemVazio(item),
+    );
+    if (incompleto >= 0) {
+      setErro(
+        `Item ${incompleto + 1} tem valor/quantidade mas nenhum procedimento nem nome livre: ` +
+          "selecione um procedimento do cadastro ou informe o nome livre do item. " +
+          "Nada foi salvo para não descartar esse valor.",
+      );
+      return;
+    }
+    const itensValidos = itens.filter(itemEntra);
     if (itensValidos.length === 0) {
-      setErro("Selecione pelo menos um procedimento do cadastro.");
+      setErro(
+        "Adicione pelo menos um item: procedimento do cadastro ou nome livre.",
+      );
+      return;
+    }
+    const semQuantidade = itensValidos.findIndex(
+      (item) => !(Number(String(item.quantidade).replace(",", ".")) > 0),
+    );
+    if (semQuantidade >= 0) {
+      setErro(`Informe uma quantidade válida no item ${semQuantidade + 1}.`);
+      return;
+    }
+    const semValor = itensValidos.findIndex(
+      (item) =>
+        Number(String(item.valorUnitario).replace(",", ".")) < 0 ||
+        item.valorUnitario.trim() === "",
+    );
+    if (semValor >= 0 && !itensValidos[semValor].procedimento) {
+      setErro(
+        `Informe quantidade e valor unitário do item livre "${itensValidos[semValor].nomeLivre.trim()}".`,
+      );
       return;
     }
     try {
@@ -147,13 +210,28 @@ function NovoOrcamentoModal({
           parcelas: Math.max(1, Math.trunc(Number(parcelas) || 1)),
           primeiroVencimento: primeiroVencimento || undefined,
           profissionalId: profissionalId || undefined,
-          itens: itensValidos.map((item) => ({
-            procedimentoId: item.procedimento?.id,
-            quantidade: Number(item.quantidade) || 1,
-            valorUnitario:
-              Number(String(item.valorUnitario).replace(",", ".")) ||
-              item.procedimento?.valorPadrao,
-          })),
+          itens: itensValidos.map((item) =>
+            item.procedimento
+              ? {
+                  procedimentoId: item.procedimento.id,
+                  procedimento: item.procedimento.nome,
+                  quantidade:
+                    Number(String(item.quantidade).replace(",", ".")) || 1,
+                  valorUnitario:
+                    Number(String(item.valorUnitario).replace(",", ".")) ||
+                    item.procedimento.valorPadrao,
+                }
+              : {
+                  // Item livre entra completo: nome, quantidade e
+                  // valor no orçamento, no total e na cobrança.
+                  procedimento: item.nomeLivre.trim(),
+                  quantidade:
+                    Number(String(item.quantidade).replace(",", ".")) || 1,
+                  valorUnitario: Number(
+                    String(item.valorUnitario).replace(",", "."),
+                  ),
+                },
+          ),
           pontosAplicacao: [],
         },
       );
@@ -181,8 +259,9 @@ function NovoOrcamentoModal({
       <div className="fluxo-modal" style={{ width: "min(720px, 100%)" }}>
         <h3>Novo orçamento</h3>
         <p>
-          Orçamento unificado da área ativa, com item do cadastro e
-          profissional escolhido por você, sem padrão presumido.
+          Orçamento unificado da área ativa, com item do cadastro ou
+          item de nome livre, e profissional escolhido por você, sem
+          padrão presumido.
         </p>
         {erro && (
           <div className="fluxo-modal-erro" role="alert">
@@ -286,6 +365,29 @@ function NovoOrcamentoModal({
                 )
               }
             />
+            {!item.procedimento && (
+              <label>
+                Nome livre do item (sem vincular procedimento)
+                <input
+                  value={item.nomeLivre}
+                  placeholder="Ex.: Pacote promocional de avaliação"
+                  onChange={(evento) =>
+                    setItens((atuais) =>
+                      atuais.map((linha) =>
+                        linha.localId === item.localId
+                          ? { ...linha, nomeLivre: evento.target.value }
+                          : linha,
+                      ),
+                    )
+                  }
+                />
+                <small>
+                  Aceito sem cadastro: entra no orçamento, no total e na
+                  cobrança. Valor sem nome não é salvo nem descartado em
+                  silêncio.
+                </small>
+              </label>
+            )}
             <label>
               Quantidade
               <input
@@ -334,13 +436,14 @@ function NovoOrcamentoModal({
               {
                 localId: String(Date.now()),
                 procedimento: null,
+                nomeLivre: "",
                 quantidade: "1",
                 valorUnitario: "",
               },
             ])
           }
         >
-          + Adicionar procedimento
+          + Adicionar item (procedimento ou nome livre)
         </button>
 
         <div className="fluxo-modal-grade" style={{ marginTop: 14 }}>
@@ -383,8 +486,8 @@ function NovoOrcamentoModal({
             Profissional responsável
             <SeletorBuscavel
               ariaLabel="Profissional responsável"
-              placeholder="Digite o nome do profissional..."
-              rotuloVazio="Usuário logado (padrão)"
+              placeholder="Selecione o profissional responsável"
+              required
               valor={profissionalId}
               opcoes={profissionais.map((profissional) => ({
                 valor: profissional.id,
@@ -392,6 +495,7 @@ function NovoOrcamentoModal({
               }))}
               onChange={setProfissionalId}
             />
+            {profissionais.length === 0 && <AvisoSemProfissionais />}
           </label>
         </div>
 

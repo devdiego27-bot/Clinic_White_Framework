@@ -391,7 +391,7 @@ function Orcamentos() {
 
         <label className="orcamentos-filter-field">
           <span>
-            Status
+            Situação
           </span>
 
           <select
@@ -405,7 +405,7 @@ function Orcamentos() {
             }
           >
             <option value="">
-              Todos os status
+              Todas as situações
             </option>
 
             {statusDisponiveis.map(
@@ -525,7 +525,7 @@ function Orcamentos() {
                   </th>
 
                   <th>
-                    Status
+                    Situação
                   </th>
 
                   <th>
@@ -582,15 +582,7 @@ function Orcamentos() {
                           )}`}
 
                         <small>
-                          {
-                            orcamento
-                              .itens
-                              .length
-                          }{" "}
-                          {orcamento.itens
-                            .length === 1
-                            ? "item"
-                            : "itens"}
+                          {`${orcamento.itens.length} ${orcamento.itens.length === 1 ? "item" : "itens"}`}
                         </small>
                       </td>
 
@@ -716,9 +708,7 @@ function Orcamentos() {
             </button>
 
             <span>
-              Página {paginacao.pagina}{" "}
-              de{" "}
-              {paginacao.totalPaginas}
+              {`Página ${paginacao.pagina} de ${paginacao.totalPaginas}`}
             </span>
 
             <button

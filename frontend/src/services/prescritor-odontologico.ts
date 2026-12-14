@@ -143,6 +143,7 @@ export async function atualizarRascunhoPrescricaoOdontologica(
 export async function emitirPrescricaoOdontologica(
   pacienteId: string,
   prescricaoId: string,
+  profissionalId?: string | null,
 ) {
   const resposta =
     await api.post<RespostaAtualizacaoPrescricao>(
@@ -151,6 +152,7 @@ export async function emitirPrescricaoOdontologica(
           pacienteId,
         )
       }/${prescricaoId}/emitir`,
+      { profissionalId: profissionalId || null },
     );
 
   return resposta.data;

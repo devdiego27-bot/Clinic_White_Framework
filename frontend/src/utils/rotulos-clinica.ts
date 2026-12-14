@@ -302,3 +302,14 @@ export function contagemLegivel(
   const numero = Number(quantidade ?? 0);
   return `${numero} ${numero === 1 ? singular : plural}`;
 }
+
+// Rótulos com espaço garantido numa string só (varredura 8):
+// "Passo 1 de 3" / "Página 1 de 2" nunca viram "Passo1de3" quando o
+// texto é montado por pedaços JSX em contêiner flex/grid.
+export function rotuloPasso(atual: number, total: number): string {
+  return `Passo ${atual} de ${total}`;
+}
+
+export function rotuloPagina(pagina: number, totalPaginas: number): string {
+  return `Página ${pagina} de ${totalPaginas}`;
+}

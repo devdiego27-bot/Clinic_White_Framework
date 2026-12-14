@@ -11,6 +11,7 @@ import {
 import {
   emitirPrescricaoOdontologica,
 } from "../services/emissao-prescricao-odontologica.service.js";
+import { identidadeClinicaDeContexto } from "../utils/nome-sistema.js";
 function obterStatusErro(
   erro,
 ) {
@@ -400,9 +401,14 @@ export async function emitirPrescricao(
         usuario:
           request.usuario,
 
+        profissionalId:
+          request.body?.profissionalId || null,
+
         nomeClinica:
-          request.contextoClinica
-            ?.nomeSistema,
+          identidadeClinicaDeContexto(request, "ODONTOLOGIA").nome,
+
+        identidadeClinica:
+          identidadeClinicaDeContexto(request, "ODONTOLOGIA"),
       });
 
     return response.json({

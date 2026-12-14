@@ -128,6 +128,10 @@ export interface ContaReceber {
 
   descricao: string;
 
+  // Forma combinada na conta (nome cadastrado), herdada pelo
+  // pagamento/recibo quando o pagamento não gravou o nome.
+  formaPagamento?: string | null;
+
   dataCompetencia: string;
 
   valorTotal: number;

@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma-multiarea.js";
+import { whereProfissionaisDaArea } from "../lib/profissionais-area.js";
 import {
   calcularRepasseProcedimento,
 } from "./repasse-procedimento.js";
@@ -429,10 +430,10 @@ async function resolverProfissional({
           ativo:
             true,
 
-          areasPermitidas: {
-            has:
-              AREA_ODONTOLOGIA,
-          },
+          OR: [
+            { areasPermitidas: { has: AREA_ODONTOLOGIA } },
+            { areasPermitidas: { isEmpty: true } },
+          ],
         },
 
         select: {
@@ -802,15 +803,7 @@ export async function listarFechamentosProcedimentos({
 
   const profissionaisAtivos =
     await prisma.usuario.findMany({
-      where: {
-        perfil: {
-          in: ["PROFISSIONAL", "ADMIN"],
-        },
-        ativo: true,
-        areasPermitidas: {
-          has: AREA_ODONTOLOGIA,
-        },
-      },
+      where: whereProfissionaisDaArea(AREA_ODONTOLOGIA),
 
       select: {
         id: true,

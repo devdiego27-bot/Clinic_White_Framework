@@ -1,6 +1,9 @@
 import {
   jsPDF,
 } from "jspdf";
+// Default genérico só sem clínica: quem chama passa o nome real
+// (nomeClinicaExibicao/identidadeClinicaExibicao do tenant).
+import { NOME_SISTEMA_GENERICO } from "../../utils/identidade-clinica";
 
 import autoTable from "jspdf-autotable";
 
@@ -572,7 +575,7 @@ function desenharCabecalho(
     string,
 
   nomeClinica:
-    string = "Sistema da clínica",
+    string = NOME_SISTEMA_GENERICO,
 ) {
   const largura =
     pdf.internal.pageSize.getWidth();
@@ -1052,7 +1055,7 @@ export function gerarPdfFechamentosRepasse({
   dataInicio,
   dataFim,
   fechamentos,
-  nomeClinica = "Sistema da clínica",
+  nomeClinica = NOME_SISTEMA_GENERICO,
 }:
   GerarPdfFechamentosRepasseParametros) {
   if (

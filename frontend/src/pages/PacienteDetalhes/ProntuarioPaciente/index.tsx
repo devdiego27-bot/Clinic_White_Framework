@@ -7,6 +7,7 @@ import {
 import axios from "axios";
 import { useSearchParams } from "react-router-dom";
 import SeletorProcedimento from "../../../components/FluxoModulos/SeletorProcedimento";
+import AvisoSemProfissionais from "../../../components/AvisoSemProfissionais";
 import MapaPontosEvolucao from "../../../components/FluxoModulos/MapaPontosEvolucao";
 import ProximoPasso from "../../../components/FluxoModulos/ProximoPasso";
 import {
@@ -63,7 +64,10 @@ import type {
 
 import AcoesPdfEvolucao from "./AcoesPdfEvolucao";
 import { confirmarInterno } from "../../../utils/dialogo-interno";
-import { obterProfissionalPadraoId } from "../../../utils/profissional-padrao";
+import {
+  obterProfissionalPadraoId,
+  profissionalVisivelNaArea,
+} from "../../../utils/profissional-padrao";
 import { formatarRotuloClinica } from "../../../utils/rotulos-clinica";
 import "./prontuario-paciente.css";
 
@@ -304,15 +308,9 @@ function ProntuarioPaciente({
   useEffect(() => {
     listarProfissionaisReais()
       .then(({ itens, profissionalPadraoId }) => {
-        const daArea = itens.filter(
-          (profissional) =>
-            !/\bdemo\b|demonstra[cç][aã]o|\bteste\b|^outro$/i.test(
-              profissional.nome || "",
-            ) &&
-            (!profissional.areasPermitidas?.length ||
-            profissional.areasPermitidas.includes(areaAtiva || "") ||
-              profissional.areasPermitidas.includes("AMBAS")),
-        );
+        const daArea = itens.filter((profissional) =>
+            profissionalVisivelNaArea(profissional, areaAtiva),
+          );
         setProfissionais(daArea);
         setFormulario((atual) =>
           atual.profissionalId
@@ -1375,9 +1373,11 @@ function ProntuarioPaciente({
                         {profissional.profissao
                           ? ` — ${formatarRotuloClinica(profissional.profissao)}`
                           : ""}
+                        {profissional.semLogin ? " (sem login)" : ""}
                       </option>
                     ))}
                   </select>
+                  {profissionais.length === 0 && <AvisoSemProfissionais />}
                 </label>
               )}
 

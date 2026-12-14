@@ -96,7 +96,13 @@ function converterNumero(
     return valorPadrao;
   }
 
-  const numero = Number(valor);
+  // Aceita decimal brasileiro em texto ("111,12" / "1.111,12"):
+  // Number("111,12") é NaN e o item livre com vírgula caía em erro
+  // ou, pior, era tratado como zero em telas que convertem na mão.
+  const numero =
+    typeof valor === "string" && valor.includes(",")
+      ? Number(valor.trim().replace(/\./g, "").replace(",", "."))
+      : Number(valor);
 
   if (
     !Number.isFinite(numero)
@@ -221,12 +227,20 @@ export function prepararItensOrcamento(itens) {
       const procedimento =
         textoOuNull(item.procedimento) ||
         textoOuNull(item.nome) ||
+        textoOuNull(item.nomeLivre) ||
+        textoOuNull(item.itemLivre) ||
         textoOuNull(item.titulo) ||
+        textoOuNull(item.descricaoLivre) ||
         textoOuNull(item.descricao);
 
       if (!procedimento && !textoOuNull(item.procedimentoId)) {
+        // Item com valor mas sem nome/vínculo NUNCA é descartado em
+        // silêncio (varredura 8): o orçamento inteiro é recusado
+        // com o item identificado, para o total não cair de
+        // R$ 300 para R$ 188,88 sem aviso.
         throw criarErroValidacao(
-          `Informe o procedimento do item ${index + 1}.`,
+          `Informe o procedimento ou o nome livre do item ${index + 1}: ` +
+            "item com valor sem nome não é descartado nem entra sem identificação.",
         );
       }
 

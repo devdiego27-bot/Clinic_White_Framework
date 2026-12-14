@@ -231,7 +231,7 @@ function HistoricoPublicacoes() {
           <input
             type="search"
             value={busca}
-            placeholder="Módulo, migration ou execução"
+            placeholder="Módulo, migração ou execução"
             onChange={(evento) =>
               setBusca(evento.target.value)
             }

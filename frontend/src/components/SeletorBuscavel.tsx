@@ -48,6 +48,7 @@ export default function SeletorBuscavel({
   const [aberto, setAberto] = useState(false);
   const [destacado, setDestacado] = useState(0);
   const [paraCima, setParaCima] = useState(false);
+  const [paraEsquerda, setParaEsquerda] = useState(false);
   const caixaRef = useRef<HTMLDivElement>(null);
   const entradaRef = useRef<HTMLInputElement>(null);
   const idBase = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -92,6 +93,10 @@ export default function SeletorBuscavel({
     if (caixa) {
       const espacoAbaixo = window.innerHeight - caixa.bottom;
       setParaCima(espacoAbaixo < 280 && caixa.top > espacoAbaixo);
+      // Dropdown largo (varredura 8): se não cabe à direita do campo,
+      // alinha pela borda direita em vez de sair da tela/modal.
+      const larguraLista = Math.min(448, window.innerWidth - 32);
+      setParaEsquerda(caixa.left + larguraLista > window.innerWidth - 16);
     }
     setAberto(true);
   }
@@ -112,7 +117,7 @@ export default function SeletorBuscavel({
   const opcaoDestacada = filtradas[destacado];
 
   return (
-    <div ref={caixaRef} style={{ position: "relative" }}>
+    <div ref={caixaRef} style={{ position: "relative", width: "100%", minWidth: 0 }}>
       <input
         ref={entradaRef}
         type="search"
@@ -132,6 +137,7 @@ export default function SeletorBuscavel({
         placeholder={selecionada ? selecionada.rotulo : placeholder}
         title={selecionada ? selecionada.rotulo : undefined}
         autoComplete="off"
+        style={{ width: "100%", boxSizing: "border-box", minWidth: 0 }}
         onFocus={() => {
           // Respeita a busca digitada: focar não apaga o termo.
           abrir();
@@ -196,8 +202,9 @@ export default function SeletorBuscavel({
           style={{
             position: "absolute",
             zIndex: 60,
-            left: 0,
-            minWidth: "min(22rem, calc(100vw - 2rem))",
+            ...(paraEsquerda ? { right: 0 } : { left: 0 }),
+            width: "min(28rem, calc(100vw - 2rem))",
+            minWidth: "min(100%, calc(100vw - 2rem))",
             maxWidth: "calc(100vw - 2rem)",
             ...(paraCima
               ? { bottom: "calc(100% + 4px)" }

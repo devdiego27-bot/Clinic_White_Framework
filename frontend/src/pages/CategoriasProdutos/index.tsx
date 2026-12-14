@@ -177,7 +177,7 @@ function CategoriasProdutos() {
       if (campo.nome === "grupo") {
         return {
           ...campo,
-          valorPadrao: exemplosPorArea.grupoCategoriaProduto(areaAtiva),
+          placeholder: "Selecione o grupo",
           // Grupo da outra área não é opção neste ambiente.
           opcoes: (campo.opcoes ?? []).filter((opcao) => {
             const valor = typeof opcao === "string" ? opcao : opcao.valor;
@@ -190,7 +190,8 @@ function CategoriasProdutos() {
       if (campo.nome === "areaSistema") {
         return {
           ...campo,
-          valorPadrao: areaAtiva || "",
+          obrigatorio: true,
+          placeholder: "Selecione a área (somente esta área ou Ambas)",
           // Área travada no ambiente ativo: só área atual ou Ambas.
           opcoes: areaAtiva
             ? [

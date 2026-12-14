@@ -19,8 +19,16 @@
   --text: #302b26;
   --muted: #8b8379;
   --line: #e8e0d5;
-  --gold: #b99a61;
-  --gold-dark: #8f723f;
+  /* Tema do usuário (varredura 8): --gold vira alias do tema,
+     padrão dourado só até o tema salvo ser aplicado. */
+  --primary: #c6a96b;
+  --primary-active: #8f723f;
+  --primary-light: #f3ead9;
+  --primary-muted: #d9c49a;
+  --primary-foreground: #211f1b;
+  --primary-rgb: 198, 169, 107;
+  --gold: var(--primary);
+  --gold-dark: var(--primary-active);
   --dark: #302b26;
 
   --safe-bottom:
@@ -2114,3 +2122,29 @@ a {
   line-height: 1.4;
 }
 
+
+/* Varredura 8: superfícies no tema com texto legível. */
+.brand-mark,
+.login-brand-mark,
+.avatar-fallback,
+.primary-button,
+.install-button,
+.bottom-nav button.active,
+.day-strip button.selected,
+.slot-button.selected,
+.status-pill.confirmed {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.loading-spinner,
+.splash-spinner {
+  border-color: var(--primary-light);
+  border-top-color: var(--primary);
+}
+.eyebrow,
+.login-eyebrow {
+  color: var(--primary-active);
+}
+:focus-visible {
+  outline-color: var(--primary);
+}

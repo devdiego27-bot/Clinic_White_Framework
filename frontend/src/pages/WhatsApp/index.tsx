@@ -69,7 +69,7 @@ import type {
 
 import { resolverPreviaModelo } from "./previa-modelo";
 import { useAuth } from "../../contexts/AuthContext";
-import { nomeClinicaExibicao } from "../../services/tenant-contexto";
+import { identidadeClinicaExibicao } from "../../services/tenant-contexto";
 import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
 
 import { confirmarInterno } from "../../utils/dialogo-interno";
@@ -224,8 +224,11 @@ async function copiarTexto(texto: string) {
 
 function PaginaWhatsApp() {
   const { contextoTenant, areaAtiva } = useAuth();
-  // Prévia com o nome real da clínica, não "sua clínica".
-  const nomeClinica = nomeClinicaExibicao(contextoTenant);
+  // Prévia com nome/endereço reais cadastrados da clínica (sem
+  // endereço, a linha some — igual ao envio; varredura 8).
+  const identidadeClinica = identidadeClinicaExibicao(contextoTenant);
+  const nomeClinica = identidadeClinica.nome;
+  const enderecoClinica = identidadeClinica.enderecoCompleto;
   const [aba, setAba] = useState<AbaWhatsApp>("confirmacoes");
   const [confirmacoes, setConfirmacoes] = useState<ConfirmacaoWhatsApp[]>([]);
   const [modelos, setModelos] = useState<ModeloMensagemWhatsApp[]>([]);
@@ -639,12 +642,19 @@ function PaginaWhatsApp() {
       setProcessando(chave);
       setAviso(null);
 
-      const dadosModelo = {
+      if (!editorModelo.areaSistema) {
+      setAviso({
+        tipo: "erro",
+        texto: "Selecione a área do modelo (somente esta área ou Ambas).",
+      });
+      return;
+    }
+    const dadosModelo = {
         nome: editorModelo.nome,
         tipo: editorModelo.tipo,
         conteudo: editorModelo.conteudo,
         ativo: editorModelo.ativo,
-        areaSistema: editorModelo.areaSistema || areaAtiva || "AMBAS",
+        areaSistema: editorModelo.areaSistema,
       };
 
       if (editorModelo.id) {
@@ -1096,7 +1106,7 @@ function PaginaWhatsApp() {
                 </label>
 
                 <label className="whatsapp-status-filter">
-                  <span>Status</span>
+                  <span>Situação</span>
                   <select
                     value={filtroStatusConfirmacao}
                     onChange={(event) =>
@@ -1106,7 +1116,7 @@ function PaginaWhatsApp() {
                       )
                     }
                   >
-                    <option value="TODOS">Todos os status</option>
+                    <option value="TODOS">Todas as situações</option>
                     {(
                       Object.keys(
                         ROTULOS_STATUS_CONFIRMACAO,
@@ -1223,7 +1233,7 @@ function PaginaWhatsApp() {
                       Prévia (com dados de exemplo):
                     </p>
                     <p className="whatsapp-model-text">
-                      {resolverPreviaModelo(modelo.conteudo, { clinica: nomeClinica })}
+                      {resolverPreviaModelo(modelo.conteudo, { clinica: nomeClinica, endereco: enderecoClinica })}
                     </p>
                   </article>
                 ))}
@@ -1283,9 +1293,7 @@ function PaginaWhatsApp() {
                     <label>
                       Área
                       <select
-                        value={
-                          editorModelo.areaSistema || areaAtiva || "AMBAS"
-                        }
+                        value={editorModelo.areaSistema}
                         onChange={(event) =>
                           setEditorModelo({
                             ...editorModelo,
@@ -1293,6 +1301,9 @@ function PaginaWhatsApp() {
                           })
                         }
                       >
+                        <option value="">
+                          Selecione a área (somente esta área ou Ambas)
+                        </option>
                         {areaAtiva && (
                           <option value={areaAtiva}>
                             {areaAtiva === "ODONTOLOGIA"
@@ -1334,6 +1345,7 @@ function PaginaWhatsApp() {
                         {editorModelo.conteudo.trim()
                           ? resolverPreviaModelo(editorModelo.conteudo, {
                               clinica: nomeClinica,
+                              endereco: enderecoClinica,
                             })
                           : "Escreva o texto acima para ver a prévia."}
                       </p>
@@ -1385,7 +1397,7 @@ function PaginaWhatsApp() {
                 </label>
 
                 <label className="whatsapp-status-filter">
-                  <span>Status</span>
+                  <span>Situação</span>
                   <select
                     value={filtroStatusHistorico}
                     onChange={(event) =>
@@ -1395,7 +1407,7 @@ function PaginaWhatsApp() {
                       )
                     }
                   >
-                    <option value="TODOS">Todos os status</option>
+                    <option value="TODOS">Todas as situações</option>
                     {(
                       Object.keys(
                         ROTULOS_STATUS_MENSAGEM,
@@ -1510,6 +1522,8 @@ function PaginaWhatsApp() {
                         modalEnvio.procedimento || modalEnvio.titulo,
                       profissional: modalEnvio.profissional?.nome,
                       sala: modalEnvio.sala,
+                      clinica: nomeClinica,
+                      endereco: enderecoClinica,
                     })}
                   </p>
                 </div>

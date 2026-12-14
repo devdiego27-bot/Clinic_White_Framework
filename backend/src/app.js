@@ -1,4 +1,5 @@
 import cors from "cors";
+import { NOME_SISTEMA_GENERICO } from "./utils/nome-sistema.js";
 import express from "express";
 import {
   rateLimit,
@@ -289,7 +290,7 @@ app.get(
   ) => {
     return response.json({
       sistema:
-        "Sistema da clínica",
+        NOME_SISTEMA_GENERICO,
 
       mensagem:
         "API funcionando corretamente.",
@@ -310,7 +311,7 @@ app.get(
           "online",
 
         sistema:
-          "Sistema da clínica",
+          NOME_SISTEMA_GENERICO,
 
         ambiente:
           String(process.env.APP_ENV || "development"),

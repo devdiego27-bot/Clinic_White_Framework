@@ -14,10 +14,11 @@
 // Quando (e se) uma integração real existir, ela deve: enviar pela API,
 // gravar o id externo na mensagem e só então marcar ENVIADO — nunca antes.
 //
-// Nome/endereço da clínica: resolvidos aqui a partir do tenant da
-// requisição (tema.nomeExibicao ou nomeSistema), com fallback para o
-// ambiente — o mesmo critério do whatsapp-agenda.controller.js, lido
-// direto do ambiente para não depender dos identificadores internos dele.
+// Nome/endereço da clínica (varredura 8): identidade cadastrada da
+// clínica (tenant + ConfiguracaoClinica, via utils/nome-sistema.js);
+// ambiente só como override explícito. Sem endereço cadastrado, a
+// frase/linha de endereço é omitida — nunca o endereço da clínica
+// original presumido para toda clínica.
 
 import {
   buscarAgendamentoCompleto,
@@ -26,22 +27,44 @@ import {
   normalizarTelefoneWhatsApp,
 } from "../controllers/whatsapp-agenda.controller.js";
 
-// Nome genérico neutro quando a clínica não tem nome próprio configurado
-// (mesmo fallback do whatsapp-agenda.controller.js).
-export const NOME_CLINICA_PADRAO =
-  process.env.NOME_CLINICA || "Sistema da clínica";
+import {
+  NOME_SISTEMA_GENERICO,
+  nomeRealClinica,
+  resolverIdentidadeClinica,
+} from "../utils/nome-sistema.js";
 
+// Nome genérico neutro só quando a clínica não tem nome próprio
+// cadastrado (override explícito por ambiente continua valendo).
+export const NOME_CLINICA_PADRAO =
+  process.env.NOME_CLINICA || NOME_SISTEMA_GENERICO;
+
+// Sem padrão presumido: só o override explícito por ambiente.
 export const ENDERECO_CLINICA_PADRAO =
-  process.env.ENDERECO_CLINICA ||
-  "Praça Anísio Lobo, nº 167, em frente ao Giraffas — Formosa/GO";
+  process.env.ENDERECO_CLINICA || null;
+
+// Identidade da clínica para as mensagens: tenant (painel do dono)
+// + contexto cadastrado (ConfiguracaoClinica) vencem o ambiente; o
+// genérico é o último recurso, sem clínica/nome nenhum.
+export function obterIdentidadeClinicaWhatsApp(tenant, contextoClinica = null) {
+  const identidade = resolverIdentidadeClinica({
+    tenant,
+    contextoClinica,
+  });
+  return {
+    nome:
+      nomeRealClinica(identidade.nome) ||
+      nomeRealClinica(process.env.NOME_CLINICA) ||
+      NOME_SISTEMA_GENERICO,
+    endereco:
+      identidade.enderecoCompleto ||
+      ENDERECO_CLINICA_PADRAO ||
+      null,
+  };
+}
 
 // Nome de exibição da clínica do tenant da requisição (ou o padrão).
-export function obterNomeClinicaTenant(tenant) {
-  const doTenant = String(
-    tenant?.tema?.nomeExibicao || tenant?.nomeSistema || "",
-  ).trim();
-
-  return doTenant || NOME_CLINICA_PADRAO;
+export function obterNomeClinicaTenant(tenant, contextoClinica = null) {
+  return obterIdentidadeClinicaWhatsApp(tenant, contextoClinica).nome;
 }
 
 function criarErroServico(mensagem, statusCode = 400) {
@@ -171,16 +194,36 @@ export function montarVariaveisMensagem(agendamento, opcoes = {}) {
       agendamento.procedimento || agendamento.titulo || "seu atendimento",
     profissional: agendamento.profissional?.nome || "a equipe",
     sala: agendamento.sala || "a clínica",
-    clinica: opcoes.nomeClinica || NOME_CLINICA_PADRAO,
-    endereco: opcoes.enderecoClinica || ENDERECO_CLINICA_PADRAO,
+    clinica:
+      nomeRealClinica(opcoes.nomeClinica) ||
+      nomeRealClinica(process.env.NOME_CLINICA) ||
+      NOME_SISTEMA_GENERICO,
+    // Sem endereço cadastrado/ambiente: vazio, e a linha do modelo
+    // que usa {{endereco}} é omitida na renderização.
+    endereco:
+      String(opcoes.enderecoClinica ?? "").trim() ||
+      ENDERECO_CLINICA_PADRAO ||
+      "",
   };
 }
 
-// Substitui {{variavel}} pelo valor; variável desconhecida vira string vazia.
+// Substitui {{variavel}} pelo valor; variável desconhecida vira string
+// vazia. Sem endereço, a linha inteira que usa {{endereco}} some
+// (nada de "📍" solto nem frase de endereço presumido).
 export function renderizarModeloWhatsApp(conteudo, variaveis) {
   const valores = variaveis || {};
+  let texto = String(conteudo || "");
 
-  return String(conteudo || "").replace(
+  if (!String(valores.endereco ?? "").trim()) {
+    texto = texto
+      .split("\n")
+      .filter((linha) => !/\{\{\s*endereco\s*\}\}/.test(linha))
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trimEnd();
+  }
+
+  return texto.replace(
     /\{\{\s*([a-z_]+)\s*\}\}/g,
     (_trecho, variavel) => String(valores[variavel] ?? ""),
   );

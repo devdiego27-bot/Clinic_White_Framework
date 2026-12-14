@@ -3,8 +3,11 @@ import { Prisma } from "@prisma/client";
 import { converterDataCalendario } from "../utils/data-calendario.js";
 import { normalizarTextoComparacao } from "../utils/normalizacao-texto.js";
 import {
+  SELECAO_PROFISSIONAL_SELETOR,
+  comFlagsProfissional,
   profissionalAtendeArea,
   profissionalPodeSerPadrao,
+  whereProfissionaisDaArea,
 } from "../lib/profissionais-area.js";
 import {
   avaliarAdocaoContaOrcamento,
@@ -225,21 +228,14 @@ export function formaPagamentoParaEnum(valor) {
 // logado demo/OUTRO não vira padrão.
 export async function listarProfissionaisClinica(cliente, { areaSistema = null, usuarioLogado = null } = {}) {
   const profissionais = await cliente.usuario.findMany({
-    where: {
-      ativo: true,
-      perfil: { in: ["ADMIN", "PROFISSIONAL"] },
-      ...(areaSistema ? { areasPermitidas: { has: areaSistema } } : {}),
-    },
-    select: {
-      id: true, nome: true, email: true, perfil: true,
-      profissao: true, ativo: true, areasPermitidas: true, areaInicial: true,
-    },
+    where: whereProfissionaisDaArea(areaSistema),
+    select: SELECAO_PROFISSIONAL_SELETOR,
     orderBy: { nome: "asc" },
   });
   return profissionais
     .filter((profissional) => profissionalAtendeArea(profissional, areaSistema))
     .map((profissional) => ({
-      ...profissional,
+      ...comFlagsProfissional(profissional, areaSistema),
       usuarioLogado: profissional.id === usuarioLogado?.id,
     }));
 }

@@ -527,3 +527,19 @@
       1fr;
   }
 }
+/* Selo/coluna de área na lista de formas (varredura 8). */
+.formas-pagamento-area-selo {
+  display: inline-flex;
+  padding: 6px 10px;
+  border: 1px solid rgba(var(--primary-rgb), 0.35);
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary-active);
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.formas-pagamento-area-selo--ambas {
+  border-style: dashed;
+  background: #ffffff;
+}

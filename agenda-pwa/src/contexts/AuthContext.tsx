@@ -11,6 +11,7 @@ import type {
 } from "react";
 
 import api from "../services/api";
+import { aplicarTemaPwa } from "../utils/tema";
 
 import {
   limparSessao,
@@ -73,11 +74,13 @@ export function AuthProvider({
   function sair() {
     limparSessao();
     setUsuario(null);
+    aplicarTemaPwa(null);
   }
 
   function atualizarUsuario(
     novoUsuario: Usuario,
   ) {
+    aplicarTemaPwa(novoUsuario.corPrincipal);
     salvarUsuario(
       novoUsuario,
     );
@@ -117,6 +120,11 @@ export function AuthProvider({
 
     return response.data.usuario;
   }
+
+  useEffect(() => {
+    // Tema salvo já no loading e a cada login/validação.
+    aplicarTemaPwa(usuario?.corPrincipal ?? obterUsuario()?.corPrincipal);
+  }, [usuario]);
 
   useEffect(() => {
     async function validar() {

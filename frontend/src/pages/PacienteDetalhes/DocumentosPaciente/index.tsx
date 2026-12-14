@@ -34,6 +34,7 @@ import {
 } from "../../../services/modelos-documentos";
 
 import {
+  identidadeClinicaExibicao,
   nomeClinicaExibicao,
 } from "../../../services/tenant-contexto";
 
@@ -75,6 +76,11 @@ import {
 
 import "./documentos-paciente.css";
 import { listarProfissionaisReais, type ProfissionalReal } from "../../../services/fluxo-modulos";
+import AvisoSemProfissionais from "../../../components/AvisoSemProfissionais";
+import {
+  profissionalPodeSerPadrao,
+  profissionalVisivelNaArea,
+} from "../../../utils/profissional-padrao";
 import { ehAreaAmbas, registroDaArea } from "../../../services/area-e-forma-pagamento";
 
 interface DocumentosPacienteProps {
@@ -100,21 +106,9 @@ interface AssinaturaPendenteEmissao {
     string;
 }
 
-// Nome da clínica vem do contexto do tenant (nomeClinicaExibicao);
-// este objeto guarda só os demais dados padrão do documento.
-const configuracaoClinica = {
-  nome:
-    "Sistema da clínica",
-
-  cnpj:
-    "Não informado",
-
-  endereco:
-    "Formosa - GO",
-
-  telefone:
-    "Não informado",
-};
+// Identidade da clínica vem do contexto do tenant (nome real do
+// painel do dono + endereço/telefone cadastrados). Sem cadastro, o
+// documento omite contato/cidade — nunca presume cidade (varredura 8).
 
 function obterMensagemErro(
   erro: unknown,
@@ -288,6 +282,7 @@ function formatarDataHora(
 
 function formatarDataExtenso(
   data: Date,
+  cidade?: string | null,
 ) {
   const dataFormatada =
     new Intl.DateTimeFormat(
@@ -299,7 +294,7 @@ function formatarDataExtenso(
       },
     ).format(data);
 
-  return `Formosa, ${dataFormatada}`;
+  return cidade ? `${cidade}, ${dataFormatada}` : dataFormatada;
 }
 
 function calcularIdade(
@@ -1574,6 +1569,7 @@ function DocumentosPaciente({
     areaAtiva,
   } = useAuth();
   const areaTela = area ?? areaAtiva;
+  const identidadeClinica = identidadeClinicaExibicao(contextoTenant);
   const ehReceituario = foco === "receituario";
   const [profissionais, setProfissionais] = useState<ProfissionalReal[]>([]);
   const [profissionalId, setProfissionalId] = useState("");
@@ -1582,17 +1578,12 @@ function DocumentosPaciente({
     listarProfissionaisReais()
       .then(({ itens }) => {
         if (cancelado) return;
-        // Sem demo/Outro e sem profissional só da outra área.
+        // Quem o backend devolveu e é da área aparece (inclusive
+        // TESTE/demo/OUTRO, varredura 8); só o profissional de
+        // outra área fica fora.
         setProfissionais(
-          itens.filter(
-            (profissional) =>
-              !/\bdemo\b|demonstra[cç][aã]o|\bteste\b|^outro$/i.test(
-                profissional.nome || "",
-              ) &&
-              (!(profissional.areasPermitidas?.length) ||
-                !areaTela ||
-                profissional.areasPermitidas.includes(areaTela) ||
-                profissional.areasPermitidas.includes("AMBAS")),
+          itens.filter((profissional) =>
+            profissionalVisivelNaArea(profissional, areaTela),
           ),
         );
       })
@@ -1716,10 +1707,16 @@ function DocumentosPaciente({
         const responsavel = escolhido
           ? { nome: escolhido.nome, email: escolhido.email, perfil: escolhido.perfil }
           : paciente.responsavelAtendimento;
-        const responsavelValido =
-          responsavel &&
-          (responsavel.perfil === "PROFISSIONAL" || responsavel.perfil === "ADMIN") &&
-          !/demo|demonstra|teste/i.test(responsavel.nome)
+        // Escolhido explicitamente vale mesmo TESTE/demo/OUTRO;
+        // responsável do paciente sem escolha é padrão automático
+        // e aí demo/OUTRO continua barrado (varredura 8).
+        const responsavelValido = escolhido
+          ? responsavel
+          : responsavel &&
+              profissionalPodeSerPadrao(
+                { id: "responsavel-paciente", ...responsavel },
+                areaTela,
+              )
             ? responsavel
             : null;
 
@@ -1785,19 +1782,25 @@ function DocumentosPaciente({
             nomeClinicaExibicao(contextoTenant),
 
           "clinica.cnpj":
-            configuracaoClinica.cnpj,
+            identidadeClinica.cnpj || "",
 
           "clinica.endereco":
-            configuracaoClinica.endereco,
+            identidadeClinica.endereco || "",
 
           "clinica.telefone":
-            configuracaoClinica.telefone,
+            identidadeClinica.telefone || "",
+
+          "clinica.cidade":
+            identidadeClinica.cidade || "",
+
+          "clinica.estado":
+            identidadeClinica.estado || "",
 
           "documento.data":
             formatarData(hoje),
 
           "documento.data_extenso":
-            formatarDataExtenso(hoje),
+            formatarDataExtenso(hoje, identidadeClinica.cidade),
 
           "documento.codigo":
             "Gerado ao emitir",
@@ -2759,14 +2762,16 @@ function DocumentosPaciente({
                 onChange={(evento) => setProfissionalId(evento.target.value)}
               >
                 <option value="">
-                  Selecione o profissional (ou vale o responsável do paciente)
+                  Selecione o profissional responsável
                 </option>
                 {profissionais.map((profissional) => (
                   <option key={profissional.id} value={profissional.id}>
                     {profissional.nome}
+                    {profissional.semLogin ? " (sem login)" : ""}
                   </option>
                 ))}
               </select>
+              {profissionais.length === 0 && <AvisoSemProfissionais />}
             </label>
 
             <label>

@@ -13,8 +13,11 @@ import {
   whereEscopoArea,
 } from "../lib/escopo-area.js";
 import {
+  SELECAO_PROFISSIONAL_SELETOR,
+  comFlagsProfissional,
   profissionalAtendeArea,
   validarProfissionalDaArea,
+  whereProfissionaisDaArea,
 } from "../lib/profissionais-area.js";
 
 // Bloqueio com área definida só aparece/conflita naquela área;
@@ -1691,17 +1694,8 @@ export async function listarProfissionaisAgenda(
     const areaSistema = obterAreaAtivaContexto();
     const profissionaisBrutos =
       await prisma.usuario.findMany({
-        where: {
-          ativo: true,
-          perfil: { in: ["ADMIN", "PROFISSIONAL"] },
-          ...(areaSistema
-            ? { areasPermitidas: { has: areaSistema } }
-            : {}),
-        },
-        select: {
-          id: true, nome: true, email: true, perfil: true,
-          profissao: true, ativo: true, areasPermitidas: true,
-        },
+        where: whereProfissionaisDaArea(areaSistema),
+        select: SELECAO_PROFISSIONAL_SELETOR,
 
         orderBy: {
           nome:
@@ -1710,9 +1704,13 @@ export async function listarProfissionaisAgenda(
       });
 
     return response.json(
-      profissionaisBrutos.filter((profissional) =>
-        profissionalAtendeArea(profissional, areaSistema),
-      ),
+      profissionaisBrutos
+        .filter((profissional) =>
+          profissionalAtendeArea(profissional, areaSistema),
+        )
+        .map((profissional) =>
+          comFlagsProfissional(profissional, areaSistema),
+        ),
     );
   } catch (error) {
     return tratarErro(

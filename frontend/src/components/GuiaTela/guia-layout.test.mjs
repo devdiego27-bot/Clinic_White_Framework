@@ -57,7 +57,7 @@ test("botão e cartão nascem no fluxo, sem estado de posição/oculto", () => {
 });
 
 test("guia por tela preservado: Avançar/Pular/Voltar, sem tela Atendimento", () => {
-  for (const trecho of ["Avançar", "Pular", "Voltar", "Passo {passoAtual + 1} de {passos.length}"]) {
+  for (const trecho of ["Avançar", "Pular", "Voltar", "`Passo ${passoAtual + 1} de ${passos.length}`"]) {
     assert.ok(tsx.includes(trecho), trecho);
   }
   assert.ok(!tsx.includes("Atendimento\"") || tsx.includes("guia da tela"));

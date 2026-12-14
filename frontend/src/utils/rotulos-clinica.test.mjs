@@ -26,3 +26,27 @@ test("contagem com plural certo e espaço (0/1/2)", () => {
   assert.equal(contagemLegivel(1, "conta pendente", "contas pendentes"), "1 conta pendente");
   assert.equal(contagemLegivel(undefined, "registro", "registros"), "0 registros");
 });
+
+test("Passo/Página/item com espaços (varredura 8)", async () => {
+  const { rotuloPasso, rotuloPagina } = await import("./rotulos-clinica.ts");
+  assert.equal(rotuloPasso(1, 1), "Passo 1 de 1");
+  assert.equal(rotuloPasso(1, 3), "Passo 1 de 3");
+  assert.equal(rotuloPagina(1, 2), "Página 1 de 2");
+  assert.equal(contagemLegivel(1, "item", "itens"), "1 item");
+});
+
+test("padrões neutros: cadastro sem área presumida, orçamento sem logado padrão", async () => {
+  const fs = await import("node:fs");
+  const ler = (caminho) => fs.readFileSync(new URL(caminho, import.meta.url), "utf8");
+  for (const pagina of [
+    "CategoriasProdutos", "OrigensPacientes", "UnidadesMedida",
+    "TiposDocumentos", "SalasAtendimento", "MarcasProdutos", "Equipamentos",
+  ]) {
+    const fonte = ler(`../pages/${pagina}/index.tsx`);
+    assert.ok(!fonte.includes("valorPadrao: areaAtiva"), pagina);
+  }
+  const modal = ler("../components/FluxoModulos/NovoOrcamentoModal.tsx");
+  assert.ok(!modal.includes("Usuário logado (padrão)"));
+  const seletor = ler("../components/SeletorBuscavel.tsx");
+  assert.ok(seletor.includes("min(28rem, calc(100vw - 2rem))"));
+});

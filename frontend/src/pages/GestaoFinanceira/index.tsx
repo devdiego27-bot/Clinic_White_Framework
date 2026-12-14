@@ -1061,7 +1061,7 @@ function GestaoFinanceira() {
                 )
               }
             >
-              <option value="">Status: todos</option>
+              <option value="">Situação: todas</option>
               <option value="PENDENTE">
                 Pendente
               </option>

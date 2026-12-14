@@ -18,6 +18,7 @@ import {
 
 import {
   normalizarNomeSistemaExibicao,
+  resolverIdentidadeClinica,
 } from "../utils/nome-sistema.js";
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
@@ -497,7 +498,14 @@ function montarHtmlReceita({
   codigoVerificacao,
   emitidaEm,
   nomeClinica,
+  identidadeClinica = null,
 }) {
+  const identidade =
+    identidadeClinica ||
+    resolverIdentidadeClinica({
+      configuracaoClinica: { nomeSistema: nomeClinica },
+      areaSistema: AREA_ODONTOLOGIA,
+    });
   const itensHtml =
     prescricao.itens
       .map(
@@ -511,16 +519,17 @@ function montarHtmlReceita({
     <article style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:14px;line-height:1.55;">
       <header style="padding-bottom:16px;border-bottom:2px solid #b99a60;text-align:center;">
         <h1 style="margin:0;font-size:22px;color:#111827;">
-          ${escaparHtml(
-            normalizarNomeSistemaExibicao(
-              nomeClinica,
-            ),
-          )}
+          ${escaparHtml(identidade.nome)}
         </h1>
 
         <p style="margin:5px 0 0;color:#4b5563;">
-          Formosa - GO
+          ${escaparHtml(identidade.subtituloArea || "Odontologia")}
         </p>
+        ${
+          identidade.linhaContato
+            ? `<p style="margin:3px 0 0;color:#4b5563;font-size:12px;">${escaparHtml(identidade.linhaContato)}</p>`
+            : ""
+        }
       </header>
 
       <section style="margin-top:24px;text-align:center;">
@@ -680,10 +689,10 @@ async function buscarDentistaPrescritorPorId(
           profissao:
             "DENTISTA",
 
-          areasPermitidas: {
-            has:
-              AREA_ODONTOLOGIA,
-          },
+          OR: [
+            { areasPermitidas: { has: AREA_ODONTOLOGIA } },
+            { areasPermitidas: { isEmpty: true } },
+          ],
         },
 
         select:
@@ -756,10 +765,10 @@ async function obterProfissional({
           profissao:
             "DENTISTA",
 
-          areasPermitidas: {
-            has:
-              AREA_ODONTOLOGIA,
-          },
+          OR: [
+            { areasPermitidas: { has: AREA_ODONTOLOGIA } },
+            { areasPermitidas: { isEmpty: true } },
+          ],
         },
 
         select:
@@ -827,6 +836,7 @@ async function obterProfissional({
   );
 }
 import {
+  garantirEstruturaDocumentoPrescritor,
   garantirEstruturaReceituario,
 } from "./seed-documentos-prescritor.js";
 
@@ -999,6 +1009,11 @@ async function obterEstruturaDocumentoPorTipo(
       tipoPrescricao,
     );
 
+  // Varredura 8: fórmula/exames/atestado também têm tipo+modelo
+  // garantidos sob demanda (antes só a receita; o atestado falhava
+  // com ATESTADO_ODONTOLOGICO não localizado em clínica nova/migrada).
+  await garantirEstruturaDocumentoPrescritor(prisma, tipoPrescricao);
+
   const tipoDocumento = await buscarTipoDocumentoOdontologico(
     prisma,
     configuracao.codigoTipoDocumento,
@@ -1091,6 +1106,7 @@ function montarConteudoEmitido({
   codigoVerificacao,
   emitidaEm,
   nomeClinica,
+  identidadeClinica = null,
 }) {
   if (
     rascunho.tipo ===
@@ -1104,6 +1120,7 @@ function montarConteudoEmitido({
       codigoVerificacao,
       emitidaEm,
       nomeClinica,
+      identidadeClinica,
     });
   }
 
@@ -1115,6 +1132,7 @@ function montarConteudoEmitido({
     codigoVerificacao,
     emitidaEm,
     nomeClinica,
+    identidadeClinica,
   });
 }
 export async function emitirPrescricaoOdontologica({
@@ -1122,6 +1140,8 @@ export async function emitirPrescricaoOdontologica({
   prescricaoId,
   usuario,
   nomeClinica,
+  identidadeClinica = null,
+  profissionalId = null,
 }) {
   garantirAreaOdontologia();
 
@@ -1148,6 +1168,7 @@ export async function emitirPrescricaoOdontologica({
         usuario,
 
         profissionalIdPreferido:
+          profissionalId ||
           rascunho
             .profissionalId,
       }),
@@ -1197,6 +1218,7 @@ export async function emitirPrescricaoOdontologica({
       codigoVerificacao,
       emitidaEm,
       nomeClinica,
+      identidadeClinica,
     });
   const hashConteudo =
     createHash(

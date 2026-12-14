@@ -1248,7 +1248,7 @@ function Relatorios() {
               }
             >
               <option value="">
-                Todos os status
+                Todas as situações
               </option>
 
               {opcoes.statusPacientes.map(
@@ -1291,7 +1291,7 @@ function Relatorios() {
               }
             >
               <option value="">
-                Todos os status
+                Todas as situações
               </option>
 
               {opcoes.statusAgendamentos.map(

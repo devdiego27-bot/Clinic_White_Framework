@@ -204,7 +204,7 @@ export async function registrarAuditoria({
       usuario ||
       null;
 
-    return await prisma.auditoria.create({
+    const registro = await prisma.auditoria.create({
       data: {
         usuarioId:
           usuarioResponsavel?.id ||
@@ -299,6 +299,16 @@ export async function registrarAuditoria({
             : null,
       },
     });
+    // Auditoria uma entrada por ação (varredura 8): quem registrou
+    // explicitamente (ex.: controller de recibos, com descrição e
+    // dados próprios) marca a requisição para o middleware geral
+    // não gravar a segunda entrada da mesma operação. Se o registro
+    // explícito falhar (catch abaixo), a marca não é posta e o
+    // middleware continua como rede de segurança.
+    if (request && typeof request === "object") {
+      request.auditoriaExplicitaRegistrada = true;
+    }
+    return registro;
   } catch (error) {
     /*
      * Uma falha na auditoria não deve desfazer uma operação

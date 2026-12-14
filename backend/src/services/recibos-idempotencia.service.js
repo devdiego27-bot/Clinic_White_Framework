@@ -250,3 +250,65 @@ export function resumirRecibosAtivos(recibos = []) {
       "Valor ativo conta um recibo por parcela/pagamento; excedentes legados duplicados aparecem separados e não dobram o total.",
   };
 }
+
+// Vínculo posterior com a MESMA trava da criação (varredura 8):
+// validar e atualizar dentro da transação serializada por
+// parcela/pagamento. Antes validarVinculoRecibo e o update eram
+// duas operações soltas: dois avulsos vinculando à mesma parcela em
+// paralelo passavam os dois na validação e viravam dois ativos.
+export async function atualizarReciboComVinculoIdempotente(cliente, {
+  reciboId,
+  dados,
+  parcelaId = null,
+  pagamentoIds = [],
+  include,
+} = {}) {
+  const executar = async (transacao) => {
+    await validarVinculoRecibo(transacao, {
+      reciboId,
+      parcelaId,
+      pagamentoIds,
+      include,
+    });
+    try {
+      return await transacao.reciboPagamento.update({
+        where: { id: reciboId },
+        data: dados,
+        ...(include ? { include } : {}),
+      });
+    } catch (erro) {
+      if (erro?.code === "P2002") {
+        const existente = await buscarReciboAtivoExistente(transacao, {
+          parcelaId,
+          pagamentoIds,
+          include,
+          ignorarReciboId: reciboId,
+        }).catch(() => null);
+        const conflito = new Error(
+          `Esta parcela/pagamento já possui o recibo ativo ${existente?.numero || "(rascunho sem número)"}. ` +
+            "Cancele o recibo excedente antes de vincular outro; nenhum recibo foi alterado.",
+        );
+        conflito.status = 409;
+        conflito.statusCode = 409;
+        conflito.codigo = "RECIBO_ATIVO_JA_EXISTE";
+        conflito.reciboExistente = existente;
+        throw conflito;
+      }
+      throw erro;
+    }
+  };
+  const chave = parcelaId
+    ? `recibo-parcela:${parcelaId}`
+    : idsUnicos(pagamentoIds).length
+      ? `recibo-pagamento:${idsUnicos(pagamentoIds).sort().join(",")}`
+      : null;
+  if (chave && typeof cliente?.$transaction === "function") {
+    return cliente.$transaction(async (transacao) => {
+      if (typeof transacao.$executeRaw === "function") {
+        await transacao.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${chave}, 0))`;
+      }
+      return executar(transacao);
+    });
+  }
+  return executar(cliente);
+}

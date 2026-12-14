@@ -10,8 +10,11 @@ import { estadoAcessoTenant } from "../lib/acesso-tenant.js";
 import { buscarTenantPorHost, normalizarHost, registroConfigurado } from "../lib/registro.js";
 import {
   NOME_SISTEMA_GENERICO,
+  nomeRealClinica,
   normalizarNomeSistemaExibicao,
+  resolverIdentidadeClinica,
 } from "../utils/nome-sistema.js";
+import { obterClientePrisma } from "../lib/prisma-tenant.js";
 import { COR_PRINCIPAL_PADRAO } from "./tema-padrao.js";
 
 const router = Router();
@@ -93,17 +96,18 @@ router.get("/contexto", async (request, response) => {
     // clínica (ConfiguracaoClinica) ou o genérico neutro quando não
     // houver nome configurado — nunca a marca antiga do produto.
     let nomeSistema = NOME_SISTEMA_GENERICO;
+    let identidade = resolverIdentidadeClinica({});
 
     try {
       const configuracao =
         await prisma.configuracaoClinica.findUnique({
           where: { id: "principal" },
-          select: { nomeSistema: true },
         });
 
-      nomeSistema = normalizarNomeSistemaExibicao(
-        configuracao?.nomeSistema,
-      );
+      identidade = resolverIdentidadeClinica({
+        configuracaoClinica: configuracao,
+      });
+      nomeSistema = identidade.nome;
     } catch {
       // Banco indisponível: segue com o genérico neutro.
     }
@@ -111,6 +115,14 @@ router.get("/contexto", async (request, response) => {
     return response.json({
       modo: "single-tenant",
       nomeSistema,
+      nomeClinica: nomeRealClinica(identidade.nome),
+      identidade: {
+        nome: identidade.nome,
+        endereco: identidade.endereco,
+        telefone: identidade.telefone,
+        cidade: identidade.cidade,
+        estado: identidade.estado,
+      },
       tema: {
         corPrimaria: COR_PRINCIPAL_PADRAO,
         corFundo: "#0F0F0F",
@@ -144,10 +156,33 @@ router.get("/contexto", async (request, response) => {
     return response.status(403).json({ erro: acesso.erro });
   }
 
+  // Identidade real (varredura 8): nome do tenant (painel do dono)
+  // vence nomeSistema genérico; contato vem da ConfiguracaoClinica
+  // do banco da clínica, quando cadastrado.
+  let configuracaoClinica = null;
+  try {
+    configuracaoClinica = await obterClientePrisma(tenant)
+      .configuracaoClinica.findUnique({ where: { id: "principal" } });
+  } catch {
+    configuracaoClinica = null;
+  }
+  const identidade = resolverIdentidadeClinica({
+    tenant,
+    configuracaoClinica,
+  });
+
   return response.json({
     modo: "multi-tenant",
     slug: tenant.slug,
-    nomeSistema: normalizarNomeSistemaExibicao(tenant.nomeSistema),
+    nomeSistema: identidade.nome,
+    nomeClinica: nomeRealClinica(identidade.nome),
+    identidade: {
+      nome: identidade.nome,
+      endereco: identidade.endereco,
+      telefone: identidade.telefone,
+      cidade: identidade.cidade,
+      estado: identidade.estado,
+    },
     tema: tenant.tema
       ? {
           ...tenant.tema,

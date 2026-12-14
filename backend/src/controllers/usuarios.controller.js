@@ -423,17 +423,19 @@ function normalizarListaAreas(
     ];
   }
 
-  if (
-    [
-      "BIOMEDICO",
-      "HARMONIZADOR",
-    ].includes(
-      profissao,
-    )
-  ) {
-    return [
-      "HARMONIZACAO",
-    ];
+  // Varredura 8: a área da profissão clínica SEMPRE entra (dentista
+  // aparece na Odontologia, biomédico/harmonizador na Harmonização),
+  // sem apagar a outra área explicitamente selecionada — forçar só
+  // HARMONIZACAO escondia o profissional da área escolhida no form.
+  const areaProfissao =
+    profissao === "DENTISTA"
+      ? "ODONTOLOGIA"
+      : ["BIOMEDICO", "HARMONIZADOR"].includes(profissao)
+        ? "HARMONIZACAO"
+        : null;
+
+  if (areaProfissao && !areas.includes(areaProfissao)) {
+    return [...areas, areaProfissao];
   }
 
   return areas;

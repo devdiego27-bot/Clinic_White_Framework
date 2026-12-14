@@ -183,3 +183,29 @@ export async function cancelarRecibo(
 
   return resposta.data.recibo;
 }
+
+// Vínculo posterior do recibo avulso (varredura 8): PATCH no recibo
+// existente — nunca cria outro. O backend traz a forma paga da
+// parcela/pagamento e recusa 409 se a parcela já tem recibo ativo.
+export async function vincularReciboAParcela(
+  reciboId: string,
+  vinculo: {
+    parcelaId: string;
+    contaReceberId?: string | null;
+    pagamentoReceberId?: string | null;
+  },
+) {
+  const resposta = await api.patch<RespostaReciboIdempotente>(
+    `/recibos/${encodeURIComponent(reciboId)}`,
+    {
+      parcelaId: vinculo.parcelaId,
+      ...(vinculo.contaReceberId
+        ? { contaReceberId: vinculo.contaReceberId }
+        : {}),
+      ...(vinculo.pagamentoReceberId
+        ? { pagamentoReceberId: vinculo.pagamentoReceberId }
+        : {}),
+    },
+  );
+  return normalizarRespostaRecibo(resposta.data);
+}

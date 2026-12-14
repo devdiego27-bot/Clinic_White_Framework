@@ -521,3 +521,108 @@ html body main :is(
 ) > span {
   background: var(--primary) !important;
 }
+
+/* ===== Varredura 8: tema completo, legibilidade e dropdown =====
+   Azul ainda deixava: subtítulo cinza-bege dentro da aba ativa azul
+   (o small tinha cor própria da página), ícones bege em contêineres
+   sem classe *-icon (resumo da agenda/confirmações, avatar),
+   loading/escudo dourados fixos e valor de KPI quebrando no meio.
+   Semânticos preservados (pago verde, perigo vermelho, WhatsApp
+   verde nos botões de envio). */
+
+/* Aba ativa: título, subtítulo e ícone herdam o texto sobre a cor
+   principal (contraste calculado em aplicarTema). */
+html body :is(
+  [class*="tabs"], [class*="abas"], [class*="tablist"],
+  [role="tablist"], [class*="segment"], [class*="pill"],
+  [class*="periodo"], [class*="period"], [class*="vistas"]
+) :is(button, a):is(.active, .ativo, [aria-selected="true"])
+  :is(span, small, strong, svg) {
+  color: inherit !important;
+}
+html body :is(
+  [class*="tabs"], [class*="abas"], [role="tablist"]
+) :is(button, a):is(.active, .ativo, [aria-selected="true"])
+  :is([class*="-icon"], [class*="-icone"]) {
+  background: var(--primary-foreground) !important;
+  color: var(--primary) !important;
+}
+/* Cartões de navegação/tipo ativos (Odontologia, receituário):
+   fundo claro do tema e subtítulo legível, sem bege fixo. */
+html body :is(
+  .odontologia-navegacao-botao--ativo,
+  .odontologia-documentos-botao--ativo,
+  .prescritor-tipo-card--ativo
+) {
+  background: var(--primary-light) !important;
+  border-color: var(--primary) !important;
+  color: var(--primary-active) !important;
+}
+html body :is(
+  .odontologia-navegacao-botao--ativo,
+  .odontologia-documentos-botao--ativo,
+  .prescritor-tipo-card--ativo
+) :is(span, small, strong) {
+  color: inherit !important;
+}
+
+/* Ícones de resumo sem classe *-icon e avatares: tema, não bege. */
+html body main :is(
+  .agenda-summary-card > div,
+  .central-summary-card.today > div,
+  .confirmation-day-icon.hoje,
+  .dashboard-kpi.contracted .dashboard-kpi-icon,
+  .dashboard-kpi.pending .dashboard-kpi-icon
+) {
+  background: var(--primary-muted) !important;
+  background-image: none !important;
+  color: var(--primary-active) !important;
+}
+html body main [class*="avatar"] {
+  background: linear-gradient(135deg, var(--primary), var(--primary-active)) !important;
+  color: var(--primary-foreground) !important;
+}
+
+/* Loading no tema (antes spinner/escudo dourados mesmo no Azul). */
+html body :is([class*="loading"], .protected-route-loading) svg,
+html body .protected-route-spinner {
+  color: var(--primary-active) !important;
+}
+html body .protected-route-shield {
+  background: linear-gradient(135deg, var(--primary), var(--primary-active)) !important;
+  color: var(--primary-foreground) !important;
+}
+html body button .is-spinning {
+  color: inherit !important;
+}
+
+/* Valor de KPI/resumo nunca quebra no meio ("R$ 18.26/8,00"):
+   fonte tabular, sem quebra; o cartão encolhe o ícone/fonte nos
+   breakpoints das páginas (1257px = 2 colunas). */
+html body main :is(
+  [class*="kpi"] strong, [class*="summary-card"] > strong,
+  [class*="resumo"] strong, .agenda-summary-card strong
+) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dropdown estreito: select e seletor buscável ocupam o campo e
+   têm largura mínima legível sem vazar do contêiner/celular. */
+html body main select {
+  min-width: min(11rem, 100%);
+}
+html body main label > select,
+html body main label > input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]),
+html body main label > textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Filho de página em flex/grid não força a largura da tabela:
+   quem rola é o contêiner da tabela (Orçamentos cortava em 1920px). */
+html body main[class*="-page"] > * {
+  min-width: 0;
+  max-width: 100%;
+}

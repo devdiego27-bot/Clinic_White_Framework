@@ -15,11 +15,11 @@ import {
 } from "../services/orcamento-unificado.service.js";
 import {
   analisarDuplicadosRecibos,
+  atualizarReciboComVinculoIdempotente,
   buscarReciboAtivoExistente,
   chaveVinculoRecibo,
   criarReciboIdempotente,
   resumirRecibosAtivos,
-  validarVinculoRecibo,
 } from "../services/recibos-idempotencia.service.js";
 
 const FORMAS_PAGAMENTO =
@@ -104,6 +104,14 @@ function responderErro(
         ? { reciboExistente: serializarRecibo(error.reciboExistente) }
         : {}),
     });
+}
+
+// Resposta idempotente sem efeito (já existia/já emitido) não é
+// operação nova: sem entrada de auditoria do middleware geral.
+function suprimirAuditoriaIdempotente(request) {
+  if (request && typeof request === "object") {
+    request.auditoriaSuprimida = true;
+  }
 }
 
 function areaAtiva(
@@ -220,6 +228,47 @@ function normalizarFormaPagamento(
   return forma;
 }
 
+// Nome cadastrado da forma a partir de qualquer fonte do vínculo:
+// pagamento (nome+enum), conta (nome combinado gravado) ou snapshot.
+// Enum solto ("OUTRO"/"PIX") NÃO é nome: devolve null para a tela/PDF
+// usarem o rótulo do tipo só quando não há nome de verdade.
+export function nomeFormaDoVinculo({ nomeRecibo = null, pagamento = null, conta = null, snapshot = null } = {}) {
+  const candidatos = [
+    // Nome gravado no próprio recibo manda (escolha explícita da
+    // tela não é sobrescrita pelo nome do pagamento vinculado).
+    nomeRecibo,
+    pagamento?.formaPagamentoNome,
+    snapshot?.formaPagamentoNome,
+    snapshot?.pagamento?.formaPagamentoNome,
+    conta?.formaPagamento,
+    snapshot?.conta?.formaPagamento,
+  ];
+  for (const candidato of candidatos) {
+    const nome = String(candidato ?? "").trim();
+    if (nome && !FORMAS_PAGAMENTO.has(nome.toUpperCase())) return nome;
+  }
+  return null;
+}
+
+// Forma trazida do vínculo (varredura 8): vincular a parcela/
+// pagamento traz a forma que foi paga — nome cadastrado e enum —
+// sem depender de a tela reenviar a forma. Último pagamento ativo da
+// parcela manda; depois a forma combinada na conta.
+export function formaDoVinculoRecibo({ pagamento = null, parcela = null, conta = null } = {}) {
+  const pagamentos = (parcela?.pagamentos || []).filter((pag) => !pag.estornado);
+  const ultimo = pagamento || pagamentos[pagamentos.length - 1] || null;
+  const contaFonte = conta || pagamento?.contaReceber || parcela?.contaReceber || null;
+  const nome = nomeFormaDoVinculo({ pagamento: ultimo, conta: contaFonte });
+  const enumForma =
+    (ultimo?.formaPagamento && FORMAS_PAGAMENTO.has(String(ultimo.formaPagamento).toUpperCase())
+      ? String(ultimo.formaPagamento).toUpperCase()
+      : null) ||
+    formaPagamentoParaEnum(nome || contaFonte?.formaPagamento) ||
+    null;
+  if (!nome && !enumForma) return null;
+  return { formaPagamento: enumForma, formaPagamentoNome: nome };
+}
+
 function converterData(
   valor,
 ) {
@@ -331,10 +380,12 @@ function serializarRecibo(
     // Nome cadastrado sempre devolvido (coluna, pagamento ou
     // snapshot); nunca só o tipo/"Outro" quando há nome.
     formaPagamentoNome:
-      recibo.formaPagamentoNome ||
-      recibo.pagamentoReceber?.formaPagamentoNome ||
-      recibo.dadosSnapshot?.formaPagamentoNome ||
-      null,
+      nomeFormaDoVinculo({
+        nomeRecibo: recibo.formaPagamentoNome,
+        pagamento: recibo.pagamentoReceber,
+        conta: recibo.pagamentoReceber?.contaReceber,
+        snapshot: recibo.dadosSnapshot,
+      }),
 
     referenteA:
       limparTextoFinanceiroVisivel(recibo.referenteA) || recibo.referenteA,
@@ -377,6 +428,9 @@ const incluirRecibo = {
       observacoes: true,
       estornado: true,
       dataEstorno: true,
+      contaReceber: {
+        select: { id: true, descricao: true, formaPagamento: true },
+      },
     },
   },
 
@@ -745,6 +799,7 @@ export async function criarReciboPorPagamento(
     });
 
     if (existente) {
+      suprimirAuditoriaIdempotente(request);
       return response.json({
         recibo: serializarRecibo(existente),
         idempotente: true,
@@ -793,8 +848,12 @@ export async function criarReciboPorPagamento(
               pagamento
                 .formaPagamento,
 
-            formaPagamentoNome:
-              pagamento.formaPagamentoNome || null,
+            // Pagamento antigo sem nome gravado: vale a forma
+            // combinada na conta (nome cadastrado), nunca "Outro".
+            formaPagamentoNome: nomeFormaDoVinculo({
+              pagamento,
+              conta: pagamento.contaReceber,
+            }),
 
             referenteA,
 
@@ -810,6 +869,11 @@ export async function criarReciboPorPagamento(
             dadosSnapshot: {
               origem:
                 "PAGAMENTO_RECEBER",
+
+              formaPagamentoNome: nomeFormaDoVinculo({
+                pagamento,
+                conta: pagamento.contaReceber,
+              }),
 
               pagamento: {
                 id:
@@ -837,6 +901,11 @@ export async function criarReciboPorPagamento(
                   pagamento
                     .formaPagamento,
 
+                formaPagamentoNome: nomeFormaDoVinculo({
+                  pagamento,
+                  conta: pagamento.contaReceber,
+                }),
+
                 numeroDocumento:
                   pagamento
                     .numeroDocumento,
@@ -851,6 +920,9 @@ export async function criarReciboPorPagamento(
                   pagamento
                     .contaReceber
                     .descricao,
+
+                formaPagamento:
+                  pagamento.contaReceber.formaPagamento || null,
               },
 
               paciente: {
@@ -874,6 +946,7 @@ export async function criarReciboPorPagamento(
     });
     const recibo = criacao.recibo;
     if (criacao.jaExistia) {
+      suprimirAuditoriaIdempotente(request);
       return response.json({
         recibo: serializarRecibo(recibo),
         idempotente: true,
@@ -982,6 +1055,7 @@ export async function criarReciboPorParcela(request, response) {
       include: incluirRecibo,
     });
     if (existenteParcela) {
+      suprimirAuditoriaIdempotente(request);
       return response.json({
         recibo: serializarRecibo(existenteParcela),
         idempotente: true,
@@ -1014,12 +1088,19 @@ export async function criarReciboPorParcela(request, response) {
           valor: totalCentavos / 100,
           dataPagamento: ultimo.dataPagamento,
           formaPagamento: ultimo.formaPagamento,
-          formaPagamentoNome: ultimo.formaPagamentoNome || null,
+          formaPagamentoNome: nomeFormaDoVinculo({
+            pagamento: ultimo,
+            conta: parcela.contaReceber,
+          }),
           referenteA,
           observacoes: textoOpcional(request.body?.observacoes),
           criadoPorId: request.usuario.id,
           dadosSnapshot: {
             origem: "PARCELA_RECEBER",
+            formaPagamentoNome: nomeFormaDoVinculo({
+              pagamento: ultimo,
+              conta: parcela.contaReceber,
+            }),
             parcela: {
               id: parcela.id,
               numero: parcela.numero,
@@ -1030,8 +1111,16 @@ export async function criarReciboPorParcela(request, response) {
               valor: String(pag.valor),
               dataPagamento: pag.dataPagamento,
               formaPagamento: pag.formaPagamento,
+              formaPagamentoNome: nomeFormaDoVinculo({
+                pagamento: pag,
+                conta: parcela.contaReceber,
+              }),
             })),
-            conta: { id: parcela.contaReceber.id, descricao: descricaoLimpa },
+            conta: {
+              id: parcela.contaReceber.id,
+              descricao: descricaoLimpa,
+              formaPagamento: parcela.contaReceber.formaPagamento || null,
+            },
             paciente: {
               id: parcela.contaReceber.paciente.id,
               nome: parcela.contaReceber.paciente.nome,
@@ -1042,6 +1131,7 @@ export async function criarReciboPorParcela(request, response) {
     });
     const recibo = criacaoParcela.recibo;
     if (criacaoParcela.jaExistia) {
+      suprimirAuditoriaIdempotente(request);
       return response.json({
         recibo: serializarRecibo(recibo),
         idempotente: true,
@@ -1138,27 +1228,6 @@ export async function criarReciboManual(
       );
     }
 
-    // Forma cadastrada aceita pelo nome/tipo e validada; o recibo
-    // grava o enum correspondente e o nome no snapshot.
-    let formaPagamentoEnum;
-    let formaPagamentoNome = null;
-    try {
-      const forma = await validarFormaPagamentoCadastrada(
-        prisma,
-        request.body?.formaPagamentoNome || request.body?.formaPagamento,
-        { areaSistema: area },
-      );
-      if (!forma) throw erroHttp("Forma de pagamento inválida.", 422);
-      formaPagamentoNome = forma.nome;
-      formaPagamentoEnum = formaPagamentoParaEnum(forma.tipo || forma.nome);
-    } catch (erro) {
-      throw erroHttp(
-        erro.message || "Forma de pagamento inválida.",
-        erro.statusCode || 422,
-        erro.codigo || "FORMA_PAGAMENTO_RECIBO_INVALIDA",
-      );
-    }
-
     // Vínculo opcional enviado pela tela (parcela/pagamento): antes
     // era ignorado e o recibo manual duplicava o da parcela.
     // Todos os nomes de vínculo que a tela/API já usou: ignorar um
@@ -1177,7 +1246,7 @@ export async function criarReciboManual(
     if (pagamentoVinculoId) {
       pagamentoVinculo = await prisma.pagamentoReceber.findUnique({
         where: { id: pagamentoVinculoId },
-        include: { contaReceber: { select: { pacienteId: true, areaSistema: true } } },
+        include: { contaReceber: { select: { pacienteId: true, areaSistema: true, formaPagamento: true, descricao: true } } },
       });
       if (!pagamentoVinculo || pagamentoVinculo.contaReceber.pacienteId !== pacienteId ||
           pagamentoVinculo.contaReceber.areaSistema !== area || pagamentoVinculo.estornado) {
@@ -1188,8 +1257,12 @@ export async function criarReciboManual(
       parcelaVinculo = await prisma.parcelaReceber.findUnique({
         where: { id: parcelaVinculoId || pagamentoVinculo.parcelaId },
         include: {
-          contaReceber: { select: { pacienteId: true, areaSistema: true } },
-          pagamentos: { where: { estornado: false }, select: { id: true } },
+          contaReceber: { select: { pacienteId: true, areaSistema: true, formaPagamento: true, descricao: true } },
+          pagamentos: {
+            where: { estornado: false },
+            select: { id: true, formaPagamento: true, formaPagamentoNome: true, dataPagamento: true, valor: true, estornado: true },
+            orderBy: [{ dataPagamento: "asc" }, { createdAt: "asc" }],
+          },
         },
       });
       if (!parcelaVinculo || parcelaVinculo.contaReceber.pacienteId !== pacienteId ||
@@ -1215,7 +1288,7 @@ export async function criarReciboManual(
         (parcela) => parcela.pagamentos.length > 0,
       );
       if (parcelasPagas.length === 1) {
-        parcelaVinculo = parcelasPagas[0];
+        parcelaVinculo = { ...parcelasPagas[0], contaReceber: contaVinculo };
       } else if (parcelasPagas.length > 1) {
         throw erroHttp(
           "Esta conta tem mais de uma parcela paga: informe a parcela (parcelaId) do recibo para não duplicar.",
@@ -1223,6 +1296,46 @@ export async function criarReciboManual(
           "PARCELA_VINCULO_OBRIGATORIA",
         );
       }
+    }
+    // Forma: explícita da tela (validada no cadastro) manda; sem
+    // ela, o vínculo traz a forma paga (pagamento/parcela/conta) —
+    // vincular não pode perder a forma nem virar "Outro". Avulso
+    // sem forma continua erro claro.
+    let formaPagamentoEnum;
+    let formaPagamentoNome = null;
+    const formaInformadaManual =
+      request.body?.formaPagamentoNome || request.body?.formaPagamento;
+    if (formaInformadaManual) {
+      try {
+        const forma = await validarFormaPagamentoCadastrada(
+          prisma,
+          formaInformadaManual,
+          { areaSistema: area },
+        );
+        if (!forma) throw erroHttp("Forma de pagamento inválida.", 422);
+        formaPagamentoNome = forma.nome;
+        formaPagamentoEnum = formaPagamentoParaEnum(forma.tipo || forma.nome);
+      } catch (erro) {
+        throw erroHttp(
+          erro.message || "Forma de pagamento inválida.",
+          erro.statusCode || 422,
+          erro.codigo || "FORMA_PAGAMENTO_RECIBO_INVALIDA",
+        );
+      }
+    } else {
+      const doVinculo = formaDoVinculoRecibo({
+        pagamento: pagamentoVinculo,
+        parcela: parcelaVinculo,
+      });
+      if (!doVinculo?.formaPagamento) {
+        throw erroHttp(
+          "Informe a forma de pagamento cadastrada do recibo.",
+          422,
+          "FORMA_PAGAMENTO_RECIBO_OBRIGATORIA",
+        );
+      }
+      formaPagamentoEnum = doVinculo.formaPagamento;
+      formaPagamentoNome = doVinculo.formaPagamentoNome;
     }
     const criacaoManual = await criarReciboIdempotente(prisma, {
       // Pagamentos da parcela entram na busca: recibo legado só com
@@ -1304,6 +1417,7 @@ export async function criarReciboManual(
     });
     const recibo = criacaoManual.recibo;
     if (criacaoManual.jaExistia) {
+      suprimirAuditoriaIdempotente(request);
       return response.json({
         recibo: serializarRecibo(recibo),
         idempotente: true,
@@ -1403,6 +1517,7 @@ export async function emitirRecibo(
       atual.status ===
         "ASSINADO"
     ) {
+      suprimirAuditoriaIdempotente(request);
       return response.json({
         recibo:
           serializarRecibo(
@@ -1461,7 +1576,7 @@ export async function emitirRecibo(
       }
     }
 
-    const atualizado = await prisma.$transaction(async (transaction) => {
+    const emissao = await prisma.$transaction(async (transaction) => {
       // Reivindica a emissão: só quem muda RASCUNHO -> EMITIDO gera
       // número; concorrente recebe o recibo já emitido.
       const reivindicado = await transaction.reciboPagamento.updateMany({
@@ -1469,13 +1584,14 @@ export async function emitirRecibo(
         data: { status: "EMITIDO", emitidoEm: new Date() },
       });
       if (reivindicado.count === 0) {
-        return transaction.reciboPagamento.findFirst({
+        const existente = await transaction.reciboPagamento.findFirst({
           where: { id: atual.id },
           include: incluirRecibo,
         });
+        return { recibo: existente, reivindicou: false };
       }
       const numeracao = await proximaNumeracao(transaction);
-      return transaction.reciboPagamento.update({
+      const recibo = await transaction.reciboPagamento.update({
         where: { id: atual.id },
         data: {
           numero: numeracao.numero,
@@ -1484,7 +1600,18 @@ export async function emitirRecibo(
         },
         include: incluirRecibo,
       });
+      return { recibo, reivindicou: true };
     });
+    const atualizado = emissao.recibo;
+    if (!emissao.reivindicou) {
+      // Corrida/clique duplo: quem perdeu recebe o já emitido, sem
+      // segundo número e sem segunda entrada de auditoria.
+      suprimirAuditoriaIdempotente(request);
+      return response.json({
+        recibo: serializarRecibo(atualizado),
+        jaEmitido: true,
+      });
+    }
 
     await registrarAuditoria({
       request,
@@ -1684,7 +1811,7 @@ export async function atualizarReciboManual(request, response) {
     if (pagamentoDestinoId) {
       pagamentoDestino = await prisma.pagamentoReceber.findUnique({
         where: { id: pagamentoDestinoId },
-        include: { contaReceber: { select: { pacienteId: true, areaSistema: true } } },
+        include: { contaReceber: { select: { pacienteId: true, areaSistema: true, formaPagamento: true, descricao: true } } },
       });
       if (!pagamentoDestino || pagamentoDestino.contaReceber.pacienteId !== atual.pacienteId ||
           pagamentoDestino.contaReceber.areaSistema !== area || pagamentoDestino.estornado) {
@@ -1695,8 +1822,12 @@ export async function atualizarReciboManual(request, response) {
       parcelaDestino = await prisma.parcelaReceber.findUnique({
         where: { id: parcelaDestinoId || pagamentoDestino.parcelaId },
         include: {
-          contaReceber: { select: { pacienteId: true, areaSistema: true } },
-          pagamentos: { where: { estornado: false }, select: { id: true } },
+          contaReceber: { select: { pacienteId: true, areaSistema: true, formaPagamento: true, descricao: true } },
+          pagamentos: {
+            where: { estornado: false },
+            select: { id: true, formaPagamento: true, formaPagamentoNome: true, dataPagamento: true, valor: true, estornado: true },
+            orderBy: [{ dataPagamento: "asc" }, { createdAt: "asc" }],
+          },
         },
       });
       if (!parcelaDestino || parcelaDestino.contaReceber.pacienteId !== atual.pacienteId ||
@@ -1706,21 +1837,22 @@ export async function atualizarReciboManual(request, response) {
     }
 
     const dados = {};
+    const vinculando = !desvincular && Boolean(parcelaDestino || pagamentoDestino);
     if (desvincular) {
       dados.parcelaReceberId = null;
       dados.pagamentoReceberId = null;
       dados.tipo = "MANUAL";
-    } else if (parcelaDestino || pagamentoDestino) {
-      await validarVinculoRecibo(prisma, {
-        reciboId: atual.id,
-        parcelaId: parcelaDestino?.id || null,
-        pagamentoIds: pagamentoDestino
-          ? [pagamentoDestino.id]
-          : parcelaDestino?.pagamentos?.map((pag) => pag.id) || [],
-        include: incluirRecibo,
-      });
-      dados.parcelaReceberId = parcelaDestino?.id || null;
-      if (pagamentoDestino) dados.pagamentoReceberId = pagamentoDestino.id;
+    } else if (vinculando) {
+      dados.parcelaReceberId = parcelaDestino?.id || pagamentoDestino?.parcelaId || null;
+      // Pagamento do destino (ou último ativo da parcela): mover de
+      // parcela nunca mantém pagamento da parcela antiga.
+      const pagamentosDestino = (parcelaDestino?.pagamentos || []).filter(
+        (pag) => !pag.estornado,
+      );
+      dados.pagamentoReceberId =
+        pagamentoDestino?.id ||
+        pagamentosDestino[pagamentosDestino.length - 1]?.id ||
+        null;
       dados.tipo = "PAGAMENTO";
     }
     if (request.body?.valor !== undefined) dados.valor = valorDecimal(request.body.valor);
@@ -1743,28 +1875,81 @@ export async function atualizarReciboManual(request, response) {
       if (!forma) throw erroHttp("Forma de pagamento inválida.", 422);
       dados.formaPagamento = formaPagamentoParaEnum(forma.tipo || forma.nome);
       dados.formaPagamentoNome = forma.nome;
+    } else if (vinculando) {
+      // Vincular traz a forma paga (varredura 8): antes o avulso
+      // mantinha a forma antiga/“Outro” mesmo vinculado à parcela
+      // paga com forma cadastrada.
+      const doVinculo = formaDoVinculoRecibo({
+        pagamento: pagamentoDestino,
+        parcela: parcelaDestino,
+      });
+      if (doVinculo?.formaPagamento) {
+        dados.formaPagamento = doVinculo.formaPagamento;
+        dados.formaPagamentoNome = doVinculo.formaPagamentoNome;
+      }
+    }
+    if (vinculando || dados.formaPagamentoNome !== undefined) {
+      dados.dadosSnapshot = {
+        ...(atual.dadosSnapshot && typeof atual.dadosSnapshot === "object"
+          ? atual.dadosSnapshot
+          : {}),
+        ...(dados.formaPagamentoNome !== undefined
+          ? { formaPagamentoNome: dados.formaPagamentoNome }
+          : {}),
+        ...(vinculando
+          ? {
+              parcela: parcelaDestino
+                ? { id: parcelaDestino.id, numero: parcelaDestino.numero }
+                : null,
+              pagamento: dados.pagamentoReceberId
+                ? {
+                    id: dados.pagamentoReceberId,
+                    parcelaId: dados.parcelaReceberId,
+                    formaPagamento: dados.formaPagamento || atual.formaPagamento,
+                    formaPagamentoNome:
+                      dados.formaPagamentoNome ?? atual.formaPagamentoNome ?? null,
+                  }
+                : null,
+              conta: {
+                id:
+                  parcelaDestino?.contaReceberId ||
+                  pagamentoDestino?.contaReceberId ||
+                  atual.dadosSnapshot?.conta?.id ||
+                  null,
+                descricao:
+                  parcelaDestino?.contaReceber?.descricao ||
+                  pagamentoDestino?.contaReceber?.descricao ||
+                  atual.dadosSnapshot?.conta?.descricao ||
+                  null,
+                formaPagamento:
+                  parcelaDestino?.contaReceber?.formaPagamento ||
+                  pagamentoDestino?.contaReceber?.formaPagamento ||
+                  atual.dadosSnapshot?.conta?.formaPagamento ||
+                  null,
+              },
+            }
+          : {}),
+      };
     }
     if (!Object.keys(dados).length) {
       throw erroHttp("Nenhum dado válido foi informado para atualização.", 422);
     }
 
-    let atualizado;
-    try {
-      atualizado = await prisma.reciboPagamento.update({
-        where: { id: atual.id },
-        data: dados,
-        include: incluirRecibo,
-      });
-    } catch (erro) {
-      if (erro?.code === "P2002") {
-        throw erroHttp(
-          "Esta parcela/pagamento já possui um recibo ativo. Cancele o excedente antes de vincular outro.",
-          409,
-          "RECIBO_ATIVO_JA_EXISTE",
-        );
-      }
-      throw erro;
-    }
+    // Validar + atualizar sob a mesma trava da criação: dois
+    // avulsos vinculando à mesma parcela em paralelo geram um só
+    // ativo; o outro recebe 409 com o existente identificado.
+    const atualizado = await atualizarReciboComVinculoIdempotente(prisma, {
+      reciboId: atual.id,
+      dados,
+      parcelaId: vinculando ? dados.parcelaReceberId : null,
+      pagamentoIds: vinculando
+        ? [
+            ...(dados.pagamentoReceberId ? [dados.pagamentoReceberId] : []),
+            ...(parcelaDestino?.pagamentos?.map((pag) => pag.id) || []),
+          ]
+        : [],
+      include: incluirRecibo,
+    });
     await registrarAuditoria({
       request,
       acao: "EDITAR",
@@ -1776,6 +1961,7 @@ export async function atualizarReciboManual(request, response) {
         parcelaReceberId: atual.parcelaReceberId,
         pagamentoReceberId: atual.pagamentoReceberId,
         valor: Number(atual.valor),
+        formaPagamentoNome: atual.formaPagamentoNome,
       },
       dadosNovos: {
         parcelaReceberId: atualizado.parcelaReceberId,

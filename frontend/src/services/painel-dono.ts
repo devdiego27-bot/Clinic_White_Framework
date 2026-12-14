@@ -330,6 +330,12 @@ export type ConfiguracaoTenantPainel = ConfiguracaoClinicaAdministrativa;
 export interface AtualizarModeloClinicaPayload {
   modoClinica: ModoClinica;
   nomeSistema?: string;
+  nomeClinica?: string | null;
+  endereco?: string | null;
+  telefone?: string | null;
+  cnpj?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
 }
 
 export interface AtualizarAcessoPayload {

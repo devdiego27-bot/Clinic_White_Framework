@@ -2496,18 +2496,7 @@ export default function FechamentosRepasseAdmin({
                   </button>
 
                   <span>
-                    Página{" "}
-                    <strong>
-                      {
-                        historico.paginacao.pagina
-                      }
-                    </strong>{" "}
-                    de{" "}
-                    <strong>
-                      {
-                        historico.paginacao.totalPaginas
-                      }
-                    </strong>
+                    {`Página ${historico.paginacao.pagina} de ${historico.paginacao.totalPaginas}`}
                   </span>
 
                   <button

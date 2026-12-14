@@ -41,10 +41,26 @@ export function resolverPreviaModelo(
       dados.profissional?.trim() || EXEMPLO_PREVIA_MODELO.profissional,
     sala: dados.sala?.trim() || EXEMPLO_PREVIA_MODELO.sala,
     clinica: dados.clinica?.trim() || EXEMPLO_PREVIA_MODELO.clinica,
-    endereco: dados.endereco?.trim() || EXEMPLO_PREVIA_MODELO.endereco,
+    // endereco undefined = prévia com exemplo; null/"" explícito =
+    // clínica sem endereço cadastrado: a linha some, igual ao envio
+    // no servidor (varredura 8) — nunca endereço presumido.
+    endereco:
+      dados.endereco === undefined
+        ? EXEMPLO_PREVIA_MODELO.endereco
+        : dados.endereco?.trim() || "",
   };
 
-  return String(conteudo ?? "").replace(
+  let texto = String(conteudo ?? "");
+  if (!valores.endereco) {
+    texto = texto
+      .split("\n")
+      .filter((linha) => !/\{\{\s*endereco\s*\}\}/.test(linha))
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trimEnd();
+  }
+
+  return texto.replace(
     /\{\{\s*([a-z_]+)\s*\}\}/g,
     (_trecho, variavel: string) => valores[variavel] ?? "",
   );

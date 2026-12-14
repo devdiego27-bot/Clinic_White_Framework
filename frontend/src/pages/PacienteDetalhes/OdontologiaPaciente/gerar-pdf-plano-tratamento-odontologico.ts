@@ -2,6 +2,9 @@ import type {
   PlanoTratamentoOdontologico,
   ValorMonetario,
 } from "../../../types/plano-tratamento-odontologico";
+// Default genérico só sem clínica: quem chama passa o nome real
+// (nomeClinicaExibicao/identidadeClinicaExibicao do tenant).
+import { NOME_SISTEMA_GENERICO } from "../../../utils/identidade-clinica";
 
 import {
   gerarPdfDocumento,
@@ -446,9 +449,9 @@ function montarLinhasProcedimentos(
 function montarHtmlPlanoTratamentoOdontologico({
   plano,
   nomeClinica =
-    "Sistema da clínica",
+    NOME_SISTEMA_GENERICO,
   subtituloClinica =
-    "Odontologia e Estética",
+    "Odontologia",
 }: GerarPdfPlanoTratamentoOdontologicoParametros) {
   const paciente =
     plano.prontuario

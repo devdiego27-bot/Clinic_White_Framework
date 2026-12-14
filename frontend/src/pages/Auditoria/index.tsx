@@ -1466,8 +1466,7 @@ function Auditoria() {
             </h2>
 
             <p>
-              Página {paginacao.pagina} de{" "}
-              {paginacao.totalPaginas}.
+              {`Página ${paginacao.pagina} de ${paginacao.totalPaginas}.`}
             </p>
           </div>
 
@@ -1600,13 +1599,7 @@ function Auditoria() {
                             auditoria.entidade,
                           ) && (
                             <span>
-                              Registro:{" "}
-                              {traduzirEntidadeAuditoria(
-                                auditoria.entidade,
-                              )}
-                              {auditoria.nomeRegistro
-                                ? ` — ${auditoria.nomeRegistro}`
-                                : ""}
+                              {`Registro: ${traduzirEntidadeAuditoria(auditoria.entidade)}${auditoria.nomeRegistro ? ` — ${auditoria.nomeRegistro}` : ""}`}
                             </span>
                           )}
                         </div>
@@ -1661,15 +1654,7 @@ function Auditoria() {
             0 && (
           <footer className="auditoria-pagination">
             <div>
-              Exibindo até{" "}
-              <strong>
-                {paginacao.limite}
-              </strong>{" "}
-              registros por página, de{" "}
-              <strong>
-                {paginacao.total}
-              </strong>{" "}
-              {paginacao.total === 1 ? "registro encontrado" : "registros encontrados"} (mais recentes primeiro).
+              {`Exibindo até ${paginacao.limite} registros por página, de ${paginacao.total} ${paginacao.total === 1 ? "registro encontrado" : "registros encontrados"} (mais recentes primeiro).`}
             </div>
 
             <div className="auditoria-pagination-buttons">

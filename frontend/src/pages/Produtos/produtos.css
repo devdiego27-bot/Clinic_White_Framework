@@ -175,10 +175,11 @@
 .produtos-relacionados__filtros {
   display: grid;
   grid-template-columns:
-    minmax(210px, 1.4fr)
-    minmax(170px, 1fr)
-    minmax(150px, 1fr)
-    minmax(140px, 0.8fr)
+    minmax(200px, 1.4fr)
+    minmax(160px, 1fr)
+    minmax(140px, 1fr)
+    minmax(150px, 0.9fr)
+    minmax(190px, 1fr)
     auto
     auto;
   gap: 10px;
@@ -386,3 +387,34 @@
 /* Varredura 7 (baixos): nome longo quebra dentro da célula/cartão,
    sem sobrepor a coluna vizinha. */
 table td, table th { overflow-wrap: anywhere; }
+
+/* Selo de área do produto (varredura 8): "Ambas" compartilhado
+   visível de relance, sem depender do texto miúdo sob o nome. */
+.produtos-relacionados .produtos-area-selo {
+  display: inline-flex;
+  padding: 6px 10px;
+  border: 1px solid rgba(var(--primary-rgb), 0.35);
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary-active);
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.produtos-relacionados .produtos-area-selo--ambas {
+  border-style: dashed;
+  background: #ffffff;
+}
+@media (max-width: 1257px) {
+  .produtos-relacionados__filtros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .produtos-relacionados__filtros {
+    grid-template-columns: 1fr;
+  }
+  .produtos-relacionados {
+    padding: 16px 12px;
+  }
+}

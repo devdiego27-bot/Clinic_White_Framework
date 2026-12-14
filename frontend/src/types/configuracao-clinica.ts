@@ -10,6 +10,13 @@ export type ModoClinica =
 export interface ConfiguracaoClinicaAdministrativa {
   id: string;
   nomeSistema: string;
+  // Identidade para documentos (varredura 8); null = omitir no papel.
+  nomeClinica?: string | null;
+  endereco?: string | null;
+  telefone?: string | null;
+  cnpj?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
 
   modoClinica:
     ModoClinica;
@@ -35,6 +42,12 @@ export interface RespostaAtualizarConfiguracaoClinica {
 
 export interface DadosAtualizarConfiguracaoClinica {
   nomeSistema: string;
+  nomeClinica?: string | null;
+  endereco?: string | null;
+  telefone?: string | null;
+  cnpj?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
 
   modoClinica:
     ModoClinica;

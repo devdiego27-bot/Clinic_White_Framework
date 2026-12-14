@@ -17,6 +17,10 @@ import {
   mensagemErro,
 } from "../utils/erro";
 
+import {
+  obterConfiguracaoClinica,
+} from "../services/storage";
+
 export default function Login() {
   const {
     usuario,
@@ -234,7 +238,10 @@ export default function Login() {
       </section>
 
       <footer className="login-footer">
-        Sistema da clínica
+        {/* Nome real guardado da clínica; genérico só sem clínica
+            conhecida ainda (antes do primeiro login). */}
+        {obterConfiguracaoClinica()?.nomeSistema ||
+          "Sistema da clínica"}
       </footer>
     </main>
   );

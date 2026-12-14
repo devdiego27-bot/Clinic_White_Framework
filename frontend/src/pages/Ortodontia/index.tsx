@@ -82,6 +82,7 @@ import type {
 import { formatarDataPura } from "../../utils/busca-e-datas";
 
 import { confirmarInterno } from "../../utils/dialogo-interno";
+import AvisoSemProfissionais from "../../components/AvisoSemProfissionais";
 import "./ortodontia.css";
 
 interface AvisoTela {
@@ -1023,8 +1024,7 @@ function PaginaOrtodontia() {
                         {detalhe.paciente?.nome || "Paciente sem nome"}
                       </Link>
                       <span>
-                        {ROTULOS_TIPO[detalhe.tipo]} • desde{" "}
-                        {formatarData(detalhe.dataInicio)}
+                        {`${ROTULOS_TIPO[detalhe.tipo]} • desde ${formatarData(detalhe.dataInicio)}`}
                       </span>
                     </div>
                     <span
@@ -1245,6 +1245,9 @@ function PaginaOrtodontia() {
                         </option>
                       ))}
                     </select>
+                    {profissionais.length === 0 && (
+                      <AvisoSemProfissionais areaRotulo="Odontologia" />
+                    )}
                   </label>
                   <label className="ortodontia-field-wide">
                     Observações
@@ -1580,7 +1583,7 @@ function PaginaOrtodontia() {
               </label>
 
               <label className="ortodontia-filter">
-                <span>Status</span>
+                <span>Situação</span>
                 <select
                   value={filtroStatus}
                   onChange={(event) =>
@@ -1590,7 +1593,7 @@ function PaginaOrtodontia() {
                     )
                   }
                 >
-                  <option value="TODOS">Todos os status</option>
+                  <option value="TODOS">Todas as situações</option>
                   {(
                     Object.keys(
                       ROTULOS_STATUS,
@@ -1821,8 +1824,7 @@ function PaginaOrtodontia() {
                         {tratamento.paciente?.nome || "Paciente sem nome"}
                       </strong>
                       <span>
-                        {ROTULOS_TIPO[tratamento.tipo]} • desde{" "}
-                        {formatarData(tratamento.dataInicio)}
+                        {`${ROTULOS_TIPO[tratamento.tipo]} • desde ${formatarData(tratamento.dataInicio)}`}
                         {tratamento.profissional?.nome
                           ? ` • ${tratamento.profissional.nome}`
                           : ""}

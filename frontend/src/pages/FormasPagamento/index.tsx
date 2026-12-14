@@ -25,6 +25,10 @@ import type {
 } from "../../types/formas-pagamento";
 
 import { confirmarInterno } from "../../utils/dialogo-interno";
+import {
+  escopoAreaRegistro,
+  rotuloEscopoArea,
+} from "../../services/area-e-forma-pagamento";
 import "./formas-pagamento.css";
 
 const opcoesTipo:
@@ -1475,6 +1479,10 @@ function FormasPagamento() {
                     </th>
 
                     <th>
+                      Área
+                    </th>
+
+                    <th>
                       Tipo
                     </th>
 
@@ -1517,6 +1525,24 @@ function FormasPagamento() {
                             {item.observacoes ||
                               "Sem observações"}
                           </small>
+                        </td>
+
+                        <td>
+                          <span
+                            className={
+                              escopoAreaRegistro(
+                                item.areaSistema,
+                                areaAtiva,
+                              ) === "AMBAS"
+                                ? "formas-pagamento-area-selo formas-pagamento-area-selo--ambas"
+                                : "formas-pagamento-area-selo"
+                            }
+                          >
+                            {rotuloEscopoArea(
+                              item.areaSistema,
+                              areaAtiva,
+                            )}
+                          </span>
                         </td>
 
                         <td>

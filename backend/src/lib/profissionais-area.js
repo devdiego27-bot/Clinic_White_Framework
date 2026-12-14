@@ -1,4 +1,4 @@
-// Profissional por área (varredura 5).
+// Profissional por área (varredura 5; corrigido na varredura 8).
 //
 // Regra única para seletores e validações (agenda, ortodontia,
 // evolução, orçamento via controller, produção): só entra quem está
@@ -6,6 +6,17 @@
 // área ativa em `areasPermitidas`. ADMIN não é curinga: sem a área em
 // areasPermitidas, não aparece nem pode ser escolhido naquela área
 // (era o profissional de uma área vazando para a outra).
+//
+// Varredura 8 (lista vazia nas duas áreas): três desencontros
+// escondiam quem devia aparecer —
+// 1) legado com `areasPermitidas` vazio/ausente é "Ambas" (mesmo
+//    padrão dos demais cadastros com escopo e do que as telas já
+//    assumiam), mas a consulta `has: area` excluía essas linhas;
+// 2) profissional SEM LOGIN (`acessoSistema: false`) atende/produz e
+//    é selecionável — nenhuma listagem/validação pode filtrar por
+//    acesso ao sistema;
+// 3) nome com "demo/teste" NÃO exclui da lista (clínica Demo cadastra
+//    profissional de teste de verdade): demo só nunca vira padrão.
 //
 // Profissional padrão (varredura 6): o usuário logado NUNCA é
 // presumido (nem clínico, nem demo/OUTRO). Ordem: informado >
@@ -22,8 +33,45 @@ export function profissionalAtendeArea(profissional, areaSistema) {
   if (!profissional || profissional.ativo === false) return false;
   if (!PERFIS_ATENDIMENTO.includes(profissional.perfil)) return false;
   if (!area) return true;
-  return (profissional.areasPermitidas || []).includes(area);
+  const areas = (profissional.areasPermitidas || [])
+    .map((item) => normalizarAreaSistema(item))
+    .filter(Boolean);
+  // Legado sem escopo gravado = Ambas (nunca some das duas áreas).
+  if (areas.length === 0) return true;
+  return areas.includes(area);
 }
+
+// Where Prisma equivalente à regra acima, para TODOS os seletores
+// (profissionais, agenda, orçamento/plano, paciente, relatórios,
+// produção): ativo + perfil de atendimento + área OU legado sem
+// áreas. Sem filtro de acessoSistema: sem login também seleciona.
+export function whereProfissionaisDaArea(areaSistema) {
+  const area = normalizarAreaSistema(areaSistema);
+  return {
+    ativo: true,
+    perfil: { in: [...PERFIS_ATENDIMENTO] },
+    ...(area
+      ? {
+          OR: [
+            { areasPermitidas: { has: area } },
+            { areasPermitidas: { isEmpty: true } },
+          ],
+        }
+      : {}),
+  };
+}
+
+export const SELECAO_PROFISSIONAL_SELETOR = {
+  id: true,
+  nome: true,
+  email: true,
+  perfil: true,
+  profissao: true,
+  ativo: true,
+  acessoSistema: true,
+  areasPermitidas: true,
+  areaInicial: true,
+};
 
 // Pode ser o padrão sem escolha explícita? Exige profissão clínica:
 // ADMIN/OUTRO/ADMINISTRADOR/RECEPCIONISTA/FINANCEIRO (conta demo ou
@@ -77,6 +125,7 @@ const SELECAO_PROFISSIONAL = {
   perfil: true,
   profissao: true,
   ativo: true,
+  acessoSistema: true,
   areasPermitidas: true,
 };
 
@@ -156,6 +205,7 @@ export function comFlagsProfissional(profissional, areaSistema) {
   return {
     ...profissional,
     ehDemo: ehProfissionalDemo(profissional),
+    semLogin: profissional.acessoSistema === false,
     profissaoOutro: !PROFISSOES_CLINICAS.includes(profissional.profissao),
     podeSerPadrao: profissionalPodeSerPadrao(profissional, areaSistema),
   };

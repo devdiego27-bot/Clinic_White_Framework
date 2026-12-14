@@ -326,7 +326,7 @@ function GuiaTela() {
       <header className="guia-tela-cabecalho">
         <span className="guia-tela-tela">{guia.titulo}</span>
         <span className="guia-tela-progresso">
-          Passo {passoAtual + 1} de {passos.length}
+          {`Passo ${passoAtual + 1} de ${passos.length}`}
         </span>
       </header>
 

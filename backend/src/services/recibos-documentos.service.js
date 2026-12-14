@@ -7,8 +7,8 @@ import prisma from "../lib/prisma-multiarea.js";
 import recibosConfig from "../config/recibos.js";
 
 import {
-  NOME_SISTEMA_GENERICO,
-  normalizarNomeSistemaExibicao,
+  nomeRealClinica,
+  resolverIdentidadeClinica,
 } from "../utils/nome-sistema.js";
 
 import {
@@ -424,6 +424,40 @@ function valorPorExtenso(
   );
 }
 
+const ENUMS_FORMA_PAGAMENTO = new Set([
+  "DINHEIRO",
+  "PIX",
+  "CARTAO_CREDITO",
+  "CARTAO_DEBITO",
+  "BOLETO",
+  "TRANSFERENCIA",
+  "CHEQUE",
+  "MISTO",
+  "OUTRO",
+]);
+
+// Nome da forma no PDF (varredura 8): o nome CADASTRADO manda
+// (coluna do recibo, pagamento, snapshot ou conta combinada); o
+// enum só rotula quando não há nome. Antes o PDF lia só o enum e
+// forma cadastrada tipo OUTRO ("Permuta parceiro") saía "Outro".
+export function nomeFormaPagamentoRecibo(recibo) {
+  const candidatos = [
+    recibo?.formaPagamentoNome,
+    recibo?.pagamentoReceber?.formaPagamentoNome,
+    recibo?.dadosSnapshot?.formaPagamentoNome,
+    recibo?.dadosSnapshot?.pagamento?.formaPagamentoNome,
+    recibo?.pagamentoReceber?.contaReceber?.formaPagamento,
+    recibo?.dadosSnapshot?.conta?.formaPagamento,
+  ];
+  for (const candidato of candidatos) {
+    const nome = String(candidato ?? "").trim();
+    if (nome && !ENUMS_FORMA_PAGAMENTO.has(nome.toUpperCase())) {
+      return nome;
+    }
+  }
+  return nomeFormaPagamento(recibo?.formaPagamento);
+}
+
 function nomeFormaPagamento(
   forma,
 ) {
@@ -503,11 +537,44 @@ function normalizarReferenteARecibo(
     .trim();
 }
 
-function montarHtmlRecibo({
+// Identidade do recibo (varredura 8): nome/endereço/cidade reais da
+// clínica cadastrada; override de ambiente (config/recibos.js) só
+// quando definido; sem nada, nome genérico e endereço/cidade
+// omitidos — nunca a cidade da clínica original presumida.
+export function resolverIdentidadeRecibo({
+  identidadeClinica = null,
+  nomeClinica = null,
+} = {}) {
+  const identidade = resolverIdentidadeClinica({
+    contextoClinica: identidadeClinica || { nomeClinica },
+  });
+  const nome =
+    nomeRealClinica(identidade.nome) ||
+    nomeRealClinica(nomeClinica) ||
+    nomeRealClinica(recibosConfig.organizacao) ||
+    identidade.nome;
+  const cidade = identidade.cidade || recibosConfig.cidade || null;
+  const uf = identidade.estado || recibosConfig.uf || null;
+  return {
+    ...identidade,
+    nome,
+    cidade,
+    estado: uf,
+    local: [cidade, uf].filter(Boolean).join(" - ") || null,
+  };
+}
+
+export function montarHtmlRecibo({
   recibo,
   profissional,
   nomeOrganizacao,
+  identidadeClinica = null,
 }) {
+  const identidade = resolverIdentidadeRecibo({
+    identidadeClinica,
+    nomeClinica: nomeOrganizacao,
+  });
+  const nomeExibicao = identidade.nome;
   const paciente =
     recibo.paciente;
 
@@ -544,20 +611,7 @@ function montarHtmlRecibo({
         new Date(),
     );
 
-  const local =
-    [
-      recibosConfig
-        .cidade,
-
-      recibosConfig
-        .uf,
-    ]
-      .filter(
-        Boolean,
-      )
-      .join(
-        " - ",
-      );
+  const local = identidade.local;
 
   return `
 <section style="
@@ -579,9 +633,19 @@ function montarHtmlRecibo({
       margin-bottom:6px;
     ">
       ${escaparHtml(
-        nomeOrganizacao,
+        nomeExibicao,
       )}
     </div>
+
+    ${
+      identidade.linhaContato
+        ? `<div style="
+      font-size:11px;
+      color:#71695f;
+      margin-bottom:6px;
+    ">${escaparHtml(identidade.linhaContato)}</div>`
+        : ""
+    }
 
     <h1 style="
       margin:0;
@@ -690,10 +754,7 @@ function montarHtmlRecibo({
           border:1px solid #e2ddd4;
         ">
           ${escaparHtml(
-            nomeFormaPagamento(
-              recibo
-                .formaPagamento,
-            ),
+            nomeFormaPagamentoRecibo(recibo),
           )}
         </td>
       </tr>
@@ -745,10 +806,11 @@ function montarHtmlRecibo({
     text-align:right;
     font-size:12px;
   ">
-    ${escaparHtml(
-      local,
-    )},
-    ${escaparHtml(
+    ${
+      local
+        ? `${escaparHtml(local)}, `
+        : ""
+    }${escaparHtml(
       dataEmissao,
     )}.
   </div>
@@ -792,7 +854,7 @@ function montarHtmlRecibo({
     text-align:center;
   ">
     Emitido por ${escaparHtml(
-      nomeOrganizacao,
+      nomeExibicao,
     )} •
     ${escaparHtml(
       recibo.numero,
@@ -993,6 +1055,7 @@ export async function prepararDocumentoRecibo({
   profissionalId,
   area,
   nomeClinica,
+  identidadeClinica = null,
 }) {
   const recibo =
     await prisma.reciboPagamento.findFirst({
@@ -1015,6 +1078,17 @@ export async function prepararDocumentoRecibo({
 
             cpf:
               true,
+          },
+        },
+
+        pagamentoReceber: {
+          select: {
+            id: true,
+            formaPagamento: true,
+            formaPagamentoNome: true,
+            contaReceber: {
+              select: { id: true, descricao: true, formaPagamento: true },
+            },
           },
         },
 
@@ -1085,6 +1159,23 @@ export async function prepararDocumentoRecibo({
     );
   }
 
+  // Identidade da clínica no recibo (varredura 8): nome/endereço/
+  // cidade cadastrados; ambiente só como override explícito; sem
+  // cadastro, genérico + endereço/cidade omitidos.
+  const identidadeRecibo = resolverIdentidadeRecibo({
+    identidadeClinica,
+    nomeClinica,
+  });
+  const nomeOrganizacao = identidadeRecibo.nome;
+  const organizacaoSnapshot = {
+    nome: nomeOrganizacao,
+    endereco: identidadeRecibo.endereco,
+    telefone: identidadeRecibo.telefone,
+    cnpj: identidadeRecibo.cnpj,
+    cidade: identidadeRecibo.cidade,
+    uf: identidadeRecibo.estado,
+  };
+
   if (
     recibo.documentoEmitido
   ) {
@@ -1102,6 +1193,70 @@ export async function prepararDocumentoRecibo({
         409,
         "RECIBO_PROFISSIONAL_DIVERGENTE",
       );
+    }
+
+    // Documento já preparado mas ainda NÃO assinado: se a forma
+    // (vínculo posterior trouxe a forma paga) ou o valor mudaram
+    // depois da preparação, o PDF não pode sair com "Outro"/valor
+    // velho — regenera o conteúdo do mesmo documento. Assinado é
+    // imutável: devolve como está.
+    const documentoAtual = recibo.documentoEmitido;
+    const snapshotRecibo = documentoAtual.dadosSnapshot?.recibo || {};
+    const formaAtual = nomeFormaPagamentoRecibo(recibo);
+    const snapshotOrganizacao =
+      documentoAtual.dadosSnapshot?.organizacao || {};
+    const divergiu =
+      !documentoAtual.assinadoProfissionalEm &&
+      documentoAtual.profissional &&
+      (snapshotRecibo.formaPagamentoNome !== formaAtual ||
+        Number(snapshotRecibo.valor) !== Number(recibo.valor) ||
+        snapshotRecibo.referenteA !== recibo.referenteA ||
+        // Cabeçalho velho (nome genérico/cidade presumida) regenera.
+        snapshotOrganizacao.nome !== organizacaoSnapshot.nome ||
+        (snapshotOrganizacao.cidade || null) !== organizacaoSnapshot.cidade ||
+        (snapshotOrganizacao.uf || null) !== organizacaoSnapshot.uf ||
+        (snapshotOrganizacao.endereco || null) !== organizacaoSnapshot.endereco);
+    if (divergiu) {
+      const conteudoHtml = montarHtmlRecibo({
+        recibo,
+        profissional: documentoAtual.profissional,
+        nomeOrganizacao,
+        identidadeClinica: identidadeRecibo,
+      });
+      const documento = await prisma.documentoEmitido.update({
+        where: { id: documentoAtual.id },
+        data: {
+          conteudoHtml,
+          hashDocumento: createHash("sha256")
+            .update(conteudoHtml, "utf8")
+            .digest("hex"),
+          dadosSnapshot: {
+            ...(documentoAtual.dadosSnapshot || {}),
+            organizacao: organizacaoSnapshot,
+            recibo: {
+              ...snapshotRecibo,
+              valor: Number(recibo.valor),
+              valorPorExtenso: valorPorExtenso(recibo.valor),
+              formaPagamento: recibo.formaPagamento,
+              formaPagamentoNome: formaAtual,
+              referenteA: recibo.referenteA,
+              observacoes: recibo.observacoes,
+            },
+          },
+        },
+        include: {
+          profissional: {
+            select: {
+              id: true,
+              nome: true,
+              conselhoProfissional: true,
+              numeroRegistroProfissional: true,
+              ufRegistroProfissional: true,
+            },
+          },
+        },
+      });
+      return { recibo, documento, criado: false, regenerado: true };
     }
 
     return {
@@ -1174,32 +1329,12 @@ export async function prepararDocumentoRecibo({
     );
   }
 
-  // Nome da clínica no recibo: o nome configurado da clínica tem
-  // prioridade; sem ele, vale o nome de organização dos recibos (env)
-  // ou o genérico neutro — nunca a marca antiga do produto.
-  const nomeOrganizacao = (() => {
-    const doContexto =
-      normalizarNomeSistemaExibicao(
-        nomeClinica,
-      );
-
-    if (
-      doContexto !==
-      NOME_SISTEMA_GENERICO
-    ) {
-      return doContexto;
-    }
-
-    return normalizarNomeSistemaExibicao(
-      recibosConfig.organizacao,
-    );
-  })();
-
   const conteudoHtml =
     montarHtmlRecibo({
       recibo,
       profissional,
       nomeOrganizacao,
+      identidadeClinica: identidadeRecibo,
     });
 
   const hashConteudo =
@@ -1277,6 +1412,9 @@ export async function prepararDocumentoRecibo({
                       recibo
                         .formaPagamento,
 
+                    formaPagamentoNome:
+                      nomeFormaPagamentoRecibo(recibo),
+
                     referenteA:
                       recibo
                         .referenteA,
@@ -1305,18 +1443,8 @@ export async function prepararDocumentoRecibo({
 
                   profissional,
 
-                  organizacao: {
-                    nome:
-                      nomeOrganizacao,
-
-                    cidade:
-                      recibosConfig
-                        .cidade,
-
-                    uf:
-                      recibosConfig
-                        .uf,
-                  },
+                  organizacao:
+                    organizacaoSnapshot,
                 },
 
                 parametros: {

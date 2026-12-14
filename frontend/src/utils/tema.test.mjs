@@ -104,3 +104,17 @@ test("tabelas: célula não quebra palavra/valor/status no meio", () => {
   assert.ok(cssGlobal.includes('[class*="table-wrapper"]'));
   assert.ok(cssGlobal.includes('[role="tablist"]'));
 });
+
+test("contraste do texto sobre a cor principal (varredura 8)", async () => {
+  const { corTextoSobrePrincipal } = await import("./tema.ts");
+  assert.equal(corTextoSobrePrincipal("#2563EB"), "#FFFFFF");
+  assert.equal(corTextoSobrePrincipal("#C6A96B"), "#211F1B");
+  assert.equal(corTextoSobrePrincipal("#7FB3E8"), "#211F1B");
+});
+
+test("CSS varredura 8: aba ativa herda cor, KPI não quebra, dropdown largo", () => {
+  assert.match(cssGlobal, /\[aria-selected="true"\]\)\s*\n\s*:is\(span, small, strong, svg\)/);
+  assert.match(cssGlobal, /\[class\*="kpi"\] strong[\s\S]*?white-space: nowrap/);
+  assert.ok(cssGlobal.includes("min-width: min(11rem, 100%)"));
+});
+
