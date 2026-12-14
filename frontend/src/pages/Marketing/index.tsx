@@ -1975,14 +1975,23 @@ function Marketing() {
             <label>
               4. Token de usuário de sistema da Meta
               <input
+                // Token sempre mascarado (varredura 6): campo de
+                // senha sem botão de mostrar, sem autocomplete do
+                // navegador/gerenciador e sem correção automática.
                 type="password"
+                name="token-meta-sistema"
                 value={tokenSistema}
                 onChange={(evento) => {
                   setTokenSistema(evento.target.value);
                   setTesteConexao(null);
                 }}
-                placeholder="Cole o token gerado na Meta"
-                autoComplete="off"
+                placeholder="Cole o token gerado na Meta (fica oculto)"
+                autoComplete="new-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                data-lpignore="true"
+                data-1p-ignore="true"
                 aria-invalid={
                   tokenSistema.trim() !== "" && !validacaoToken.ok
                 }

@@ -87,7 +87,7 @@ interface FormularioPagamento {
   valor: string;
 
   formaPagamento:
-    FormaPagamentoFinanceiro | "";
+    string;
 
   dataPagamento: string;
 
@@ -723,6 +723,7 @@ function FinanceiroPaciente({
             await listarFormasPagamento({
               ativo: true,
               limite: 100,
+              todasAreas: true,
             });
 
           if (!cancelado) {
@@ -901,38 +902,55 @@ function FinanceiroPaciente({
         return;
       }
 
-      await api.post(
-        `/pacientes/${pacienteId}/contas-receber`,
-        {
-          orcamentoId:
-            formularioConta
-              .orcamentoId ||
-            null,
-
-          descricao:
-            formularioConta
-              .descricao,
-
-          dataCompetencia:
-            formularioConta
-              .dataCompetencia,
-
-          valorTotal,
-
-          numeroParcelas,
-
-          primeiroVencimento:
-            formularioConta
-              .primeiroVencimento,
-
-          observacoes:
-            formularioConta
-              .observacoes,
-        },
-      );
+      const dadosConta = {
+        orcamentoId: formularioConta.orcamentoId || null,
+        descricao: formularioConta.descricao,
+        dataCompetencia: formularioConta.dataCompetencia,
+        valorTotal,
+        numeroParcelas,
+        primeiroVencimento: formularioConta.primeiroVencimento,
+        observacoes: formularioConta.observacoes,
+      };
+      let respostaConta;
+      try {
+        respostaConta = await api.post(
+          `/pacientes/${pacienteId}/contas-receber`,
+          dadosConta,
+        );
+      } catch (erroConta) {
+        const dadosErro = axios.isAxiosError(erroConta)
+          ? erroConta.response?.data
+          : null;
+        if (dadosErro?.codigo !== "CONTA_POSSIVEL_DUPLICADA") throw erroConta;
+        const existente = dadosErro.contaExistente;
+        const confirmouDistinta = await confirmarInterno({
+          titulo: "Possível cobrança duplicada",
+          texto:
+            `${dadosErro.erro || "Já existe conta semelhante para este paciente."}` +
+            (existente
+              ? ` Conta existente: ${existente.descricao} — ${formatarMoeda(Number(existente.valorTotal) || 0)}.`
+              : "") +
+            " Criar outra conta mesmo assim?",
+          confirmar: "Confirmo: é cobrança distinta",
+          cancelar: "Usar a conta existente",
+          perigo: true,
+        });
+        if (!confirmouDistinta) {
+          setMensagem(
+            "Nenhuma conta nova foi criada: use a conta existente para não duplicar a cobrança.",
+          );
+          await carregarDados(false);
+          return;
+        }
+        respostaConta = await api.post(
+          `/pacientes/${pacienteId}/contas-receber`,
+          { ...dadosConta, confirmarCobrancaDistinta: true },
+        );
+      }
 
       setMensagem(
-        "Conta a receber criada com sucesso.",
+        respostaConta.data?.avisoCobrancaUnica ||
+          "Conta a receber criada com sucesso.",
       );
 
       setFormularioConta(
@@ -1132,7 +1150,7 @@ function FinanceiroPaciente({
         {
           valor,
 
-          formaPagamento: formularioPagamento.formaPagamento as FormaPagamentoFinanceiro,
+          formaPagamento: formularioPagamento.formaPagamento,
 
           dataPagamento:
             formularioPagamento
@@ -1893,7 +1911,7 @@ function FinanceiroPaciente({
                         .value,
                     )
                   }
-                  placeholder="Ex.: Aplicação de toxina botulínica"
+                  placeholder={(area ?? areaAtiva) === "ODONTOLOGIA" ? "Ex.: Restauração em resina" : "Ex.: Aplicação de toxina botulínica"}
                 />
               </label>
 
@@ -2277,7 +2295,9 @@ function FinanceiroPaciente({
                               conta.dataCompetencia,
                             )}
 
-                            {conta.orcamento ? (
+                            {conta.possivelDuplicada ? (
+                              <>{" • "}⚠ Possível cobrança duplicada — confira antes de cobrar/pagar as duas contas</>
+                            ) : conta.orcamento ? (
                               <>{" • "}Cobrança única vinculada ao orçamento aprovado</>
                             ) : conta.evolucaoId ? (
                               <>{" • "}Cobrança única vinculada à evolução clínica</>

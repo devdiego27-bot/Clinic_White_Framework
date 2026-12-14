@@ -13,6 +13,8 @@ const tiposFormaPagamento =
     "CARTAO_DEBITO",
     "BOLETO",
     "TRANSFERENCIA",
+    "CHEQUE",
+    "MISTO",
     "OUTRO",
   ]);
 
@@ -413,6 +415,7 @@ export async function listarFormasPagamento({
   busca = "",
   tipo = "",
   ativo,
+  todasAreas = false,
 } = {}) {
   const paginaSegura =
     Math.max(
@@ -467,7 +470,11 @@ export async function listarFormasPagamento({
       ativo,
     );
 
-  const escopo = whereEscopoArea(obterAreaAtivaContexto());
+  // Dropdown de pagamento/fechamento (todasAreas): forma cadastrada
+  // vale nas duas áreas. Cadastro/gestão continua no escopo da área.
+  const escopo = todasAreas === true || todasAreas === "true"
+    ? {}
+    : whereEscopoArea(obterAreaAtivaContexto());
   const where = {
     deletedAt:
       null,
@@ -593,7 +600,11 @@ export async function listarFormasPagamento({
 export function buscarFormaPagamentoPorId(
   id,
 ) {
-  const escopo = whereEscopoArea(obterAreaAtivaContexto());
+  // Dropdown de pagamento/fechamento (todasAreas): forma cadastrada
+  // vale nas duas áreas. Cadastro/gestão continua no escopo da área.
+  const escopo = todasAreas === true || todasAreas === "true"
+    ? {}
+    : whereEscopoArea(obterAreaAtivaContexto());
   return prisma
     .formaPagamento
     .findFirst({
@@ -617,11 +628,19 @@ export async function criarFormaPagamento(
         entrada,
       ),
     );
-  dados.areaSistema = resolverEscopoArea({
-    entrada: entrada || {},
-    areaAtiva: obterAreaAtivaContexto(),
-    criacao: true,
-  });
+  // Forma de pagamento é da clínica (financeiro), não de uma área
+  // clínica: sem escolha explícita de "somente esta área", nasce
+  // compartilhada (Ambas) e aparece nos dropdowns das duas áreas.
+  const areaInformada = entrada && Object.prototype.hasOwnProperty.call(entrada, "areaSistema")
+    ? String(entrada.areaSistema ?? "").trim()
+    : "";
+  dados.areaSistema = areaInformada
+    ? resolverEscopoArea({
+        entrada: entrada || {},
+        areaAtiva: obterAreaAtivaContexto(),
+        criacao: true,
+      })
+    : null;
 
   try {
     return await prisma

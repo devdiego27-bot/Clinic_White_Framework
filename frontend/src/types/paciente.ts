@@ -30,6 +30,7 @@ export interface PacienteAreaResumo {
 
 
 export interface OrigemPacienteResumo {
+  areaSistema?: string | null;
   id: string;
   nome: string;
   codigo: string | null;
@@ -55,11 +56,11 @@ export interface OpcoesPacienteCadastro {
 
 export interface Paciente {
   id: string;
-  // Código público/slug para URL e exibição (backend pendente:
-  // hoje a API só devolve o id interno; quando slug/codigoPublico
-  // existir, as telas usam ele e o id sai da URL — ver relatório).
+  // Código público sequencial estável (varredura 6): é ele que vai
+  // na URL da ficha (/pacientes/123) nas duas áreas; o id interno
+  // continua existindo só para as chamadas da API.
   slug?: string | null;
-  codigoPublico?: string | null;
+  codigoPublico?: number | null;
 
   nome: string | null;
   cpf: string | null;

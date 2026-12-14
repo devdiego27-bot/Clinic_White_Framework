@@ -67,7 +67,7 @@ interface FormularioRecibo {
 
   dataPagamento: string;
 
-  formaPagamento: FormaPagamentoFinanceiro | "";
+  formaPagamento: string;
   vinculoPagamentoId: string;
   referenteA: string;
 
@@ -372,7 +372,7 @@ function RecibosPaciente({
   const [contasPaciente, setContasPaciente] = useState<ContaReceber[]>([]);
   useEffect(() => {
     let cancelado = false;
-    listarFormasPagamento({ ativo: true, limite: 100 })
+    listarFormasPagamento({ ativo: true, limite: 100, todasAreas: true })
       .then((r) => { if (!cancelado) setOpcoesFormaPagamento(montarOpcoesFormaPagamento(r.itens)); })
       .catch(() => { if (!cancelado) setOpcoesFormaPagamento([]); });
     api.get<ContaReceber[]>(`/pacientes/${pacienteId}/contas-receber`)
@@ -568,7 +568,7 @@ function RecibosPaciente({
             formulario
               .dataPagamento,
 
-          formaPagamento: formulario.formaPagamento as FormaPagamentoFinanceiro,
+          formaPagamento: formulario.formaPagamento,
           ...(vinculo
             ? {
                 parcelaId: vinculo.parcela.id,
@@ -604,7 +604,9 @@ function RecibosPaciente({
       );
 
       setSucesso(
-        "Recibo salvo como rascunho. Ele ainda precisa ser emitido para receber a numeração oficial.",
+        criado.jaExistia
+          ? "Esta parcela/pagamento já tinha recibo: o existente foi mantido, sem duplicar."
+          : "Recibo salvo como rascunho. Ele ainda precisa ser emitido para receber a numeração oficial.",
       );
     } catch (
       error
@@ -1228,7 +1230,7 @@ function RecibosPaciente({
                           formaPagamento:
                             event
                               .target
-                              .value as FormaPagamentoFinanceiro,
+                              .value,
                         }),
                       )
                     }

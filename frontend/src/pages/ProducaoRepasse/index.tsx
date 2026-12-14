@@ -26,6 +26,7 @@ import {
 import {
   useAuth,
 } from "../../contexts/AuthContext";
+import { contagemLegivel } from "../../utils/rotulos-clinica";
 
 import {
   liberarProducaoProfissional,
@@ -1298,10 +1299,7 @@ function ProducaoRepasse() {
             </strong>
 
             <p>
-              {previsto
-                ?.quantidade ||
-                0}{" "}
-              produção(ões)
+              {contagemLegivel(previsto?.quantidade, "produção", "produções")}
             </p>
           </div>
         </article>
@@ -1335,10 +1333,7 @@ function ProducaoRepasse() {
             </strong>
 
             <p>
-              {liberado
-                ?.quantidade ||
-                0}{" "}
-              produção(ões)
+              {contagemLegivel(liberado?.quantidade, "produção", "produções")}
             </p>
           </div>
         </article>
@@ -1372,10 +1367,7 @@ function ProducaoRepasse() {
             </strong>
 
             <p>
-              {pago
-                ?.quantidade ||
-                0}{" "}
-              produção(ões)
+              {contagemLegivel(pago?.quantidade, "produção", "produções")}
             </p>
           </div>
         </article>
@@ -1408,11 +1400,7 @@ function ProducaoRepasse() {
           </div>
 
           <div className="producao-repasse-total-registros">
-            {resposta
-              ?.paginacao
-              .total ||
-              0}{" "}
-            registro(s)
+            {contagemLegivel(resposta?.paginacao.total, "registro", "registros")}
           </div>
         </header>
 

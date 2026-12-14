@@ -34,7 +34,9 @@ import {
 
 import {
   adicionarDias,
+  agendamentoAcontecendoAgora,
   formatarDataCompleta,
+  formatarHora,
   inicioDia,
   mesmaData,
 } from "../utils/data";
@@ -291,6 +293,11 @@ export default function Hoje() {
               hoje,
             )}
           </p>
+
+          <p>
+            Minha agenda — só os
+            seus atendimentos.
+          </p>
         </div>
 
         <button
@@ -455,12 +462,27 @@ export default function Hoje() {
             <section className="section">
               <div className="section-title">
                 <span>
-                  Próximo paciente
+                  {agendamentoAcontecendoAgora(
+                    proximo,
+                  )
+                    ? "Atendimento de agora"
+                    : "Próximo paciente"}
                 </span>
 
-                <span className="live-dot">
-                  Agora
-                </span>
+                {agendamentoAcontecendoAgora(
+                  proximo,
+                ) ? (
+                  <span className="live-dot">
+                    Agora
+                  </span>
+                ) : (
+                  <small>
+                    às{" "}
+                    {formatarHora(
+                      proximo.inicio,
+                    )}
+                  </small>
+                )}
               </div>
 
               <AppointmentCard
@@ -478,7 +500,7 @@ export default function Hoje() {
           <section className="section">
             <div className="section-title">
               <span>
-                Agenda de hoje
+                Minha agenda de hoje
               </span>
 
               <small>

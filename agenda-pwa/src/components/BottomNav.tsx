@@ -26,7 +26,7 @@ export default function BottomNav() {
         to="/agenda"
       >
         <CalendarIcon />
-        <span>Agenda</span>
+        <span>Minha agenda</span>
       </NavLink>
 
       <NavLink

@@ -18,6 +18,7 @@ import {
 
 import api from "../../services/api";
 import { obterAreaAtivaArmazenada } from "../../services/auth-storage";
+import { exemplosPorArea } from "../../utils/area-sistema";
 
 import "./cadastro-rapido-global.css";
 
@@ -88,6 +89,9 @@ interface CadastroAberto {
 interface OpcaoExtra {
   id: string;
   rotulo: string;
+  // Área em que foi criada: extra de uma área não é injetado no
+  // select da outra (marca/fornecedor "voltava outra").
+  areaSistema?: string | null;
 }
 
 type RegistroApi =
@@ -517,9 +521,6 @@ const configuracoes: Record<
         obrigatorio:
           true,
 
-        valorInicial:
-          "Quantidade",
-
         opcoes: [
           {
             valor:
@@ -846,9 +847,6 @@ const configuracoes: Record<
         obrigatorio:
           true,
 
-        valorInicial:
-          "DESPESA",
-
         opcoes: [
           {
             valor:
@@ -880,9 +878,6 @@ const configuracoes: Record<
 
         obrigatorio:
           true,
-
-        valorInicial:
-          "VARIAVEL",
 
         opcoes: [
           {
@@ -1112,9 +1107,6 @@ const configuracoes: Record<
 
         obrigatorio:
           true,
-
-        valorInicial:
-          "Pix",
 
         opcoes: [
           {
@@ -2008,21 +2000,19 @@ function CadastroRapidoGlobal() {
     select: HTMLSelectElement,
     opcao: OpcaoExtra,
   ) {
-    // Remove duplicados já presentes (mesmo valor) e não duplica
-    // por rótulo igual com valor diferente.
+    // Casamento SÓ por id (varredura 6): casar por rótulo fazia a
+    // marca selecionada "voltar outra" quando havia homônimas de
+    // áreas/fabricantes diferentes. E nunca remover opção que o
+    // React renderizou — só extras injetados por este componente.
     const vistos = new Set<string>();
     Array.from(select.options).forEach((item) => {
+      if (item.dataset.cadastroRapido !== "true") return;
       if (item.value && vistos.has(item.value)) item.remove();
       else vistos.add(item.value);
     });
-    const opcaoExistente =
-      Array.from(select.options).find(
-        (item) =>
-          item.value === opcao.id ||
-          (item.value !== "" &&
-            normalizarTexto(item.textContent || "") ===
-              normalizarTexto(opcao.rotulo)),
-      );
+    const opcaoExistente = Array.from(select.options).find(
+      (item) => item.value === opcao.id,
+    );
 
     if (opcaoExistente) {
       if (
@@ -2058,21 +2048,19 @@ function CadastroRapidoGlobal() {
     select: HTMLSelectElement,
     cadastroId: CadastroRapidoId,
   ) {
-    const opcoes =
-      opcoesExtras
-        .current[
-          cadastroId
-        ] ||
-      [];
+    const areaAtiva = obterAreaAtivaArmazenada();
+    const opcoes = (
+      opcoesExtras.current[cadastroId] || []
+    ).filter(
+      (opcao) =>
+        !opcao.areaSistema ||
+        opcao.areaSistema === "AMBAS" ||
+        !areaAtiva ||
+        opcao.areaSistema === areaAtiva,
+    );
 
-    for (
-      const opcao of
-      opcoes
-    ) {
-      garantirOpcao(
-        select,
-        opcao,
-      );
+    for (const opcao of opcoes) {
+      garantirOpcao(select, opcao);
     }
   }
 
@@ -2237,7 +2225,9 @@ function CadastroRapidoGlobal() {
           : configuracao.id === "categoria-produto" && campo.nome === "grupo"
           ? obterAreaAtivaArmazenada() === "ODONTOLOGIA"
             ? "Odontologia"
-            : "Harmonização facial"
+            : obterAreaAtivaArmazenada() === "HARMONIZACAO"
+              ? "Harmonização facial"
+              : ""
           : campo.valorInicial ??
             (
               campo.tipo ===
@@ -2704,11 +2694,27 @@ function CadastroRapidoGlobal() {
         {
           id,
 
-          rotulo:
-            obterRotuloRegistro(
-              configuracao,
-              registro,
-            ),
+          rotulo: (() => {
+            const base = obterRotuloRegistro(configuracao, registro);
+            const area =
+              typeof registro.areaSistema === "string"
+                ? registro.areaSistema
+                : obterAreaAtivaArmazenada();
+            const selo =
+              area === "ODONTOLOGIA"
+                ? "Odontologia"
+                : area === "HARMONIZACAO"
+                  ? "Harmonização"
+                  : area === "AMBAS" || registro.areaSistema === null
+                    ? "Ambas"
+                    : null;
+            return selo && !base.includes(selo) ? `${base} · ${selo}` : base;
+          })(),
+
+          areaSistema:
+            typeof registro.areaSistema === "string"
+              ? registro.areaSistema
+              : obterAreaAtivaArmazenada(),
         },
         cadastroAberto
           .select,
@@ -2979,13 +2985,16 @@ function CadastroRapidoGlobal() {
                           campo.obrigatorio
                         }
                       >
+                        <option value="">Selecione</option>
                         {campo.opcoes
                           ?.filter(
                             (opcao) =>
                               campo.nome !== "grupo" ||
                               (obterAreaAtivaArmazenada() === "ODONTOLOGIA"
                                 ? opcao.valor !== "Harmonização facial"
-                                : opcao.valor !== "Odontologia"),
+                                : obterAreaAtivaArmazenada() === "HARMONIZACAO"
+                                  ? opcao.valor !== "Odontologia"
+                                  : true),
                           )
                           .map(
                           (
@@ -3043,7 +3052,16 @@ function CadastroRapidoGlobal() {
                           );
                         }}
                         placeholder={
-                          campo.placeholder
+                          // Exemplo da área ativa, nunca da outra.
+                          cadastroAberto.configuracao.id === "categoria-produto" && campo.nome === "nome"
+                            ? exemplosPorArea.categoriaProduto(obterAreaAtivaArmazenada())
+                            : cadastroAberto.configuracao.id === "categoria-produto" && campo.nome === "codigo"
+                              ? exemplosPorArea.codigoCategoriaProduto(obterAreaAtivaArmazenada())
+                              : cadastroAberto.configuracao.id === "marca-produto" && campo.nome === "nome"
+                                ? exemplosPorArea.marca(obterAreaAtivaArmazenada())
+                                : cadastroAberto.configuracao.id === "marca-produto" && campo.nome === "codigo"
+                                  ? exemplosPorArea.codigoMarca(obterAreaAtivaArmazenada())
+                                  : campo.placeholder
                         }
                         required={
                           campo.obrigatorio

@@ -56,6 +56,7 @@ function AprovacaoOrcamentoModal({
   const [formas, setFormas] = useState<FormaPagamentoCadastrada[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [conflitoDuplicada, setConflitoDuplicada] = useState(false);
   const [resultado, setResultado] =
     useState<AprovacaoOrcamentoResultado | null>(null);
 
@@ -80,6 +81,7 @@ function AprovacaoOrcamentoModal({
       orcamento.primeiroVencimento?.slice(0, 10) || hojeLocal(),
     );
     setErro("");
+    setConflitoDuplicada(false);
     setResultado(null);
     listarFormasPagamentoCadastradas()
       .then((itens) => {
@@ -93,7 +95,7 @@ function AprovacaoOrcamentoModal({
 
   const conta = resultado?.contaReceberGerada;
 
-  async function confirmar() {
+  async function confirmar(confirmarCobrancaDistinta = false) {
     if (!orcamento) return;
     const valorNumerico = Number(String(valorTotal).replace(",", "."));
     if (!Number.isFinite(valorNumerico) || valorNumerico <= 0) {
@@ -112,17 +114,22 @@ function AprovacaoOrcamentoModal({
           numeroParcelas: Math.max(1, Math.trunc(Number(parcelas) || 1)),
           primeiroVencimento: primeiroVencimento || undefined,
           formaPagamento: formaPagamento || undefined,
+          ...(confirmarCobrancaDistinta ? { confirmarCobrancaDistinta: true } : {}),
         },
         orcamento.origem,
       );
       setResultado(resposta);
       onAprovado(resposta);
     } catch (erroAprovacao) {
+      const dadosErro = axios.isAxiosError(erroAprovacao)
+        ? erroAprovacao.response?.data
+        : null;
+      setConflitoDuplicada(
+        dadosErro?.codigo === "COBRANCA_POSSIVEL_DUPLICADA" ||
+          dadosErro?.codigo === "CONTA_POSSIVEL_DUPLICADA",
+      );
       setErro(
-        axios.isAxiosError(erroAprovacao)
-          ? erroAprovacao.response?.data?.erro ||
-              "Não foi possível aprovar o orçamento."
-          : "Não foi possível aprovar o orçamento.",
+        dadosErro?.erro || "Não foi possível aprovar o orçamento.",
       );
     } finally {
       setSalvando(false);
@@ -146,10 +153,13 @@ function AprovacaoOrcamentoModal({
           <>
             <div className="fluxo-modal-sucesso" role="status">
               <strong>
-                {conta.criada
-                  ? "Conta a receber gerada."
-                  : "Conta a receber sincronizada, sem duplicar."}
+                {conta.contaReutilizada || conta.adotada
+                  ? "Conta existente reutilizada — cobrança única, sem duplicar."
+                  : conta.criada
+                    ? "Conta a receber gerada."
+                    : "Conta a receber sincronizada, sem duplicar."}
               </strong>
+              {conta.avisoCobrancaUnica ? <div>{conta.avisoCobrancaUnica}</div> : null}
               <div>
                 {conta.descricao} — {formatarMoedaFluxo(conta.valorTotal)} em{" "}
                 {conta.numeroParcelas}x
@@ -270,6 +280,23 @@ function AprovacaoOrcamentoModal({
                 )}
               </strong>
             </p>
+            {conflitoDuplicada ? (
+              <div className="fluxo-modal-erro" role="alert">
+                <p>
+                  A aprovação foi bloqueada para não duplicar a cobrança.
+                  Só confirme abaixo se tiver certeza de que é outra
+                  cobrança, distinta da já existente.
+                </p>
+                <button
+                  type="button"
+                  className="fluxo-botao"
+                  onClick={() => void confirmar(true)}
+                  disabled={salvando}
+                >
+                  Confirmo: é uma cobrança distinta, gerar outra conta
+                </button>
+              </div>
+            ) : null}
             <div className="fluxo-modal-acoes">
               <button
                 type="button"

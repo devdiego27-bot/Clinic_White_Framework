@@ -1152,7 +1152,7 @@ function FotosPaciente({
                       .value,
                   )
                 }
-                placeholder="Ex.: Depois do preenchimento labial"
+                placeholder="Ex.: Depois do procedimento"
               />
             </label>
 

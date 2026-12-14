@@ -273,7 +273,19 @@ function configuracaoComArea(
   return {
     ...configuracao,
     campos: configuracao.campos.map((campo) =>
-      campo.nome === "areaSistema"
+      campo.nome === "tipo"
+        ? {
+            ...campo,
+            // Sem padrão presumido (nasce vazio) e sem o tipo da
+            // outra área na lista deste ambiente.
+            opcoes: (campo.opcoes ?? []).filter((opcao) => {
+              const valor = typeof opcao === "string" ? opcao : opcao.valor;
+              if (areaAtiva === "HARMONIZACAO") return valor !== "Equipamento odontológico";
+              if (areaAtiva === "ODONTOLOGIA") return valor !== "Equipamento de harmonização";
+              return true;
+            }),
+          }
+        : campo.nome === "areaSistema"
         ? {
             ...campo,
             valorPadrao: areaAtiva || "AMBAS",

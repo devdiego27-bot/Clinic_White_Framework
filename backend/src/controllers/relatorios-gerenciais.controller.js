@@ -631,22 +631,18 @@ export async function obterOpcoesRelatorios(
 
         prisma.categoriaFinanceira.findMany({
           where: {
-            ativa:
-              true,
+            ativa: true,
+            ...(obterAreaAtivaContexto()
+              ? { OR: [{ areaSistema: obterAreaAtivaContexto() }, { areaSistema: null }] }
+              : {}),
           },
 
           select: {
-            id:
-              true,
-
-            nome:
-              true,
-
-            tipo:
-              true,
-
-            natureza:
-              true,
+            id: true,
+            nome: true,
+            tipo: true,
+            natureza: true,
+            areaSistema: true,
           },
 
           orderBy: {
@@ -657,11 +653,11 @@ export async function obterOpcoesRelatorios(
 
         prisma.procedimento.findMany({
           where: {
-            ativo:
-              true,
-
-            deletedAt:
-              null,
+            ativo: true,
+            deletedAt: null,
+            ...(obterAreaAtivaContexto()
+              ? { areaSistema: obterAreaAtivaContexto() }
+              : {}),
           },
 
           select: {
@@ -1098,7 +1094,11 @@ export async function obterRelatoriosGerenciais(
           },
         }),
 
-        prisma.pagamentoPagar.findMany({
+        // Filtro por paciente: despesa geral da clínica não é do
+        // paciente — fora do resultado (antes mantinha e misturava).
+        pacienteId
+          ? Promise.resolve([])
+          : prisma.pagamentoPagar.findMany({
           where:
             wherePagamentos,
 
@@ -1226,7 +1226,9 @@ export async function obterRelatoriosGerenciais(
           },
         }),
 
-        prisma.parcelaPagar.findMany({
+        pacienteId
+          ? Promise.resolve([])
+          : prisma.parcelaPagar.findMany({
           where: {
             status: {
               in:
@@ -1539,11 +1541,11 @@ export async function obterRelatoriosGerenciais(
 
         prisma.procedimento.findMany({
           where: {
-            ativo:
-              true,
-
-            deletedAt:
-              null,
+            ativo: true,
+            deletedAt: null,
+            ...(obterAreaAtivaContexto()
+              ? { areaSistema: obterAreaAtivaContexto() }
+              : {}),
           },
 
           select: {
@@ -2351,6 +2353,16 @@ export async function obterRelatoriosGerenciais(
       });
 
     return response.json({
+      criterios: {
+        receitasDespesas: "Pagamentos não estornados com data de pagamento no período.",
+        aReceber:
+          "Saldo de parcelas em aberto com vencimento até o fim do período (inclui vencidas de antes; exclui vencimentos futuros — não é o pendente total).",
+        aPagar:
+          "Saldo de parcelas a pagar em aberto com vencimento até o fim do período.",
+        filtroPaciente: pacienteId
+          ? "Com filtro de paciente, despesas gerais da clínica ficam fora de Despesas/Resultado/A pagar."
+          : null,
+      },
       producaoRepasses,
       geradoEm:
         new Date()

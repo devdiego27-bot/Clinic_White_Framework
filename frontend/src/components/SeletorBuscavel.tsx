@@ -130,6 +130,7 @@ export default function SeletorBuscavel({
         disabled={disabled}
         value={textoExibido}
         placeholder={selecionada ? selecionada.rotulo : placeholder}
+        title={selecionada ? selecionada.rotulo : undefined}
         autoComplete="off"
         onFocus={() => {
           // Respeita a busca digitada: focar não apaga o termo.
@@ -196,7 +197,8 @@ export default function SeletorBuscavel({
             position: "absolute",
             zIndex: 60,
             left: 0,
-            right: 0,
+            minWidth: "min(22rem, calc(100vw - 2rem))",
+            maxWidth: "calc(100vw - 2rem)",
             ...(paraCima
               ? { bottom: "calc(100% + 4px)" }
               : { top: "calc(100% + 4px)" }),
@@ -221,7 +223,7 @@ export default function SeletorBuscavel({
             </button>
           )}
           {filtradas.map((opcao, indice) => {
-            const selo = rotuloAreaSistema(opcao.areaSistema);
+            const selo = "areaSistema" in opcao ? rotuloAreaSistema(opcao.areaSistema) : null;
             return (
               <button
                 key={opcao.valor}
@@ -233,6 +235,7 @@ export default function SeletorBuscavel({
                 onMouseDown={(evento) => evento.preventDefault()}
                 onMouseEnter={() => setDestacado(indice)}
                 onClick={() => escolher(opcao)}
+                title={selo ? `${opcao.rotulo} · ${selo}` : opcao.rotulo}
               >
                 {opcao.rotulo}
                 {selo ? (
@@ -282,6 +285,8 @@ function estiloOpcao(destacado: boolean): React.CSSProperties {
       : "transparent",
     cursor: "pointer",
     font: "inherit",
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
     color: "#0f172a",
   };
 }

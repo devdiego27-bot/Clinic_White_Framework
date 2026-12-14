@@ -361,22 +361,26 @@ function PacienteDetalhes() {
 
       setErro("");
 
+      // O identificador da URL é o código público (ou id antigo):
+      // resolve o paciente primeiro e busca anamneses/evoluções
+      // pelo id interno, para refresh/deep link com código
+      // funcionar igual nas duas áreas (varredura 6).
+      const pacienteResponse =
+        await api.get<Paciente>(
+          `/pacientes/${id}`,
+        );
+
       const [
-        pacienteResponse,
         anamnesesResponse,
         evolucoesResponse,
       ] =
         await Promise.all([
-          api.get<Paciente>(
-            `/pacientes/${id}`,
-          ),
-
           api.get<Anamnese[]>(
-            `/pacientes/${id}/anamneses`,
+            `/pacientes/${pacienteResponse.data.id}/anamneses`,
           ),
 
           api.get<EvolucaoClinica[]>(
-            `/pacientes/${id}/evolucoes`,
+            `/pacientes/${pacienteResponse.data.id}/evolucoes`,
           ),
         ]);
 

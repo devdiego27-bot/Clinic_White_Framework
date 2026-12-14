@@ -830,31 +830,31 @@ import {
   garantirEstruturaReceituario,
 } from "./seed-documentos-prescritor.js";
 
+// Busca tipo de documento por código na Odontologia (ou Ambas).
+// codigo não é único sozinho (@@unique [codigo, areaSistema]):
+// findUnique({codigo}) quebrava com erro de validação do Prisma e
+// a receita ficava em rascunho (varredura 6). Exportada p/ teste.
+export async function buscarTipoDocumentoOdontologico(cliente, codigo) {
+  return cliente.tipoDocumento.findFirst({
+    where: {
+      codigo,
+      OR: [{ areaSistema: AREA_ODONTOLOGIA }, { areaSistema: null }],
+      deletedAt: null,
+    },
+    orderBy: [{ areaSistema: "desc" }],
+    select: { id: true, nome: true, codigo: true },
+  });
+}
+
 async function obterEstruturaDocumento() {
   // Garante tipo + modelo do receituário antes de procurar: clínicas
   // provisionadas sem o seed (todas as atuais) falhavam aqui com 422.
   await garantirEstruturaReceituario(prisma);
 
-  const tipoDocumento =
-    await prisma
-      .tipoDocumento
-      .findUnique({
-        where: {
-          codigo:
-            "RECEITUARIO_ODONTOLOGICO",
-        },
-
-        select: {
-          id:
-            true,
-
-          nome:
-            true,
-
-          codigo:
-            true,
-        },
-      });
+  const tipoDocumento = await buscarTipoDocumentoOdontologico(
+    prisma,
+    "RECEITUARIO_ODONTOLOGICO",
+  );
 
   if (!tipoDocumento) {
     throw criarErro(
@@ -999,27 +999,10 @@ async function obterEstruturaDocumentoPorTipo(
       tipoPrescricao,
     );
 
-  const tipoDocumento =
-    await prisma
-      .tipoDocumento
-      .findUnique({
-        where: {
-          codigo:
-            configuracao
-              .codigoTipoDocumento,
-        },
-
-        select: {
-          id:
-            true,
-
-          nome:
-            true,
-
-          codigo:
-            true,
-        },
-      });
+  const tipoDocumento = await buscarTipoDocumentoOdontologico(
+    prisma,
+    configuracao.codigoTipoDocumento,
+  );
 
   if (!tipoDocumento) {
     throw criarErro(

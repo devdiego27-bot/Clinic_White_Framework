@@ -83,7 +83,7 @@ const configuracao = {
     },
     {
       "nome": "status",
-      "rotulo": "Status",
+      "rotulo": "Situação do saldo",
       "tipo": "selecao",
       "obrigatorio": false,
       "unico": false,
@@ -136,10 +136,8 @@ const configuracao = {
     "exclusaoLogica": true
   },
   "acoes": []
-  ,"obterIndicadorRegistro": (registro) =>
-    Number(registro.saldoAtual) <= Number(registro.estoqueMinimo)
-      ? { rotulo: "Estoque baixo", tom: "danger" as const }
-      : null
+  // Sem indicador extra: a coluna Status já mostra Em estoque /
+  // Estoque baixo / Sem estoque (antes duplicava o selo).
 } satisfies ConfiguracaoModuloCrud;
 
 function ProdutoEstoque() {

@@ -148,8 +148,9 @@ export default function Agenda() {
           </h1>
 
           <p>
-            Seus próximos
-            atendimentos.
+            Só os seus atendimentos
+            — não é a agenda de
+            toda a clínica.
           </p>
         </div>
       </header>
@@ -231,12 +232,12 @@ export default function Agenda() {
             </div>
 
             <strong>
-              Agenda livre
+              Minha agenda livre
             </strong>
 
             <p>
-              Nenhum atendimento
-              neste dia.
+              Você não tem
+              atendimento neste dia.
             </p>
           </div>
         ) : (

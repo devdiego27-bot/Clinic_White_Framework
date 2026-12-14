@@ -364,6 +364,14 @@ function AppLayout() {
           )}
         </header>
 
+        {/* Faixa do guia de tela quando não há vão livre: o cartão/
+            botão entra no fluxo aqui e empurra a página, sem cobrir
+            nem comprimir o conteúdo (varredura 6). */}
+        <div
+          id="guia-tela-slot"
+          className="guia-tela-slot"
+        />
+
         <Outlet
           key={
             areaEfetiva

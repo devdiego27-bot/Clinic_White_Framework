@@ -50,6 +50,7 @@ export interface OpcoesRelatoriosGerenciais {
     nome: string;
     tipo: string;
     natureza: string;
+    areaSistema?: string | null;
   }>;
 
   procedimentos: Array<{

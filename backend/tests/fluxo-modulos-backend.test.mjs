@@ -116,11 +116,13 @@ test("profissional padrão do orçamento nunca é conta administrativa/demo", as
       findFirst: async ({ where }) => ({ id: where.id, nome: "Marcella", perfil: "PROFISSIONAL", profissao: "DENTISTA", ativo: true, areasPermitidas: ["ODONTOLOGIA"] }),
     },
   };
+  // Varredura 6: nem o logado clínico é presumido como profissional
+  // do orçamento — sem responsável/agendamento, fica vazio p/ escolha.
   const profissional = await validarProfissionalOrcamento(clienteClinico, null, {
     areaSistema: "ODONTOLOGIA",
     usuarioLogado: { id: "prof-1", nome: "Marcella", perfil: "PROFISSIONAL" },
   });
-  assert.deepEqual(profissional, { id: "prof-1", nome: "Marcella" });
+  assert.equal(profissional, null);
 });
 
 // ------------------------------------------------- aprovação sem duplicar
@@ -210,7 +212,7 @@ test("aprovar orçamento odonto gera conta sincronizada e reaprovar não duplica
   assert.equal(primeira.conta.parcelas.length, 2);
   assert.equal(primeira.conta.parcelas[0].vencimento.toISOString().slice(0, 10), "2027-01-10");
   assert.equal(estado.orcamento.status, "APROVADO");
-  assert.equal(estado.orcamento.profissionalId, "admin-1");
+  assert.equal(estado.orcamento.profissionalId, null); // aprovador não vira profissional (varredura 6)
 
   // Reaprovação idêntica: nada muda, nenhuma conta nova.
   const segunda = await aprovarOrcamentoUnificado({

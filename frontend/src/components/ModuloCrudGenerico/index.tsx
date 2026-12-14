@@ -425,7 +425,7 @@ function CampoRelacaoAutocomplete({ campo, rota, valor, alterar }: {
           className={`modulo-crud-relation-options${paraCima ? " modulo-crud-relation-options--cima" : ""}`}
         >
           {opcoes.map((opcao, indice) => {
-            const selo = rotuloAreaSistema(opcao.areaSistema);
+            const selo = "areaSistema" in opcao ? rotuloAreaSistema(opcao.areaSistema) : null;
             return (
               <button
                 key={opcao.valor}
@@ -437,6 +437,7 @@ function CampoRelacaoAutocomplete({ campo, rota, valor, alterar }: {
                 onMouseDown={(event) => event.preventDefault()}
                 onMouseEnter={() => setDestacado(indice)}
                 onClick={() => escolher(opcao)}
+                title={selo ? `${opcao.rotulo} · ${selo}` : opcao.rotulo}
               >
                 {opcao.rotulo}
                 {selo ? (
@@ -536,20 +537,11 @@ function criarFormularioInicial(
       continue;
     }
 
-    if (
-      campo.tipo ===
-        "selecao" &&
-      campo.opcoes?.length
-    ) {
-      formulario[
-        campo.nome
-      ] =
-        obterValorOpcao(
-          campo.opcoes[
-            0
-          ],
-        );
-
+    // Seleção sem valorPadrao explícito nasce VAZIA exigindo
+    // escolha (varredura 6): antes nascia na 1ª opção — equipamento
+    // de Harmonização "odontológico", grupo/canal presumidos etc.
+    if (campo.tipo === "selecao") {
+      formulario[campo.nome] = "";
       continue;
     }
 
@@ -1398,11 +1390,7 @@ function ModuloCrudGenerico({
     setAcaoAberta(acao);
     setFormularioAcao(Object.fromEntries(acao.campos.map((campo) => [
       campo.nome,
-      campo.tipo === "booleano"
-        ? false
-        : campo.tipo === "selecao" && campo.opcoes?.length
-          ? obterValorOpcao(campo.opcoes[0])
-          : "",
+      campo.tipo === "booleano" ? false : "",
     ])));
     limparAvisos();
   }
@@ -1604,20 +1592,10 @@ function ModuloCrudGenerico({
           },
         );
 
-      // Recentes primeiro: ordena a página devolvida pela data de
-      // criação/atualização quando a API a expõe (varredura 5).
-      setItens(
-        [...resposta.data.itens].sort((a, b) => {
-          const dataA = Date.parse(
-            String(a.updatedAt ?? a.createdAt ?? ""),
-          );
-          const dataB = Date.parse(
-            String(b.updatedAt ?? b.createdAt ?? ""),
-          );
-          if (Number.isNaN(dataA) || Number.isNaN(dataB)) return 0;
-          return dataB - dataA;
-        }),
-      );
+      // Ordem da API é a ordem da tela (varredura 6): reordenar a
+      // página por updatedAt embaralhava Procedimentos/cadastros
+      // alfabéticos e quebrava a paginação percebida.
+      setItens(resposta.data.itens);
 
       setPaginacao(
         resposta
@@ -2216,11 +2194,9 @@ function ModuloCrudGenerico({
             )
           }
         >
-          {!campo.obrigatorio && (
-            <option value="">
-              Selecione
-            </option>
-          )}
+          <option value="">
+            {campo.placeholder || "Selecione"}
+          </option>
 
           {campo.opcoes?.map(
             (
@@ -2394,7 +2370,9 @@ function ModuloCrudGenerico({
           }
         >
           <option value="">
-            Todas as situações
+            {campo.nome === "ativo"
+              ? "Ativos e inativos"
+              : `Todos: ${campo.rotulo}`}
           </option>
 
           <option value="true">

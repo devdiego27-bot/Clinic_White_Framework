@@ -7,6 +7,7 @@ import {
 } from "react";
 import { formatarDataHoraBrasilia } from "../../utils/busca-e-datas";
 import { formatarRotuloClinica } from "../../utils/rotulos-clinica";
+import { rotuloOpcaoArea } from "../../utils/area-sistema";
 
 import axios from "axios";
 
@@ -1220,7 +1221,7 @@ function Relatorios() {
                         categoria.id
                       }
                     >
-                      {categoria.nome}
+                      {rotuloOpcaoArea(categoria.nome, categoria.areaSistema)}
                     </option>
                   ),
                 )}
@@ -1395,6 +1396,11 @@ function Relatorios() {
         {relatorio.filtros.limite > 0 &&
           ` As listas detalhadas exibem no máximo ${relatorio.filtros.limite} registros (mais recentes primeiro quando há data); os totais dos cards consideram todo o período e os filtros, por isso podem ser maiores que a quantidade de linhas exibidas.`}
         {" "}Estoque é a posição atual dos produtos, não a movimentação do período.
+        {" "}“A receber” é o saldo de parcelas em aberto com vencimento
+        até o fim do período (inclui vencidas de antes; exclui
+        vencimentos futuros), não o pendente total.
+        {relatorio.filtros.pacienteId &&
+          " Com filtro de paciente, as despesas gerais da clínica ficam fora de Despesas, Resultado e A pagar."}
       </section>
 
       {erro && (
@@ -1439,7 +1445,7 @@ function Relatorios() {
               relatorio.resumo.despesas,
             )
           }
-          descricao="Pagamentos realizados no período"
+          descricao={relatorio.filtros.pacienteId ? "Despesas gerais fora com filtro de paciente" : "Pagamentos realizados no período"}
           Icone={
             FiClipboard
           }
@@ -1452,7 +1458,7 @@ function Relatorios() {
               relatorio.resumo.resultado,
             )
           }
-          descricao="Receitas menos despesas"
+          descricao={relatorio.filtros.pacienteId ? "Receitas do paciente no período (despesas gerais fora)" : "Receitas menos despesas no período"}
           Icone={
             FiTrendingUp
           }
@@ -1460,7 +1466,7 @@ function Relatorios() {
         />
 
         <CardResumo
-          titulo="A receber"
+          titulo={`A receber até ${formatarData(relatorio.filtros.dataFim)}`}
           valor={
             formatarMoeda(
               relatorio
@@ -1468,7 +1474,7 @@ function Relatorios() {
                 .contasReceberAbertas,
             )
           }
-          descricao="Saldo das parcelas em aberto"
+          descricao="Parcelas em aberto vencendo até o fim do período (sem vencimentos futuros)"
           Icone={
             FiFileText
           }

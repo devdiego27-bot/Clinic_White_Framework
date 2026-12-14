@@ -137,6 +137,10 @@ export async function garantirContaReceberPlanoOdontologico({
               id:
                 true,
 
+              procedimentoId: true,
+
+              procedimentoNome: true,
+
               status:
                 true,
 
@@ -508,6 +512,51 @@ export async function garantirContaReceberPlanoOdontologico({
       422,
       "VALOR_CONTA_RECEBER_INVALIDO",
     );
+  }
+
+  // Orçamento aprovado (multi-item) já gerou a conta destes
+  // procedimentos: concluir o plano reutiliza/vincula, não duplica.
+  if (cliente.orcamento?.findMany) {
+    const procedimentoIdsPlano = new Set(
+      plano.itens.map((item) => item.procedimentoId).filter(Boolean),
+    );
+    const orcamentos = await cliente.orcamento.findMany({
+      where: {
+        pacienteId,
+        areaSistema: AREA_ODONTOLOGIA,
+        status: { in: ["APROVADO", "CONCLUIDO"] },
+      },
+      include: { itens: true, contaReceber: { include: { parcelas: { orderBy: { numero: "asc" } } } } },
+    }).catch(() => []);
+    const candidatos = (orcamentos || []).filter((orcamento) =>
+      orcamento.contaReceber &&
+      orcamento.contaReceber.status !== "CANCELADA" &&
+      (orcamento.itens || []).some((item) =>
+        procedimentoIdsPlano.has(item.procedimentoId)));
+    if (candidatos.length === 1 &&
+        Math.round(Number(candidatos[0].contaReceber.valorTotal) * 100) === Math.round(valorTotal * 100)) {
+      const contaOrcamento = candidatos[0].contaReceber;
+      await cliente.producaoProfissional.updateMany({
+        where: { id: { in: producoes.map((producao) => producao.id) }, contaReceberId: null },
+        data: { contaReceberId: contaOrcamento.id },
+      });
+      return { criada: false, conta: contaOrcamento, producoes, motivo: "CONTA_DO_ORCAMENTO_EXISTENTE" };
+    }
+    if (candidatos.length > 0) {
+      const erro = criarErroIntegracao(
+        "Já existe conta de orçamento aprovado para procedimentos deste plano e concluir geraria cobrança duplicada. Confira a conta existente no financeiro do paciente.",
+        409,
+        "COBRANCA_POSSIVEL_DUPLICADA",
+      );
+      erro.contasExistentes = candidatos.map((orcamento) => ({
+        id: orcamento.contaReceber.id,
+        descricao: orcamento.contaReceber.descricao,
+        valorTotal: Number(orcamento.contaReceber.valorTotal),
+        status: orcamento.contaReceber.status,
+        origem: "ORCAMENTO",
+      }));
+      throw erro;
+    }
   }
 
   const competencia =

@@ -85,6 +85,22 @@ const opcoesTipo:
 
     {
       valor:
+        "CHEQUE",
+
+      rotulo:
+        "Cheque",
+    },
+
+    {
+      valor:
+        "MISTO",
+
+      rotulo:
+        "Pagamento misto",
+    },
+
+    {
+      valor:
         "OUTRO",
 
       rotulo:
@@ -98,7 +114,7 @@ const formularioInicial:
       "",
 
     tipo:
-      "PIX",
+      "",
 
     taxaPercentual:
       "",
@@ -584,6 +600,11 @@ function FormasPagamento() {
       return;
     }
 
+    if (!formulario.tipo) {
+      setErro("Selecione o tipo da forma de pagamento.");
+      return;
+    }
+
     const taxaTexto =
       formulario
         .taxaPercentual
@@ -653,7 +674,7 @@ function FormasPagamento() {
       const dadosFormulario = {
         ...formulario,
         areaSistema:
-          formulario.areaSistema || areaAtiva || "AMBAS",
+          formulario.areaSistema || "AMBAS",
       };
 
       if (
@@ -1095,6 +1116,7 @@ function FormasPagamento() {
                     )
                   }
                 >
+                  <option value="">Selecione o tipo</option>
                   {opcoesTipo.map(
                     (
                       opcao,
@@ -1121,7 +1143,7 @@ function FormasPagamento() {
 
                 <select
                   value={
-                    formulario.areaSistema || areaAtiva || "AMBAS"
+                    formulario.areaSistema || "AMBAS"
                   }
                   onChange={(
                     event,

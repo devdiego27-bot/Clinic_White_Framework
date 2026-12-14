@@ -506,9 +506,12 @@ rgba(var(--primary-rgb), 0.14);
   display: grid;
   left: 0;
   max-height: 240px;
+  /* Dropdown estreito cortava o texto (varredura 6): a lista pode
+     ser mais larga que o campo, sem sair da janela. */
+  min-width: min(22rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
   overflow-y: auto;
   position: absolute;
-  right: 0;
   top: calc(100% + 4px);
   z-index: 20;
 }
@@ -517,8 +520,10 @@ rgba(var(--primary-rgb), 0.14);
   background: transparent;
   border: 0;
   cursor: pointer;
+  overflow-wrap: anywhere;
   padding: 10px 12px;
   text-align: left;
+  white-space: normal;
 }
 
 .modulo-crud-relation-options button:hover {

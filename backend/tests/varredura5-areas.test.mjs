@@ -145,10 +145,10 @@ test("profissional padrão: responsável/agendamento vencem demo/OUTRO", () => {
     escolherProfissionalPadrao({ areaSistema: "ODONTOLOGIA", usuarioLogado: adminDemo }),
     null,
   );
-  // Logado clínico da área pode ser padrão.
+  // Varredura 6: logado clínico também NÃO é presumido.
   assert.equal(
-    escolherProfissionalPadrao({ areaSistema: "ODONTOLOGIA", usuarioLogado: profOdonto }).id,
-    "p-odonto",
+    escolherProfissionalPadrao({ areaSistema: "ODONTOLOGIA", usuarioLogado: profOdonto }),
+    null,
   );
 });
 

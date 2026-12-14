@@ -523,11 +523,13 @@ function tratarErro(
   }
 
   if (error.code === "P2002") {
+    const alvo = String(error.meta?.target || "");
     return response
       .status(409)
       .json({
-        erro:
-          "Já existe um paciente cadastrado com esse CPF.",
+        erro: alvo.includes("codigoPublico")
+          ? "Não foi possível gerar o código do paciente. Tente salvar novamente."
+          : "Já existe um paciente cadastrado com esse CPF.",
       });
   }
 
@@ -564,12 +566,13 @@ function tratarErro(
       });
   }
 
+  // Erro inesperado: detalhe técnico fica no log (console.error
+  // acima), a clínica recebe só a mensagem genérica (varredura 6).
   return response
     .status(500)
     .json({
       erro:
-        error.message ||
-        "Erro interno do servidor.",
+        "Não foi possível concluir a operação. Tente novamente em instantes; se continuar, avise o suporte.",
     });
 }
 
@@ -623,6 +626,21 @@ async function validarOrigemEResponsavelPaciente(dados, areaSistema) {
       );
     }
   }
+}
+
+// Identificador da URL do paciente (varredura 6): a ficha usa o
+// código público sequencial (/pacientes/123) nas duas áreas; link
+// antigo com o id interno continua resolvendo para o mesmo
+// paciente. Retorna o filtro do Prisma ou null se inválido.
+export function filtroPacientePorIdentificador(identificador) {
+  const texto = String(identificador ?? "").trim();
+  if (!texto) return null;
+  if (/^\d+$/.test(texto)) {
+    const codigo = Number(texto);
+    if (!Number.isSafeInteger(codigo) || codigo <= 0) return null;
+    return { codigoPublico: codigo };
+  }
+  return { id: texto };
 }
 
 export async function listarOpcoesPaciente(
@@ -796,20 +814,23 @@ export async function buscarPaciente(
         request,
       );
 
-    const paciente =
-      await prisma.paciente.findFirst({
-        where: {
-          id:
-            request.params.id,
+    const filtroIdentificador =
+      filtroPacientePorIdentificador(request.params.id);
 
-          ...criarFiltroAreaPaciente(
-            areaSistema,
-          ),
-        },
+    const paciente = !filtroIdentificador
+      ? null
+      : await prisma.paciente.findFirst({
+          where: {
+            ...filtroIdentificador,
 
-        include:
-          relacionamentosPaciente,
-      });
+            ...criarFiltroAreaPaciente(
+              areaSistema,
+            ),
+          },
+
+          include:
+            relacionamentosPaciente,
+        });
 
     if (!paciente) {
       return response
@@ -901,21 +922,24 @@ export async function atualizarPaciente(
         request,
       );
 
-    const existente =
-      await prisma.paciente.findFirst({
-        where: {
-          id:
-            request.params.id,
+    const filtroIdentificador =
+      filtroPacientePorIdentificador(request.params.id);
 
-          ...criarFiltroAreaPaciente(
-            areaSistema,
-          ),
-        },
+    const existente = !filtroIdentificador
+      ? null
+      : await prisma.paciente.findFirst({
+          where: {
+            ...filtroIdentificador,
 
-        select: {
-          id: true,
-        },
-      });
+            ...criarFiltroAreaPaciente(
+              areaSistema,
+            ),
+          },
+
+          select: {
+            id: true,
+          },
+        });
 
     if (!existente) {
       throw criarErroPaciente(
@@ -948,7 +972,7 @@ export async function atualizarPaciente(
             .update({
               where: {
                 id:
-                  request.params.id,
+                  existente.id,
               },
 
               data:
@@ -963,7 +987,7 @@ export async function atualizarPaciente(
               .deleteMany({
                 where: {
                   pacienteId:
-                    request.params.id,
+                    existente.id,
                 },
               });
 
@@ -977,7 +1001,7 @@ export async function atualizarPaciente(
                         areaSistemaNova,
                       ) => ({
                         pacienteId:
-                          request.params.id,
+                          existente.id,
 
                         areaSistema:
                           areaSistemaNova,
@@ -991,7 +1015,7 @@ export async function atualizarPaciente(
             .findUnique({
               where: {
                 id:
-                  request.params.id,
+                  existente.id,
               },
 
               include:
@@ -1034,11 +1058,14 @@ export async function excluirPaciente(
         async (
           transaction,
         ) => {
-          const paciente =
-            await transaction.paciente.findFirst({
+          const filtroIdentificador =
+            filtroPacientePorIdentificador(request.params.id);
+
+          const paciente = !filtroIdentificador
+            ? null
+            : await transaction.paciente.findFirst({
               where: {
-                id:
-                  request.params.id,
+                ...filtroIdentificador,
 
                 areasAtendimento: {
                   some: {

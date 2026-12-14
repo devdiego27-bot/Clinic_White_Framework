@@ -428,7 +428,10 @@ export function agruparDespesasPorCategoria(
     const pagamento of pagamentos
   ) {
     const categoria =
-      pagamento.categoria;
+      pagamento.categoria ||
+      (pagamento.origem === "REPASSE_PROFISSIONAL"
+        ? { id: "repasse-profissional", nome: "Repasse profissional", tipo: "DESPESA", natureza: "FOLHA" }
+        : null);
 
     const chave =
       categoria?.id ||
@@ -828,6 +831,7 @@ async function buscarPagamentosPagar(
 
       contaPagar: {
         select: {
+          origem: true,
           categoria: {
             select: {
               id: true,
@@ -1070,6 +1074,12 @@ export async function obterDre(
                 pagamento
                   .contaPagar
                   ?.categoria ||
+                null,
+
+              origem:
+                pagamento
+                  .contaPagar
+                  ?.origem ||
                 null,
             }),
           ),

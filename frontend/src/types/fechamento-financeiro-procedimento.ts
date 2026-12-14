@@ -143,8 +143,9 @@ export interface FecharProcedimentoPayload {
   justificativaDesconto?: string | null;
   justificativaAcrescimo?: string | null;
 
-  formaPagamento?:
-    FormaPagamentoFinanceiro | null;
+  formaPagamento?: string | null;
+
+  confirmarCobrancaDistinta?: boolean;
 
   /* RECEBIDO_AGORA_NO_FECHAMENTO */
   recebidoAgora?: boolean;
@@ -160,6 +161,9 @@ export interface FecharProcedimentoPayload {
 }
 
 export interface RespostaFechamentoProcedimento {
+  contaReutilizada?: boolean;
+  origemContaReutilizada?: string | null;
+  avisoCobrancaUnica?: string | null;
   item:
     ItemFechamentoFinanceiroProcedimento;
 

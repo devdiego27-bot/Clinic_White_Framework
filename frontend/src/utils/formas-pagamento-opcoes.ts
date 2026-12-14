@@ -19,8 +19,11 @@ import type {
 } from "../types/formas-pagamento";
 
 export interface OpcaoFormaPagamento {
-  valor: FormaPagamentoFinanceiro;
+  // Valor enviado = nome cadastrado (backend grava enum + nome).
+  // Antes era o tipo e formas do mesmo tipo sumiam do dropdown.
+  valor: string;
   nome: string;
+  tipo: FormaPagamentoFinanceiro;
 }
 
 export const nomesFormaPagamento: Record<
@@ -55,47 +58,28 @@ export const opcoesFormaPagamentoPadrao: OpcaoFormaPagamento[] =
     ]) => ({
       valor,
       nome,
+      tipo: valor,
     }),
   );
 
 export function montarOpcoesFormaPagamento(
   cadastro: FormaPagamento[],
 ): OpcaoFormaPagamento[] {
-  const porTipo = new Map<
-    FormaPagamentoFinanceiro,
-    OpcaoFormaPagamento
-  >();
-
-  for (
-    const item of cadastro
-  ) {
-    if (
-      !item.ativo
-    ) {
-      continue;
-    }
-
-    const valor =
-      item.tipo as
-        FormaPagamentoFinanceiro;
-
-    if (
-      !nomesFormaPagamento[valor]
-    ) {
-      continue;
-    }
-
-    if (
-      !porTipo.has(valor)
-    ) {
-      porTipo.set(valor, {
-        valor,
-        nome: item.nome,
-      });
-    }
+  const vistas = new Set<string>();
+  const opcoes: OpcaoFormaPagamento[] = [];
+  for (const item of cadastro) {
+    if (!item.ativo) continue;
+    const tipo = item.tipo as FormaPagamentoFinanceiro;
+    if (!nomesFormaPagamento[tipo]) continue;
+    // Sem dedup por tipo: "Pix" e "Pix maquininha" são formas
+    // distintas cadastradas e as duas aparecem. Só some repetição
+    // exata nome+tipo (mesma forma nas duas áreas).
+    const chave = `${item.nome.trim().toLowerCase()}|${tipo}`;
+    if (vistas.has(chave)) continue;
+    vistas.add(chave);
+    opcoes.push({ valor: item.nome, nome: item.nome, tipo });
   }
-
-  return [...porTipo.values()];
+  return opcoes;
 }
 
 // Forma pré-selecionada segura: a combinada/última usada, se estiver
@@ -103,13 +87,15 @@ export function montarOpcoesFormaPagamento(
 export function obterFormaPagamentoPadrao(
   opcoes: OpcaoFormaPagamento[],
   formaCombinada?: string | null,
-): FormaPagamentoFinanceiro | "" {
+): string {
   const combinada = String(formaCombinada ?? "").trim();
   if (combinada) {
-    const achada = opcoes.find(
-      (o) => o.valor === combinada || o.nome.toLowerCase() === combinada.toLowerCase(),
+    const porNome = opcoes.find(
+      (o) => o.nome.toLowerCase() === combinada.toLowerCase(),
     );
-    if (achada) return achada.valor;
+    if (porNome) return porNome.valor;
+    const porTipo = opcoes.filter((o) => o.tipo === combinada.toUpperCase());
+    if (porTipo.length === 1) return porTipo[0].valor;
   }
   return opcoes.length === 1 ? opcoes[0].valor : "";
 }

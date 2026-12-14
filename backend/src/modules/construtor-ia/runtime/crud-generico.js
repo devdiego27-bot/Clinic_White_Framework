@@ -875,27 +875,28 @@ export function criarCrudGenerico(
       }
     }
 
-    // Varredura 5: listas de cadastros/estoque mostram os mais
-    // recentes primeiro (antes era alfabético e o cadastro recém-
-    // criado "sumia" no fim da lista).
+    // Ordem (varredura 6, revendo a 5): cadastro é alfabético pelo
+    // campo de ordenação (Procedimentos/categorias/marcas fora de
+    // ordem confundiam); só movimentação/estoque operacional é
+    // recente primeiro. Desempate estável por createdAt.
     const modelosEstoque = new Set([
       "movimentacaoEstoque", "produtoEstoque", "produtoLote",
       "movimentacaoEstoqueLote", "procedimentoInsumo",
       "consumoEstoqueProcedimento",
     ]);
-    const recentesPrimeiro =
-      multiArea.modo === "ESCOPO" || modelosEstoque.has(clientePrisma);
-    const orderBy = recentesPrimeiro
-      ? [{ createdAt: "desc" }, { updatedAt: "desc" }]
-      : [];
-    if (!recentesPrimeiro && mapaCampos.has("ativo")) {
-      orderBy.push({ ativo: "desc" });
+    const recentesPrimeiro = modelosEstoque.has(clientePrisma);
+    const orderBy = [];
+    if (recentesPrimeiro) {
+      orderBy.push({ createdAt: "desc" }, { updatedAt: "desc" });
     }
     if (campoOrdenacao && mapaCampos.has(campoOrdenacao)) {
       orderBy.push({ [campoOrdenacao]: "asc" });
-    } else if (!recentesPrimeiro) {
-      orderBy.push({ createdAt: "desc" });
     }
+    if (!recentesPrimeiro && mapaCampos.has("ativo")) {
+      // Ativos antes dos inativos dentro do mesmo nome/ordem.
+      orderBy.push({ ativo: "desc" });
+    }
+    orderBy.push({ createdAt: "desc" });
 
     let itens;
     let total;

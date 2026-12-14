@@ -39,6 +39,7 @@ import type {
   FornecedorFinanceiro,
 } from "../../../types/gestao-financeira";
 
+import { rotuloOpcaoArea } from "../../../utils/area-sistema";
 import "./editar-conta-pagar-modal.css";
 
 interface EditarContaPagarModalProps {
@@ -1129,9 +1130,7 @@ function EditarContaPagarModal({
                         categoria.id
                       }
                     >
-                      {
-                        categoria.nome
-                      }
+                      {rotuloOpcaoArea(categoria.nome, categoria.areaSistema)}
                     </option>
                   ),
                 )}
@@ -1174,10 +1173,7 @@ function EditarContaPagarModal({
                         fornecedor.id
                       }
                     >
-                      {
-                        fornecedor
-                          .nomeFantasia
-                      }
+                      {rotuloOpcaoArea(fornecedor.nomeFantasia, fornecedor.areaSistema)}
                     </option>
                   ),
                 )}

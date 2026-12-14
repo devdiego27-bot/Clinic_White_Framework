@@ -32,6 +32,7 @@ import {
 } from "react-icons/fi";
 
 import api from "../../services/api";
+import { useAuth } from "../../contexts/AuthContext";
 
 import type {
   AuditoriaRegistro,
@@ -148,6 +149,13 @@ const nomesModulo:
 
     WHATSAPP:
       "WhatsApp",
+
+    ESTOQUE: "Estoque",
+    CADASTROS: "Cadastros",
+    CLINICA: "Clínica",
+    MARKETING: "Marketing",
+    LABORATORIO_PROTESE: "Laboratório de prótese",
+    ORTODONTIA: "Ortodontia",
   };
 
 const nomesAcao:
@@ -597,6 +605,8 @@ function formatarValor(
 }
 
 function Auditoria() {
+  const { areaAtiva } = useAuth();
+  const [modulosDaApi, setModulosDaApi] = useState<string[] | null>(null);
   const [
     auditorias,
     setAuditorias,
@@ -673,9 +683,14 @@ function Auditoria() {
           },
         );
 
+      // Filtro de usuário só com quem tem acesso à área ativa:
+      // profissional só de Odontologia não aparece na Harmonização.
       setUsuarios(
-        response.data
-          .usuarios,
+        response.data.usuarios.filter(
+          (usuario) =>
+            !areaAtiva ||
+            (usuario.areasPermitidas ?? []).includes(areaAtiva as never),
+        ),
       );
     } catch (error) {
       console.error(
@@ -767,6 +782,9 @@ function Auditoria() {
         response.data
           .paginacao,
       );
+      if (Array.isArray(response.data.modulosDisponiveis)) {
+        setModulosDaApi(response.data.modulosDisponiveis);
+      }
     } catch (error) {
       console.error(
         error,
@@ -788,6 +806,7 @@ function Auditoria() {
   }
 
   useEffect(() => {
+    setFiltros(filtrosIniciais);
     void Promise.all([
       carregarUsuarios(),
 
@@ -796,7 +815,9 @@ function Auditoria() {
         filtrosIniciais,
       ),
     ]);
-  }, []);
+    // Trocar de ambiente recarrega usuários/módulos da área.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areaAtiva]);
 
   function alterarFiltro(
     campo:
@@ -1248,7 +1269,7 @@ function Auditoria() {
                 Todos os módulos
               </option>
 
-              {modulosDisponiveis.map(
+              {(modulosDaApi ?? modulosDisponiveis.filter((modulo) => areaAtiva !== "HARMONIZACAO" || !["LABORATORIO_PROTESE", "ORTODONTIA"].includes(modulo))).map(
                 (
                   modulo,
                 ) => (

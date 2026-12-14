@@ -41,6 +41,7 @@ import {
   obterProfissionalPadraoId,
 } from "../../utils/profissional-padrao";
 
+import { lerContextoFluxo } from "../../utils/contexto-fluxo";
 import api from "../../services/api";
 
 import {
@@ -412,9 +413,9 @@ function PaginaLaboratorioProtese() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pacienteSelecionado, profissionais]);
 
-  // Atalho do Atendimento:
-  // /laboratorio-protese?novo=1&pacienteId=<id>&pacienteNome=<nome>
-  //   &procedimento=<nome>&valor=<valor>
+  // Atalho da ficha do paciente:
+  // /laboratorio-protese?novo=1&ctx=<ref> (IDs fora da URL; link
+  // antigo com pacienteId/procedimento/valor na query ainda aceito)
   // Abre o novo pedido pré-preenchido (paciente selecionado de
   // verdade, buscado pelo id; tipo e descrição a partir do
   // procedimento), tudo editável, e limpa os parâmetros da URL
@@ -435,15 +436,30 @@ function PaginaLaboratorioProtese() {
 
     atalhoConsumidoRef.current = true;
 
-    const pacienteId = searchParams.get("pacienteId")?.trim() || "";
-    const pacienteNome = searchParams.get("pacienteNome")?.trim() || "";
-    const procedimento = searchParams.get("procedimento")?.trim() || "";
-    const valor = interpretarValor(searchParams.get("valor"));
+    // Contexto do atalho: link novo traz só ?ctx= (IDs fora da
+    // URL); link antigo com pacienteId na query segue aceito.
+    const contextoAtalho = lerContextoFluxo(searchParams);
+    const pacienteId =
+      searchParams.get("pacienteId")?.trim() ||
+      contextoAtalho.pacienteId ||
+      "";
+    const pacienteNome =
+      searchParams.get("pacienteNome")?.trim() ||
+      contextoAtalho.pacienteNome ||
+      "";
+    const procedimento =
+      searchParams.get("procedimento")?.trim() ||
+      contextoAtalho.procedimentoNome ||
+      "";
+    const valor = interpretarValor(
+      searchParams.get("valor") || contextoAtalho.valor || null,
+    );
 
     const restantes = new URLSearchParams(searchParams);
     restantes.delete("novo");
     restantes.delete("pacienteId");
     restantes.delete("pacienteNome");
+    restantes.delete("ctx");
     restantes.delete("procedimento");
     restantes.delete("valor");
     setSearchParams(restantes, { replace: true });

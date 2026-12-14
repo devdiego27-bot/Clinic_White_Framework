@@ -1146,7 +1146,7 @@ export async function listarProdutos({
     const todos = await prisma.produto.findMany({
       where,
       include: includeProduto,
-      orderBy: [{ createdAt: "desc" }, { updatedAt: "desc" }, { nome: "asc" }],
+      orderBy: [{ nome: "asc" }, { createdAt: "desc" }],
     });
     const filtrados = filtrarPorBuscaSemAcento(todos, buscaNormalizada, [
       "nome",
@@ -1171,16 +1171,21 @@ export async function listarProdutos({
       paginaNormalizada * limiteNormalizado,
     );
   } else {
-    [itens, total] = await Promise.all([
-      prisma.produto.findMany({
-        where,
-        include: includeProduto,
-        orderBy: [{ createdAt: "desc" }, { updatedAt: "desc" }, { nome: "asc" }],
-        skip: (paginaNormalizada - 1) * limiteNormalizado,
-        take: limiteNormalizado,
-      }),
-      prisma.produto.count({ where }),
-    ]);
+    // Mesmo caminho da busca: filtra o legado de outra área ANTES
+    // de paginar/contar, senão o total e a página divergiam.
+    const todos = await prisma.produto.findMany({
+      where,
+      include: includeProduto,
+      orderBy: [{ nome: "asc" }, { createdAt: "desc" }],
+    });
+    const visiveis = todos.filter(
+      (produto) => !registroLegadoDeOutraArea(produto, obterAreaAtivaContexto()),
+    );
+    total = visiveis.length;
+    itens = visiveis.slice(
+      (paginaNormalizada - 1) * limiteNormalizado,
+      paginaNormalizada * limiteNormalizado,
+    );
   }
 
   const itensVisiveis = itens.filter(

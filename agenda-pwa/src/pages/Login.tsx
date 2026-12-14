@@ -1,3 +1,4 @@
+import { CalendarIcon } from "../components/Icons";
 import {
   FormEvent,
   useState,
@@ -54,12 +55,12 @@ export default function Login() {
   if (carregando) {
     return (
       <div className="splash">
-        <div className="brand-mark">
-          A
+        <div className="brand-mark" aria-hidden="true">
+          <CalendarIcon size={24} />
         </div>
 
         <span>
-          Agenda da clínica
+          Minha agenda
         </span>
       </div>
     );
@@ -140,17 +141,17 @@ export default function Login() {
   return (
     <main className="login-screen">
       <section className="login-brand">
-        <div className="brand-mark brand-mark-large">
-          A
+        <div className="brand-mark brand-mark-large" aria-hidden="true">
+          <CalendarIcon size={30} />
         </div>
 
         <div>
           <span className="brand-name">
-            Agenda da clínica
+            Minha agenda
           </span>
 
           <span className="brand-subtitle">
-            Agenda profissional
+            Só os seus atendimentos
           </span>
         </div>
       </section>

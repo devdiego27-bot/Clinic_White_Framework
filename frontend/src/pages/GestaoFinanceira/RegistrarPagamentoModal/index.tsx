@@ -41,7 +41,6 @@ import type {
 
 import type {
   ContaPagar,
-  FormaPagamentoFinanceiro,
   ParcelaPagar,
 } from "../../../types/gestao-financeira";
 
@@ -60,7 +59,7 @@ interface RegistrarPagamentoModalProps {
 
 interface FormularioPagamento {
   valor: string;
-  formaPagamento: FormaPagamentoFinanceiro | "";
+  formaPagamento: string;
   dataPagamento: string;
   numeroDocumento: string;
   comprovanteUrl: string;
@@ -286,6 +285,7 @@ function RegistrarPagamentoModal({
             await listarFormasPagamento({
               ativo: true,
               limite: 100,
+              todasAreas: true,
             });
 
           if (!cancelado) {
@@ -294,7 +294,7 @@ function RegistrarPagamentoModal({
             setFormulario((atual) =>
               atual.formaPagamento
                 ? atual
-                : { ...atual, formaPagamento: obterFormaPagamentoPadrao(opcoes, conta?.pagamentos?.filter((pg) => !pg.estornado).at(-1)?.formaPagamento) },
+                : { ...atual, formaPagamento: obterFormaPagamentoPadrao(opcoes) },
             );
           }
         } catch (error) {
@@ -369,40 +369,10 @@ function RegistrarPagamentoModal({
       parcela,
     ],
   );
-
-  useEffect(
-    () => {
-      if (
-        !opcoesFormaPagamento.some(
-          (
-            opcao,
-          ) =>
-            opcao.valor ===
-            formulario.formaPagamento,
-        )
-      ) {
-        const primeiraOpcao =
-          opcoesFormaPagamento[0];
-
-        if (primeiraOpcao) {
-          setFormulario(
-            (
-              estadoAtual,
-            ) => ({
-              ...estadoAtual,
-
-              formaPagamento:
-                primeiraOpcao.valor,
-            }),
-          );
-        }
-      }
-    },
-    [
-      opcoesFormaPagamento,
-      formulario.formaPagamento,
-    ],
-  );
+  // Sem padrão presumido (varredura 6): forma vazia continua vazia
+  // exigindo escolha — antes um efeito forçava a 1ª opção da lista
+  // (Boleto, conforme a ordem do cadastro). Só a única forma
+  // cadastrada entra como padrão, via obterFormaPagamentoPadrao.
 
   useEffect(
     () => {
@@ -596,7 +566,7 @@ function RegistrarPagamentoModal({
           {
             valor,
 
-            formaPagamento: formulario.formaPagamento as FormaPagamentoFinanceiro,
+            formaPagamento: formulario.formaPagamento,
 
             dataPagamento:
               formulario

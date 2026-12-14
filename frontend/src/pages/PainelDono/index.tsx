@@ -119,6 +119,7 @@ import type {
   ModoClinica,
 } from "../../types/configuracao-clinica";
 
+import { contagemLegivel } from "../../utils/rotulos-clinica";
 import "./painel-dono.css";
 
 function formatarData(iso: string): string {
@@ -495,7 +496,7 @@ function ListaTenants({
 
       setSucesso(
         falhas > 0
-          ? `Bases atualizadas com ${falhas} falha(s). Veja o resultado por clínica abaixo.`
+          ? `Bases atualizadas com ${contagemLegivel(falhas, "falha", "falhas")}. Veja o resultado por clínica abaixo.`
           : "Todas as bases estão em dia.",
       );
     } catch (error) {
@@ -1390,7 +1391,7 @@ function DetalheTenant({ id }: { id: string }) {
       icon: "question",
       title: "Atualizar a base desta clínica?",
       html:
-        `Serão aplicadas <strong>${pendentes} atualização(ões) pendente(s)</strong> ` +
+        `Serão aplicadas <strong>${contagemLegivel(pendentes, "atualização pendente", "atualizações pendentes")}</strong> ` +
         `no banco da clínica <strong>${tenant.nome}</strong>.<br><br>` +
         "Antes de atualizar, o sistema guarda automaticamente um backup " +
         "de segurança do estado atual no servidor, e a clínica fica " +
@@ -2061,7 +2062,7 @@ function DetalheTenant({ id }: { id: string }) {
             <>
               <p className="painel-dono-muted">
                 <strong>
-                  {estadoBase.pendentes.length} atualização(ões) pendente(s)
+                  {contagemLegivel(estadoBase.pendentes.length, "atualização pendente", "atualizações pendentes")}
                 </strong>{" "}
                 para esta clínica: {estadoBase.pendentes.join(", ")}.
               </p>

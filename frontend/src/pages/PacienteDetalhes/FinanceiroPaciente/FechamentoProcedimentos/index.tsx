@@ -26,6 +26,7 @@ import {
 } from "../../../../services/fechamento-financeiro-procedimento";
 
 import { obterAreaAtivaArmazenada } from "../../../../services/auth-storage";
+import { confirmarInterno } from "../../../../utils/dialogo-interno";
 import { listarFormasPagamento } from "../../../../services/formas-pagamento";
 import { montarOpcoesFormaPagamento, obterFormaPagamentoPadrao, type OpcaoFormaPagamento } from "../../../../utils/formas-pagamento-opcoes";
 import "./fechamento-procedimentos.css";
@@ -99,7 +100,7 @@ interface FormularioFechamento {
     string;
 
   formaPagamento:
-    FormaPagamentoFinanceiro | "";
+    string;
 
   situacaoPagamento:
     SituacaoPagamentoFechamento;
@@ -485,7 +486,7 @@ function FechamentoProcedimentosFinanceiro({
   const [opcoesFormaPagamento, setOpcoesFormaPagamento] = useState<OpcaoFormaPagamento[]>([]);
   useEffect(() => {
     let cancelado = false;
-    listarFormasPagamento({ ativo: true, limite: 100 })
+    listarFormasPagamento({ ativo: true, limite: 100, todasAreas: true })
       .then((resposta) => { if (!cancelado) setOpcoesFormaPagamento(montarOpcoesFormaPagamento(resposta.itens)); })
       .catch(() => { if (!cancelado) setOpcoesFormaPagamento([]); });
     return () => { cancelado = true; };
@@ -974,11 +975,7 @@ function FechamentoProcedimentosFinanceiro({
         "",
       );
 
-      const resultadoFechamento =
-        await fecharProcedimentoFinanceiramente(
-        pacienteId,
-        itemSelecionado.id,
-        {
+      const payloadFechamento = {
           profissionalId:
             formulario.profissionalId,
 
@@ -998,7 +995,7 @@ function FechamentoProcedimentosFinanceiro({
               .trim() ||
             null,
 
-          formaPagamento: valorFinal > 0 ? (formulario.formaPagamento as FormaPagamentoFinanceiro) : null,
+          formaPagamento: valorFinal > 0 ? (formulario.formaPagamento) : null,
 
           recebidoAgora:
             valorFinal >
@@ -1051,8 +1048,40 @@ function FechamentoProcedimentosFinanceiro({
                   ),
               }),
             ),
-        },
-      );
+      };
+      let resultadoFechamento;
+      try {
+        resultadoFechamento = await fecharProcedimentoFinanceiramente(
+          pacienteId,
+          itemSelecionado.id,
+          payloadFechamento,
+        );
+      } catch (erroFechamento) {
+        const dadosErro = axios.isAxiosError(erroFechamento)
+          ? erroFechamento.response?.data
+          : null;
+        if (
+          dadosErro?.codigo !== "COBRANCA_POSSIVEL_DUPLICADA" &&
+          dadosErro?.codigo !== "CONTA_POSSIVEL_DUPLICADA"
+        ) {
+          throw erroFechamento;
+        }
+        const confirmouDistinta = await confirmarInterno({
+          titulo: "Possível cobrança duplicada",
+          texto:
+            `${dadosErro.erro || "Já existe cobrança deste procedimento."} ` +
+            "Só continue se tiver certeza de que é uma cobrança distinta.",
+          confirmar: "Confirmo: é cobrança distinta",
+          cancelar: "Não fechar",
+          perigo: true,
+        });
+        if (!confirmouDistinta) throw erroFechamento;
+        resultadoFechamento = await fecharProcedimentoFinanceiramente(
+          pacienteId,
+          itemSelecionado.id,
+          { ...payloadFechamento, confirmarCobrancaDistinta: true },
+        );
+      }
 
       // Nao usar fecharModal() aqui: ele ignora o fechamento
       // enquanto salvando=true e o modal ficava aberto por cima
@@ -1073,9 +1102,11 @@ function FechamentoProcedimentosFinanceiro({
           (profissionalEscolhido
             ? ` para ${profissionalEscolhido.nome}`
             : "") +
-          (resultadoFechamento.resumo.recebidoAgora
-            ? `, com ${moeda(resultadoFechamento.resumo.valorRecebido)} recebido agora.`
-            : ". A conta a receber foi gerada e o repasse libera após a quitação do paciente."),
+          (resultadoFechamento.avisoCobrancaUnica
+            ? `. ${resultadoFechamento.avisoCobrancaUnica}`
+            : resultadoFechamento.resumo.recebidoAgora
+              ? `, com ${moeda(resultadoFechamento.resumo.valorRecebido)} recebido agora.`
+              : ". A conta a receber foi gerada e o repasse libera após a quitação do paciente."),
       );
 
       await carregar();
@@ -1837,7 +1868,7 @@ function FechamentoProcedimentosFinanceiro({
                                 formaPagamento:
                                   event
                                     .target
-                                    .value as FormaPagamentoFinanceiro,
+                                    .value,
                               },
                             )
                         }
@@ -2171,7 +2202,9 @@ function FechamentoProcedimentosFinanceiro({
             <footer className="finance-close-modal-footer">
               <div className="finance-close-final-summary">
                 <span>
-                  Paciente será cobrado
+                  Paciente será cobrado (se já houver conta deste
+                  procedimento/orçamento, ela é reutilizada — cobrança
+                  única, sem gerar outra)
                 </span>
 
                 <strong>

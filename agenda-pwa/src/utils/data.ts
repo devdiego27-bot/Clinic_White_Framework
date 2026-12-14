@@ -103,3 +103,26 @@ export function duracaoMinutos(
     ),
   );
 }
+
+// Selo "Agora" (varredura 6): só quando o atendimento está
+// acontecendo neste momento (início <= agora < fim) ou já foi
+// marcado como em atendimento. Agendamento futuro do mesmo dia
+// (ex.: 18h visto às 10h) é "próximo", nunca "agora".
+export function agendamentoAcontecendoAgora(
+  item: { inicio: string; fim: string; status?: string },
+  agora: Date = new Date(),
+): boolean {
+  if (item.status === "EM_ATENDIMENTO") return true;
+  if (
+    item.status === "ATENDIDO" ||
+    item.status === "FALTOU" ||
+    item.status === "CANCELADO"
+  ) {
+    return false;
+  }
+  const inicio = new Date(item.inicio).getTime();
+  const fim = new Date(item.fim).getTime();
+  const instante = agora.getTime();
+  if (Number.isNaN(inicio) || Number.isNaN(fim)) return false;
+  return inicio <= instante && instante < fim;
+}

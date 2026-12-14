@@ -1,5 +1,6 @@
 import Fornecedores from "./Fornecedores";
 import { formatarDataPura } from "../../utils/busca-e-datas";
+import { rotuloOpcaoArea } from "../../utils/area-sistema";
 import {
   ehCodigoInterno,
   limparCodigosInternos,
@@ -487,11 +488,9 @@ function GestaoFinanceira() {
             });
 
           if (sequencia !== sequenciaContasRef.current) return;
-          setContas(
-            [...resposta.contas].sort(
-              (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime(),
-            ),
-          );
+          // Ordem da API (vencimento/status definidos no servidor);
+          // reordenar a página por updatedAt embaralhava a lista.
+          setContas(resposta.contas);
 
           setResumo(
             resposta.resumo,
@@ -1127,7 +1126,7 @@ function GestaoFinanceira() {
                     key={categoria.id}
                     value={categoria.id}
                   >
-                    {categoria.nome}
+                    {rotuloOpcaoArea(categoria.nome, categoria.areaSistema)}
                   </option>
                 ),
               )}
@@ -1159,10 +1158,7 @@ function GestaoFinanceira() {
                     key={fornecedor.id}
                     value={fornecedor.id}
                   >
-                    {fornecedor.nomeFantasia}
-                    {fornecedor.areaSistema
-                      ? ` — ${fornecedor.areaSistema === "ODONTOLOGIA" ? "Odontologia" : fornecedor.areaSistema === "HARMONIZACAO" ? "Harmonização" : "Ambas as áreas"}`
-                      : ""}
+                    {rotuloOpcaoArea(fornecedor.nomeFantasia, fornecedor.areaSistema)}
                   </option>
                 ),
               )}
@@ -1890,8 +1886,8 @@ function GestaoFinanceira() {
 
             <small>
               {abaAtiva === "CONTAS_RECEBER"
-                ? "A receber dos pacientes"
-                : "Valores ainda não pagos"}
+                ? "Saldo atual a receber (inclui atraso, exclui canceladas)"
+                : "Saldo atual a pagar (inclui atraso, exclui canceladas)"}
             </small>
           </div>
         </article>
@@ -1916,8 +1912,8 @@ function GestaoFinanceira() {
 
             <small>
               {abaAtiva === "CONTAS_RECEBER"
-                ? `${resumoReceber?.porStatus.atrasadas ?? 0} contas atrasadas`
-                : `${resumo.porStatus.atrasadas} contas atrasadas`}
+                ? `${resumoReceber?.porStatus.atrasadas ?? 0} ${(resumoReceber?.porStatus.atrasadas ?? 0) === 1 ? "conta atrasada" : "contas atrasadas"}`
+                : `${resumo.porStatus.atrasadas} ${resumo.porStatus.atrasadas === 1 ? "conta atrasada" : "contas atrasadas"}`}
             </small>
           </div>
         </article>
@@ -1967,9 +1963,17 @@ function GestaoFinanceira() {
             </strong>
 
             <small>
-              {abaAtiva === "CONTAS_RECEBER"
-                ? `${resumoReceber?.porStatus.pendentes ?? 0} contas pendentes e ${resumoReceber?.porStatus.parciais ?? 0} parciais (a receber)`
-                : `${resumo.porStatus.pendentes} contas pendentes e ${resumo.porStatus.parciais} parciais (a pagar)`}
+              {(() => {
+                const ps = abaAtiva === "CONTAS_RECEBER"
+                  ? resumoReceber?.porStatus
+                  : resumo.porStatus;
+                // Breakdown fecha com "Contas encontradas": pendente
+                // é a vencer; atraso/parcial/paga/cancelada à parte
+                // (antes "4 pendentes" escondia as 5 em atraso).
+                return ps
+                  ? `${ps.pendentes} pendentes a vencer · ${ps.atrasadas} em atraso · ${ps.parciais} parciais · ${ps.pagas} pagas · ${ps.canceladas} canceladas`
+                  : "…";
+              })()}
             </small>
           </div>
         </article>

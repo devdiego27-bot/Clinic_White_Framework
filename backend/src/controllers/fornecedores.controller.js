@@ -570,45 +570,12 @@ export async function listarFornecedores(
         ativoInformado;
     }
 
-    const [
-      fornecedores,
-      total,
-      ativos,
-      vinculados,
-    ] =
-      await Promise.all([
-        prisma.fornecedor.findMany({
-          where,
-
-          select:
-            selecaoFornecedor,
-
-          orderBy: [
-            { createdAt: "desc" },
-            { updatedAt: "desc" },
-            { nomeFantasia: "asc" },
-          ],
-        }),
-
-        prisma.fornecedor.count({ where: escopo }),
-
-        prisma.fornecedor.count({
-          where: {
-            ...escopo,
-            ativo:
-              true,
-          },
-        }),
-
-        prisma.fornecedor.count({
-          where: {
-            ...escopo,
-            contasPagar: {
-              some: { areaSistema: obterAreaAtivaContexto() },
-            },
-          },
-        }),
-      ]);
+    const fornecedores = await prisma.fornecedor.findMany({
+      where,
+      select: selecaoFornecedor,
+      // Lista/dropdown alfabéticos e estáveis (varredura 6).
+      orderBy: [{ nomeFantasia: "asc" }, { createdAt: "desc" }],
+    });
 
     // Dropdown/API sem duplicados: mesmo CPF/CNPJ ou mesmo nome
     // normalizado aparece uma vez (área ativa vence Ambas).
@@ -623,6 +590,14 @@ export async function listarFornecedores(
     const contagens = await contagensFornecedoresAreaAtiva(
       semDuplicados.map((f) => f.id),
     );
+    // Resumo da MESMA base da lista (filtrada e sem duplicados):
+    // antes o card contava o universo da área e as linhas outra
+    // coisa — "7 com contas vinculadas" com 0 em todas as linhas.
+    const total = semDuplicados.length;
+    const ativos = semDuplicados.filter((f) => f.ativo).length;
+    const vinculados = semDuplicados.filter(
+      (f) => (contagens.get(f.id)?.contasPagar ?? 0) > 0,
+    ).length;
     const areaAtiva = obterAreaAtivaContexto();
     return response.json({
       fornecedores: semDuplicados.map((f) =>
@@ -635,9 +610,9 @@ export async function listarFornecedores(
         inativos: total - ativos,
         vinculadosContasPagar: vinculados,
         contadores: [
-          { chave: "total", rotulo: `Fornecedores visíveis em ${rotuloAreaSistema(areaAtiva)} (inclui Ambas)`, valor: total },
+          { chave: "total", rotulo: `Fornecedores da lista em ${rotuloAreaSistema(areaAtiva)} (inclui Ambas, respeita filtros)`, valor: total },
           { chave: "ativos", rotulo: "Ativos visíveis nesta área", valor: ativos },
-          { chave: "vinculadosContasPagar", rotulo: "Com contas a pagar nesta área", valor: vinculados },
+          { chave: "vinculadosContasPagar", rotulo: "Da lista, com contas a pagar nesta área", valor: vinculados },
         ],
       },
     });

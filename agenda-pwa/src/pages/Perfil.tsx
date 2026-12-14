@@ -153,6 +153,16 @@ export default function Perfil() {
 
         <div className="setting-row">
           <span>
+            Minha agenda
+          </span>
+
+          <strong>
+            Só os seus atendimentos
+          </strong>
+        </div>
+
+        <div className="setting-row">
+          <span>
             Áreas
           </span>
 
@@ -177,7 +187,7 @@ export default function Perfil() {
         </span>
 
         <h2>
-          Instale a Agenda
+          Instale a Minha agenda
         </h2>
 
         <p>
@@ -213,7 +223,7 @@ export default function Perfil() {
       </button>
 
       <div className="version">
-        Agenda da clínica · v0.1
+        Minha agenda · v0.1
       </div>
     </div>
   );

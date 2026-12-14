@@ -61,6 +61,10 @@ export async function listar(
         ativo:
           request.query
             .ativo,
+
+        todasAreas:
+          request.query
+            .todasAreas,
       });
 
     return response

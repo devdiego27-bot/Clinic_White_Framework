@@ -2869,6 +2869,13 @@ function PlanoTratamentoOdontologicoView({
                       />
                     </label>
 
+                    <p className="plano-tratamento-campo">
+                      Vínculo com dente/face é opcional. Ordem: escolha o
+                      odontograma, depois o dente e então a face (a face só
+                      habilita após o dente). “Não vincular” = procedimento
+                      geral, sem dente/face específico.
+                    </p>
+
                     <label className="plano-tratamento-campo">
                       <span>
                         Odontograma

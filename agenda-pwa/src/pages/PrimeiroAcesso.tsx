@@ -1,3 +1,4 @@
+import { CalendarIcon } from "../components/Icons";
 import {
   FormEvent,
   useState,
@@ -185,8 +186,8 @@ export default function PrimeiroAcesso() {
   return (
     <main className="simple-screen">
       <div className="simple-header">
-        <div className="brand-mark">
-          M
+        <div className="brand-mark" aria-hidden="true">
+          <CalendarIcon size={24} />
         </div>
 
         <div>

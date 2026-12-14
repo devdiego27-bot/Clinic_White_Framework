@@ -10,6 +10,10 @@ import {
 } from "react-router-dom";
 
 import {
+  createPortal,
+} from "react-dom";
+
+import {
   FiHelpCircle,
 } from "react-icons/fi";
 
@@ -49,8 +53,14 @@ import "./guia-tela.css";
 // - A posição é reavaliada ao rolar, redimensionar e quando a tela muda
 //   sem rolar (troca de passo de assistente, aba, lista que carrega).
 // - Texto importante (custo, selo, total, saldo…) também é obstáculo.
-// - Sem vão: botão vira aba e cartão vira gaveta numa faixa reservada
-//   da borda direita (conteúdo reflui), nunca sobre o conteúdo.
+// - Sem vão: botão e cartão entram NO FLUXO da página, numa faixa
+//   logo abaixo do cabeçalho (slot no AppLayout), empurrando o
+//   conteúdo para baixo. A faixa reservada lateral da varredura 5
+//   (396px) comprimia tabelas a ~600px em janela de 1257px e a
+//   gaveta tinha altura forçada de quase a tela (branco gigante,
+//   varredura 6): no fluxo nada é coberto, cortado nem comprimido,
+//   e a altura é só a do conteúdo, botões logo abaixo do texto.
+//   Preço aceito: em tela densa o guia rola junto com a página.
 // - Com modal aberto na tela, guia e botão somem (nunca por cima do modal).
 // Concluir ou pular registra por usuário+tela+ambiente no localStorage.
 
@@ -75,7 +85,7 @@ const TAMANHO_BOTAO_RECOLHIDO: Record<
 const TAMANHO_BOTAO_ESTIMADO: Tamanho = { largura: 140, altura: 46 };
 
 type EstadoBotao =
-  | { modo: ModoBotao; left: number; top: number }
+  | { modo: ModoBotao; left: number; top: number; fluxo?: boolean }
   | { modo: "oculto" };
 
 // Escada de recolhimento do cartão: cada nível estreita e limita a
@@ -97,7 +107,7 @@ const NIVEIS_CARTAO: Array<{
 const ALTURA_CARTAO_ESTIMADA = 320;
 
 type EstadoCartao =
-  | { oculto: false; nivel: number; left: number; top: number; gaveta?: boolean }
+  | { oculto: false; nivel: number; left: number; top: number; fluxo?: boolean }
   | { oculto: true };
 
 function chaveGuiaVisto(
@@ -171,9 +181,14 @@ function resolverAlvo(seletor?: string): HTMLElement | null {
 function areaUtil(): AreaUtil {
   const margem = 14;
   const principal = document.querySelector("main");
+  // clientWidth/Height excluem a barra de rolagem clássica:
+  // innerWidth a inclui e o cartão encostado na direita nascia
+  // cortado (Convênios, Avançar fora da tela, varredura 6).
+  const larguraJanela = document.documentElement.clientWidth;
+  const alturaJanela = document.documentElement.clientHeight;
   const esquerdaConteudo = principal
     ? principal.getBoundingClientRect().left
-    : window.innerWidth > 900
+    : larguraJanela > 900
       ? 260
       : 0;
 
@@ -191,13 +206,13 @@ function areaUtil(): AreaUtil {
       );
     }
   }
-  if (topo === margem) topo = window.innerWidth > 900 ? 86 : 80;
+  if (topo === margem) topo = larguraJanela > 900 ? 86 : 80;
 
   return {
     left: Math.max(margem, esquerdaConteudo + margem),
     top: topo,
-    right: window.innerWidth - margem,
-    bottom: window.innerHeight - margem,
+    right: larguraJanela - margem,
+    bottom: alturaJanela - margem,
   };
 }
 
@@ -296,11 +311,24 @@ function obstaculosInterativos(
 // fora da barra lateral/cabeçalho (a área útil já os exclui).
 // Contêiner grande (card, grade) não entra inteiro: os textos e
 // interativos dentro dele já bloqueiam onde importa.
+// Além das tags de texto, entram: qualquer elemento com texto
+// direto (span/div/strong/small com valor, total, selo — era o que
+// faltava e o guia pousava sobre cards/badges/totais/cabeçalhos),
+// cartões e imagens/gráficos. Contêiner grande (>30% da área) não
+// entra inteiro: os textos e interativos dentro dele já bloqueiam.
 const SELETOR_TEXTO =
-  "h1, h2, h3, h4, p, label, td, th, li, dt, dd, caption, " +
+  "h1, h2, h3, h4, h5, h6, p, label, td, th, li, dt, dd, caption, " +
+  "span, strong, small, em, b, i, img, canvas, " +
   "[class*='badge'], [class*='selo'], [class*='status'], " +
   "[class*='total'], [class*='saldo'], [class*='counter'], " +
-  "[class*='contador']";
+  "[class*='contador'], [class*='card'], [class*='cartao']";
+
+function temTextoDireto(elemento: HTMLElement) {
+  for (const no of elemento.childNodes) {
+    if (no.nodeType === 3 && no.textContent?.trim()) return true;
+  }
+  return false;
+}
 
 function obstaculosTexto(area: AreaUtil): Retangulo[] {
   const candidatos: Array<{ elemento: HTMLElement; caixa: DOMRect }> = [];
@@ -308,17 +336,21 @@ function obstaculosTexto(area: AreaUtil): Retangulo[] {
   if (!principal) return [];
   const areaJanela = (area.right - area.left) * (area.bottom - area.top);
   for (const item of principal.querySelectorAll<HTMLElement>(SELETOR_TEXTO)) {
-    if (item.closest(".guia-tela-cartao, .guia-tela-botao-ver")) continue;
+    if (item.closest(".guia-tela-cartao, .guia-tela-botao-ver, .guia-tela-slot")) continue;
     if (item.closest("[aria-hidden='true']")) continue;
-    if (!item.textContent?.trim()) continue;
+    const ehMidia = item.tagName === "IMG" || item.tagName === "CANVAS";
+    if (!ehMidia && !item.textContent?.trim()) continue;
+    // span/div de layout sem texto próprio não é obstáculo; o texto
+    // dele está nos filhos, que entram por conta própria.
+    if (!ehMidia && item.children.length > 0 && !temTextoDireto(item)
+        && !/^(TD|TH|LI|LABEL|H[1-6]|P)$/.test(item.tagName)) continue;
     const caixa = item.getBoundingClientRect();
     if (caixa.width <= 0 || caixa.height <= 0) continue;
     if (
       caixa.right <= area.left || caixa.left >= area.right ||
       caixa.bottom <= area.top || caixa.top >= area.bottom
     ) continue;
-    // Bloco que ocupa quase a tela toda não é "texto": é contêiner.
-    if (caixa.width * caixa.height > areaJanela * 0.45) continue;
+    if (caixa.width * caixa.height > areaJanela * 0.3) continue;
     if (!elementoVisivel(item)) continue;
     candidatos.push({ elemento: item, caixa });
   }
@@ -330,6 +362,7 @@ function obstaculosTexto(area: AreaUtil): Retangulo[] {
   const mantidos: HTMLElement[] = [];
   const obstaculos: Retangulo[] = [];
   for (const { elemento, caixa } of candidatos) {
+    if (obstaculos.length >= 900) break;
     if (mantidos.some((pai) => pai.contains(elemento))) continue;
     mantidos.push(elemento);
     obstaculos.push({
@@ -414,14 +447,12 @@ function GuiaTela() {
   // passo está aberto (crescer de volta a cada rolagem faria o cartão
   // piscar de tamanho); volta ao cheio na troca de passo/abertura.
   const nivelCartaoRef = useRef(0);
-  // Faixa reservada na borda direita (varredura 5): sem vão livre,
-  // o botão vira aba e o cartão vira gaveta — mas numa faixa que o
-  // conteúdo deixa de ocupar (padding no layout), nunca por cima de
-  // texto/botão rolável. A reserva fica latched até trocar de tela
-  // (aba) ou fechar o guia (gaveta) para não oscilar ao rolar.
-  const [reservaAba, setReservaAba] = useState(false);
-  const [reservaGaveta, setReservaGaveta] = useState(false);
-  const gavetaRef = useRef(false);
+  // Sem vão livre, botão/cartão vão para o fluxo da página (faixa
+  // abaixo do cabeçalho). Latched: botão até trocar de tela, cartão
+  // até fechar/reabrir — para não oscilar entre fluxo e flutuante
+  // a cada rolagem ou mutação da tela.
+  const fluxoBotaoRef = useRef(false);
+  const fluxoCartaoRef = useRef(false);
 
   const aplicarEstadoBotao = useCallback(
     (novo: EstadoBotao) => {
@@ -431,6 +462,7 @@ function GuiaTela() {
         atual.modo === novo.modo &&
         (novo.modo === "oculto" ||
           (atual.modo !== "oculto" &&
+            Boolean(atual.fluxo) === Boolean(novo.fluxo) &&
             Math.abs(atual.left - novo.left) < 0.5 &&
             Math.abs(atual.top - novo.top) < 0.5));
       if (igual) return;
@@ -448,7 +480,7 @@ function GuiaTela() {
         atual.oculto === novo.oculto &&
         (novo.oculto ||
           (!atual.oculto &&
-            atual.nivel === novo.nivel && Boolean(atual.gaveta) === Boolean(novo.gaveta) &&
+            atual.nivel === novo.nivel && Boolean(atual.fluxo) === Boolean(novo.fluxo) &&
             Math.abs(atual.left - novo.left) < 0.5 &&
             Math.abs(atual.top - novo.top) < 0.5));
       if (igual) return;
@@ -470,6 +502,10 @@ function GuiaTela() {
   // Se a posição atual continua livre, fica nela — o botão não pula
   // de lugar a cada rolagem.
   const posicionarBotao = useCallback(() => {
+    if (fluxoBotaoRef.current) {
+      aplicarEstadoBotao({ modo: "completo", left: 0, top: 0, fluxo: true });
+      return;
+    }
     const botao = botaoRef.current;
     const atual = estadoBotaoRef.current;
     if (botao && (!atual || atual.modo === "completo")) {
@@ -527,26 +563,21 @@ function GuiaTela() {
       }
     }
 
-    // Sem vão nem para a aba sobre o conteúdo: aba na borda, com
-    // faixa reservada — presença consistente sem cobrir nada.
-    setReservaAba(true);
-    aplicarEstadoBotao({
-      modo: "aba",
-      left: area.right - TAMANHO_BOTAO_RECOLHIDO.aba.largura,
-      top: (area.top + area.bottom) / 2 - TAMANHO_BOTAO_RECOLHIDO.aba.altura / 2,
-    });
+    // Sem vão nem para a aba sobre o conteúdo: entra no fluxo da
+    // página, abaixo do cabeçalho — presença consistente sem
+    // cobrir nem comprimir nada.
+    fluxoBotaoRef.current = true;
+    aplicarEstadoBotao({ modo: "completo", left: 0, top: 0, fluxo: true });
   }, [aplicarEstadoBotao]);
 
   // Cartão do passo: mesmo princípio, descendo a escada de tamanhos
   // até caber sem cobrir interativo nem o alvo destacado.
   const posicionarCartao = useCallback(
     (alvo: HTMLElement | null) => {
-      if (gavetaRef.current) {
-        // Gaveta latched nesta abertura: fica na faixa reservada.
-        const areaGaveta = areaUtil();
+      if (fluxoCartaoRef.current) {
+        // No fluxo nesta abertura: fica na faixa abaixo do cabeçalho.
         aplicarEstadoCartao({
-          oculto: false, nivel: 0, gaveta: true,
-          left: areaGaveta.right - 368, top: areaGaveta.top,
+          oculto: false, nivel: 0, fluxo: true, left: 0, top: 0,
         });
         return;
       }
@@ -563,7 +594,7 @@ function GuiaTela() {
         const definicao = NIVEIS_CARTAO[nivel];
         const largura = Math.min(
           definicao.largura,
-          window.innerWidth - 36,
+          document.documentElement.clientWidth - 36,
         );
         // Altura presumida nunca menor que a real: nível recolhido
         // presume o teto dele; nível cheio usa a medição quando o
@@ -602,14 +633,12 @@ function GuiaTela() {
         }
       }
 
-      // Nem o menor cartão cabe sem cobrir texto/botão: vira
-      // gaveta na faixa reservada da direita (o conteúdo reflui,
-      // nada fica embaixo do cartão) em vez de sumir.
-      gavetaRef.current = true;
-      setReservaGaveta(true);
+      // Nem o menor cartão cabe sem cobrir texto/botão: entra no
+      // fluxo da página (empurra o conteúdo, altura só do texto)
+      // em vez de sumir ou comprimir a tela.
+      fluxoCartaoRef.current = true;
       aplicarEstadoCartao({
-        oculto: false, nivel: 0, gaveta: true,
-        left: area.right - 368, top: area.top,
+        oculto: false, nivel: 0, fluxo: true, left: 0, top: 0,
       });
     },
     [aplicarEstadoCartao],
@@ -637,6 +666,7 @@ function GuiaTela() {
       }
       if (validos.length === 0) return;
       nivelCartaoRef.current = 0;
+      fluxoCartaoRef.current = false;
       setPassos(validos);
       setPassoAtual(0);
       setAberto(true);
@@ -656,9 +686,8 @@ function GuiaTela() {
     setPassos([]);
     setPassoAtual(0);
     nivelCartaoRef.current = 0;
-    gavetaRef.current = false;
-    setReservaAba(false);
-    setReservaGaveta(false);
+    fluxoCartaoRef.current = false;
+    fluxoBotaoRef.current = false;
     estadoBotaoRef.current = null;
     setEstadoBotao(null);
     estadoCartaoRef.current = null;
@@ -672,18 +701,6 @@ function GuiaTela() {
     return () => window.clearTimeout(temporizador);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, areaEfetiva, usuario?.id]);
-
-  // Faixa reservada: o layout encolhe o conteúdo para a aba/gaveta
-  // não cobrirem nada rolável (só em telas largas; no celular a
-  // gaveta é sobreposição temporária aberta pela pessoa).
-  useEffect(() => {
-    const raiz = document.documentElement;
-    raiz.classList.toggle("guia-reserva-aba", reservaAba);
-    raiz.classList.toggle("guia-reserva-gaveta", reservaGaveta && aberto);
-    return () => {
-      raiz.classList.remove("guia-reserva-aba", "guia-reserva-gaveta");
-    };
-  }, [reservaAba, reservaGaveta, aberto]);
 
   // Modal aberto na tela esconde guia e botão (nunca por cima do modal).
   useEffect(() => {
@@ -726,7 +743,12 @@ function GuiaTela() {
     if (alvo) {
       alvo.classList.add("guia-tela-destaque");
       elementoDestacado.current = alvo;
-      alvo.scrollIntoView({ block: "center", behavior: "smooth" });
+      // No fluxo, o cartão fica no topo da página: rolar até o alvo
+      // esconderia o Avançar/Pular. O realce aparece quando a pessoa
+      // rola; flutuante, a tela rola até o alvo como antes.
+      if (!fluxoCartaoRef.current) {
+        alvo.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
     }
 
     let quadro = 0;
@@ -821,8 +843,7 @@ function GuiaTela() {
   function dispensar() {
     if (chavePersistencia) marcarGuiaVisto(chavePersistencia);
     geracaoAbertura.current += 1;
-    gavetaRef.current = false;
-    setReservaGaveta(false);
+    fluxoCartaoRef.current = false;
     setAberto(false);
     limparDestaque();
   }
@@ -839,110 +860,122 @@ function GuiaTela() {
     setPassoAtual((atual) => Math.max(0, atual - 1));
   }
 
+  const botaoFluxo =
+    estadoBotao && estadoBotao.modo !== "oculto" && estadoBotao.fluxo;
   const modoBotao =
-    estadoBotao && estadoBotao.modo !== "oculto"
+    estadoBotao && estadoBotao.modo !== "oculto" && !botaoFluxo
       ? estadoBotao.modo
       : "completo";
   const nivelCartao =
     estadoCartao && !estadoCartao.oculto ? estadoCartao.nivel : 0;
   const definicaoCartao = NIVEIS_CARTAO[nivelCartao];
+  const cartaoFluxo =
+    estadoCartao && !estadoCartao.oculto && estadoCartao.fluxo;
+  // Faixa no fluxo (slot do AppLayout, abaixo do cabeçalho). Só é
+  // procurada depois do primeiro cálculo, quando o slot já existe.
+  const slot =
+    botaoFluxo || cartaoFluxo
+      ? document.getElementById("guia-tela-slot")
+      : null;
+
+  const botaoVer = !aberto && estadoBotao?.modo !== "oculto" && (
+    <button
+      ref={botaoRef}
+      type="button"
+      className={`guia-tela-botao-ver guia-tela-botao-ver--${modoBotao}${botaoFluxo ? " guia-tela-botao-ver--fluxo" : ""}`}
+      style={
+        botaoFluxo
+          ? undefined
+          : estadoBotao && "left" in estadoBotao
+            ? { left: estadoBotao.left, top: estadoBotao.top }
+            : // Ainda sem posição provada livre: invisível, nunca
+              // pousado sobre um botão/campo "provisoriamente".
+              { visibility: "hidden" }
+      }
+      onClick={abrirGuia}
+      title={`Ver o guia da tela ${guia.titulo}`}
+      aria-label={`Ver o guia da tela ${guia.titulo}`}
+    >
+      <FiHelpCircle />
+      <span className="guia-tela-botao-texto">Ver guia</span>
+    </button>
+  );
+
+  const cartao = aberto && passo && !estadoCartao?.oculto && (
+    <section
+      ref={cartaoRef}
+      className={`guia-tela-cartao${cartaoFluxo ? " guia-tela-cartao--fluxo" : ""}`}
+      style={
+        cartaoFluxo
+          ? undefined
+          : estadoCartao && !estadoCartao.oculto
+            ? {
+                left: estadoCartao.left,
+                top: estadoCartao.top,
+                width:
+                  nivelCartao > 0 ? definicaoCartao.largura : undefined,
+                maxHeight: definicaoCartao.alturaMaxima ?? undefined,
+              }
+            : { visibility: "hidden" }
+      }
+      role="dialog"
+      aria-label={`Guia da tela ${guia.titulo}`}
+    >
+      <header className="guia-tela-cabecalho">
+        <span className="guia-tela-tela">{guia.titulo}</span>
+        <span className="guia-tela-progresso">
+          Passo {passoAtual + 1} de {passos.length}
+        </span>
+      </header>
+
+      <div className="guia-tela-barra" aria-hidden="true">
+        <span
+          style={{
+            width: `${((passoAtual + 1) / passos.length) * 100}%`,
+          }}
+        />
+      </div>
+
+      <h2 className="guia-tela-titulo">{passo.titulo}</h2>
+      <p className="guia-tela-texto">{passo.texto}</p>
+
+      <footer className="guia-tela-acoes">
+        <button
+          type="button"
+          className="guia-tela-pular"
+          onClick={dispensar}
+        >
+          Pular
+        </button>
+
+        <div className="guia-tela-navegacao">
+          {passoAtual > 0 && (
+            <button
+              type="button"
+              className="guia-tela-voltar"
+              onClick={voltar}
+            >
+              Voltar
+            </button>
+          )}
+          <button
+            type="button"
+            className="guia-tela-avancar"
+            onClick={avancar}
+          >
+            {ultimoPasso ? "Concluir" : "Avançar"}
+          </button>
+        </div>
+      </footer>
+    </section>
+  );
 
   return (
     <>
-      {!aberto && estadoBotao?.modo !== "oculto" && (
-        <button
-          ref={botaoRef}
-          type="button"
-          className={`guia-tela-botao-ver guia-tela-botao-ver--${modoBotao}`}
-          style={
-            estadoBotao && "left" in estadoBotao
-              ? { left: estadoBotao.left, top: estadoBotao.top }
-              : // Ainda sem posição provada livre: invisível, nunca
-                // pousado sobre um botão/campo "provisoriamente".
-                { visibility: "hidden" }
-          }
-          onClick={abrirGuia}
-          title={`Ver o guia da tela ${guia.titulo}`}
-          aria-label={`Ver o guia da tela ${guia.titulo}`}
-        >
-          <FiHelpCircle />
-          <span className="guia-tela-botao-texto">Ver guia</span>
-        </button>
-      )}
-
-      {aberto && passo && !estadoCartao?.oculto && (
-        <section
-          ref={cartaoRef}
-          className={`guia-tela-cartao${estadoCartao && !estadoCartao.oculto && estadoCartao.gaveta ? " guia-tela-cartao--gaveta" : ""}`}
-          style={
-            estadoCartao && !estadoCartao.oculto
-              ? {
-                  left: estadoCartao.left,
-                  top: estadoCartao.top,
-                  width:
-                    estadoCartao.gaveta
-                      ? 368
-                      : nivelCartao > 0
-                        ? definicaoCartao.largura
-                        : undefined,
-                  maxHeight:
-                    estadoCartao.gaveta
-                      ? undefined
-                      : definicaoCartao.alturaMaxima ?? undefined,
-                }
-              : { visibility: "hidden" }
-          }
-          role="dialog"
-          aria-label={`Guia da tela ${guia.titulo}`}
-        >
-          <header className="guia-tela-cabecalho">
-            <span className="guia-tela-tela">{guia.titulo}</span>
-            <span className="guia-tela-progresso">
-              Passo {passoAtual + 1} de {passos.length}
-            </span>
-          </header>
-
-          <div className="guia-tela-barra" aria-hidden="true">
-            <span
-              style={{
-                width: `${((passoAtual + 1) / passos.length) * 100}%`,
-              }}
-            />
-          </div>
-
-          <h2 className="guia-tela-titulo">{passo.titulo}</h2>
-          <p className="guia-tela-texto">{passo.texto}</p>
-
-          <footer className="guia-tela-acoes">
-            <button
-              type="button"
-              className="guia-tela-pular"
-              onClick={dispensar}
-            >
-              Pular
-            </button>
-
-            <div className="guia-tela-navegacao">
-              {passoAtual > 0 && (
-                <button
-                  type="button"
-                  className="guia-tela-voltar"
-                  onClick={voltar}
-                >
-                  Voltar
-                </button>
-              )}
-              <button
-                type="button"
-                className="guia-tela-avancar"
-                onClick={avancar}
-              >
-                {ultimoPasso ? "Concluir" : "Avançar"}
-              </button>
-            </div>
-          </footer>
-        </section>
-      )}
+      {botaoVer &&
+        (botaoFluxo && slot ? createPortal(botaoVer, slot) : botaoVer)}
+      {cartao &&
+        (cartaoFluxo && slot ? createPortal(cartao, slot) : cartao)}
     </>
   );
 }

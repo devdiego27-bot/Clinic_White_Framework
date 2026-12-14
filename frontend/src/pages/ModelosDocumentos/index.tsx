@@ -51,6 +51,7 @@ import type {
   TipoDocumentoModelo,
 } from "../../types/modelos-documentos";
 
+import { exemplosPorArea } from "../../utils/area-sistema";
 import "./modelos-documentos.css";
 
 interface ParametroDocumento {
@@ -1011,7 +1012,7 @@ function ModelosDocumentos() {
                     }),
                   )
                 }
-                placeholder="Ex.: Termo de consentimento para preenchimento"
+                placeholder={exemplosPorArea.modeloDocumento(areaAtiva)}
                 required
               />
             </label>

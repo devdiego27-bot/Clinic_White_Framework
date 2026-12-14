@@ -5,6 +5,8 @@ export type TipoFormaPagamento =
   | "CARTAO_DEBITO"
   | "BOLETO"
   | "TRANSFERENCIA"
+  | "CHEQUE"
+  | "MISTO"
   | "OUTRO";
 
 export interface FormaPagamento {
@@ -39,7 +41,8 @@ export interface FormaPagamento {
 
 export interface FormaPagamentoFormData {
   nome: string;
-  tipo: TipoFormaPagamento;
+  // "" = ainda não escolhido (forma nova não nasce PIX).
+  tipo: TipoFormaPagamento | "";
   taxaPercentual: string;
   prazoRecebimentoDias: string;
   observacoes: string;
@@ -57,6 +60,7 @@ export interface ListarFormasPagamentoParametros {
     | "";
 
   ativo?: boolean;
+  todasAreas?: boolean;
 }
 
 export interface PaginacaoFormasPagamento {

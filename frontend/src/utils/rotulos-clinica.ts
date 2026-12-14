@@ -123,6 +123,45 @@ const PALAVRAS_ACENTUADAS: Record<string, string> = {
   titulo: "título",
   transferencia: "transferência",
   versao: "versão",
+  alergia: "alergia",
+  analgesico: "analgésico",
+  antibiotico: "antibiótico",
+  aprovacao: "aprovação",
+  assinatura: "assinatura",
+  cancer: "câncer",
+  carie: "cárie",
+  cicatrizacao: "cicatrização",
+  cirurgia: "cirurgia",
+  clausula: "cláusula",
+  convenios: "convênios",
+  diagnostico: "diagnóstico",
+  diferenca: "diferença",
+  doenca: "doença",
+  duracao: "duração",
+  emissao: "emissão",
+  fabricacao: "fabricação",
+  frequencia: "frequência",
+  horario: "horário",
+  horarios: "horários",
+  indicacao: "indicação",
+  infeccao: "infecção",
+  inflamacao: "inflamação",
+  inicio: "início",
+  inventario: "inventário",
+  lesao: "lesão",
+  liberacao: "liberação",
+  medicacao: "medicação",
+  preco: "preço",
+  precos: "preços",
+  pressao: "pressão",
+  renovacao: "renovação",
+  restauracao: "restauração",
+  saida: "saída",
+  saudavel: "saudável",
+  termino: "término",
+  vigencia: "vigência",
+  vinculo: "vínculo",
+  acrescimo: "acréscimo",
 };
 
 // Códigos compostos conhecidos, traduzidos por inteiro.
@@ -175,6 +214,33 @@ const ROTULOS_CODIGO: Record<string, string> = {
   RECEITUARIO: "Receituário",
   PRESCRICAO: "Prescrição",
   REDEFINIR_SENHA: "Redefinição de senha",
+  CARIE: "Cárie",
+  areaSistema: "Área",
+  AREA_SISTEMA: "Área",
+  SAUDAVEL: "Saudável",
+  RESTAURACAO: "Restauração",
+  PROTESE: "Prótese",
+  FRATURA: "Fratura",
+  DESGASTE: "Desgaste",
+  MANCHA: "Mancha",
+  ENDODONTIA: "Endodontia",
+  IMPLANTE: "Implante",
+  COROA: "Coroa",
+  AUSENTE: "Ausente",
+  EXTRAIDO: "Extraído",
+  PENDENTE: "Pendente",
+  APROVADO: "Aprovado",
+  REPROVADO: "Reprovado",
+  CANCELADO: "Cancelado",
+  EMITIDO: "Emitido",
+  PAGO: "Pago",
+  VENCIDO: "Vencido",
+  ATRASADO: "Atrasado",
+  PARCIAL: "Parcial",
+  ABERTO: "Aberto",
+  FECHADO: "Fechado",
+  LIBERADO: "Liberado",
+  PREVISTO: "Previsto",
 };
 
 function capitalizar(texto: string) {
@@ -222,4 +288,17 @@ export function formatarValorClinica(valor: unknown): string {
     return formatarRotuloClinica(String(valor));
   }
   return String(valor);
+}
+
+// Contagem legível com plural certo e espaço garantido:
+// contagemLegivel(1, "conta", "contas") -> "1 conta";
+// contagemLegivel(0, "produção", "produções") -> "0 produções".
+// Substitui os "produção(ões)", "item(ns)", "1 contas" da tela.
+export function contagemLegivel(
+  quantidade: number | null | undefined,
+  singular: string,
+  plural: string,
+): string {
+  const numero = Number(quantidade ?? 0);
+  return `${numero} ${numero === 1 ? singular : plural}`;
 }

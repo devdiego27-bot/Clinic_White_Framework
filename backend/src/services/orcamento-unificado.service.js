@@ -7,11 +7,13 @@ import {
   profissionalPodeSerPadrao,
 } from "../lib/profissionais-area.js";
 import {
+  avaliarAdocaoContaOrcamento,
+  avisoReutilizacaoConta,
   buscarContaManualCompativel,
   centavosDe as centavosDeConta,
-  contaTemVinculoExplicito,
   limparTextoFinanceiroVisivel,
 } from "./cobranca-unica.service.js";
+import { executarComAcessoEntreAreas } from "../lib/contexto-area-requisicao.js";
 
 /*
  * Orçamento unificado (aprovado pelo Diego em 2026-12-12).
@@ -63,11 +65,17 @@ export async function validarFormaPagamentoCadastrada(cliente, valor) {
   const texto = String(valor ?? "").trim();
   if (!texto) return null;
 
-  const formas = await cliente.formaPagamento.findMany({
-    where: { ativo: true, deletedAt: null },
-    select: { id: true, nome: true, tipo: true },
-    orderBy: { nome: "asc" },
-  });
+  // Forma de pagamento é cadastro financeiro da clínica: cadastrada
+  // numa área, vale nos dropdowns/pagamentos das duas (varredura 6).
+  // O proxy multi-área filtraria pela área ativa; a leitura aqui é
+  // explicitamente entre áreas (só leitura de cadastro, sem escrita).
+  const formas = await executarComAcessoEntreAreas(() =>
+    cliente.formaPagamento.findMany({
+      where: { ativo: true, deletedAt: null },
+      select: { id: true, nome: true, tipo: true, areaSistema: true },
+      orderBy: { nome: "asc" },
+    }),
+  );
 
   const chave = normalizarTextoComparacao(texto);
   const porNome = formas.find((forma) => normalizarTextoComparacao(forma.nome) === chave);
@@ -134,19 +142,28 @@ export async function listarProfissionaisClinica(cliente, { areaSistema = null, 
     }));
 }
 
-export async function validarProfissionalOrcamento(cliente, profissionalId, { areaSistema = null, usuarioLogado = null } = {}) {
+export async function validarProfissionalOrcamento(cliente, profissionalId, { areaSistema = null, pacienteId = null, agendamentoId = null } = {}) {
+  // Varredura 6: usuário logado NUNCA é presumido (antes o orçamento
+  // nascia com quem estava logado). Sem profissional informado, o
+  // único padrão é o profissional do agendamento ou o responsável
+  // do paciente, validado clínico e da área; senão fica vazio.
   let id = String(profissionalId ?? "").trim() || null;
-  if (!id && usuarioLogado?.id) {
-    // Padrão só se o logado realmente atende na área com profissão
-    // clínica; conta administrativa/demo não vira responsável.
-    const logado = await cliente.usuario.findFirst({
-      where: { id: usuarioLogado.id, ativo: true },
-      select: { id: true, nome: true, perfil: true, profissao: true, ativo: true, areasPermitidas: true },
-    });
-    if (logado && profissionalPodeSerPadrao(logado, areaSistema)) {
-      return { id: logado.id, nome: logado.nome };
-    }
-    return null;
+  let padrao = false;
+  if (!id && agendamentoId && cliente.agendamento?.findFirst) {
+    const agendamento = await cliente.agendamento.findFirst({
+      where: { id: agendamentoId },
+      select: { profissionalId: true },
+    }).catch(() => null);
+    id = agendamento?.profissionalId || null;
+    padrao = Boolean(id);
+  }
+  if (!id && pacienteId && cliente.paciente?.findFirst) {
+    const paciente = await cliente.paciente.findFirst({
+      where: { id: pacienteId },
+      select: { responsavelAtendimentoId: true },
+    }).catch(() => null);
+    id = paciente?.responsavelAtendimentoId || null;
+    padrao = Boolean(id);
   }
   if (!id) return null;
   const profissional = await cliente.usuario.findFirst({
@@ -161,11 +178,17 @@ export async function validarProfissionalOrcamento(cliente, profissionalId, { ar
     );
   }
   if (!profissionalAtendeArea(profissional, areaSistema)) {
+    // Padrão inválido (responsável de outra área) só fica vazio;
+    // profissional escolhido explicitamente de outra área é erro.
+    if (padrao) return null;
     throw erroOrcamentoUnificado(
       "O profissional selecionado não atende nesta área. Escolha um profissional da área ativa.",
       422,
       "PROFISSIONAL_SEM_ACESSO_AREA",
     );
+  }
+  if (padrao && !profissionalPodeSerPadrao(profissional, areaSistema)) {
+    return null;
   }
   return { id: profissional.id, nome: profissional.nome };
 }
@@ -228,56 +251,109 @@ function centavosDe(valor, campo) {
 // criar a segunda. Conservador: item único, valor total exatamente
 // igual e (vínculo explícito via produção do procedimento OU regra
 // manual compatível); ambiguidade não adota nada.
+// Varredura 6: vale para item único E multi-item. Candidatas:
+// 1) contas ligadas por produção de QUALQUER procedimento dos itens
+//    (evolução Harmonização / fechamento Odonto já cobraram);
+// 2) conta manual compatível com qualquer item (mesmo total).
+// Retorna { adotavel, conflito, origemAdotavel }: conflito = cobrança
+// prévia provada mas não unificável com segurança (várias contas,
+// total diferente, outro orçamento) — aprovar duplicaria, então o
+// chamador bloqueia com 409 salvo confirmação explícita.
 async function buscarContaAdotavelOrcamento(cliente, {
-  pacienteId, areaSistema, itens, valorTotalCentavos,
+  pacienteId, areaSistema, itens, valorTotalCentavos, orcamentoId = null,
 }) {
-  if (!cliente.contaReceber?.findMany || itens.length !== 1) return null;
-  const item = itens[0];
-  const procedimentoNome = item.procedimento || item.procedimentoNome || "";
-  // 1) conta da evolução/fechamento: produção do procedimento vinculada.
-  if (item.procedimentoId && cliente.producaoProfissional?.findMany) {
+  if (!cliente.contaReceber?.findMany || !itens?.length) {
+    return { adotavel: null, conflito: null, origemAdotavel: null };
+  }
+  const procedimentoIds = [...new Set(itens.map((item) => item.procedimentoId).filter(Boolean))];
+  let candidatas = [];
+  if (procedimentoIds.length && cliente.producaoProfissional?.findMany) {
     const producoes = await cliente.producaoProfissional.findMany({
       where: {
         pacienteId,
         areaSistema,
-        procedimentoId: item.procedimentoId,
+        procedimentoId: { in: procedimentoIds },
         statusRepasse: { not: "CANCELADO" },
         contaReceberId: { not: null },
       },
       select: { contaReceberId: true },
     }).catch(() => []);
-    const ids = [...new Set(producoes.map((p) => p.contaReceberId))];
-    if (ids.length === 1) {
+    const ids = [...new Set(producoes.map((prod) => prod.contaReceberId))];
+    for (const id of ids) {
       const conta = await cliente.contaReceber.findFirst({
-        where: { id: ids[0], pacienteId, areaSistema, status: { not: "CANCELADA" } },
+        where: { id, pacienteId, areaSistema, status: { not: "CANCELADA" } },
       }).catch(() => null);
-      if (
-        conta &&
-        !contaTemVinculoExplicito(conta) &&
-        centavosDeConta(conta.valorTotal) === valorTotalCentavos
-      ) {
-        return conta;
-      }
-      // Conta da evolução com vínculo próprio (evolucaoClinicaId) e
-      // mesmo valor também é a mesma cobrança: adota mantendo o vínculo.
-      if (
-        conta &&
-        conta.evolucaoClinicaId &&
-        !conta.orcamentoId &&
-        centavosDeConta(conta.valorTotal) === valorTotalCentavos
-      ) {
-        return conta;
-      }
+      // Conta já deste orçamento é sincronização normal, não conflito.
+      if (conta && conta.orcamentoId !== orcamentoId) candidatas.push(conta);
     }
   }
-  // 2) conta manual compatível (mesma regra da evolução).
-  return buscarContaManualCompativel(cliente, {
+  if (!candidatas.length) {
+    // Item sem procedimentoId (nome livre): a produção não casa, mas a
+    // conta da evolução/fechamento do mesmo paciente/área com descrição
+    // contendo o nome de um item é a mesma cobrança — adotar/bloquear,
+    // nunca duplicar em silêncio (provado no Postgres real varredura 6).
+    const nomes = itens
+      .map((item) => normalizarTextoComparacao(item.procedimento || item.procedimentoNome || ""))
+      .filter((nome) => nome.length >= 4);
+    if (nomes.length) {
+      const inicioJanela = new Date(Date.now() - 90 * 86400000);
+      const contasEvolucao = await cliente.contaReceber.findMany({
+        where: {
+          pacienteId,
+          areaSistema,
+          status: { not: "CANCELADA" },
+          dataCompetencia: { gte: inicioJanela },
+        },
+      }).catch(() => []);
+      candidatas = (contasEvolucao || []).filter((conta) => {
+        if (conta.orcamentoId === orcamentoId) return false;
+        if (!conta.evolucaoClinicaId && !conta.planoTratamentoOdontologicoItemId) return false;
+        const descricao = normalizarTextoComparacao(conta.descricao || "");
+        return nomes.some((nome) => descricao.includes(nome) || nome.includes(descricao.replace(/^procedimento\s+/, "")));
+      });
+    }
+  }
+  if (candidatas.length) {
+    const { adotavel, conflito } = avaliarAdocaoContaOrcamento(candidatas, {
+      valorTotalCentavos,
+      orcamentoId,
+    });
+    return {
+      adotavel,
+      conflito,
+      origemAdotavel: adotavel
+        ? (adotavel.evolucaoClinicaId ? "EVOLUCAO" : "FECHAMENTO_PROCEDIMENTO")
+        : null,
+    };
+  }
+  const manual = await buscarContaManualCompativel(cliente, {
     pacienteId,
     areaSistema,
-    procedimentoNome,
+    procedimentoNomes: itens.map((item) => item.procedimento || item.procedimentoNome || ""),
     valorCentavos: valorTotalCentavos,
     referenciaEm: new Date(),
   });
+  return {
+    adotavel: manual,
+    conflito: null,
+    origemAdotavel: manual ? "MANUAL" : null,
+  };
+}
+
+function erroConflitoCobranca(conflito) {
+  const erro = erroOrcamentoUnificado(
+    "Já existe cobrança deste procedimento para o paciente (evolução/fechamento) que não pôde ser unificada automaticamente a este orçamento. Aprovar geraria cobrança duplicada. Use a conta existente, ajuste o valor do orçamento para o total já cobrado, ou confirme explicitamente que é uma cobrança distinta.",
+    409,
+    "COBRANCA_POSSIVEL_DUPLICADA",
+  );
+  erro.contasExistentes = (conflito || []).map((conta) => ({
+    id: conta.id,
+    descricao: limparTextoFinanceiroVisivel(conta.descricao) || conta.descricao,
+    valorTotal: Number(conta.valorTotal),
+    status: conta.status,
+    origem: conta.evolucaoClinicaId ? "EVOLUCAO" : conta.orcamentoId ? "ORCAMENTO" : "FECHAMENTO_PROCEDIMENTO",
+  }));
+  return erro;
 }
 
 async function sincronizarContaAprovacao(cliente, {
@@ -306,22 +382,37 @@ async function sincronizarContaAprovacao(cliente, {
   const valorTotal = new Prisma.Decimal((valorTotalCentavos / 100).toFixed(2));
 
   if (!contaExistente) {
-    const conta = await cliente.contaReceber.create({
-      data: {
-        pacienteId,
-        areaSistema,
-        ...vinculo,
-        descricao,
-        dataCompetencia: new Date(),
-        valorTotal,
-        numeroParcelas: parcelasNovas.length,
-        status: "PENDENTE",
-        formaPagamento: formaPagamentoNome,
-        parcelas: { create: parcelasNovas },
-      },
-      include: { parcelas: { orderBy: { numero: "asc" } }, pagamentos: true },
-    });
-    return { conta, criada: true, sincronizada: false, adotada: false };
+    try {
+      const conta = await cliente.contaReceber.create({
+        data: {
+          pacienteId,
+          areaSistema,
+          ...vinculo,
+          descricao,
+          dataCompetencia: new Date(),
+          valorTotal,
+          numeroParcelas: parcelasNovas.length,
+          status: "PENDENTE",
+          formaPagamento: formaPagamentoNome,
+          parcelas: { create: parcelasNovas },
+        },
+        include: { parcelas: { orderBy: { numero: "asc" } }, pagamentos: true },
+      });
+      return { conta, criada: true, sincronizada: false, adotada: false };
+    } catch (erro) {
+      // Corrida de aprovação em paralelo: unique do vínculo
+      // (orcamentoId/planoId) — devolve a conta vencedora.
+      if (erro?.code === "P2002") {
+        const vencedora = await cliente.contaReceber.findFirst({
+          where: vinculo,
+          include: { parcelas: { orderBy: { numero: "asc" } }, pagamentos: true },
+        }).catch(() => null);
+        if (vencedora) {
+          return { conta: vencedora, criada: false, sincronizada: false, adotada: false };
+        }
+      }
+      throw erro;
+    }
   }
 
   if (contaExistente.status === "CANCELADA") {
@@ -416,12 +507,16 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
     edicao.formaPagamento ?? orcamento.formaPagamento,
   );
 
-  const adotavel = await buscarContaAdotavelOrcamento(cliente, {
+  const { adotavel, conflito, origemAdotavel } = await buscarContaAdotavelOrcamento(cliente, {
     pacienteId: orcamento.pacienteId,
     areaSistema: orcamento.areaSistema,
     itens: orcamento.itens,
     valorTotalCentavos,
+    orcamentoId: orcamento.id,
   });
+  if (conflito && dados?.confirmarCobrancaDistinta !== true) {
+    throw erroConflitoCobranca(conflito);
+  }
   const { conta, criada, sincronizada, adotada } = await sincronizarContaAprovacao(cliente, {
     adotavel,
     pacienteId: orcamento.pacienteId,
@@ -442,12 +537,23 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
       parcelas: numeroParcelas,
       primeiroVencimento: converterDataCalendario(primeiroVencimento),
       formaPagamento: forma?.nome || orcamento.formaPagamento,
-      profissionalId: orcamento.profissionalId || usuario?.id || null,
-      profissionalNome: orcamento.profissionalNome || usuario?.nome || null,
+      // Aprovador não vira profissional do orçamento (varredura 6).
+      profissionalId: orcamento.profissionalId || null,
+      profissionalNome: orcamento.profissionalNome || null,
     },
   });
 
-  return { orcamento: atualizado, conta, contaCriada: criada, contaSincronizada: sincronizada, contaAdotada: Boolean(adotada), idempotente: !criada && !sincronizada };
+  return {
+    orcamento: atualizado,
+    conta,
+    contaCriada: criada,
+    contaSincronizada: sincronizada,
+    contaAdotada: Boolean(adotada),
+    contaReutilizada: Boolean(adotada),
+    origemContaReutilizada: adotada ? origemAdotavel : null,
+    avisoCobrancaUnica: adotada ? avisoReutilizacaoConta(origemAdotavel) : null,
+    idempotente: !criada && !sincronizada,
+  };
 }
 
 function numeroSeguro(valor) {
@@ -542,9 +648,18 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
   const forma = await validarFormaPagamentoCadastrada(cliente, edicao.formaPagamento);
 
   // Conta gerada na conclusão do plano (produções vinculadas) ou no
-  // fechamento de item único é adotada, não duplicada.
+  // fechamento de item é adotada, não duplicada — inclusive plano
+  // multi-item cuja conta única já existe. Várias contas de itens ou
+  // total divergente = conflito: aprovar duplicaria (409 salvo
+  // confirmação explícita de cobrança distinta).
   let adotavelPlano = null;
-  if (cliente.producaoProfissional?.findMany) {
+  let origemAdotavelPlano = null;
+  const contaPlanoExistente = cliente.contaReceber?.findFirst
+    ? await cliente.contaReceber.findFirst({
+        where: { planoTratamentoOdontologicoId: plano.id, status: { not: "CANCELADA" } },
+      }).catch(() => null)
+    : null;
+  if (!contaPlanoExistente && cliente.producaoProfissional?.findMany) {
     const producoes = await cliente.producaoProfissional.findMany({
       where: {
         pacienteId: plano.prontuario.pacienteId,
@@ -557,21 +672,25 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
       select: { contaReceberId: true },
     }).catch(() => []);
     const ids = [...new Set(producoes.map((prod) => prod.contaReceberId))];
-    if (ids.length === 1) {
+    const candidatas = [];
+    for (const id of ids) {
       const candidata = await cliente.contaReceber.findFirst({
         where: {
-          id: ids[0],
+          id,
           pacienteId: plano.prontuario.pacienteId,
           status: { not: "CANCELADA" },
         },
       }).catch(() => null);
-      if (
-        candidata &&
-        !candidata.planoTratamentoOdontologicoId &&
-        !candidata.orcamentoId &&
-        centavosDeConta(candidata.valorTotal) === valorTotalCentavos
-      ) {
-        adotavelPlano = candidata;
+      if (candidata && !candidata.planoTratamentoOdontologicoId && !candidata.orcamentoId) {
+        candidatas.push(candidata);
+      }
+    }
+    if (candidatas.length) {
+      const avaliacao = avaliarAdocaoContaOrcamento(candidatas, { valorTotalCentavos });
+      adotavelPlano = avaliacao.adotavel;
+      if (adotavelPlano) origemAdotavelPlano = "FECHAMENTO_PROCEDIMENTO";
+      if (avaliacao.conflito && dados?.confirmarCobrancaDistinta !== true) {
+        throw erroConflitoCobranca(avaliacao.conflito);
       }
     }
   }
@@ -608,6 +727,9 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
     contaCriada: criada,
     contaSincronizada: sincronizada,
     contaAdotada: Boolean(adotada),
+    contaReutilizada: Boolean(adotada),
+    origemContaReutilizada: adotada ? origemAdotavelPlano : null,
+    avisoCobrancaUnica: adotada ? avisoReutilizacaoConta(origemAdotavelPlano) : null,
     idempotente: !criada && !sincronizada,
   };
 }

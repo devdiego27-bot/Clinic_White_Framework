@@ -66,3 +66,41 @@ test("cores inválidas caem no padrão", () => {
     "#C6A96B",
   );
 });
+
+// --- Varredura 6: tema alcança botões primários, diálogos e tabelas ---
+import { readFileSync } from "node:fs";
+const cssGlobal = readFileSync(new URL("../index.css", import.meta.url), "utf8");
+const { aplicarTema } = await import("./tema.ts");
+
+test("aplicarTema Azul publica todas as variáveis do tema", () => {
+  const vars = {};
+  globalThis.document = {
+    documentElement: { style: { setProperty: (k, v) => { vars[k] = v; } } },
+  };
+  aplicarTema("#2563EB");
+  assert.equal(vars["--primary"], "#2563EB");
+  assert.equal(vars["--primary-rgb"], "37, 99, 235");
+  assert.equal(vars["--primary-foreground"], "#FFFFFF");
+  for (const k of ["--primary-hover", "--primary-active", "--primary-light",
+    "--primary-muted", "--focus-ring"]) assert.ok(vars[k], k);
+});
+
+test("CSS global: primário/salvar/abas ativas seguem var(--primary)", () => {
+  assert.match(cssGlobal, /\[class\*="primary"\][\s\S]*?background: var\(--primary\) !important/);
+  assert.ok(cssGlobal.includes(".whatsapp-send-button"));
+  assert.ok(cssGlobal.includes(".compras-page button"));
+  assert.ok(cssGlobal.includes("--fc-button-active-bg-color: var(--primary)"));
+});
+
+test("diálogo SweetAlert2: confirmar no tema, perigo continua vermelho, sem roxo padrão", () => {
+  assert.match(cssGlobal, /\.swal2-styled\.swal2-confirm \{[^}]*background-color: var\(--primary\) !important/s);
+  assert.ok(cssGlobal.includes('[style*="161, 62, 62"]'));
+  assert.ok(!/background[^;]*#7066e0/.test(cssGlobal));
+});
+
+test("tabelas: célula não quebra palavra/valor/status no meio", () => {
+  assert.match(cssGlobal, /main :is\(th, td\) \{[^}]*overflow-wrap: normal !important;[^}]*word-break: normal !important;/s);
+  assert.match(cssGlobal, /main th \{[^}]*white-space: nowrap;/s);
+  assert.ok(cssGlobal.includes('[class*="table-wrapper"]'));
+  assert.ok(cssGlobal.includes('[role="tablist"]'));
+});

@@ -479,9 +479,26 @@ export async function liberarProducaoProfissional({
 // PREVISTO -> LIBERADO.
 export async function liberarProducoesDaContaQuitada(cliente, contaReceberId) {
   if (!cliente?.producaoProfissional?.findMany || !contaReceberId) return 0;
-  const producoes = await cliente.producaoProfissional.findMany({
-    where: { contaReceberId, statusRepasse: "PREVISTO" },
-  });
+  // Legado duplicado (varredura 6): produção nasceu na conta da
+  // evolução e o paciente pagou a conta do orçamento (mesma
+  // cobrança). Quitar qualquer uma libera — não exige pagar as duas.
+  let orcamentoId = null;
+  if (cliente.contaReceber?.findUnique) {
+    const conta = await cliente.contaReceber
+      .findUnique({ where: { id: contaReceberId }, select: { orcamentoId: true } })
+      .catch(() => null);
+    orcamentoId = conta?.orcamentoId || null;
+  }
+  const where = orcamentoId
+    ? {
+        statusRepasse: "PREVISTO",
+        OR: [
+          { contaReceberId },
+          { dadosSnapshot: { path: ["orcamentoId"], equals: orcamentoId } },
+        ],
+      }
+    : { contaReceberId, statusRepasse: "PREVISTO" };
+  const producoes = await cliente.producaoProfissional.findMany({ where });
   let liberadas = 0;
   for (const producao of producoes) {
     if (producao.procedimentoId && cliente.procedimento?.findFirst) {
@@ -509,9 +526,23 @@ export async function liberarProducoesDaContaQuitada(cliente, contaReceberId) {
 // para PREVISTO (não mexe em EM_FECHAMENTO/PAGO/COMPENSADO).
 export async function reverterLiberacaoProducoesDaConta(cliente, contaReceberId) {
   if (!cliente?.producaoProfissional?.updateMany || !contaReceberId) return 0;
+  let orcamentoId = null;
+  if (cliente.contaReceber?.findUnique) {
+    const conta = await cliente.contaReceber
+      .findUnique({ where: { id: contaReceberId }, select: { orcamentoId: true } })
+      .catch(() => null);
+    orcamentoId = conta?.orcamentoId || null;
+  }
   const alteracao = await cliente.producaoProfissional.updateMany({
     where: {
-      contaReceberId,
+      ...(orcamentoId
+        ? {
+            OR: [
+              { contaReceberId },
+              { dadosSnapshot: { path: ["orcamentoId"], equals: orcamentoId } },
+            ],
+          }
+        : { contaReceberId }),
       statusRepasse: "LIBERADO",
       fechamentoRepasseId: null,
     },

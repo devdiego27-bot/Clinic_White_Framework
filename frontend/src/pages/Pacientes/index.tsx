@@ -28,6 +28,7 @@ import type {
 import ProximoPasso from "../../components/FluxoModulos/ProximoPasso";
 import { urlAgendaPaciente } from "../../utils/contexto-fluxo";
 import { confirmarInterno } from "../../utils/dialogo-interno";
+import { rotuloOpcaoArea } from "../../utils/area-sistema";
 import "./pacientes.css";
 
 const nomesStatus: Record<
@@ -1139,17 +1140,17 @@ dataUltimoContato:
                   </option>
 
                   <option value="Viuvo(a)">
-                    Viuvo(a)
+                    Viúvo(a)
                   </option>
 
                   <option value="Uniao estavel">
-                    Uniao estavel
+                    União estável
                   </option>
                 </select>
               </label>
 
               <label className="field">
-                <span>Profissao</span>
+                <span>Profissão</span>
 
                 <input
                   value={
@@ -1163,7 +1164,7 @@ dataUltimoContato:
                       event.target.value,
                     )
                   }
-                  placeholder="Profissao"
+                  placeholder="Profissão"
                 />
               </label>
             </div>
@@ -1563,7 +1564,7 @@ dataUltimoContato:
                           origem.id
                         }
                       >
-                        {origem.nome}
+                        {rotuloOpcaoArea(origem.nome, origem.areaSistema)}
                       </option>
                     ),
                   )}
@@ -1608,7 +1609,7 @@ dataUltimoContato:
                       event.target.value,
                     )
                   }
-                  placeholder="Ex.: Semana do Botox"
+                  placeholder={obterAreaAtivaArmazenada() === "ODONTOLOGIA" ? "Ex.: Semana do clareamento" : obterAreaAtivaArmazenada() === "HARMONIZACAO" ? "Ex.: Semana do Botox" : "Ex.: Nome da campanha"}
                 />
               </label>
 
@@ -2347,7 +2348,7 @@ dataUltimoContato:
                       origem.id
                     }
                   >
-                    {origem.nome}
+                    {rotuloOpcaoArea(origem.nome, origem.areaSistema)}
                   </option>
                 ),
               )}

@@ -11,7 +11,11 @@ import {
   validarFormaPagamentoCadastrada,
 } from "../services/orcamento-unificado.service.js";
 import {
+  AVISO_POSSIVEL_DUPLICADA,
+  avisoReutilizacaoConta,
+  contasParecemDuplicadas,
   limparTextoFinanceiroVisivel,
+  mapearPossiveisDuplicadas,
   origemContaReceber,
 } from "../services/cobranca-unica.service.js";
 import {
@@ -714,6 +718,7 @@ function serializarParcela(
 
 function serializarConta(
   conta,
+  duplicadasDaConta = null,
 ) {
   const valorTotal =
     Number(
@@ -747,13 +752,23 @@ function serializarConta(
       );
 
   const { origem, vinculos } = origemContaReceber(conta);
+  const possiveisDuplicadas = duplicadasDaConta || [];
   return {
     ...conta,
 
     // Origem/vínculos explícitos para a tela mostrar de onde veio a
     // cobrança (orçamento/evolução/fechamento/manual) sem ID no título.
+    // Selo "Cobrança única" só sem duplicada suspeita (varredura 6):
+    // com duplicada, cobrancaUnica=false + aviso para a tela alertar.
     origem,
     vinculos,
+    evolucaoId: vinculos.evolucaoClinicaId,
+    fechamentoId: vinculos.planoTratamentoOdontologicoItemId,
+    planoTratamentoId: vinculos.planoTratamentoOdontologicoId,
+    cobrancaUnica: possiveisDuplicadas.length === 0,
+    possivelDuplicada: possiveisDuplicadas.length > 0,
+    contasPossivelmenteDuplicadas: possiveisDuplicadas,
+    avisoCobranca: possiveisDuplicadas.length ? AVISO_POSSIVEL_DUPLICADA : null,
     descricao:
       limparTextoFinanceiroVisivel(conta.descricao) || conta.descricao,
     observacoes: limparTextoFinanceiroVisivel(conta.observacoes),
@@ -1310,16 +1325,10 @@ export async function listarContasPaciente(
         ],
       });
 
+    const mapaDuplicadas = mapearPossiveisDuplicadas(contas);
     return response.json(
-      contas.map(
-        (
-          conta,
-        ) =>
-          serializarConta(
-            aplicarStatusFinanceiroLeitura(
-              conta,
-            ),
-          ),
+      contas.map((conta) =>
+        serializarConta(aplicarStatusFinanceiroLeitura(conta), mapaDuplicadas.get(conta.id) || []),
       ),
     );
   } catch (error) {
@@ -1510,6 +1519,9 @@ export async function criarContaReceber(
         return response.status(200).json({
           ...serializarConta(contaDoOrcamento),
           contaExistente: true,
+          contaReutilizada: true,
+          origemContaReutilizada: "ORCAMENTO",
+          avisoCobrancaUnica: avisoReutilizacaoConta("ORCAMENTO"),
           idempotente: true,
         });
       }
@@ -1530,25 +1542,37 @@ export async function criarContaReceber(
         include: includeContaReceber,
         orderBy: { dataCompetencia: "desc" },
       }).catch(() => []);
-      const normalizarDescricao = (texto) =>
-        String(limparTextoFinanceiroVisivel(texto) || "")
-          .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-          .trim().toLowerCase()
-          .replace(/^procedimento\s+/, "");
-      const descricaoNormalizada = normalizarDescricao(descricao);
+      const contaNovaSuspeita = {
+        id: "__nova__",
+        pacienteId,
+        areaSistema: areaAtiva,
+        status: "PENDENTE",
+        descricao,
+        valorTotal: valorTotalCentavos / 100,
+        dataCompetencia,
+      };
       const duplicada = (candidatas || []).find((candidata) => {
-        if (decimalParaCentavos(candidata.valorTotal) !== valorTotalCentavos) return false;
-        const existente = normalizarDescricao(candidata.descricao);
-        return existente === descricaoNormalizada ||
-          (descricaoNormalizada.length >= 4 &&
-            (existente.includes(descricaoNormalizada) ||
-             descricaoNormalizada.includes(existente)));
+        if (contasParecemDuplicadas(contaNovaSuspeita, candidata)) return true;
+        // Conta já vinculada (evolução/orçamento/plano/fechamento) com
+        // mesmo valor na janela: manual nova provavelmente duplica a
+        // cobrança clínica mesmo com descrição diferente.
+        const vinculada = Boolean(
+          candidata.evolucaoClinicaId || candidata.orcamentoId ||
+          candidata.planoTratamentoOdontologicoId ||
+          candidata.planoTratamentoOdontologicoItemId,
+        );
+        return vinculada && decimalParaCentavos(candidata.valorTotal) === valorTotalCentavos;
       });
       if (duplicada) {
+        const { origem } = origemContaReceber(duplicada);
         return response.status(409).json({
           erro:
-            "Já existe uma conta a receber com a mesma descrição e valor para este paciente nesta área. Use a conta existente ou confirme que é uma cobrança distinta.",
+            "Já existe uma conta a receber deste paciente nesta área com o mesmo valor" +
+            (origem !== "MANUAL" ? " vinculada à cobrança clínica (evolução/orçamento/fechamento)" : " e descrição equivalente") +
+            ". Use a conta existente ou confirme explicitamente que é uma cobrança distinta para criar outra.",
           codigo: "CONTA_POSSIVEL_DUPLICADA",
+          requerConfirmacaoCobrancaDistinta: true,
+          avisoCobranca: AVISO_POSSIVEL_DUPLICADA,
           contaExistente: serializarConta(duplicada),
         });
       }
@@ -2148,19 +2172,31 @@ export async function registrarPagamento(
     }
 
     let formaPagamento;
-    const formaInformada = textoOuNull(request.body.formaPagamento);
+    let formaPagamentoNome = null;
+    const formaInformada = textoOuNull(request.body.formaPagamento) || textoOuNull(request.body.formaPagamentoNome);
     if (!formaInformada) {
       // Sem forma no corpo, vale a combinada na conta (aprovação do
       // orçamento); sem nenhuma, o erro continua claro.
       formaPagamento = formaPagamentoParaEnum(parcela.contaReceber.formaPagamento);
+      formaPagamentoNome = parcela.contaReceber.formaPagamento || null;
       if (!formaPagamento) {
         throw criarErroValidacao("Informe a forma de pagamento.");
       }
-    } else if (formasPagamentoPermitidas.has(formaInformada.toUpperCase())) {
-      formaPagamento = normalizarFormaPagamento(formaInformada);
     } else {
-      const formaCadastrada = await validarFormaPagamentoCadastrada(prisma, formaInformada);
-      formaPagamento = formaPagamentoParaEnum(formaCadastrada.tipo || formaCadastrada.nome);
+      // Nome cadastrado (dropdown varredura 6) ou tipo: valida contra
+      // o cadastro das duas áreas e grava enum + nome escolhido.
+      // Tipo puro sem cadastro continua aceito (legado/API).
+      try {
+        const formaCadastrada = await validarFormaPagamentoCadastrada(prisma, formaInformada);
+        formaPagamento = formaPagamentoParaEnum(formaCadastrada.tipo || formaCadastrada.nome);
+        formaPagamentoNome = formaCadastrada.nome;
+      } catch (erroForma) {
+        if (formasPagamentoPermitidas.has(formaInformada.toUpperCase())) {
+          formaPagamento = normalizarFormaPagamento(formaInformada);
+        } else {
+          throw erroForma;
+        }
+      }
     }
 
     const resultado =
@@ -2168,6 +2204,18 @@ export async function registrarPagamento(
         async (
           transaction,
         ) => {
+          // Corrida: dois pagamentos simultâneos na mesma parcela não
+          // podem passar os dois pelo saldo lido fora da transação.
+          if (transaction.$executeRaw) {
+            await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`parcela-receber:${parcela.id}`}, 0))`;
+            const totalAtivo = await transaction.pagamentoReceber.aggregate({
+              where: { parcelaId: parcela.id, estornado: false },
+              _sum: { valor: true },
+            });
+            if (decimalParaCentavos(totalAtivo._sum.valor || 0) + valorPagamentoCentavos > valorParcelaCentavos) {
+              throw criarErroValidacao("O pagamento excede o saldo atual da parcela.", 409);
+            }
+          }
           const pagamento =
             await transaction.pagamentoReceber.create({
               data: {
@@ -2192,6 +2240,8 @@ export async function registrarPagamento(
                   ),
 
                 formaPagamento,
+
+                formaPagamentoNome,
 
                 numeroDocumento:
                   textoOuNull(
@@ -2759,8 +2809,9 @@ export async function listarContasReceberGestao(request, response) {
       orderBy: [{ dataCompetencia: "desc" }, { createdAt: "desc" }],
     });
 
+    const mapaDuplicadasGestao = mapearPossiveisDuplicadas(contas);
     const serializadas = contas
-      .map((conta) => serializarConta(aplicarStatusFinanceiroLeitura(conta)))
+      .map((conta) => serializarConta(aplicarStatusFinanceiroLeitura(conta), mapaDuplicadasGestao.get(conta.id) || []))
       .filter((conta) => !statusFiltro || conta.status === statusFiltro);
 
     // Cards da aba Receber: resumo do conjunto filtrado inteiro

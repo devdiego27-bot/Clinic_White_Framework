@@ -8,6 +8,7 @@ import {
 import axios from "axios";
 
 import SeletorBuscavel from "../../components/SeletorBuscavel";
+import { contagemLegivel } from "../../utils/rotulos-clinica";
 
 import {
   confirmarInterno,
@@ -883,7 +884,7 @@ export default function FechamentosRepasseAdmin({
     const confirmado = await confirmarInterno({
       titulo: `Fechar repasse de ${simulacao.profissional.nome}?`,
       texto:
-        `${simulacao.quantidadeProducoes} produção(ões) liberada(s) serão incluídas, ` +
+        `${contagemLegivel(simulacao.quantidadeProducoes, "produção liberada será incluída", "produções liberadas serão incluídas")}, ` +
         `totalizando ${moeda(simulacao.valorLiquidoPeriodo)} no período. ${explicacao}`,
       confirmar: "Confirmar fechamento",
     });
@@ -1216,10 +1217,7 @@ export default function FechamentosRepasseAdmin({
         });
 
       setSucesso(
-        "PDF emitido com " +
-          resultado
-            .quantidadeFechamentos +
-          " fechamento(s).",
+        `PDF emitido com ${contagemLegivel(resultado.quantidadeFechamentos, "fechamento", "fechamentos")}.`,
       );
     }
     catch (
@@ -1580,10 +1578,7 @@ export default function FechamentosRepasseAdmin({
 
               {simulacao && (
                 <div className="producao-repasse-total-registros">
-                  {
-                    simulacao.quantidadeProducoes
-                  }{" "}
-                  produção(ões)
+                  {contagemLegivel(simulacao.quantidadeProducoes, "produção", "produções")}
                 </div>
               )}
             </header>
@@ -1753,10 +1748,7 @@ export default function FechamentosRepasseAdmin({
                       </strong>
 
                       <span>
-                        {
-                          simulacao.producoes.length
-                        }{" "}
-                        item(ns)
+                        {contagemLegivel(simulacao.producoes.length, "item", "itens")}
                       </span>
                     </div>
 
@@ -1909,7 +1901,7 @@ export default function FechamentosRepasseAdmin({
                     <div className="fechamento-repasse-admin-subtitulo">
                       <strong>Produções excluídas deste fechamento</strong>
                       <span>
-                        {simulacao.producoesExcluidas?.length} item(ns)
+                        {contagemLegivel(simulacao.producoesExcluidas?.length, "item", "itens")}
                       </span>
                     </div>
                     <div className="producao-repasse-tabela-wrapper">
@@ -1971,11 +1963,7 @@ export default function FechamentosRepasseAdmin({
             </div>
 
             <div className="producao-repasse-total-registros">
-              {historico
-                ?.paginacao
-                .total ||
-                0}{" "}
-              fechamento(s)
+              {contagemLegivel(historico?.paginacao.total, "fechamento", "fechamentos")}
             </div>
           </header>
 
@@ -2434,12 +2422,7 @@ export default function FechamentosRepasseAdmin({
                                 {fechamento.contaPagar.pagamentos.length >
                                   0 && (
                                   <small>
-                                    {
-                                      fechamento.contaPagar
-                                        .pagamentos
-                                        .length
-                                    }{" "}
-                                    lançamento(s) no histórico
+                                    {contagemLegivel(fechamento.contaPagar.pagamentos.length, "lançamento", "lançamentos")} no histórico
                                   </small>
                                 )}
                               </div>
@@ -2460,7 +2443,7 @@ export default function FechamentosRepasseAdmin({
                             {(fechamento.itens?.length ?? 0) > 0 ? (
                               <details>
                                 <summary>
-                                  {fechamento.itens?.length} item(ns)
+                                  {contagemLegivel(fechamento.itens?.length, "item", "itens")}
                                 </summary>
                                 <ul>
                                   {fechamento.itens?.map((item, indice) => (

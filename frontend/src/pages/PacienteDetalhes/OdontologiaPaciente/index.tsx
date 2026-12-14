@@ -27,6 +27,7 @@ import RecibosPaciente from "../RecibosPaciente";
 import ProntuarioPaciente from "../ProntuarioPaciente";
 import OrcamentosPaciente from "../OrcamentosPaciente";
 import { useSearchParams } from "react-router-dom";
+import { montarUrlFluxo } from "../../../utils/contexto-fluxo";
 
 import AnamneseOdontologicaPaciente
   from "./AnamneseOdontologica";
@@ -445,11 +446,11 @@ function OdontologiaPaciente({
                 "LABORATORIO_PROTESE",
               ) && (
                 <Link
-                  to={`/laboratorio-protese?novo=1&pacienteId=${encodeURIComponent(
-                    paciente.id,
-                  )}&pacienteNome=${encodeURIComponent(
-                    paciente.nome || "",
-                  )}`}
+                  to={montarUrlFluxo("/laboratorio-protese", {
+                    novo: true,
+                    pacienteId: paciente.id,
+                    pacienteNome: paciente.nome || undefined,
+                  })}
                   className="odonto-profile-button"
                 >
                   Enviar ao laboratório de prótese
@@ -461,11 +462,11 @@ function OdontologiaPaciente({
                 "ORTODONTIA",
               ) && (
                 <Link
-                  to={`/ortodontia?novo=1&pacienteId=${encodeURIComponent(
-                    paciente.id,
-                  )}&pacienteNome=${encodeURIComponent(
-                    paciente.nome || "",
-                  )}`}
+                  to={montarUrlFluxo("/ortodontia", {
+                    novo: true,
+                    pacienteId: paciente.id,
+                    pacienteNome: paciente.nome || undefined,
+                  })}
                   className="odonto-profile-button"
                 >
                   Criar tratamento ortodôntico

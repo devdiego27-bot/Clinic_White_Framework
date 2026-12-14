@@ -29,6 +29,45 @@ export function resolverAreaFechamentoRepasse(areaInformada) {
   return area;
 }
 
+
+// Categoria financeira do repasse (varredura 6): conta a pagar do
+// fechamento nasce categorizada, nunca "Sem categoria" no DRE.
+// Reaproveita categoria de repasse existente (qualquer área/Ambas);
+// cria compartilhada se não houver. Exportada para teste.
+export const NOME_CATEGORIA_REPASSE = "Repasse profissional";
+export async function garantirCategoriaRepasse(tx) {
+  if (!tx?.categoriaFinanceira?.findFirst) return null;
+  const existente = await tx.categoriaFinanceira.findFirst({
+    where: {
+      nome: { contains: "repasse", mode: "insensitive" },
+      tipo: "DESPESA",
+    },
+    orderBy: [{ areaSistema: "asc" }, { createdAt: "asc" }],
+    select: { id: true, ativa: true },
+  }).catch(() => null);
+  if (existente) {
+    if (!existente.ativa && tx.categoriaFinanceira.update) {
+      await tx.categoriaFinanceira.update({
+        where: { id: existente.id },
+        data: { ativa: true },
+      }).catch(() => null);
+    }
+    return existente.id;
+  }
+  const criada = await tx.categoriaFinanceira.create({
+    data: {
+      nome: NOME_CATEGORIA_REPASSE,
+      descricao: "Repasses a profissionais gerados automaticamente pelo fechamento de repasse.",
+      tipo: "DESPESA",
+      natureza: "FOLHA",
+      ativa: true,
+      areaSistema: null,
+    },
+    select: { id: true },
+  });
+  return criada.id;
+}
+
 const PERFIS_GESTAO_REPASSE =
   new Set([
     "ADMIN",
@@ -1336,6 +1375,7 @@ export async function fecharRepasseProfissional({
                 "\n",
               );
 
+          const categoriaRepasseId = await garantirCategoriaRepasse(transaction);
           contaPagarCriada =
             await transaction
               .contaPagar
@@ -1344,6 +1384,8 @@ export async function fecharRepasseProfissional({
                   // Área das produções do fechamento, nunca o
                   // default do schema nem a área da tela.
                   areaSistema: simulacao.areaSistema,
+
+                  categoriaId: categoriaRepasseId,
 
                   descricao:
                     descricaoConta,

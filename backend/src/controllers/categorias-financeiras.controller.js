@@ -585,11 +585,6 @@ export async function listarCategoriasFinanceiras(
             },
 
             {
-              categoriaPaiId:
-                "asc",
-            },
-
-            {
               nome:
                 "asc",
             },

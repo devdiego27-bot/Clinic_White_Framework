@@ -1554,45 +1554,6 @@ function abrirVisualizacao(
   janela.document.close();
 }
 
-function montarRegistroProfissionalUsuario(
-  usuario: {
-    conselhoProfissional?:
-      string | null;
-
-    numeroRegistroProfissional?:
-      string | null;
-
-    ufRegistroProfissional?:
-      string | null;
-  } | null | undefined,
-) {
-  const conselho =
-    [
-      usuario
-        ?.conselhoProfissional
-        ?.trim(),
-
-      usuario
-        ?.ufRegistroProfissional
-        ?.trim(),
-    ]
-      .filter(Boolean)
-      .join("-");
-
-  const numero =
-    usuario
-      ?.numeroRegistroProfissional
-      ?.trim();
-
-  return [
-    conselho,
-    numero,
-  ]
-    .filter(Boolean)
-    .join(" ") ||
-    "Não informado";
-}
-
 function DocumentosPaciente({
   paciente,
 }: DocumentosPacienteProps) {
@@ -1710,6 +1671,16 @@ function DocumentosPaciente({
     useMemo(
       () => {
         const hoje = new Date();
+        // Varredura 6: preview nunca usa o usuário logado como
+        // profissional (demo—OUTRO). Só o responsável do paciente,
+        // quando clínico; senão pede a escolha.
+        const responsavel = paciente.responsavelAtendimento;
+        const responsavelValido =
+          responsavel &&
+          (responsavel.perfil === "PROFISSIONAL" || responsavel.perfil === "ADMIN") &&
+          !/demo|demonstra|teste/i.test(responsavel.nome)
+            ? responsavel
+            : null;
 
         return {
           "paciente.nome":
@@ -1757,44 +1728,17 @@ function DocumentosPaciente({
             texto(paciente.estado),
 
           "profissional.nome":
-            texto(usuario?.nome),
+            responsavelValido ? texto(responsavelValido.nome) : "Selecione o profissional responsável",
 
           "profissional.email":
-            texto(usuario?.email),
+            texto(responsavelValido?.email),
 
-          "profissional.conselho":
-            texto(
-              usuario
-                ?.conselhoProfissional,
-            ),
-
-          "profissional.numero_registro":
-            texto(
-              usuario
-                ?.numeroRegistroProfissional,
-            ),
-
-          "profissional.uf_registro":
-            texto(
-              usuario
-                ?.ufRegistroProfissional,
-            ),
-
-          "profissional.especialidade":
-            texto(
-              usuario
-                ?.especialidadeProfissional,
-            ),
-
-          "profissional.registro":
-            montarRegistroProfissionalUsuario(
-              usuario,
-            ),
-
-          "profissional.cro":
-            montarRegistroProfissionalUsuario(
-              usuario,
-            ),
+          "profissional.conselho": "Não informado",
+          "profissional.numero_registro": "Não informado",
+          "profissional.uf_registro": "Não informado",
+          "profissional.especialidade": "Não informado",
+          "profissional.registro": "Não informado",
+          "profissional.cro": "Não informado",
 
           "clinica.nome":
             nomeClinicaExibicao(contextoTenant),
@@ -1824,10 +1768,7 @@ function DocumentosPaciente({
             "________________________________________",
         };
       },
-      [
-        paciente,
-        usuario,
-      ],
+      [paciente],
     );
 
   const parametrosPendentes =
@@ -3002,9 +2943,7 @@ function DocumentosPaciente({
                     </div>
 
                     <strong>
-                      Versão{" "}
-                      {documento.modeloVersao ||
-                        1}
+                      {`Versão ${documento.modeloVersao || 1}`}
                     </strong>
                   </header>
 

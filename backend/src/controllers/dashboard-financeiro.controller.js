@@ -934,6 +934,10 @@ export async function obterDashboardFinanceiro(
           "Caixa: pagamentos não estornados com dataPagamento no período, de contas não canceladas (mesmo critério de relatórios/DRE).",
         totalPendenteAtrasado:
           "Estoque atual: saldo de todas as parcelas em aberto, sem corte de período.",
+        contasParcelasAbertas:
+          "Contas em aberto = contas distintas com parcela em aberto; parcelas em aberto = parcelas. Uma conta parcelada conta 1 conta e N parcelas.",
+        pendentesAtrasadas:
+          "Pendente a vencer exclui parcela vencida; atrasada é parcela vencida com saldo. Saldo em aberto inclui as duas.",
       },
 
       resumo: {

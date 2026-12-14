@@ -30,7 +30,12 @@ export interface Fornecedor {
   createdAt: string;
   updatedAt: string;
 
-  _count: ContagemFornecedor;
+  // Contadores só da área ativa (backend); _count legado removido
+  // da API fazia a coluna Contas mostrar 0 para todos.
+  contasPagarAreaAtiva?: number;
+  produtosAreaAtiva?: number;
+  pedidosCompraAreaAtiva?: number;
+  _count?: ContagemFornecedor;
 }
 
 export interface ResumoFornecedores {

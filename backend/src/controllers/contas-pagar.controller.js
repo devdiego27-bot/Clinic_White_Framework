@@ -12,6 +12,10 @@ import {
   sincronizarFechamentoRepassePorContaPagar,
 } from "../services/sincronizacao-fechamento-repasse.service.js";
 import { limparTextoFinanceiroVisivel } from "../services/cobranca-unica.service.js";
+import {
+  formaPagamentoParaEnum,
+  validarFormaPagamentoCadastrada,
+} from "../services/orcamento-unificado.service.js";
 
 /*
  * SINCRONIZACAO_PAGAMENTO_REPASSE_PROFISSIONAL
@@ -73,6 +77,7 @@ const includeContaPagar = {
       tipo: true,
       natureza: true,
       ativa: true,
+      areaSistema: true,
     },
   },
 
@@ -86,6 +91,7 @@ const includeContaPagar = {
       whatsapp: true,
       email: true,
       ativo: true,
+      areaSistema: true,
     },
   },
 
@@ -109,6 +115,31 @@ const includeContaPagar = {
     },
   },
 };
+
+// Ordem da lista de contas a pagar (varredura 6): abertas primeiro
+// pelo vencimento da próxima parcela (atrasada mais antiga no topo),
+// pagas/canceladas por último. Antes era status alfabético +
+// competência, que parecia fora de ordem na tela.
+export function ordenarContasPagar(contas) {
+  const grupo = (conta) =>
+    conta.status === "CANCELADA" ? 2 : conta.status === "PAGA" ? 1 : 0;
+  const proximoVencimento = (conta) => {
+    const abertas = (conta.parcelas ?? [])
+      .filter((parcela) => !["PAGA", "CANCELADA"].includes(parcela.status))
+      .map((parcela) => new Date(parcela.vencimento).getTime())
+      .filter(Number.isFinite);
+    return abertas.length ? Math.min(...abertas) : Number.POSITIVE_INFINITY;
+  };
+  return [...(contas ?? [])].sort((a, b) => {
+    if (grupo(a) !== grupo(b)) return grupo(a) - grupo(b);
+    const vencimento = proximoVencimento(a) - proximoVencimento(b);
+    if (vencimento !== 0) return vencimento;
+    return (
+      new Date(b.dataCompetencia ?? 0) - new Date(a.dataCompetencia ?? 0) ||
+      new Date(b.createdAt ?? 0) - new Date(a.createdAt ?? 0)
+    );
+  });
+}
 
 function criarErro(
   mensagem,
@@ -1325,45 +1356,13 @@ export async function listarContasPagar(
       );
 
     const [
-      contas,
-      total,
+      contasTodas,
       contasResumo,
     ] =
       await Promise.all([
         prisma.contaPagar.findMany({
           where,
-
-          include:
-            includeContaPagar,
-
-          orderBy: [
-            {
-              status:
-                "asc",
-            },
-
-            {
-              dataCompetencia:
-                "desc",
-            },
-
-            {
-              createdAt:
-                "desc",
-            },
-          ],
-
-          skip:
-            (
-              pagina - 1
-            ) * limite,
-
-          take:
-            limite,
-        }),
-
-        prisma.contaPagar.count({
-          where,
+          include: includeContaPagar,
         }),
 
         /*
@@ -1396,6 +1395,13 @@ export async function listarContasPagar(
           },
         }),
       ]);
+
+    const contasOrdenadas = ordenarContasPagar(contasTodas);
+    const total = contasOrdenadas.length;
+    const contas = contasOrdenadas.slice(
+      (pagina - 1) * limite,
+      pagina * limite,
+    );
 
     const resumo =
       calcularResumoContasPagarGestao(
@@ -2385,13 +2391,25 @@ export async function registrarPagamentoParcela(
       );
     }
 
-    const formaPagamento =
-      normalizarEnum(
-        request.body
-          .formaPagamento,
+    // Dropdown envia o nome cadastrado (varredura 6); tipo puro
+    // continua aceito. Grava enum + nome escolhido.
+    let formaPagamento;
+    let formaPagamentoNome = null;
+    try {
+      const formaCadastrada = await validarFormaPagamentoCadastrada(
+        prisma,
+        request.body.formaPagamento,
+      );
+      if (!formaCadastrada) throw new Error("forma vazia");
+      formaPagamento = formaPagamentoParaEnum(formaCadastrada.tipo || formaCadastrada.nome);
+      formaPagamentoNome = formaCadastrada.nome;
+    } catch (erroForma) {
+      formaPagamento = normalizarEnum(
+        request.body.formaPagamento,
         formasPagamentoPermitidas,
         "A forma de pagamento informada é inválida.",
       );
+    }
 
     const dataPagamento =
       converterData(
@@ -2451,6 +2469,8 @@ export async function registrarPagamentoParcela(
                 registradoPorId: request.usuario?.id || null,
 
                 formaPagamento,
+
+                formaPagamentoNome,
 
                 numeroDocumento,
 

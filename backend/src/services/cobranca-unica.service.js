@@ -88,16 +88,19 @@ export function origemContaReceber(conta) {
 
 export function contaManualCompativel(
   conta,
-  { pacienteId, areaSistema, procedimentoNome, valorCentavos, referenciaEm },
+  { pacienteId, areaSistema, procedimentoNome, procedimentoNomes, valorCentavos, referenciaEm },
 ) {
   if (!conta || conta.status === "CANCELADA") return false;
   if (conta.pacienteId !== pacienteId) return false;
   if (conta.areaSistema !== areaSistema) return false;
   if (contaTemVinculoExplicito(conta)) return false;
   if (centavosDe(conta.valorTotal) !== valorCentavos) return false;
-  const nome = normalizarTextoComparacao(procedimentoNome);
-  if (!nome) return false;
-  if (!normalizarTextoComparacao(conta.descricao).includes(nome)) return false;
+  const nomes = (procedimentoNomes?.length ? procedimentoNomes : [procedimentoNome])
+    .map(normalizarTextoComparacao)
+    .filter(Boolean);
+  if (!nomes.length) return false;
+  const descricao = normalizarTextoComparacao(conta.descricao);
+  if (!nomes.some((nome) => descricao.includes(nome))) return false;
   const referencia = referenciaEm ? new Date(referenciaEm) : new Date();
   const competencia = new Date(conta.dataCompetencia ?? conta.createdAt);
   if (Number.isNaN(competencia.getTime())) return false;
@@ -106,13 +109,13 @@ export function contaManualCompativel(
   return true;
 }
 
-// Busca o único candidato manual compatível; ambiguidade => null.
-// Exclui contas já vinculadas a outra produção não cancelada.
-export async function buscarContaManualCompativel(
+// Todas as candidatas manuais compatíveis (para distinguir "nenhuma"
+// de "ambiguidade", que deve bloquear em vez de duplicar).
+export async function buscarContasManuaisCompativeis(
   cliente,
-  { pacienteId, areaSistema, procedimentoNome, valorCentavos, referenciaEm },
+  { pacienteId, areaSistema, procedimentoNome, procedimentoNomes, valorCentavos, referenciaEm },
 ) {
-  if (!cliente?.contaReceber?.findMany) return null;
+  if (!cliente?.contaReceber?.findMany) return [];
   const referencia = referenciaEm ? new Date(referenciaEm) : new Date();
   const inicioJanela = new Date(
     referencia.getTime() - JANELA_COBRANCA_MANUAL_DIAS * 86400000,
@@ -127,6 +130,7 @@ export async function buscarContaManualCompativel(
         orcamentoId: null,
         planoTratamentoOdontologicoId: null,
         planoTratamentoOdontologicoItemId: null,
+        evolucaoClinicaId: null,
         dataCompetencia: { gte: inicioJanela, lte: fimJanela },
       },
       include: { parcelas: { orderBy: { numero: "asc" } }, pagamentos: true },
@@ -138,25 +142,35 @@ export async function buscarContaManualCompativel(
       pacienteId,
       areaSistema,
       procedimentoNome,
+      procedimentoNomes,
       valorCentavos,
       referenciaEm: referencia,
     }),
   );
-  if (compativeis.length !== 1) return null;
-  const candidata = compativeis[0];
-  if (cliente.producaoProfissional?.findFirst) {
-    const producaoVinculada = await cliente.producaoProfissional
-      .findFirst({
-        where: {
-          contaReceberId: candidata.id,
-          statusRepasse: { not: "CANCELADO" },
-        },
-        select: { id: true },
-      })
-      .catch(() => null);
-    if (producaoVinculada) return null;
+  const livres = [];
+  for (const candidata of compativeis) {
+    if (cliente.producaoProfissional?.findFirst) {
+      const producaoVinculada = await cliente.producaoProfissional
+        .findFirst({
+          where: {
+            contaReceberId: candidata.id,
+            statusRepasse: { not: "CANCELADO" },
+          },
+          select: { id: true },
+        })
+        .catch(() => null);
+      if (producaoVinculada) continue;
+    }
+    livres.push(candidata);
   }
-  return candidata;
+  return livres;
+}
+
+// Busca o único candidato manual compatível; ambiguidade => null.
+// Exclui contas já vinculadas a outra produção não cancelada.
+export async function buscarContaManualCompativel(cliente, criterios) {
+  const livres = await buscarContasManuaisCompativeis(cliente, criterios);
+  return livres.length === 1 ? livres[0] : null;
 }
 
 // Área única de um conjunto de produções; null se vazio, erro se mista.
@@ -180,3 +194,114 @@ export const ROTULO_AREA = {
   HARMONIZACAO: "Harmonização",
   ODONTOLOGIA: "Odontologia",
 };
+
+// ---------------------------------------------------------------------
+// Varredura 6 — duplicidade visível, aviso de reutilização e adoção
+// multi-item. O selo "Cobrança única" só pode aparecer quando não há
+// outra conta ativa do mesmo paciente/área com o mesmo valor e
+// descrição equivalente (ou vínculo com o mesmo orçamento/plano) na
+// janela de 90 dias; havendo, a API expõe possivelDuplicada + aviso
+// para a tela trocar o selo por alerta (nunca selo + duplicada).
+// ---------------------------------------------------------------------
+
+export function normalizarDescricaoCobranca(texto) {
+  return normalizarTextoComparacao(limparTextoFinanceiroVisivel(texto) || "")
+    .replace(/^procedimento\s+/, "")
+    .replace(/\s*[-–—]\s*(evolucao clinica|orcamento aprovado|plano de tratamento.*)$/, "")
+    .trim();
+}
+
+function descricoesEquivalentes(a, b) {
+  const da = normalizarDescricaoCobranca(a);
+  const db = normalizarDescricaoCobranca(b);
+  if (!da || !db) return false;
+  if (da === db) return true;
+  const [curta, longa] = da.length <= db.length ? [da, db] : [db, da];
+  return curta.length >= 4 && longa.includes(curta);
+}
+
+// Duas contas ativas parecem a mesma cobrança? Mesmo paciente/área,
+// mesmo valor (centavos), competência a até 90 dias e (descrição
+// equivalente OU mesmo orçamento/plano vinculado).
+export function contasParecemDuplicadas(a, b) {
+  if (!a || !b || a.id === b.id) return false;
+  if (a.status === "CANCELADA" || b.status === "CANCELADA") return false;
+  if (a.pacienteId !== b.pacienteId) return false;
+  if ((a.areaSistema || null) !== (b.areaSistema || null)) return false;
+  if (centavosDe(a.valorTotal) !== centavosDe(b.valorTotal)) return false;
+  const dataA = new Date(a.dataCompetencia ?? a.createdAt).getTime();
+  const dataB = new Date(b.dataCompetencia ?? b.createdAt).getTime();
+  if (Number.isFinite(dataA) && Number.isFinite(dataB)) {
+    if (Math.abs(dataA - dataB) > JANELA_COBRANCA_MANUAL_DIAS * 86400000) return false;
+  }
+  if (a.orcamentoId && a.orcamentoId === b.orcamentoId) return true;
+  if (
+    a.planoTratamentoOdontologicoId &&
+    a.planoTratamentoOdontologicoId === b.planoTratamentoOdontologicoId
+  ) return true;
+  // Evolução x orçamento do mesmo procedimento: descrições costumam
+  // ser "Procedimento X" x título do orçamento (pode ser outro texto).
+  // Vínculos distintos (evolução numa, orçamento noutra) com mesmo
+  // valor/paciente/área/janela já é suspeita forte de duplicidade.
+  const vinculoA = a.evolucaoClinicaId ? "EVOLUCAO" : a.orcamentoId ? "ORCAMENTO" : null;
+  const vinculoB = b.evolucaoClinicaId ? "EVOLUCAO" : b.orcamentoId ? "ORCAMENTO" : null;
+  if (vinculoA && vinculoB && vinculoA !== vinculoB) return true;
+  return descricoesEquivalentes(a.descricao, b.descricao);
+}
+
+// Mapa id -> [ids das possíveis duplicadas] para uma lista de contas.
+export function mapearPossiveisDuplicadas(contas) {
+  const lista = (contas || []).filter((conta) => conta && conta.status !== "CANCELADA");
+  const mapa = new Map();
+  for (let i = 0; i < lista.length; i += 1) {
+    for (let j = i + 1; j < lista.length; j += 1) {
+      if (!contasParecemDuplicadas(lista[i], lista[j])) continue;
+      if (!mapa.has(lista[i].id)) mapa.set(lista[i].id, []);
+      if (!mapa.has(lista[j].id)) mapa.set(lista[j].id, []);
+      mapa.get(lista[i].id).push(lista[j].id);
+      mapa.get(lista[j].id).push(lista[i].id);
+    }
+  }
+  return mapa;
+}
+
+export const AVISO_POSSIVEL_DUPLICADA =
+  "Possível cobrança duplicada: já existe outra conta ativa do mesmo paciente, área e valor. Confira antes de cobrar/pagar as duas; cancele a duplicada se for a mesma cobrança.";
+
+export function avisoReutilizacaoConta(origemReutilizada) {
+  const rotulos = {
+    EVOLUCAO: "da evolução clínica",
+    ORCAMENTO: "do orçamento aprovado",
+    PLANO_TRATAMENTO: "do plano de tratamento aprovado",
+    ITEM_PLANO: "do fechamento deste procedimento",
+    FECHAMENTO_PROCEDIMENTO: "do fechamento do procedimento",
+    MANUAL: "manual já lançada para este paciente",
+  };
+  const rotulo = rotulos[origemReutilizada] || "já existente para este paciente";
+  return `Cobrança única: a conta ${rotulo} foi reutilizada/vinculada — nenhuma conta nova foi gerada. O pagamento e o repasse valem por essa conta.`;
+}
+
+// Avaliação pura da adoção de conta prévia por orçamento (item único
+// ou multi-item): candidatas são contas ligadas por produção dos
+// procedimentos dos itens (ou manual compatível já filtrada).
+// - exatamente 1 candidata adotável (mesmo total, sem orçamento de
+//   outro) => adotar;
+// - candidata(s) que provam cobrança prévia mas não adotáveis (total
+//   diferente, várias contas, já vinculada a outro orçamento) =>
+//   conflito: aprovar criaria duplicada, então bloqueia (409) salvo
+//   confirmação explícita de cobrança distinta.
+export function avaliarAdocaoContaOrcamento(candidatas, { valorTotalCentavos, orcamentoId = null } = {}) {
+  const lista = (candidatas || []).filter(
+    (conta) => conta && conta.status !== "CANCELADA",
+  );
+  if (!lista.length) return { adotavel: null, conflito: null };
+  const adotaveis = lista.filter(
+    (conta) =>
+      centavosDe(conta.valorTotal) === valorTotalCentavos &&
+      (!conta.orcamentoId || conta.orcamentoId === orcamentoId),
+  );
+  if (lista.length === 1 && adotaveis.length === 1) {
+    return { adotavel: adotaveis[0], conflito: null };
+  }
+  return { adotavel: null, conflito: lista };
+}

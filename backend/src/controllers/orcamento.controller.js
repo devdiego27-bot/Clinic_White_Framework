@@ -610,6 +610,7 @@ function tratarErro(
       .json({
         erro: error.message,
         codigo: error.codigo || "ERRO_ORCAMENTO",
+        ...(error.contasExistentes ? { contasExistentes: error.contasExistentes } : {}),
       });
   }
 
@@ -649,9 +650,8 @@ function tratarErro(
   return response
     .status(500)
     .json({
-      erro:
-        error.message ||
-        "Erro interno do servidor.",
+      erro: "Não foi possível concluir a operação do orçamento. Tente novamente; se continuar, avise o suporte.",
+      codigo: "ERRO_INTERNO_ORCAMENTO",
     });
 }
 
@@ -701,14 +701,14 @@ async function resolverItensOrcamento(cliente, itens, areaSistema) {
   return resolvidos;
 }
 
-// Valida forma de pagamento cadastrada e profissional (padrão: logado).
+// Valida forma e profissional (padrão: responsável do paciente; nunca o logado).
 async function resolverDadosOrcamento(cliente, dados, request, atual = null) {
   const areaSistema = atual?.areaSistema || obterAreaAtivaContexto() || "HARMONIZACAO";
   const forma = await validarFormaPagamentoCadastrada(cliente, dados.formaPagamento);
   const profissional = await validarProfissionalOrcamento(
     cliente,
     dados.profissionalId ?? atual?.profissionalId,
-    { areaSistema, usuarioLogado: request.usuario },
+    { areaSistema, pacienteId: atual?.pacienteId || request.params?.pacienteId || null, agendamentoId: dados.agendamentoId || null },
   );
   const itens = await resolverItensOrcamento(cliente, dados.itens, areaSistema);
   return {
@@ -1110,6 +1110,50 @@ export async function atualizarStatusOrcamento(request, response) {
       return response.json(resultado);
     }
 
+    const existente = await prisma.orcamento.findUnique({
+      where: { id: request.params.id },
+      select: { id: true },
+    });
+    if (!existente) {
+      // Orçamento do plano legado aparece na leitura unificada com o
+      // id do plano: concluir/recusar/cancelar precisa cair no plano,
+      // não em "Orçamento não encontrado" (varredura 6).
+      const plano = await prisma.planoTratamentoOdontologico.findUnique({
+        where: { id: request.params.id },
+        select: { id: true, status: true },
+      }).catch(() => null);
+      if (!plano) {
+        return response.status(404).json({
+          erro: "Orçamento não encontrado.",
+          codigo: "ORCAMENTO_NAO_ENCONTRADO",
+        });
+      }
+      const statusPlano = {
+        RASCUNHO: "RASCUNHO",
+        ENVIADO: "EM_ANALISE",
+        RECUSADO: "RECUSADO",
+        CANCELADO: "CANCELADO",
+        CONCLUIDO: "CONCLUIDO",
+      }[status];
+      const atualizado = await prisma.planoTratamentoOdontologico.update({
+        where: { id: plano.id },
+        data: {
+          status: statusPlano,
+          ...(status === "CONCLUIDO" ? { concluidoEm: new Date() } : {}),
+        },
+        include: {
+          itens: { orderBy: { ordem: "asc" } },
+          prontuario: { select: { pacienteId: true, paciente: { select: { id: true, nome: true } } } },
+          profissionalResponsavel: { select: { id: true, nome: true } },
+          contaReceberUnificada: true,
+        },
+      });
+      const mapeado = mapearPlanoLegado(atualizado);
+      if (mapeado.contaReceber) {
+        mapeado.contaReceber = { ...mapeado.contaReceber, valorTotal: Number(mapeado.contaReceber.valorTotal) };
+      }
+      return response.json(mapeado);
+    }
     const orcamento = await prisma.orcamento.update({
       where: { id: request.params.id },
       data: { status },
@@ -1132,6 +1176,10 @@ function serializarContaAprovacao(aprovacao) {
     formaPagamento: conta.formaPagamento,
     criada: aprovacao.contaCriada,
     sincronizada: aprovacao.contaSincronizada,
+    adotada: Boolean(aprovacao.contaAdotada),
+    contaReutilizada: Boolean(aprovacao.contaReutilizada ?? aprovacao.contaAdotada),
+    origemContaReutilizada: aprovacao.origemContaReutilizada || null,
+    avisoCobrancaUnica: aprovacao.avisoCobrancaUnica || null,
     idempotente: aprovacao.idempotente,
     parcelas: (conta.parcelas || []).map((parcela) => ({
       id: parcela.id,
@@ -1149,6 +1197,28 @@ function serializarContaAprovacao(aprovacao) {
 export async function aprovarOrcamento(request, response) {
   try {
     const resultado = await prisma.$transaction(async (cliente) => {
+      const existeOrcamento = await cliente.orcamento.findUnique({
+        where: { id: request.params.id },
+        select: { id: true },
+      });
+      if (!existeOrcamento) {
+        const plano = await cliente.planoTratamentoOdontologico.findUnique({
+          where: { id: request.params.id },
+          select: { id: true },
+        }).catch(() => null);
+        if (plano) {
+          const aprovacaoPlano = await aprovarPlanoLegadoUnificado({
+            cliente,
+            planoId: plano.id,
+            usuario: request.usuario,
+            dados: request.body || {},
+          });
+          return {
+            ...aprovacaoPlano.orcamento,
+            contaReceberGerada: serializarContaAprovacao(aprovacaoPlano),
+          };
+        }
+      }
       const aprovacao = await aprovarOrcamentoUnificado({
         cliente,
         orcamentoId: request.params.id,

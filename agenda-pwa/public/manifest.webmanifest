@@ -1,7 +1,7 @@
 {
-  "name": "Agenda da clínica",
-  "short_name": "Agenda",
-  "description": "Aplicativo profissional da clínica",
+  "name": "Minha agenda da clínica",
+  "short_name": "Minha agenda",
+  "description": "Sua agenda profissional: só os seus atendimentos",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

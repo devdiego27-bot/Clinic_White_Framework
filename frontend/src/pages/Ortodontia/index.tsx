@@ -44,6 +44,8 @@ import {
   obterProfissionalPadraoId,
 } from "../../utils/profissional-padrao";
 
+import { lerContextoFluxo } from "../../utils/contexto-fluxo";
+import { contagemLegivel } from "../../utils/rotulos-clinica";
 import api from "../../services/api";
 
 import {
@@ -315,8 +317,9 @@ function PaginaOrtodontia() {
     setRetornoProfissionalId((atual) => atual || profissionalPadraoId);
   }, [profissionalPadraoId]);
 
-  // Atalho do Atendimento:
-  // /ortodontia?novo=1&pacienteId=<id>&pacienteNome=<nome>
+  // Atalho da ficha do paciente:
+  // /ortodontia?novo=1&ctx=<ref> (IDs fora da URL; link antigo com
+  // pacienteId na query ainda é aceito)
   // Abre o novo tratamento com o paciente selecionado de verdade
   // (buscado pelo id) e limpa os parâmetros da URL, para atualizar
   // a página não reabrir o formulário.
@@ -332,13 +335,23 @@ function PaginaOrtodontia() {
 
     atalhoConsumidoRef.current = true;
 
-    const pacienteId = searchParams.get("pacienteId")?.trim() || "";
-    const pacienteNome = searchParams.get("pacienteNome")?.trim() || "";
+    // Contexto do atalho: link novo traz só ?ctx= (IDs fora da
+    // URL); link antigo com pacienteId na query segue aceito.
+    const contextoAtalho = lerContextoFluxo(searchParams);
+    const pacienteId =
+      searchParams.get("pacienteId")?.trim() ||
+      contextoAtalho.pacienteId ||
+      "";
+    const pacienteNome =
+      searchParams.get("pacienteNome")?.trim() ||
+      contextoAtalho.pacienteNome ||
+      "";
 
     const restantes = new URLSearchParams(searchParams);
     restantes.delete("novo");
     restantes.delete("pacienteId");
     restantes.delete("pacienteNome");
+    restantes.delete("ctx");
     setSearchParams(restantes, { replace: true });
 
     setDetalhe(null);
@@ -1033,7 +1046,7 @@ function PaginaOrtodontia() {
                     <div>
                       <dt>Manutenções</dt>
                       <dd>
-                        {detalhe.totalManutencoes} registrada(s)
+                        {contagemLegivel(detalhe.totalManutencoes, "manutenção registrada", "manutenções registradas")}
                       </dd>
                     </div>
                     {detalhe.tipo === "ALINHADORES" && (
@@ -1815,9 +1828,9 @@ function PaginaOrtodontia() {
                           : ""}
                       </span>
                       <span>
-                        {tratamento.totalManutencoes} manutenção(ões)
+                        {contagemLegivel(tratamento.totalManutencoes, "manutenção", "manutenções")}
                         {tratamento.tipo === "ALINHADORES"
-                          ? ` • ${tratamento.totalTrocasAlinhador} troca(s) de alinhador`
+                          ? ` • ${contagemLegivel(tratamento.totalTrocasAlinhador, "troca", "trocas")} de alinhador`
                           : ""}
                         {tratamento.previsaoAlta
                           ? ` • alta prevista em ${formatarData(tratamento.previsaoAlta)}`

@@ -441,7 +441,7 @@ const configuracao = {
           "rotulo": "Movimentação (busque pelo produto)",
           "tipo": "relacao",
           "obrigatorio": true,
-          "placeholder": "Ex.: resina, entrada, lote...",
+          "placeholder": "Ex.: produto, entrada, lote...",
           "relacao": {
             "modelo": "MovimentacaoEstoque",
             "campoValor": "id",

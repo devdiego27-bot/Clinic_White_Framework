@@ -1807,8 +1807,7 @@ function AnamneseOdontologicaPaciente({
                       >
                         <div className="anamnese-odontologica__versao-topo">
                           <strong>
-                            Versão{" "}
-                            {versao.numero}
+                            {`Versão ${versao.numero}`}
                           </strong>
 
                           <span>

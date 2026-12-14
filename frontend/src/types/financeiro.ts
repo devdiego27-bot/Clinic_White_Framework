@@ -115,6 +115,9 @@ export interface ContaReceber {
   // Vínculo único da cobrança (defensivo: backend pode passar a
   // devolver origem/evolução/fechamento; a tela rotula sem duplicar).
   origem?: string | null;
+  cobrancaUnica?: boolean;
+  possivelDuplicada?: boolean;
+  avisoCobranca?: string | null;
   evolucaoId?: string | null;
   fechamentoId?: string | null;
   planoTratamentoId?: string | null;

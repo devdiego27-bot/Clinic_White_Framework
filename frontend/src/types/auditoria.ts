@@ -52,4 +52,7 @@ export interface RespostaListaAuditorias {
 
   paginacao:
     PaginacaoAuditoria;
+
+  modulosDisponiveis?: string[];
+  areaSistema?: string | null;
 }

@@ -309,23 +309,26 @@ function CategoriasFinanceiras({
               );
             },
           )
-          .sort(
-            (categoriaA, categoriaB) => {
-              if (
-                categoriaA.tipo !==
-                categoriaB.tipo
-              ) {
-                return categoriaA.tipo.localeCompare(
-                  categoriaB.tipo,
-                );
-              }
-
-              return categoriaA.nome.localeCompare(
-                categoriaB.nome,
-                "pt-BR",
-              );
-            },
-          );
+          .sort((categoriaA, categoriaB) => {
+            // Hierarquia legível: tipo, categoria principal em
+            // ordem alfabética e suas subcategorias logo abaixo
+            // (antes a subcategoria caía longe do pai).
+            if (categoriaA.tipo !== categoriaB.tipo) {
+              return categoriaA.tipo.localeCompare(categoriaB.tipo);
+            }
+            const nomePai = (categoria: typeof categoriaA) =>
+              categoria.categoriaPai?.nome ??
+              (categoria.categoriaPaiId
+                ? mapaCategorias.get(categoria.categoriaPaiId)?.nome ?? categoria.nome
+                : categoria.nome);
+            const pai = nomePai(categoriaA).localeCompare(nomePai(categoriaB), "pt-BR");
+            if (pai !== 0) return pai;
+            const nivel =
+              Number(Boolean(categoriaA.categoriaPaiId)) -
+              Number(Boolean(categoriaB.categoriaPaiId));
+            if (nivel !== 0) return nivel;
+            return categoriaA.nome.localeCompare(categoriaB.nome, "pt-BR");
+          });
       },
       [
         categorias,
@@ -995,8 +998,13 @@ function CategoriasFinanceiras({
                               </strong>
 
                               <span>
-                                {categoria.descricao ||
-                                  "Sem descrição"}
+                                {categoria.descricao || "Sem descrição"}
+                                {" · "}
+                                {categoria.areaSistema === "ODONTOLOGIA"
+                                  ? "Odontologia"
+                                  : categoria.areaSistema === "HARMONIZACAO"
+                                    ? "Harmonização"
+                                    : "Ambas"}
                               </span>
                             </div>
                           </div>

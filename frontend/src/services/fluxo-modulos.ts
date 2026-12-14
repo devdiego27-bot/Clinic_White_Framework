@@ -77,7 +77,7 @@ export async function listarFormasPagamentoCadastradas(): Promise<
   try {
     const resposta = await api.get<{ itens: FormaPagamentoCadastrada[] }>(
       "/formas-pagamento",
-      { params: { pagina: 1, limite: 100, ativo: true } },
+      { params: { pagina: 1, limite: 100, ativo: true, todasAreas: true } },
     );
     const ativas = (resposta.data.itens ?? []).filter((item) => item.ativo);
     return ativas;
@@ -145,6 +145,10 @@ export interface AprovacaoOrcamentoResultado {
   contaReceberGerada?: ContaReceberResumo & {
     criada: boolean;
     sincronizada: boolean;
+    adotada?: boolean;
+    contaReutilizada?: boolean;
+    origemContaReutilizada?: string | null;
+    avisoCobrancaUnica?: string | null;
     idempotente: boolean;
     parcelas: Array<{
       id: string;
@@ -163,6 +167,7 @@ export interface EdicaoManualAprovacao {
   numeroParcelas?: number;
   primeiroVencimento?: string;
   formaPagamento?: string;
+  confirmarCobrancaDistinta?: boolean;
 }
 
 export async function aprovarOrcamento(

@@ -42,6 +42,9 @@ function obterCodigoErro(
       "",
     ).trim();
 
+  if (obterStatusErro(erro) >= 500 && /^P\d{4}$/.test(codigo)) {
+    return "ERRO_INTERNO_PRESCRITOR_ODONTOLOGICO";
+  }
   return codigo ||
     "ERRO_INTERNO_PRESCRITOR_ODONTOLOGICO";
 }
@@ -49,6 +52,12 @@ function obterCodigoErro(
 function obterMensagemErro(
   erro,
 ) {
+  const status = obterStatusErro(erro);
+  // Erro técnico (Prisma/SQL/runtime) nunca chega à clínica: só
+  // mensagem de negócio (4xx conhecida) é exibida.
+  if (status >= 500) {
+    return "Não foi possível concluir a operação do Prescritor Odontológico. Tente novamente; se continuar, avise o suporte.";
+  }
   const mensagem =
     String(
       erro?.message ||
@@ -101,7 +110,7 @@ function responderErro(
 
       codigo,
 
-      ...(erro?.detalhes !==
+      ...(status < 500 && erro?.detalhes !==
       undefined
         ? {
             detalhes:

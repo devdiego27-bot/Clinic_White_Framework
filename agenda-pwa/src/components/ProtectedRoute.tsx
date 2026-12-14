@@ -1,3 +1,4 @@
+import { CalendarIcon } from "./Icons";
 import {
   Navigate,
 } from "react-router-dom";
@@ -24,12 +25,12 @@ export default function ProtectedRoute({
   if (carregando) {
     return (
       <div className="splash">
-        <div className="brand-mark">
-          A
+        <div className="brand-mark" aria-hidden="true">
+          <CalendarIcon size={24} />
         </div>
 
         <span>
-          Agenda da clínica
+          Minha agenda
         </span>
       </div>
     );

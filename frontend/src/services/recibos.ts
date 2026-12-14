@@ -61,6 +61,8 @@ export async function criarReciboManual(
     await api.post<{
       recibo:
         ReciboPagamento;
+      jaExistia?: boolean;
+      idempotente?: boolean;
     }>(
       "/recibos/manual",
       {
@@ -72,7 +74,10 @@ export async function criarReciboManual(
       },
     );
 
-  return resposta.data.recibo;
+  return {
+    ...resposta.data.recibo,
+    jaExistia: Boolean(resposta.data.jaExistia),
+  };
 }
 
 export async function criarReciboPorPagamento(

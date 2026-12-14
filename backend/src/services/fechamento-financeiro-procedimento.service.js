@@ -2,7 +2,7 @@ import prisma from "../lib/prisma-multiarea.js";
 import {
   calcularRepasseProcedimento,
 } from "./repasse-procedimento.js";
-import { buscarContaManualCompativel } from "./cobranca-unica.service.js";
+import { avisoReutilizacaoConta, buscarContasManuaisCompativeis } from "./cobranca-unica.service.js";
 import {
   formaPagamentoParaEnum,
   validarFormaPagamentoCadastrada,
@@ -1199,16 +1199,42 @@ export async function fecharFinanceiroProcedimento({
         if (comProcedimento.length === 1) {
           contaReutilizada = comProcedimento[0].contaReceber;
           origemContaReutilizada = "ORCAMENTO";
+        } else if (comProcedimento.length > 1 && dados.confirmarCobrancaDistinta !== true) {
+          const erro = criarErro(
+            "Existem mais de um orçamento aprovado com conta para este procedimento. Fechar geraria cobrança duplicada: cancele/ajuste a conta duplicada ou confirme explicitamente que é uma cobrança distinta.",
+            409,
+            "COBRANCA_POSSIVEL_DUPLICADA",
+          );
+          erro.contasExistentes = comProcedimento.map((orcamento) => ({
+            id: orcamento.contaReceber.id,
+            descricao: orcamento.contaReceber.descricao,
+            valorTotal: Number(orcamento.contaReceber.valorTotal),
+            status: orcamento.contaReceber.status,
+            origem: "ORCAMENTO",
+          }));
+          throw erro;
         }
       }
       if (!contaReutilizada && valorFinal > 0) {
-        contaReutilizada = await buscarContaManualCompativel(cliente, {
+        const manuais = await buscarContasManuaisCompativeis(cliente, {
           pacienteId,
           areaSistema: AREA_ODONTOLOGIA,
           procedimentoNome: itemAtual.procedimentoNome,
           valorCentavos: Math.round(valorFinal * 100),
           referenciaEm: agora,
         });
+        if (manuais.length > 1 && dados.confirmarCobrancaDistinta !== true) {
+          const erro = criarErro(
+            "Existem mais de uma conta manual deste paciente com o mesmo procedimento e valor. Fechar geraria outra cobrança duplicada: cancele/ajuste as duplicadas ou confirme explicitamente que é uma cobrança distinta.",
+            409,
+            "COBRANCA_POSSIVEL_DUPLICADA",
+          );
+          erro.contasExistentes = manuais.map((conta) => ({
+            id: conta.id, descricao: conta.descricao, valorTotal: Number(conta.valorTotal), status: conta.status, origem: "MANUAL",
+          }));
+          throw erro;
+        }
+        contaReutilizada = manuais.length === 1 ? manuais[0] : null;
         if (contaReutilizada) origemContaReutilizada = "MANUAL";
       }
 
@@ -1307,6 +1333,7 @@ export async function fecharFinanceiroProcedimento({
               dataPagamento: agora,
               valor: valorPagamentoCentavos / 100,
               formaPagamento,
+              formaPagamentoNome,
               numeroDocumento: null,
               observacoes:
                 "Pagamento registrado no fechamento financeiro do procedimento, na conta já existente.",
@@ -1378,6 +1405,8 @@ export async function fecharFinanceiroProcedimento({
                   parcela.valor,
 
                 formaPagamento,
+
+                formaPagamentoNome,
 
                 numeroDocumento:
                   null,
@@ -1793,6 +1822,9 @@ export async function fecharFinanceiroProcedimento({
       return {
         contaReutilizada: Boolean(origemContaReutilizada),
         origemContaReutilizada,
+        avisoCobrancaUnica: origemContaReutilizada
+          ? avisoReutilizacaoConta(origemContaReutilizada)
+          : null,
 
         item:
           itemFechado,

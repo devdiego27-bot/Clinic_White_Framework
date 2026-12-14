@@ -1,3 +1,4 @@
+import { rotuloOpcaoArea } from "../../utils/area-sistema";
 import {
   useEffect,
   useMemo,
@@ -115,16 +116,16 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
     <label>Procedimento
       <select value={procedimentoId} onFocus={recarregarListas} onChange={(evento) => setProcedimentoId(evento.target.value)}>
         <option value="">Selecione...</option>
-        {procedimentos.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}
+        {procedimentos.map((item) => <option key={item.id} value={item.id}>{rotuloOpcaoArea(item.nome, item.areaSistema)}</option>)}
       </select>
     </label>
     {procedimentoId && <>
       <div className="procedimento-insumos__lista">
         {itens.map((item, indice) => <div key={`${item.produtoId}-${indice}`}>
           <select value={item.produtoId} onFocus={recarregarListas} onChange={(evento) => alterar(indice, { produtoId: evento.target.value })}>
-            <option value="">Produto...</option>{produtos.map((produto) => <option key={produto.id} value={produto.id}>{produto.nome} — saldo na área: {produto.estoqueAtual ?? 0} {produto.unidadeMedida || ""}</option>)}
+            <option value="">Produto...</option>{produtos.map((produto) => <option key={produto.id} value={produto.id}>{rotuloOpcaoArea(produto.nome, produto.areaSistema)} — saldo na área: {produto.estoqueAtual ?? 0} {produto.unidadeMedida || ""}</option>)}
             {item.produtoId && !produtos.some((produto) => produto.id === item.produtoId) && (
-              <option value={item.produtoId}>{item.produto?.nome || "Produto atual"} (atual)</option>
+              <option value={item.produtoId}>{rotuloOpcaoArea(item.produto?.nome || "Produto atual", item.produto?.areaSistema)} (atual)</option>
             )}
           </select>
           <input type="number" min="0.001" step="0.001" value={item.quantidadePrevista} onChange={(evento) => alterar(indice, { quantidadePrevista: evento.target.value })} />

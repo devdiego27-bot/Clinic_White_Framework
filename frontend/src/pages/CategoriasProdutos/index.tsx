@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import ModuloCrudGenerico from "../../components/ModuloCrudGenerico";
 import { useAuth } from "../../contexts/AuthContext";
+import { exemplosPorArea } from "../../utils/area-sistema";
 
 import type {
   ConfiguracaoModuloCrud,
@@ -21,7 +22,7 @@ const configuracao = {
       "exibirNaListagem": true,
       "permitirFiltro": true,
       "permitirPesquisa": true,
-      "placeholder": "Ex.: Toxinas botulínicas"
+      "placeholder": "Ex.: Categoria de materiais"
     },
     {
       "nome": "codigo",
@@ -167,11 +168,23 @@ function CategoriasProdutos() {
   const configuracaoArea = useMemo<ConfiguracaoModuloCrud>(() => ({
     ...configuracao,
     campos: configuracao.campos.map((campo) => {
+      if (campo.nome === "nome") {
+        return { ...campo, placeholder: exemplosPorArea.categoriaProduto(areaAtiva) };
+      }
+      if (campo.nome === "codigo") {
+        return { ...campo, placeholder: exemplosPorArea.codigoCategoriaProduto(areaAtiva) };
+      }
       if (campo.nome === "grupo") {
         return {
           ...campo,
-          valorPadrao:
-            areaAtiva === "ODONTOLOGIA" ? "Odontologia" : "Harmonização facial",
+          valorPadrao: exemplosPorArea.grupoCategoriaProduto(areaAtiva),
+          // Grupo da outra área não é opção neste ambiente.
+          opcoes: (campo.opcoes ?? []).filter((opcao) => {
+            const valor = typeof opcao === "string" ? opcao : opcao.valor;
+            if (areaAtiva === "ODONTOLOGIA") return valor !== "Harmonização facial";
+            if (areaAtiva === "HARMONIZACAO") return valor !== "Odontologia";
+            return true;
+          }),
         };
       }
       if (campo.nome === "areaSistema") {

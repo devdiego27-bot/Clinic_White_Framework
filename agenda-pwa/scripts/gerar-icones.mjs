@@ -1,15 +1,188 @@
-// Ícones da agenda PWA gerados no build (varredura 5): os PNG não
-// entram no repositório pelo push do conector (sem binários), então o
-// build os recria a partir desta fonte textual versionável. Mantém a
-// instalabilidade Android (192/512 maskable) e iOS (apple-touch-icon).
+// Ícones da agenda PWA gerados no build (varreduras 5 e 6): os PNG
+// não entram no repositório pelo push do conector (sem binários),
+// então o build os recria a partir desta fonte textual versionável.
+// Mantém a instalabilidade Android (192/512 maskable) e iOS
+// (apple-touch-icon).
+//
+// Varredura 6: o ícone antigo era um "M" genérico (herdado da
+// clínica Demo) e não dizia nada para as outras clínicas. Agora é
+// um calendário com relógio — "minha agenda" — desenhado em código
+// (sem fonte, sem imagem externa), nas cores da PWA (creme/dourado).
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
+
+const CREME = [248, 245, 239];
+const DOURADO = [194, 161, 92];
+const DOURADO_ESCURO = [138, 109, 53];
+const BRANCO = [255, 255, 255];
+const AREIA = [227, 213, 184];
+const TINTA = [47, 42, 36];
+
+// Desenho em coordenadas de um quadrado 512x512, tudo dentro da
+// zona segura maskable (margem de ~10% nas bordas).
+function dentroRetanguloArredondado(x, y, x0, y0, x1, y1, raio) {
+  if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+  const cx = Math.min(Math.max(x, x0 + raio), x1 - raio);
+  const cy = Math.min(Math.max(y, y0 + raio), y1 - raio);
+  const dx = x - cx;
+  const dy = y - cy;
+  return dx * dx + dy * dy <= raio * raio;
+}
+
+function dentroCirculo(x, y, cx, cy, raio) {
+  const dx = x - cx;
+  const dy = y - cy;
+  return dx * dx + dy * dy <= raio * raio;
+}
+
+function distanciaSegmento(x, y, x0, y0, x1, y1) {
+  const vx = x1 - x0;
+  const vy = y1 - y0;
+  const t = Math.min(
+    1,
+    Math.max(0, ((x - x0) * vx + (y - y0) * vy) / (vx * vx + vy * vy)),
+  );
+  const dx = x - (x0 + t * vx);
+  const dy = y - (y0 + t * vy);
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+function corNoPonto(x, y) {
+  // Relógio (selo no canto do calendário): por cima de tudo.
+  if (dentroCirculo(x, y, 372, 388, 60)) {
+    const ponteiroHora = distanciaSegmento(x, y, 372, 388, 372, 356);
+    const ponteiroMinuto = distanciaSegmento(x, y, 372, 388, 398, 402);
+    if (ponteiroHora <= 8 || ponteiroMinuto <= 8) return BRANCO;
+    if (dentroCirculo(x, y, 372, 388, 9)) return BRANCO;
+    return TINTA;
+  }
+
+  // Argolas do calendário.
+  for (const cx of [182, 330]) {
+    if (dentroRetanguloArredondado(x, y, cx - 13, 92, cx + 13, 172, 13)) {
+      return DOURADO_ESCURO;
+    }
+  }
+
+  // Corpo do calendário.
+  if (dentroRetanguloArredondado(x, y, 112, 128, 400, 416, 38)) {
+    // Faixa superior dourada (só os cantos de cima arredondados).
+    if (
+      y <= 216 &&
+      dentroRetanguloArredondado(x, y, 112, 128, 400, 254, 38)
+    ) {
+      return DOURADO;
+    }
+    // Dias marcados na grade.
+    for (const cy of [272, 344]) {
+      for (const cx of [182, 256, 330]) {
+        if (dentroCirculo(x, y, cx, cy, 19)) {
+          return cx === 256 && cy === 272 ? DOURADO : AREIA;
+        }
+      }
+    }
+    return BRANCO;
+  }
+
+  // Contorno do calendário.
+  if (dentroRetanguloArredondado(x, y, 100, 116, 412, 428, 46)) {
+    return DOURADO_ESCURO;
+  }
+
+  return CREME;
+}
+
+function desenhar(tamanho) {
+  const pixels = Buffer.alloc(tamanho * tamanho * 4);
+  const escala = 512 / tamanho;
+  const amostras = 3; // supersampling 3x3 para suavizar as bordas
+  for (let py = 0; py < tamanho; py += 1) {
+    for (let px = 0; px < tamanho; px += 1) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let sy = 0; sy < amostras; sy += 1) {
+        for (let sx = 0; sx < amostras; sx += 1) {
+          const x = (px + (sx + 0.5) / amostras) * escala;
+          const y = (py + (sy + 0.5) / amostras) * escala;
+          const cor = corNoPonto(x, y);
+          r += cor[0];
+          g += cor[1];
+          b += cor[2];
+        }
+      }
+      const total = amostras * amostras;
+      const indice = (py * tamanho + px) * 4;
+      pixels[indice] = Math.round(r / total);
+      pixels[indice + 1] = Math.round(g / total);
+      pixels[indice + 2] = Math.round(b / total);
+      pixels[indice + 3] = 255;
+    }
+  }
+  return pixels;
+}
+
+// --- Codificador PNG mínimo (RGBA, sem dependências) ---
+const TABELA_CRC = (() => {
+  const tabela = new Int32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    tabela[n] = c;
+  }
+  return tabela;
+})();
+
+function crc32(buffer) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buffer.length; i += 1) {
+    c = TABELA_CRC[(c ^ buffer[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function blocoPng(tipo, dados) {
+  const tamanho = Buffer.alloc(4);
+  tamanho.writeUInt32BE(dados.length, 0);
+  const tipoBuffer = Buffer.from(tipo, "ascii");
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([tipoBuffer, dados])), 0);
+  return Buffer.concat([tamanho, tipoBuffer, dados, crc]);
+}
+
+function codificarPng(tamanho, pixels) {
+  const assinatura = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(tamanho, 0);
+  ihdr.writeUInt32BE(tamanho, 4);
+  ihdr[8] = 8; // bits por canal
+  ihdr[9] = 6; // RGBA
+  const bruto = Buffer.alloc(tamanho * (tamanho * 4 + 1));
+  for (let y = 0; y < tamanho; y += 1) {
+    bruto[y * (tamanho * 4 + 1)] = 0; // filtro: nenhum
+    pixels.copy(
+      bruto,
+      y * (tamanho * 4 + 1) + 1,
+      y * tamanho * 4,
+      (y + 1) * tamanho * 4,
+    );
+  }
+  return Buffer.concat([
+    assinatura,
+    blocoPng("IHDR", ihdr),
+    blocoPng("IDAT", deflateSync(bruto, { level: 9 })),
+    blocoPng("IEND", Buffer.alloc(0)),
+  ]);
+}
 
 const ICONES = {
-  "icon-192.png": "iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAADvUlEQVR42u3dy00rURREUadLXkRCQoyQmEEKxnTf86llaU+ffN21xAMa+/H99fkjpfbwIggACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJgH19vL/9Oa8bABFDBwMAY4cCAKOHAQCjhwEAwwcBAMMHAQDDBwEAwwcBAMMHAQDDBwEA44cAAMMHAQDjhwAA44cAAOOHAADDByEdgJFCEAvAOCGIBWCUEMQCMEYIYgEYIQSxAIwPAgAEQCIAo4MgFoCxQRALwMggiAVgXBAAIAASARgVBLEArrogrzymj7D6zAAAAAAAPf7r8+ojafx3nBeA4QAmIuh0VgCafOP730fC+O86JwALAExA0PWMADT4sedVj83jv/N8ACwB0BHBhLMBUPxLr6sfAMxHAMACBJPOBEDhLQ8bAUw8EwCLAFQimHoeAIpueLvzsWX8p84CwDIAJxFsOAcACwGcGM+GMwBQdL//q2PoMqATz/3kVzIAhgDoggAAAErvja8c0im4ACz+c8crxlAxppNoT/9EC4BhAE4jOA0WAADaAKh4rgAA8NQY7h5V1fMEAICnx3DXsCqfIwCL3+/njjFU/3vTAVQjAOCCMXT+qgIAAEfG0PWbawAAODaGjr9kAwCAo2Podq8RAAAcH0OnOzUBaAxg8/tkdrlNecpfuAEAQJvnAQAAJffxAADAurcKr/4LLQAAKB9D5Z8nAgBAizFMwgcAAAAAAAAAAADgM8IAAAAAAAAAAAAAAAAAAAAAcDcoAO4GBQAAAAAAAAAAAAAAAAAAAAAAADLeGQ4A7wwHAAAAAAAAAAAAAAAAAACw9jPCAPAZYQAAAAAAAAAQ8knxAPikeAAAAAAAAAAYjgCAHmfutDcAAAAgBQEA9WfutjUAAAAgBQEAtWfuuDMAAAAgBQEAdWfuujEAAAAgBQEANWfuvC8AAAAgBQEA58/cfVtRAJTzprerAEBg/PEAIDB+AAwLgGQAEBh/PAAIjD8eAATGHw8AAuMHwPAASAYAgfHHA4DA+OMBQGD88QAgMP54ABAYfzwACIw/HgAIhg8ABMYPAATGDwAExg8ACIYPAATGDwAIhg8ACOHDByAcgusNQCQE1xeASAiuJwCREFw/AOIwuE4AxGFwPQCIQeF1BiAChtcNAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAAeBFEAASABIAEgASABIAEgASABIA0q5+AfM1ox+HzrlBAAAAAElFTkSuQmCC",
-  "icon-512.png": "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sQjwXQgAASAAEACWbjACBIAAEAACAMff0o2+gxATACJAACAALF0RIMIEgAAQAAgAS1cECDABIAAEAALA0hUB4ksACAABgACwdEWA8BIAAkAACAC/mJauCBBdAkAACAABgKUrALy3ABAAAkAAYOnmI8BbCwABIAAEgACwdGMR4J0FgAAQAAJAAFi6sQjwxgJAAAgAAYClG4sA7ysABIAAEABYurEI8LYCQAAIAAGApRuLAO8qAASAABAAWLqxCPCmAkAACADHH0s3FgHeUwCIAAEgALB0BYD3FAACQAAIACzd2SPAWwoAASAABACWbiwCvKMAEAACQABg6XpHbygABIAAEABYut7RGwoAASAABIAAsHS9ozcUAAJAAAgAAWDpekdvKAAEgAAQAALA0vWO3hABIAAEgACwdL2jN0QACAABIAAsXe/oDREAAkAEWLqWLmbR8UcACABL19LFLAoABIAAsHQtXcyiAEAACABL19LFLAoABIAAsHQtXcyiABAACABLF7NoFgWAAEAAWLqYRbMoAAQAAsDSxSyaRQEgABAAli5m0SwKAAGAALB0MYtmUQAIAAGApYtZNIsCQAAIACxdzKJZFAACQABg6WIWzaIAEAACwNK1dDGLZlEACAARYOlauphFHH8BIAAsXUsXs4gAEAACwNK1dDGLAsCdEQACwNK1dDGLAgABIAAsXUsXsygAEAACwNK1dDGLAgABIAAsXUsXsygAEAAiwNK1dDGLjr8A8AgCwNLFLJpFASAAEACWLmbRLAoAAYAAsHQxi2ZRAAgABICli1k0iwJAACAALF3MolkUAAIAEWDpYhbNouMvAAQAli5m0SwKAAEgALB0MYtmUQAIAAFg6Vq6mEWzKAAEgACwdC1dzCICQACIAEvX0sUs4vgLAAFg6Vq6mEUBgAAQAJaupYtZFAAIAAFg6Vq6mEUBgAAQAZaupYtZdPwRAALA0rV0MYsCAAEgACxdSxezKAAQAALA0sUsmkUBIAAQAZYuZtEsOv4CAAFg6WIWzaIAEAAIAEsXs2gWBYAAQABYuphFsygABAAiwNLFLJpFx18AIAAsXcyiWRQAAkAA+IW2dDGLZlEACAARYOlauphFs+j4CwABYOlauphFBIAAEACWrqWLWRQACAARYOlauphFxx8BIAAsXUsXsygAEAACwNK1dDGLAgABIAIsXUsXs+j4IwAEgKVr6WIWBQACQABYupYuZlEAIABEgKVr6ZpFs+j4CwAEgKWLWTSLAkAAIAIsXcyiWXT8BQACwNLFLJpFASAAEACWLmbRLAoAAYAIsHQxi2bR8RcACABLF7NoFgWAAEAEWLqYRbPo+AsABICli1k0i/a/ACAWAZYuZtEs2vsCAAFg6WIWBQACQABYupYuZlEAIABEgKVr6WIWHX8EgACwdC1dzKIAQACIAEvX0sUsOv4IAAFg6Vq6mEUBgAAQAZaupYtZdPwRAALA0hUAmEUBgAAQAZauAMAsOv4CAAFg6SIAzKIAEACIAEsXAWAWHX8BgACwdDGLZlEACABEgKWLWTSLjr8AQARYuphFs+j4CwAEgKWLWTSLAkAAIAIsXcxicRbtbQGAALB0MYsCAAGACLB0MYuzz6J9LQAQAJYuZlEAIAAQAZYuZnH2WbSnBQAiwNLFLMZm0X4WAAgAIMh+FgCIAMDxRwAgAgDHHwGAAAAEAAIAEQA4/ggARADg+CMAEACAAEAAIAIAxx8BgAgAHH8EgACwmAABgAAQAQCOPwJABAA4/ggAEQDg+AsABACAABAAiAAAx18AIAIAxx8BgAgAHH8EACIAcPwRAAgAQAAgABABgOOPAEAEAI4/AgARADj+CABEAOD4IwAQAYDjjwBABACOPwIAEQA4/ggABAAgABAAiADA8UcAIAIAxx8BgAgAxx8B4BEQAeD4IwBABIDjjwBABACOPwIAEQA4/ggARADg+CMAEAKAw48AQAQAjj8CABEAOP4IAEQA4PgjABABgOOPAEAEAI4/AgARADj+CACEADj8IAAQAeD4gwBABIDjDwIAEQCOPwgAhAA4/CAAEAHg+CMAQASA448AACEADj8CAEQAOP4IABAC4PAjAEAEgOOPAAAhAA4/AgBEADj+CAAQAjj8IABABOD4gwAAIYDDDwIAHBIcfhAACAFw+EEAIALA8QcBgBAAhx8EAEIAHH4QAAgBcPhBACAEwOFHAIAQAIcfAQBiAEcfBAAIARx+EAAgBHD4QQCAGMDRBwEAQgCHHwQAiAEcfRAAIAZw9EEAgBjA0QcBAGIARx8EAAgCHHwQACAIHHxAAIAgcPABAQCiwLEHBAAIA4ceEAAgDhx5QACAcHDIQQAAAAIAABAAAIAAAAAEAAAgAAAAAQAACAAAQAAAAAIAABAAAIAAAAAEAAAgAAAAAQAACAAAQAAAgAAAAAQAACAAAAABAAAIAABAAAAAAgAAEAAAgAAAAAQAACAAAAABAAAIAABAAAAAAgAAEAAAgAAAAAHgEQBAAAAAAgAAEAAAgAAAAAQAACAAAAABAAAIAABAAAAAAgAAEAAAgAAAAAQAACAAAAABAAAIAABAAACAAAAABAAAIAAAAAEAAAgAAEAAAAACAAAQAACAAAAABAAAIAAAAAEAAAgAAEAAAAACAAAQAACAAAAAAQAACAAAQAAAAAIAABAAAIAAAAAEAAAgAAAAAQAACAAAQAAAAAIAALjuC2plLGwiTP15AAAAAElFTkSuQmCC",
-  "apple-touch-icon.png": "iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADeklEQVR42u3dUUrsQBCG0d6u+7orcUM+CfdNNyAITrq76q8T+F4llT4ZJMlk1v/Pjy8ppeUgCGgJaAloCWgBLQEtAS0BLQEtoCWgJaAloCWgBbQEtAS0BLQEtICWgJaAloCWgBbQEtAS0BLQNXv/9/ZrjhPQrcC+muMMdGvAgAMdjxhuoGMRww10NGSwgY6EDDbQkZDBHgh6AuTJsBfIYAMNM9RAgww20DBDDTSsc1EvkJUEe8GsJNQLZiWhXjArCfWCWUmoF8xKQr1gVhLqBbOSUC+YlYQaaAENM9RAwww10DBDDbSAzsT8l60brlszAn3hkxnovTMC3QB0J9S35wP68P/Nr2ypmJ+eDegmoCujrjQX0AevajyxpWHeMRPQjUBXQl11HqAPXXN+ckvBvGsWoJuBvo0a6GagqyO4ibrLDEADHTUD0Juf19i1dca8e/+Bbgj6BOqu+w50U9A7YXTdb6A3Px56YrPPtVAD/cNi3wQCNNBbHq28geTEyQd042+jvLrYJ6GcOvFOXaUBuujD7yewnDzpgAZ6K5bT+wf0cNA7Ud/YN6Abf5v7ycV+Gs2t/Tp5pxPo4l8grfi3gAb6+ifrzRMDaKCvXpXo/KoGoBu9s6LKHUiggX5ssSvcngYa6KvXkSucVEADXfbrUUAXAJ323jeg66AG+qHFvvVYJ9BAl3li7taJBDTQUScR0EADDTTQQAMd83Z7MwINNNBAAw20O4VAu1MINNBAAw000EADDTTQQAMNNNBAAw000EB7cxLQrWf0KjCggQYaaKCBBhroeW/wB9ob/IEGGmiggfY7hUCXndEPbwINNNBAA10Y9C7UQJ+dsYIjoIEGugtqoM/NWMUQ0EAD3QU10GdmrOQHaKCB7oIa6P0zVrMDNNBAd0EN9N4ZK7oBGmig017qqAzM5UFDDTPQAhpqJWBuAxpqmONAQw0z0AIaanXF3BI01DDHgYYa5jjQUMMcBxpqmONAQw1zHGioYY4DDTXMcaDBngs5GjTUMzFHg4Z6HuZ40GDPgTwKNNQzMI8CPRn2pPUdB3oS7InrOhZ0MuzJ6zkedBJs6wh0BGzrBnR73NYH6Pa4rQPQrYE7zkC3Au84AS0BLaAloCWgJaAloAW0BLQEtAS0BLSAloCWgJaAloAW0BLQEtAS0BLQAloCWgJaAlpAS0BL9foGHxle6nJlz/8AAAAASUVORK5CYII=",
+  "icon-192.png": 192,
+  "icon-512.png": 512,
+  "apple-touch-icon.png": 180,
 };
 
 const destino = path.join(
@@ -18,7 +191,10 @@ const destino = path.join(
   "public",
 );
 mkdirSync(destino, { recursive: true });
-for (const [nome, base64] of Object.entries(ICONES)) {
-  writeFileSync(path.join(destino, nome), Buffer.from(base64, "base64"));
+for (const [nome, tamanho] of Object.entries(ICONES)) {
+  writeFileSync(
+    path.join(destino, nome),
+    codificarPng(tamanho, desenhar(tamanho)),
+  );
 }
 console.log("Ícones da agenda PWA gerados:", Object.keys(ICONES).join(", "));

@@ -5,6 +5,7 @@ import {
 } from "express-rate-limit";
 import helmet from "helmet";
 import { registrarErroSeguro } from "./utils/log-seguro.js";
+import { sanitizarRespostasErro } from "./utils/erro-seguro.js";
 
 import {
   autenticarUsuario,
@@ -103,6 +104,14 @@ app.disable(
 app.use(
   helmet(),
 );
+
+/*
+ * Erro técnico nunca chega à clínica (varredura 6): qualquer
+ * resposta JSON de erro com mensagem de Prisma/SQL/stack/runtime
+ * vira mensagem genérica na saída, inclusive dos controllers que
+ * devolvem error.message direto. Mensagem de negócio passa intacta.
+ */
+app.use(sanitizarRespostasErro);
 
 /*
  * Origens CORS.

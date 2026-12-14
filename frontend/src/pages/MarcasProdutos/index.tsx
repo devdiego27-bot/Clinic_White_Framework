@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import ModuloCrudGenerico from "../../components/ModuloCrudGenerico";
 import { useAuth } from "../../contexts/AuthContext";
+import { exemplosPorArea } from "../../utils/area-sistema";
 
 import type {
   ConfiguracaoModuloCrud,
@@ -21,7 +22,7 @@ const configuracao = {
       "exibirNaListagem": true,
       "permitirFiltro": true,
       "permitirPesquisa": true,
-      "placeholder": "Ex.: Allergan"
+      "placeholder": "Ex.: Marca do produto"
     },
     {
       "nome": "codigo",
@@ -173,7 +174,11 @@ function configuracaoComArea(
   return {
     ...configuracao,
     campos: configuracao.campos.map((campo) =>
-      campo.nome === "areaSistema"
+      campo.nome === "nome"
+        ? { ...campo, placeholder: exemplosPorArea.marca(areaAtiva) }
+        : campo.nome === "codigo"
+          ? { ...campo, placeholder: exemplosPorArea.codigoMarca(areaAtiva) }
+          : campo.nome === "areaSistema"
         ? {
             ...campo,
             valorPadrao: areaAtiva || "AMBAS",

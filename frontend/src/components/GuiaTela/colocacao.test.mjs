@@ -211,7 +211,7 @@ test("propriedade: resultado sempre livre e completo vs. busca em grade", () => 
 // obstáculo, nas larguras citadas (1257px e 1920px, já descontados
 // barra lateral de 260px e cabeçalho).
 for (const larguraJanela of [1257, 1920]) {
-  test(`tabela densa em ${larguraJanela}px: sem vão, null (aba/gaveta reservada)`, () => {
+  test(`tabela densa em ${larguraJanela}px: sem vão, null (guia vai para o fluxo)`, () => {
     const area = {
       left: 274, top: 84,
       right: larguraJanela - 14, bottom: 886,
@@ -230,23 +230,9 @@ for (const larguraJanela of [1257, 1920]) {
         "não pode pousar sobre célula/selo/total",
       );
     }
-    // Com a faixa reservada de 52px, a aba (36x108) cabe na borda
-    // sem tocar em nenhuma célula: conteúdo termina 52px antes.
-    const aba = { largura: 36, altura: 108 };
-    const posicaoAba = {
-      left: area.right - aba.largura,
-      top: (area.top + area.bottom) / 2 - aba.altura / 2,
-    };
-    const celulasComReserva = celulas.filter(
-      (celula) => celula.left < area.right - 52,
-    ).map((celula) => ({
-      ...celula,
-      width: Math.min(celula.width, area.right - 52 - celula.left),
-    }));
-    assert.ok(
-      posicaoLivre(posicaoAba, aba, area, celulasComReserva, 0),
-      "aba na faixa reservada não cobre conteúdo",
-    );
+    // Sem vão, o componente entra no fluxo (não sobrepõe): aqui só
+    // provamos que nenhum tamanho flutuante cabe. A faixa lateral
+    // reservada foi removida (comprimia a tabela em 1257px).
   });
 }
 
@@ -262,4 +248,53 @@ test("vão entre cards é usado sem tocar no texto vizinho", () => {
     obstaculos,
   });
   assertLivre(posicao, { largura: 44, altura: 44 }, obstaculos);
+});
+
+// --- Varredura 6 adversarial: larguras x rolagem x tamanhos ---
+// Rolagem topo/meio/fim = obstáculos deslocados na vertical; em
+// qualquer posição, o resultado é livre ou null (fluxo), nunca
+// sobreposto. Tamanhos: botão completo/ícone/aba, cartão passo
+// único curto, cartão cheio e recolhidos.
+for (const larguraJanela of [1257, 1920]) {
+  for (const deslocamento of [0, -300, -900]) {
+    test(`1257/1920 rolagem: ${larguraJanela}px deslocamento ${deslocamento} nunca cobre`, () => {
+      const area = { left: 274, top: 84, right: larguraJanela - 14, bottom: 886 };
+      const obstaculos = [];
+      // cards/badges/totais/cabeçalhos/botões simulados em grade
+      for (let y = 84 + deslocamento; y < 900; y += 92) {
+        for (let x = 274; x < larguraJanela - 200; x += 240) {
+          obstaculos.push({ left: x, top: y, width: 220, height: 72 });
+        }
+      }
+      const tamanhos = [
+        { largura: 132, altura: 44 },   // Ver guia completo
+        { largura: 44, altura: 44 },    // ícone
+        { largura: 36, altura: 108 },   // aba
+        { largura: 380, altura: 190 },  // cartão passo único curto
+        { largura: 380, altura: 320 },  // cartão cheio
+        { largura: 240, altura: 132 },  // cartão recolhido mínimo
+      ];
+      for (const tamanho of tamanhos) {
+        const posicao = escolherPosicaoLivre({ tamanho, area, obstaculos });
+        if (posicao) {
+          assert.ok(posicaoLivre(posicao, tamanho, area, obstaculos, 8),
+            `cobriu em ${larguraJanela}/${deslocamento} ${JSON.stringify(tamanho)}`);
+          assert.ok(posicao.left + tamanho.largura <= area.right + 0.5, "cortado à direita");
+          assert.ok(posicao.top + tamanho.altura <= area.bottom + 0.5, "cortado embaixo");
+        }
+      }
+    });
+  }
+}
+
+test("vão exato entre total e botão é usado sem tocar em nenhum", () => {
+  const obstaculos = [
+    { left: 274, top: 700, width: 400, height: 186 }, // card total
+    { left: 800, top: 700, width: 443, height: 186 }, // tabela
+    { left: 274, top: 84, width: 969, height: 500 },   // cabeçalho+cards
+  ];
+  const posicao = escolherPosicaoLivre({
+    tamanho: { largura: 110, altura: 44 }, area: AREA, obstaculos,
+  });
+  assertLivre(posicao, { largura: 110, altura: 44 }, obstaculos);
 });

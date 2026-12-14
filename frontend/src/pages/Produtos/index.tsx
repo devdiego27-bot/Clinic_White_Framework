@@ -54,7 +54,7 @@ import type {
   Produto,
 } from "../../types/produtos";
 
-import { rotuloAreaSistema } from "../../utils/area-sistema";
+import { exemplosPorArea, rotuloAreaSistema } from "../../utils/area-sistema";
 import "./produtos.css";
 
 interface OpcaoCadastro {
@@ -75,13 +75,15 @@ function rotuloOpcao(opcao: OpcaoCadastro) {
   return `${opcao.nome}${complemento}${selo ? ` · ${selo}` : ""}`;
 }
 
-function semDuplicar<T extends { id: string }>(itens: T[]): T[] {
+function semDuplicar<T extends { id: string; nome: string }>(itens: T[]): T[] {
   const vistos = new Set<string>();
-  return itens.filter((item) => {
-    if (vistos.has(item.id)) return false;
-    vistos.add(item.id);
-    return true;
-  });
+  return itens
+    .filter((item) => {
+      if (vistos.has(item.id)) return false;
+      vistos.add(item.id);
+      return true;
+    })
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
 interface FormularioProduto {
@@ -607,12 +609,7 @@ function Produtos() {
           parametros,
         );
 
-      setProdutos(
-        [...resposta.itens].sort(
-          (a, b) =>
-            Date.parse(b.createdAt) - Date.parse(a.createdAt),
-        ),
-      );
+      setProdutos(resposta.itens);
 
       setTotal(
         resposta
@@ -688,6 +685,7 @@ function Produtos() {
               "Unidade atual",
             complemento:
               produtoEmEdicao?.unidadeCadastro?.sigla || "atual",
+            areaSistema: produtoEmEdicao?.unidadeCadastro?.areaSistema ?? null,
           },
           ...unidades,
         ]
@@ -706,6 +704,7 @@ function Produtos() {
               produtoEmEdicao?.fabricante ||
               "Marca atual",
             complemento: "atual",
+            areaSistema: produtoEmEdicao?.marcaCadastro?.areaSistema ?? null,
           },
           ...marcas,
         ]
@@ -721,6 +720,7 @@ function Produtos() {
               produtoEmEdicao?.fornecedor ||
               "Fornecedor atual",
             complemento: "atual",
+            areaSistema: produtoEmEdicao?.fornecedorCadastro?.areaSistema ?? null,
           },
           ...fornecedores,
         ]
@@ -736,6 +736,7 @@ function Produtos() {
               produtoEmEdicao?.categoria ||
               "Categoria atual",
             complemento: "atual",
+            areaSistema: produtoEmEdicao?.categoriaCadastro?.areaSistema ?? null,
           },
           ...categorias,
         ]
@@ -1359,7 +1360,7 @@ function Produtos() {
                 )
               }
               required
-              placeholder="Ex.: Ácido hialurônico 1 ml"
+              placeholder={exemplosPorArea.produto(areaAtiva)}
             />
           </label>
 

@@ -7,11 +7,10 @@
 // areasPermitidas, não aparece nem pode ser escolhido naquela área
 // (era o profissional de uma área vazando para a outra).
 //
-// Profissional padrão: nunca o usuário logado "demo"/OUTRO quando há
-// responsável do paciente ou profissional do agendamento. Ordem:
-// informado > agendamento > responsável do paciente > logado que
-// realmente atende na área (profissão clínica) > nenhum (a tela pede
-// a escolha; backend não inventa responsável).
+// Profissional padrão (varredura 6): o usuário logado NUNCA é
+// presumido (nem clínico, nem demo/OUTRO). Ordem: informado >
+// agendamento > responsável do paciente > nenhum (a tela pede a
+// escolha; backend não inventa responsável).
 
 import { normalizarAreaSistema } from "./escopo-area.js";
 
@@ -30,6 +29,8 @@ export function profissionalAtendeArea(profissional, areaSistema) {
 // ADMIN/OUTRO/ADMINISTRADOR/RECEPCIONISTA/FINANCEIRO (conta demo ou
 // administrativa) nunca vira responsável clínico por padrão.
 export function profissionalPodeSerPadrao(profissional, areaSistema) {
+  const nome = String(profissional?.nome ?? "").toLowerCase();
+  if (/\bdemo\b|demonstra[cç][aã]o|\bteste\b/.test(nome)) return false;
   return (
     profissionalAtendeArea(profissional, areaSistema) &&
     PROFISSOES_CLINICAS.includes(profissional.profissao)
@@ -48,15 +49,17 @@ export function escolherProfissionalPadrao({
   areaSistema,
   doAgendamento = null,
   responsavelPaciente = null,
-  usuarioLogado = null,
+  // Aceito por compatibilidade e ignorado: logado nunca é padrão.
+  usuarioLogado: _usuarioLogado = null,
 } = {}) {
   for (const candidato of [doAgendamento, responsavelPaciente]) {
-    if (candidato && profissionalAtendeArea(candidato, areaSistema)) {
+    if (
+      candidato &&
+      profissionalAtendeArea(candidato, areaSistema) &&
+      profissionalPodeSerPadrao(candidato, areaSistema)
+    ) {
       return candidato;
     }
-  }
-  if (usuarioLogado && profissionalPodeSerPadrao(usuarioLogado, areaSistema)) {
-    return usuarioLogado;
   }
   return null;
 }
@@ -100,7 +103,7 @@ export async function validarProfissionalDaArea(cliente, profissionalId, areaSis
 }
 
 // Resolve o profissional efetivo: informado (validado) ou padrão
-// (agendamento > responsável do paciente > logado clínico da área).
+// (agendamento > responsável do paciente; logado nunca).
 // `pacienteId`/`agendamentoId` são opcionais; sem nenhum candidato
 // válido devolve null (quem chama decide se exige a escolha).
 export async function resolverProfissionalEfetivo(cliente, {
@@ -133,23 +136,9 @@ export async function resolverProfissionalEfetivo(cliente, {
     responsavelPaciente = paciente?.responsavelAtendimento || null;
   }
 
-  // O logado pode vir só com id/perfil no token: completa do banco
-  // para conferir areasPermitidas/profissão antes de virar padrão.
-  let logadoCompleto = usuarioLogado;
-  if (
-    usuarioLogado?.id &&
-    (!usuarioLogado.areasPermitidas || !usuarioLogado.profissao)
-  ) {
-    logadoCompleto = await cliente.usuario.findFirst({
-      where: { id: usuarioLogado.id, ativo: true },
-      select: SELECAO_PROFISSIONAL,
-    }).catch(() => usuarioLogado);
-  }
-
   return escolherProfissionalPadrao({
     areaSistema,
     doAgendamento,
     responsavelPaciente,
-    usuarioLogado: logadoCompleto,
   });
 }

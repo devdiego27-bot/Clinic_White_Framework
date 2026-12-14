@@ -3,6 +3,11 @@ import {
 } from "node:crypto";
 
 import prisma from "../lib/prisma-multiarea.js";
+import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
+import {
+  profissionalAtendeArea,
+  profissionalPodeSerPadrao,
+} from "../lib/profissionais-area.js";
 
 import {
   normalizarNomeSistemaExibicao,
@@ -491,6 +496,7 @@ async function buscarPaciente(
         cidade: true,
         estado: true,
         complemento: true,
+        responsavelAtendimentoId: true,
       },
     });
 
@@ -554,12 +560,42 @@ async function buscarProfissional(
       email: true,
       perfil: true,
       profissao: true,
+      ativo: true,
+      areasPermitidas: true,
       conselhoProfissional: true,
       numeroRegistroProfissional: true,
       ufRegistroProfissional: true,
       especialidadeProfissional: true,
     },
   });
+}
+
+// Varredura 6: documento/receituário nunca nasce com o usuário
+// logado (demo—OUTRO). Profissional = informado na emissão ou
+// responsável do paciente, validado clínico e da área ativa.
+async function resolverProfissionalDocumento(request, paciente, modelo) {
+  const areaSistema = obterAreaAtivaContexto();
+  const informadoId = texto(request.body?.profissionalId, "");
+  const candidatoId = informadoId || paciente?.responsavelAtendimentoId || null;
+  const profissional = candidatoId ? await buscarProfissional(candidatoId) : null;
+  const valido =
+    profissional &&
+    profissional.ativo !== false &&
+    profissionalAtendeArea(profissional, areaSistema) &&
+    profissionalPodeSerPadrao(profissional, areaSistema);
+  if (informadoId && !valido) {
+    throw criarErro(
+      "O profissional selecionado não atende nesta área. Escolha um profissional clínico da área ativa.",
+      422,
+    );
+  }
+  if (!valido && modelo?.exigeAssinaturaProfissional) {
+    throw criarErro(
+      "Selecione o profissional responsável pela assinatura antes de emitir.",
+      422,
+    );
+  }
+  return valido ? profissional : null;
 }
 
 const includeDocumento = {
@@ -666,27 +702,11 @@ export async function emitirDocumentoPaciente(
       );
     }
 
-    const usuarioId =
-      request.usuario?.id ||
-      null;
-
-    const [
-      paciente,
-      modelo,
-      profissional,
-    ] = await Promise.all([
-      buscarPaciente(
-        request.params.pacienteId,
-      ),
-
-      buscarModelo(
-        modeloId,
-      ),
-
-      buscarProfissional(
-        usuarioId,
-      ),
+    const [paciente, modelo] = await Promise.all([
+      buscarPaciente(request.params.pacienteId),
+      buscarModelo(modeloId),
     ]);
+    const profissional = await resolverProfissionalDocumento(request, paciente, modelo);
 
     const camposAdicionais =
       normalizarCamposAdicionais(

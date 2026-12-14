@@ -962,7 +962,7 @@ function DashboardFinanceiro() {
               </span>
 
               <h2>
-                Indicadores do período
+                Saldo atual em aberto
               </h2>
             </div>
           </div>
@@ -975,7 +975,7 @@ function DashboardFinanceiro() {
 
               <div>
                 <span>
-                  Contas em aberto
+                  Contas em aberto (saldo atual)
                 </span>
 
                 <strong>
@@ -983,6 +983,11 @@ function DashboardFinanceiro() {
                     .contasAbertas ||
                     0}
                 </strong>
+                <small>
+                  {dashboard?.resumo.parcelasAbertas || 0} parcelas em
+                  aberto — uma conta pode ter várias parcelas, por isso
+                  os dois números diferem.
+                </small>
               </div>
             </div>
 
@@ -993,7 +998,7 @@ function DashboardFinanceiro() {
 
               <div>
                 <span>
-                  Contas atrasadas
+                  Contas com parcela atrasada
                 </span>
 
                 <strong>
@@ -1001,6 +1006,10 @@ function DashboardFinanceiro() {
                     .contasAtrasadas ||
                     0}
                 </strong>
+                <small>
+                  {dashboard?.resumo.parcelasAtrasadas || 0} parcelas
+                  vencidas e não pagas nesta área.
+                </small>
               </div>
             </div>
 

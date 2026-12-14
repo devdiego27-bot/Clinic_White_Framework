@@ -1,7 +1,7 @@
 import {
   dadosRepasseProducaoPrevista,
 } from "./repasse-procedimento.js";
-import { buscarContaManualCompativel } from "./cobranca-unica.service.js";
+import { avisoReutilizacaoConta, buscarContasManuaisCompativeis } from "./cobranca-unica.service.js";
 
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
@@ -320,6 +320,11 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
         : atual.dadosSnapshot?.contaManualReutilizada
           ? "MANUAL"
           : null,
+      avisoCobrancaUnica: atual.dadosSnapshot?.orcamentoId
+        ? avisoReutilizacaoConta("ORCAMENTO")
+        : atual.dadosSnapshot?.contaManualReutilizada
+          ? avisoReutilizacaoConta("MANUAL")
+          : null,
       idempotente: true,
     };
   }
@@ -373,15 +378,27 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
   // Sem orçamento aprovado, conta manual já lançada para o mesmo
   // paciente/procedimento/valor (regra conservadora) é reutilizada:
   // uma única cobrança visível, sem duplicar evolução x manual.
-  const contaManual = vinculo
-    ? null
-    : await buscarContaManualCompativel(cliente, {
+  const contasManuais = vinculo
+    ? []
+    : await buscarContasManuaisCompativeis(cliente, {
         pacienteId: evolucao.pacienteId,
         areaSistema: AREA_HARMONIZACAO,
         procedimentoNome: procedimento.nome,
         valorCentavos: Math.round(valorCobrado * 100),
         referenciaEm: agora,
       });
+  if (contasManuais.length > 1) {
+    const erro = criarErroProducao(
+      "Já existem mais de uma conta manual deste paciente com o mesmo procedimento e valor. Finalizar a evolução geraria outra cobrança duplicada: cancele/ajuste as contas duplicadas no financeiro do paciente e tente novamente.",
+      409,
+      "COBRANCA_POSSIVEL_DUPLICADA",
+    );
+    erro.contasExistentes = contasManuais.map((conta) => ({
+      id: conta.id, descricao: conta.descricao, valorTotal: Number(conta.valorTotal), status: conta.status, origem: "MANUAL",
+    }));
+    throw erro;
+  }
+  const contaManual = contasManuais[0] || null;
   const contaReceber = vinculo
     ? vinculo.contaReceber
     : contaManual
@@ -453,6 +470,11 @@ export async function registrarFinanceiroEProducaoHarmonizacao({
     orcamentoVinculadoId: vinculo?.orcamento.id || null,
     contaReutilizada: Boolean(vinculo || contaManual),
     origemContaReutilizada: vinculo ? "ORCAMENTO" : contaManual ? "MANUAL" : null,
+    avisoCobrancaUnica: vinculo
+      ? avisoReutilizacaoConta("ORCAMENTO")
+      : contaManual
+        ? avisoReutilizacaoConta("MANUAL")
+        : null,
     idempotente: false,
   };
 }

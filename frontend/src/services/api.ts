@@ -6,6 +6,8 @@ import {
   obterTokenAutenticacao,
 } from "./auth-storage";
 
+import { sanitizarCorpoErroApi } from "../utils/erro-seguro";
+
 const urlApiConfigurada =
   String(
     import.meta.env.VITE_API_URL ||
@@ -111,6 +113,10 @@ api.interceptors.response.use(
   (
     error,
   ) => {
+    // Erro técnico (Prisma/stack/runtime) nunca chega à tela:
+    // vira mensagem genérica antes de qualquer componente ler.
+    sanitizarCorpoErroApi(error.response?.data);
+
     const status =
       error.response
         ?.status;

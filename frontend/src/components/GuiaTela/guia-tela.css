@@ -77,7 +77,11 @@
   z-index: 901;
   width: min(380px, calc(100vw - 36px));
   max-width: calc(100vw - 36px);
-  max-height: calc(100vh - 104px);
+  /* Altura só do conteúdo (varredura 6): nunca forçar altura de
+     tela — passo curto (ex.: Marcas, Passo 1 de 1) virava um
+     cartão de branco gigante com os botões lá embaixo. */
+  height: auto;
+  max-height: calc(100dvh - 104px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -140,7 +144,7 @@
 /* Nos níveis recolhidos do cartão é o texto que rola; cabeçalho,
    progresso e Avançar/Pular/Voltar ficam sempre visíveis. */
 .guia-tela-texto {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   margin: 0;
@@ -236,31 +240,32 @@
   }
 }
 
-/* Faixa reservada na borda direita (varredura 5): quando não há vão
-   livre, aba (52px) ou gaveta (396px) ocupam faixa que o conteúdo
-   deixa de usar — nada rolável fica embaixo do guia. Só telas
-   largas; a transição evita salto brusco do conteúdo. */
-@media (min-width: 901px) {
-  .app-layout-content {
-    transition: padding-right 0.2s ease;
-  }
-  html.guia-reserva-aba .app-layout-content {
-    padding-right: 52px;
-  }
-  html.guia-reserva-gaveta .app-layout-content {
-    padding-right: 396px;
-  }
+/* Faixa no fluxo (varredura 6): sem vão livre, botão/cartão entram
+   na página logo abaixo do cabeçalho (slot do AppLayout) e empurram
+   o conteúdo — nada coberto, cortado ou comprimido, em nenhuma
+   largura. Substitui a reserva lateral de 396px/gaveta de altura
+   forçada, que comprimia tabelas em 1257px e gerava branco gigante. */
+.guia-tela-slot:empty {
+  display: none;
 }
 
-/* Cartão em gaveta: encostado na faixa reservada, altura da área
-   útil, texto rolando dentro dele. */
-.guia-tela-cartao--gaveta {
-  max-height: calc(100vh - 104px);
-  height: calc(100vh - 104px);
+.guia-tela-botao-ver--fluxo {
+  position: static;
+  display: flex;
+  width: fit-content;
+  margin: 12px clamp(14px, 3vw, 32px) 0 auto;
 }
 
-@media (max-width: 900px) {
-  .guia-tela-cartao--gaveta {
-    width: min(368px, calc(100vw - 28px)) !important;
-  }
+.guia-tela-cartao--fluxo {
+  position: static;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  margin: 16px clamp(14px, 3vw, 32px) 0;
+}
+
+.guia-tela-cartao--fluxo .guia-tela-texto {
+  overflow: visible;
 }

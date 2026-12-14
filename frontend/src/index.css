@@ -140,3 +140,123 @@ input[type="radio"] {
 :where(main) table {
   max-width: 100%;
 }
+
+/* ===== Tema em todos os componentes alcançáveis (varredura 6) =====
+   Botões primários de várias telas tinham cor fixa (dourado, verde,
+   teal, roxo) e ignoravam o Azul salvo em Aparência. Aqui a ação
+   principal segue as variáveis do tema; selos semânticos (pago,
+   vencido, perigo) NÃO são tocados. !important porque o CSS de
+   cada página é importado depois deste arquivo. */
+html body :is(button, a, [role="button"]):is(
+  [class*="primary"], [class*="primario"], [class*="principal"],
+  [class*="-salvar"], [class*="-save"]
+):not([class*="grid"]):not([class*="perigo"]):not([class*="danger"]),
+html body .compras-page button:not(:disabled),
+html body .procedimento-insumos footer button:last-child,
+html body .fluxo-caixa-periodo button,
+html body .dre-periodo button,
+html body .whatsapp-send-button,
+html body .whatsapp-new-model-button,
+html body .whatsapp-tabs button.active,
+html body .odontologia-acao-documento--finalizar,
+html body .anamnese-v2__registro footer .anamnese-v2__acao-assinar,
+html body .finance-receive-button,
+html body .producao-repasse-acao button.liberar,
+html body .budget-preview-toolbar button,
+html body .patient-tabs button.active {
+  background: var(--primary) !important;
+  background-image: none !important;
+  border-color: var(--primary-active) !important;
+  color: var(--primary-foreground) !important;
+}
+html body :is(button, a, [role="button"]):is(
+  [class*="primary"], [class*="primario"], [class*="principal"]
+):not([class*="grid"]):hover {
+  background: var(--primary-hover) !important;
+}
+/* Aba/pílula ativa sem fundo cheio: borda e texto no tema. */
+html body :is([role="tab"][aria-selected="true"],
+  [class*="tabs"] button.active, [class*="abas"] button.active) {
+  border-color: var(--primary) !important;
+  color: var(--primary-active) !important;
+}
+html body .patient-tabs button.active,
+html body .whatsapp-tabs button.active {
+  color: var(--primary-foreground) !important;
+}
+/* Agenda (FullCalendar): botão ativo/hover no tema. */
+html body .agenda-calendar-card {
+  --fc-button-active-bg-color: var(--primary);
+  --fc-button-active-border-color: var(--primary-active);
+  --fc-button-hover-bg-color: var(--primary-light);
+  --fc-button-hover-border-color: var(--primary);
+}
+html body .agenda-calendar-card .fc .fc-button-primary:not(:disabled).fc-button-active {
+  background: var(--primary) !important;
+  border-color: var(--primary-active) !important;
+  color: var(--primary-foreground) !important;
+}
+/* Diálogos SweetAlert2: confirmar segue o tema mesmo quando a tela
+   passa confirmButtonColor dourado fixo (inline). Perigo (vermelhos
+   conhecidos) continua vermelho; cancelar continua neutro. */
+.swal2-styled.swal2-confirm {
+  background-color: var(--primary) !important;
+  color: var(--primary-foreground) !important;
+}
+.swal2-styled.swal2-confirm:is(
+  [style*="161, 62, 62"], [style*="166, 64, 64"],
+  [style*="184, 66, 66"], [style*="180, 35, 24"],
+  [style*="#a13e3e"], [style*="#a64040"],
+  [style*="#b84242"], [style*="#b42318"]
+) {
+  background-color: #a13e3e !important;
+  color: #ffffff !important;
+}
+.swal2-icon.swal2-question {
+  border-color: var(--primary) !important;
+  color: var(--primary-active) !important;
+}
+
+/* ===== Tabelas legíveis em 1257px (varredura 6) =====
+   overflow-wrap:anywhere nas células quebrava valor e status no
+   meio ("R$ 18.26 8,00", "STAT US") e texto palavra a palavra.
+   Palavra não quebra no meio: quem rola é o contêiner da tabela. */
+html body main :is(th, td) {
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  hyphens: none;
+}
+html body main th {
+  white-space: nowrap;
+}
+html body main :is([class*="badge"], [class*="selo"]),
+html body main :is(span, small, strong, td, th):is(
+  [class*="status"], [class*="valor"], [class*="value"],
+  [class*="total"], [class*="amount"], [class*="preco"],
+  [class*="saldo"]
+) {
+  white-space: nowrap;
+}
+html body main :is(
+  [class*="table-wrapper"], [class*="table-wrap"],
+  [class*="tabela-wrapper"], [class*="tabela-wrap"]
+) {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+/* Abas (ficha do paciente e demais): rolam na horizontal em vez de
+   cortar; botão da aba nunca encolhe nem quebra o rótulo. */
+html body main :is(
+  [class*="tabs"], [class*="abas"], [role="tablist"]
+) {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+html body main :is([class*="tabs"], [class*="abas"], [role="tablist"])
+  > :is(button, a) {
+  flex: none;
+  white-space: nowrap;
+}

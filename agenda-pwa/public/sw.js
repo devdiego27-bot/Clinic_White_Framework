@@ -1,4 +1,6 @@
-const CACHE = "clinica-app-shell-v1";
+// v2 (varredura 6): nome novo purga o cache antigo no activate,
+// incluindo o ícone genérico "M" e o shell anterior.
+const CACHE = "clinica-app-shell-v2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

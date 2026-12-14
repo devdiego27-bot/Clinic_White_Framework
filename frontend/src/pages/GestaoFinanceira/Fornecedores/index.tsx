@@ -1079,7 +1079,7 @@ function Fornecedores({
 
         <article>
           <span>
-            Com contas vinculadas
+            Com contas a pagar nesta área
           </span>
 
           <strong>
@@ -1820,7 +1820,7 @@ function Fornecedores({
                   </th>
 
                   <th>
-                    Contas
+                    Contas nesta área
                   </th>
 
                   <th>
@@ -1900,8 +1900,8 @@ function Fornecedores({
                       </td>
 
                       <td>
-                        {fornecedor._count
-                          ?.contasPagar ||
+                        {fornecedor.contasPagarAreaAtiva ??
+                          fornecedor._count?.contasPagar ??
                           0}
                       </td>
 

@@ -13,6 +13,10 @@ import {
   formaPagamentoParaEnum,
   validarFormaPagamentoCadastrada,
 } from "../services/orcamento-unificado.service.js";
+import {
+  buscarReciboAtivoExistente,
+  criarReciboIdempotente,
+} from "../services/recibos-idempotencia.service.js";
 
 const FORMAS_PAGAMENTO =
   new Set([
@@ -345,6 +349,7 @@ const incluirRecibo = {
       dataPagamento: true,
       valor: true,
       formaPagamento: true,
+      formaPagamentoNome: true,
       numeroDocumento: true,
       observacoes: true,
       estornado: true,
@@ -705,27 +710,15 @@ export async function criarReciboPorPagamento(
       );
     }
 
-    const existente =
-      await prisma
-        .reciboPagamento
-        .findFirst({
-          where: {
-            pagamentoReceberId:
-              pagamento.id,
-
-            status: {
-              not:
-                "CANCELADO",
-            },
-          },
-
-          include:
-            incluirRecibo,
-        });
+    // Idempotente por parcela: recibo já gerado pela parcela (ou por
+    // outro pagamento dela) é o mesmo recibo, não um segundo.
+    const existente = await buscarReciboAtivoExistente(prisma, {
+      parcelaId: pagamento.parcelaId || null,
+      pagamentoIds: [pagamento.id],
+      include: incluirRecibo,
+    });
 
     if (existente) {
-      // Idempotente: retry devolve o recibo já criado/emitido,
-      // nunca duplica.
       return response.json({
         recibo: serializarRecibo(existente),
         idempotente: true,
@@ -739,10 +732,11 @@ export async function criarReciboPorPagamento(
           pagamento.contaReceber.descricao,
       ) || "Pagamento recebido";
 
-    let recibo;
-    try {
-      recibo = await prisma.reciboPagamento.create({
-          data: {
+    const criacao = await criarReciboIdempotente(prisma, {
+      parcelaId: pagamento.parcelaId || null,
+      pagamentoIds: [pagamento.id],
+      include: incluirRecibo,
+      dados: {
             areaSistema:
               area,
 
@@ -770,6 +764,9 @@ export async function criarReciboPorPagamento(
             formaPagamento:
               pagamento
                 .formaPagamento,
+
+            formaPagamentoNome:
+              pagamento.formaPagamentoNome || null,
 
             referenteA,
 
@@ -845,29 +842,15 @@ export async function criarReciboPorPagamento(
                     .paciente.cpf,
               },
             },
-          },
-
-          include:
-            incluirRecibo,
-        });
-    } catch (erro) {
-      if (erro?.code === "P2002") {
-        const existenteCorrida = await prisma.reciboPagamento.findFirst({
-          where: {
-            pagamentoReceberId: pagamento.id,
-            status: { not: "CANCELADO" },
-          },
-          include: incluirRecibo,
-        });
-        if (existenteCorrida) {
-          return response.json({
-            recibo: serializarRecibo(existenteCorrida),
-            idempotente: true,
-            jaExistia: true,
-          });
-        }
-      }
-      throw erro;
+      },
+    });
+    const recibo = criacao.recibo;
+    if (criacao.jaExistia) {
+      return response.json({
+        recibo: serializarRecibo(recibo),
+        idempotente: true,
+        jaExistia: true,
+      });
     }
 
     await registrarAuditoria({
@@ -963,18 +946,14 @@ export async function criarReciboPorParcela(request, response) {
         "PARCELA_SEM_PAGAMENTO",
       );
     }
-    const existentes = await prisma.reciboPagamento.findMany({
-      where: {
-        pagamentoReceberId: { in: parcela.pagamentos.map((pag) => pag.id) },
-        status: { not: "CANCELADO" },
-      },
+    const existenteParcela = await buscarReciboAtivoExistente(prisma, {
+      parcelaId: parcela.id,
+      pagamentoIds: parcela.pagamentos.map((pag) => pag.id),
       include: incluirRecibo,
-      orderBy: { createdAt: "asc" },
     });
-    if (existentes.length) {
+    if (existenteParcela) {
       return response.json({
-        recibo: serializarRecibo(existentes[0]),
-        recibos: existentes.map(serializarRecibo),
+        recibo: serializarRecibo(existenteParcela),
         idempotente: true,
         jaExistia: true,
       });
@@ -990,10 +969,11 @@ export async function criarReciboPorParcela(request, response) {
     const referenteA =
       limparTextoFinanceiroVisivel(request.body?.referenteA) ||
       `Parcela ${parcela.numero} de ${parcela.contaReceber.numeroParcelas} — ${descricaoLimpa}`;
-    let recibo;
-    try {
-      recibo = await prisma.reciboPagamento.create({
-        data: {
+    const criacaoParcela = await criarReciboIdempotente(prisma, {
+      parcelaId: parcela.id,
+      pagamentoIds: parcela.pagamentos.map((pag) => pag.id),
+      include: incluirRecibo,
+      dados: {
           areaSistema: area,
           tipo: "PAGAMENTO",
           status: "RASCUNHO",
@@ -1002,6 +982,7 @@ export async function criarReciboPorParcela(request, response) {
           valor: totalCentavos / 100,
           dataPagamento: ultimo.dataPagamento,
           formaPagamento: ultimo.formaPagamento,
+          formaPagamentoNome: ultimo.formaPagamentoNome || null,
           referenteA,
           observacoes: textoOpcional(request.body?.observacoes),
           criadoPorId: request.usuario.id,
@@ -1025,28 +1006,15 @@ export async function criarReciboPorParcela(request, response) {
               cpf: parcela.contaReceber.paciente.cpf,
             },
           },
-        },
-        include: incluirRecibo,
+      },
+    });
+    const recibo = criacaoParcela.recibo;
+    if (criacaoParcela.jaExistia) {
+      return response.json({
+        recibo: serializarRecibo(recibo),
+        idempotente: true,
+        jaExistia: true,
       });
-    } catch (erro) {
-      // Corrida com outro clique: unique parcial devolve o existente.
-      if (erro?.code === "P2002") {
-        const existente = await prisma.reciboPagamento.findFirst({
-          where: {
-            pagamentoReceberId: { in: parcela.pagamentos.map((pag) => pag.id) },
-            status: { not: "CANCELADO" },
-          },
-          include: incluirRecibo,
-        });
-        if (existente) {
-          return response.json({
-            recibo: serializarRecibo(existente),
-            idempotente: true,
-            jaExistia: true,
-          });
-        }
-      }
-      throw erro;
     }
     await registrarAuditoria({
       request,
@@ -1156,21 +1124,49 @@ export async function criarReciboManual(
       );
     }
 
-    const recibo =
-      await prisma
-        .reciboPagamento
-        .create({
-          data: {
+    // Vínculo opcional enviado pela tela (parcela/pagamento): antes
+    // era ignorado e o recibo manual duplicava o da parcela.
+    const parcelaVinculoId = textoOpcional(request.body?.parcelaId, 100);
+    const pagamentoVinculoId = textoOpcional(request.body?.pagamentoReceberId, 100);
+    let parcelaVinculo = null;
+    let pagamentoVinculo = null;
+    if (pagamentoVinculoId) {
+      pagamentoVinculo = await prisma.pagamentoReceber.findUnique({
+        where: { id: pagamentoVinculoId },
+        include: { contaReceber: { select: { pacienteId: true, areaSistema: true } } },
+      });
+      if (!pagamentoVinculo || pagamentoVinculo.contaReceber.pacienteId !== pacienteId ||
+          pagamentoVinculo.contaReceber.areaSistema !== area || pagamentoVinculo.estornado) {
+        throw erroHttp("Pagamento vinculado não encontrado para este paciente nesta área.", 404, "PAGAMENTO_VINCULO_INVALIDO");
+      }
+    }
+    if (parcelaVinculoId || pagamentoVinculo?.parcelaId) {
+      parcelaVinculo = await prisma.parcelaReceber.findUnique({
+        where: { id: parcelaVinculoId || pagamentoVinculo.parcelaId },
+        include: { contaReceber: { select: { pacienteId: true, areaSistema: true } } },
+      });
+      if (!parcelaVinculo || parcelaVinculo.contaReceber.pacienteId !== pacienteId ||
+          parcelaVinculo.contaReceber.areaSistema !== area) {
+        throw erroHttp("Parcela vinculada não encontrada para este paciente nesta área.", 404, "PARCELA_VINCULO_INVALIDA");
+      }
+    }
+    const criacaoManual = await criarReciboIdempotente(prisma, {
+      parcelaId: parcelaVinculo?.id || null,
+      pagamentoIds: pagamentoVinculo ? [pagamentoVinculo.id] : [],
+      include: incluirRecibo,
+      dados: {
             areaSistema:
               area,
 
             tipo:
-              "MANUAL",
+              parcelaVinculo || pagamentoVinculo ? "PAGAMENTO" : "MANUAL",
 
             status:
               "RASCUNHO",
 
             pacienteId,
+
+            pagamentoReceberId: pagamentoVinculo?.id || null,
 
             valor:
               valorDecimal(
@@ -1185,6 +1181,7 @@ export async function criarReciboManual(
               ),
 
             formaPagamento: formaPagamentoEnum,
+            formaPagamentoNome,
 
             referenteA:
               limparTextoFinanceiroVisivel(
@@ -1211,6 +1208,9 @@ export async function criarReciboManual(
 
               formaPagamentoNome,
 
+              ...(parcelaVinculo ? { parcela: { id: parcelaVinculo.id, numero: parcelaVinculo.numero } } : {}),
+              ...(pagamentoVinculo ? { pagamento: { id: pagamentoVinculo.id, parcelaId: pagamentoVinculo.parcelaId } } : {}),
+
               paciente: {
                 id:
                   paciente.id,
@@ -1222,11 +1222,16 @@ export async function criarReciboManual(
                   paciente.cpf,
               },
             },
-          },
-
-          include:
-            incluirRecibo,
-        });
+      },
+    });
+    const recibo = criacaoManual.recibo;
+    if (criacaoManual.jaExistia) {
+      return response.json({
+        recibo: serializarRecibo(recibo),
+        idempotente: true,
+        jaExistia: true,
+      });
+    }
 
     await registrarAuditoria({
       request,

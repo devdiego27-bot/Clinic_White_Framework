@@ -20,6 +20,8 @@ import type {
 } from "../../types/compras";
 import { formatarDataPura, textoCorrespondeBusca } from "../../utils/busca-e-datas";
 import { rotuloPedidoCompra } from "../../utils/texto-legivel";
+import { exemplosPorArea, rotuloOpcaoArea } from "../../utils/area-sistema";
+import { contagemLegivel } from "../../utils/rotulos-clinica";
 import "./pedidos-compra.css";
 
 const ROTULOS_STATUS: Record<string, string> = {
@@ -274,6 +276,18 @@ export default function PedidosCompra() {
     }
     try {
       setRecebimento({ ...recebimento, salvando: true, erro: "" });
+      // Status muda na lista na hora (antes parecia atrasado até a
+      // recarga completa); a recarga confirma o status do servidor.
+      const completo = recebimento.linhas.every(
+        (linha) => Number(linha.quantidade) >= linha.pendente,
+      );
+      setPedidos((atuais) =>
+        atuais.map((item) =>
+          item.id === recebimento.pedido.id
+            ? { ...item, status: completo ? "RECEBIDO" : "PARCIALMENTE_RECEBIDO" }
+            : item,
+        ),
+      );
       await receberPedidoCompra(
         recebimento.pedido.id,
         recebimento.linhas.map((linha) => ({
@@ -290,6 +304,13 @@ export default function PedidosCompra() {
       );
       await carregar();
     } catch (e: any) {
+      setPedidos((atuais) =>
+        atuais.map((item) =>
+          item.id === recebimento.pedido.id
+            ? { ...item, status: recebimento.pedido.status }
+            : item,
+        ),
+      );
       setRecebimento({
         ...recebimento,
         salvando: false,
@@ -367,7 +388,7 @@ export default function PedidosCompra() {
             <select value={fornecedorId} onChange={(e) => setFornecedorId(e.target.value)}>
               <option value="">Selecione</option>
               {fornecedores.map((f) => (
-                <option key={f.id} value={f.id}>{f.nomeFantasia}</option>
+                <option key={f.id} value={f.id}>{rotuloOpcaoArea(f.nomeFantasia, f.areaSistema)}</option>
               ))}
             </select>
           </label>
@@ -377,7 +398,7 @@ export default function PedidosCompra() {
               type="search"
               value={buscaProduto}
               onChange={(e) => setBuscaProduto(e.target.value)}
-              placeholder="Ex.: resina"
+              placeholder={exemplosPorArea.buscaProduto(areaAtiva)}
             />
           </label>
           {itens.map((item, idx) => (
@@ -405,7 +426,7 @@ export default function PedidosCompra() {
                 <option value="">Produto</option>
                 {produtosVisiveis.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.nome} — saldo {rotuloArea}: {p.estoqueAtual} {p.unidadeMedida}
+                    {rotuloOpcaoArea(p.nome, p.areaSistema)} — saldo {rotuloArea}: {p.estoqueAtual} {p.unidadeMedida}
                   </option>
                 ))}
                 {item.produtoId &&
@@ -500,8 +521,12 @@ export default function PedidosCompra() {
               <strong>{rotuloPedidoCompra(p.numero, p.dataPedido)}</strong>
               <span>{p.fornecedor?.nomeFantasia || "Sem fornecedor"}</span>
               <small>
-                {new Date(p.dataPedido).toLocaleDateString("pt-BR")} · {p.itens.length} item(ns)
+                {new Date(p.dataPedido).toLocaleDateString("pt-BR")} · {contagemLegivel(p.itens.length, "item", "itens")}
                 {p.previsaoEntrega ? ` · previsão ${formatarDataPura(p.previsaoEntrega)}` : ""}
+                {p.status !== "RECEBIDO" && p.status !== "CANCELADO" && p.previsaoEntrega &&
+                new Date(`${String(p.previsaoEntrega).slice(0, 10)}T23:59:59`) < new Date()
+                  ? " · entrega em atraso"
+                  : ""}
                 {p.primeiroVencimento
                   ? ` · 1º vencimento ${formatarDataPura(p.primeiroVencimento)}`
                   : ""}

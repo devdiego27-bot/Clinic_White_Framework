@@ -66,6 +66,7 @@ export interface UsuarioReciboResumo {
 }
 
 export interface ReciboPagamento {
+  jaExistia?: boolean;
   id: string;
 
   areaSistema:
@@ -160,8 +161,7 @@ export interface NovoReciboManual {
 
   dataPagamento: string;
 
-  formaPagamento:
-    FormaPagamentoFinanceiro;
+  formaPagamento: string;
 
   referenteA: string;
 

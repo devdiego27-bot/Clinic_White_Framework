@@ -298,7 +298,7 @@ export interface RespostaCriacaoContaPagar {
 
 export interface DadosRegistroPagamentoPagar {
   valor: number;
-  formaPagamento: FormaPagamentoFinanceiro;
+  formaPagamento: string;
   dataPagamento: string;
   numeroDocumento?: string;
   comprovanteUrl?: string;

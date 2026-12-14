@@ -56,33 +56,60 @@ export function tituloLegivel(texto: unknown, padrao = "Registro"): string {
   return limparCodigosInternos(texto) || padrao;
 }
 
-// URL do paciente: usa slug/código público quando a API devolver;
-// hoje só há id interno (necessidade backend registrada), então a
-// URL ainda carrega o id, mas ele nunca aparece em título/tela.
+// URL do paciente (varredura 6): código público sequencial estável
+// (/pacientes/123) nas duas áreas; o id interno nunca fica na URL.
+// Link antigo com id interno abre a ficha e a URL é trocada pelo
+// código assim que o paciente carrega (replaceState, sem recarregar
+// nem perder aba/contexto). Parâmetros legados com IDs internos
+// (pacienteId, procedimentoId...) também saem da barra de endereço.
 export function identificadorPublicoPaciente(paciente: {
   id: string;
   slug?: string | null;
-  codigoPublico?: string | null;
+  codigoPublico?: string | number | null;
 }): string {
-  return paciente.slug || paciente.codigoPublico || paciente.id;
+  if (paciente.slug) return paciente.slug;
+  if (
+    paciente.codigoPublico !== null &&
+    paciente.codigoPublico !== undefined &&
+    String(paciente.codigoPublico).trim()
+  ) {
+    return String(paciente.codigoPublico);
+  }
+  return paciente.id;
 }
+
+const PARAMETROS_ID_INTERNO = [
+  "pacienteId",
+  "procedimentoId",
+  "profissionalId",
+  "agendamentoId",
+  "orcamentoId",
+  "contaId",
+];
 
 export function aplicarIdentificadorPublicoNaUrl(paciente: {
   id: string;
   slug?: string | null;
-  codigoPublico?: string | null;
+  codigoPublico?: string | number | null;
   nome?: string | null;
 }) {
   if (paciente.nome) document.title = `${paciente.nome} — Paciente`;
-  const publico = paciente.slug || paciente.codigoPublico;
+  const publico = identificadorPublicoPaciente(paciente);
   if (!publico || publico === paciente.id) return;
-  const atual = window.location.pathname;
   const esperado = `/pacientes/${encodeURIComponent(publico)}`;
-  if (atual !== esperado) {
-    window.history.replaceState(
-      {},
-      "",
-      `${esperado}${window.location.search}${window.location.hash}`,
-    );
+  const parametros = new URLSearchParams(window.location.search);
+  let mudou = window.location.pathname !== esperado;
+  for (const chave of PARAMETROS_ID_INTERNO) {
+    if (parametros.has(chave)) {
+      parametros.delete(chave);
+      mudou = true;
+    }
   }
+  if (!mudou) return;
+  const consulta = parametros.toString();
+  window.history.replaceState(
+    {},
+    "",
+    `${esperado}${consulta ? `?${consulta}` : ""}${window.location.hash}`,
+  );
 }

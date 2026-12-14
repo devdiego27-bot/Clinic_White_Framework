@@ -31,6 +31,7 @@ import type {
   PeriodicidadeFinanceira,
 } from "../../../types/gestao-financeira";
 
+import { rotuloOpcaoArea } from "../../../utils/area-sistema";
 import "./nova-conta-pagar-modal.css";
 
 interface NovaContaPagarModalProps {
@@ -755,9 +756,7 @@ function NovaContaPagarModal({
                         categoria.id
                       }
                     >
-                      {
-                        categoria.nome
-                      }
+                      {rotuloOpcaoArea(categoria.nome, categoria.areaSistema)}
                     </option>
                   ),
                 )}
@@ -800,10 +799,7 @@ function NovaContaPagarModal({
                         fornecedor.id
                       }
                     >
-                      {
-                        fornecedor
-                          .nomeFantasia
-                      }
+                      {rotuloOpcaoArea(fornecedor.nomeFantasia, fornecedor.areaSistema)}
                     </option>
                   ),
                 )}

@@ -18,6 +18,14 @@
  *   contas nao canceladas (parcela futura da mesma conta nao entra).
  */
 
+export const DEFINICOES_RESUMO = {
+  quantidade: "Contas do conjunto filtrado; porStatus soma exatamente este total.",
+  pendentes: "Status PENDENTE (a vencer): não inclui contas em atraso.",
+  atrasadas: "Status ATRASADA: contadas à parte das pendentes.",
+  saldoAberto: "Saldo atual das contas não canceladas, incluindo atraso.",
+  valorAtrasado: "Saldo só das parcelas atrasadas de contas não canceladas.",
+};
+
 function paraCentavos(valor) {
   return Math.round(Number(valor ?? 0) * 100);
 }
@@ -104,6 +112,7 @@ export function calcularResumoContasReceberGestao(
   const resumo = resumirContas(contas, { filtroCanceladas });
   return {
     quantidade: resumo.quantidade,
+    definicoes: DEFINICOES_RESUMO,
     total: paraNumero(resumo.totalCentavos),
     totalRecebido: paraNumero(resumo.recebidoCentavos),
     totalPendente: paraNumero(resumo.pendenteCentavos),
@@ -119,6 +128,7 @@ export function calcularResumoContasPagarGestao(
   const resumo = resumirContas(contas, { filtroCanceladas });
   return {
     quantidade: resumo.quantidade,
+    definicoes: DEFINICOES_RESUMO,
     valorTotal: paraNumero(resumo.totalCentavos),
     valorPago: paraNumero(resumo.recebidoCentavos),
     saldoAberto: paraNumero(resumo.pendenteCentavos),

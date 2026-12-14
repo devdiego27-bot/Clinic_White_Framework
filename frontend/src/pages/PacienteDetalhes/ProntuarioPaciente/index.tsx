@@ -21,6 +21,7 @@ import {
   lerContextoFluxo,
   urlOrcamentoPaciente,
 } from "../../../utils/contexto-fluxo";
+import { identificadorPublicoPaciente } from "../../../utils/texto-legivel";
 
 import {
   FiAlertCircle,
@@ -1685,7 +1686,7 @@ function ProntuarioPaciente({
                 {
                   rotulo: "Criar orçamento",
                   principal: true,
-                  href: urlOrcamentoPaciente(paciente.id, {
+                  href: urlOrcamentoPaciente(identificadorPublicoPaciente(paciente), {
                     pacienteNome: paciente.nome || undefined,
                     procedimentoId: proximoPasso.procedimentoId,
                     procedimentoNome: proximoPasso.procedimentoNome,

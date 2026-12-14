@@ -278,6 +278,13 @@ model ConfiguracaoClinica {
 model Paciente {
   id String @id @default(cuid())
 
+  // Código público estável do paciente (varredura 6): sequencial
+  // legível usado na URL da ficha (/pacientes/123) nas duas áreas,
+  // no lugar do id interno. Único dentro do banco da clínica (cada
+  // clínica tem banco próprio). Nunca muda nem é reutilizado: a
+  // sequência só avança, mesmo se o paciente for excluído.
+  codigoPublico Int @unique @default(autoincrement())
+
   nome String?
 
   cpf String? @unique
@@ -768,6 +775,7 @@ model ParcelaReceber {
   observacoes String? @db.Text
 
   pagamentos PagamentoReceber[]
+  recibosPagamento ReciboPagamento[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -848,6 +856,11 @@ model ReciboPagamento {
   pagamentoReceberId String?
   pagamentoReceber   PagamentoReceber? @relation(fields: [pagamentoReceberId], references: [id], onDelete: Restrict)
 
+  // Varredura 6: recibo idempotente por parcela (um ativo por
+  // parcela, índice parcial na migration), não só por pagamento.
+  parcelaReceberId String?
+  parcelaReceber   ParcelaReceber? @relation(fields: [parcelaReceberId], references: [id], onDelete: SetNull)
+
   documentoEmitidoId String? @unique
   documentoEmitido   DocumentoEmitido? @relation("ReciboDocumentoEmitido", fields: [documentoEmitidoId], references: [id], onDelete: Restrict)
 
@@ -881,6 +894,7 @@ model ReciboPagamento {
   @@index([pacienteId])
   @@index([pacienteId, areaSistema])
   @@index([pagamentoReceberId])
+  @@index([parcelaReceberId])
   @@index([status])
   @@index([areaSistema])
   @@index([dataPagamento])
@@ -1266,6 +1280,7 @@ model PagamentoPagar {
   estornadoPor      Usuario? @relation("PagamentoPagarEstornadoPor", fields: [estornadoPorId], references: [id], onDelete: SetNull)
 
   formaPagamento FormaPagamentoFinanceiro
+  formaPagamentoNome String?
 
   numeroDocumento String?
   comprovanteUrl  String?
