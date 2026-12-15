@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { ehProfissionalDemo, whereProfissionaisDaArea } from "../lib/profissionais-area.js";
 
 const STATUS_REPASSE_PERMITIDOS =
@@ -820,40 +821,7 @@ export async function listarProducoesProfissionais({
     }
   }
 
-  if (
-    busca
-  ) {
-    where.OR = [
-      {
-        pacienteNome: {
-          contains:
-            busca,
-
-          mode:
-            "insensitive",
-        },
-      },
-      {
-        profissionalNome: {
-          contains:
-            busca,
-
-          mode:
-            "insensitive",
-        },
-      },
-      {
-        procedimentoNome: {
-          contains:
-            busca,
-
-          mode:
-            "insensitive",
-        },
-      },
-    ];
-  }
-
+  // Busca sem acento em memória (varredura 10), abaixo.
   const skip =
     (
       pagina -
@@ -861,7 +829,49 @@ export async function listarProducoesProfissionais({
     ) *
     limite;
 
-  const [
+  let total;
+  let producoes;
+  let totais;
+  let totaisPorStatus;
+  if (busca) {
+    const encontradas = await prisma.producaoProfissional.findMany({
+      where,
+      include: { contaReceber: { include: { pagamentos: true } } },
+      orderBy: [{ produzidoEm: "desc" }, { createdAt: "desc" }],
+    });
+    const filtradas = filtrarPorBuscaSemAcento(encontradas, busca, [
+      "pacienteNome", "profissionalNome", "procedimentoNome",
+    ]);
+    total = filtradas.length;
+    producoes = filtradas.slice(skip, skip + limite);
+    const somar = (campo) => filtradas.reduce(
+      (soma, item) => soma + Number(item[campo] || 0), 0,
+    );
+    totais = {
+      _sum: {
+        valorTabela: somar("valorTabela"),
+        valorCobrado: somar("valorCobrado"),
+        valorRepasse: somar("valorRepasse"),
+        valorCustosProfissionais: somar("valorCustosProfissionais"),
+        valorRepasseLiquido: somar("valorRepasseLiquido"),
+      },
+    };
+    const grupos = new Map();
+    for (const item of filtradas) {
+      const grupo = grupos.get(item.statusRepasse) || {
+        statusRepasse: item.statusRepasse,
+        _count: { _all: 0 },
+        _sum: { valorRepasse: 0, valorCustosProfissionais: 0, valorRepasseLiquido: 0 },
+      };
+      grupo._count._all += 1;
+      grupo._sum.valorRepasse += Number(item.valorRepasse || 0);
+      grupo._sum.valorCustosProfissionais += Number(item.valorCustosProfissionais || 0);
+      grupo._sum.valorRepasseLiquido += Number(item.valorRepasseLiquido || 0);
+      grupos.set(item.statusRepasse, grupo);
+    }
+    totaisPorStatus = [...grupos.values()];
+  } else {
+  [
     total,
     producoes,
     totais,
@@ -946,6 +956,7 @@ export async function listarProducoesProfissionais({
         },
       }),
     ]);
+  }
 
   const porStatus = {
     PREVISTO: {

@@ -192,12 +192,41 @@ function criarDetalheLote(prisma, dados) {
   return prisma.movimentacaoEstoqueLote.create({ data: dados });
 }
 
-async function recalcularCustoMedioLotes(prisma, produtoId, areaSistema) {
+// Lote vencido (varredura 10): decisão — bloqueia por padrão;
+// só entra com confirmação explícita (confirmarValidadeVencida),
+// registrada na observação da movimentação e na auditoria (o
+// middleware grava o corpo da requisição). Validade 2020 sem aviso
+// nunca mais entra em silêncio.
+export function validarValidadeLote(dataValidade, entrada = {}) {
+  if (!dataValidade) return false;
+  const hoje = new Date();
+  hoje.setUTCHours(0, 0, 0, 0);
+  const vencida = new Date(dataValidade).getTime() < hoje.getTime();
+  if (vencida && entrada.confirmarValidadeVencida !== true) {
+    const erro = erroEstoque(
+      "data_validade_vencida",
+      "A data de validade deste lote já venceu. Confira a validade; para registrar mesmo assim, confirme explicitamente o lote vencido.",
+      422,
+    );
+    erro.requerConfirmacaoValidadeVencida = true;
+    throw erro;
+  }
+  return vencida;
+}
+
+async function recalcularCustoMedioLotes(prisma, produtoId, areaSistema, custoAnterior = null) {
   const lotes = await prisma.produtoLote.findMany({
     where: { produtoId, areaSistema, saldoAtual: { gt: 0 } },
     select: { saldoAtual: true, custoUnitario: true },
   });
-  return calcularCustoMedioLotes(lotes);
+  const calculado = calcularCustoMedioLotes(lotes);
+  // Custo médio preservado (varredura 10): saldo zerado (baixa
+  // parcial que consumiu tudo + pendência) não zera o custo médio
+  // — ele é a referência da próxima entrada/reposição.
+  if (calculado.equals(0) && custoAnterior && decimal(custoAnterior, "custoMedio").greaterThan(0)) {
+    return decimal(custoAnterior, "custoMedio").toDecimalPlaces(ESCALA_CUSTO);
+  }
+  return calculado;
 }
 
 function calcularCustoMedioLotes(lotes) {
@@ -318,6 +347,7 @@ export async function registrarEntradaEstoqueComMetadados(
   if (controles.controlaValidade && !dataValidade) {
     throw erroEstoque("data_validade_obrigatoria", "Informe a data de validade do produto controlado por validade.");
   }
+  const validadeVencidaConfirmada = validarValidadeLote(dataValidade, entrada);
   if (!numeroLote && await produtoTemLoteComSaldo(prisma, produtoId, areaSistema)) {
     throw erroEstoque(
       "numero_lote_obrigatorio",
@@ -352,7 +382,7 @@ export async function registrarEntradaEstoqueComMetadados(
   const saldoPosterior = saldoAnterior.plus(quantidade).toDecimalPlaces(ESCALA_QUANTIDADE);
   const custoAnterior = decimal(estoque.custoMedio, "custoMedio");
   const custoMedio = entradaLote
-    ? await recalcularCustoMedioLotes(prisma, produtoId, areaSistema)
+    ? await recalcularCustoMedioLotes(prisma, produtoId, areaSistema, custoAnterior)
     : saldoAnterior.equals(0)
       ? custoUnitario
       : saldoAnterior.times(custoAnterior).plus(quantidade.times(custoUnitario)).dividedBy(saldoPosterior).toDecimalPlaces(ESCALA_CUSTO);
@@ -374,7 +404,13 @@ export async function registrarEntradaEstoqueComMetadados(
     dataValidade,
     origem,
     responsavel: identificarResponsavel(usuario),
-    observacao: [observacaoPrefixo, textoOpcional(entrada.observacao)].filter(Boolean).join(" - ") || null,
+    observacao: [
+      observacaoPrefixo,
+      textoOpcional(entrada.observacao),
+      validadeVencidaConfirmada
+        ? "Lote com validade vencida registrado com confirmação explícita."
+        : null,
+    ].filter(Boolean).join(" - ") || null,
     movimentacaoOrigemId: null,
     estornadaEm: null,
   });
@@ -451,7 +487,7 @@ async function registrarSaidaEstoqueComMetadados(
       });
     }
     totalEfetivo = totalEfetivo.toDecimalPlaces(ESCALA_TOTAL);
-    custoMedio = await recalcularCustoMedioLotes(prisma, produtoId, areaSistema);
+    custoMedio = await recalcularCustoMedioLotes(prisma, produtoId, areaSistema, custoMedio);
   }
   const custoUnitarioMovimentacao = usaLotes
     ? totalEfetivo.dividedBy(quantidade).toDecimalPlaces(ESCALA_CUSTO)
@@ -587,16 +623,7 @@ export async function ajustarInventarioEstoque(contexto) {
         "Produto controlado por validade: informe o lote e a data de validade do ajuste positivo.",
       );
     }
-    if (dataValidade) {
-      const hoje = new Date();
-      hoje.setUTCHours(0, 0, 0, 0);
-      if (dataValidade.getTime() < hoje.getTime()) {
-        throw erroEstoque(
-          "data_validade_vencida",
-          "A data de validade informada já venceu. Confira o lote contado antes de ajustar o estoque.",
-        );
-      }
-    }
+    validarValidadeLote(dataValidade, entrada);
     const entradaLote = await registrarEntradaLote(prisma, {
       produtoId, areaSistema, numeroLote: numeroLoteInformado, dataValidade,
       quantidade: deltaLotes, custoUnitario: custoAjuste, agora,
@@ -635,7 +662,7 @@ export async function ajustarInventarioEstoque(contexto) {
   }
 
   const custoMedio = usaLotes
-    ? await recalcularCustoMedioLotes(prisma, produtoId, areaSistema)
+    ? await recalcularCustoMedioLotes(prisma, produtoId, areaSistema, custoMedioAnterior)
     : custoMedioAnterior;
   const estoqueAtualizado = await prisma.produtoEstoque.update({
     where: { id: estoque.id },
@@ -690,7 +717,8 @@ function saldoAposEstorno(tipo, saldoAtual, quantidade) {
 function custoMedioAposEstorno(original, estoque, saldoPosterior) {
   const custoAtual = decimal(estoque.custoMedio, "custoMedio").toDecimalPlaces(ESCALA_CUSTO);
   if (!["ENTRADA", "SALDO_INICIAL"].includes(original.tipoMovimentacao)) return custoAtual;
-  if (saldoPosterior.equals(0)) return decimal(0, "custoMedio");
+  // Saldo zerado preserva o último custo médio (varredura 10).
+  if (saldoPosterior.equals(0)) return custoAtual;
 
   const saldoAtual = decimal(estoque.saldoAtual, "saldoAtual");
   const quantidade = decimal(original.quantidade, "quantidade");
@@ -776,11 +804,17 @@ async function estornarMovimentacaoEstoqueComPolitica(
       saldoLotePosterior,
     });
   }
-  const custoMedio = detalhesOriginais.length > 0
+  const custoMedioLotesEstorno = detalhesOriginais.length > 0
     ? calcularCustoMedioLotes(lotesProduto.map((lote) => ({
       ...lote,
       saldoAtual: saldosPosterioresPorLote.get(lote.id) ?? lote.saldoAtual,
     })))
+    : null;
+  // Saldo zerado no estorno preserva o último custo médio.
+  const custoMedio = custoMedioLotesEstorno
+    ? (custoMedioLotesEstorno.equals(0)
+      ? decimal(estoque.custoMedio, "custoMedio").toDecimalPlaces(ESCALA_CUSTO)
+      : custoMedioLotesEstorno)
     : custoMedioAposEstorno(original, estoque, saldoPosterior);
   const custoUnitario = original.custoUnitario === null ? null : decimal(original.custoUnitario, "custoUnitario").toDecimalPlaces(ESCALA_CUSTO);
 
@@ -927,7 +961,7 @@ export async function transferirEstoqueEntreAreas(contexto) {
       detalhesOrigem.push(alocacao);
     }
     const custoMedioOrigem = usaLotesTransferencia
-      ? await recalcularCustoMedioLotes(prisma, produtoId, areaOrigem)
+      ? await recalcularCustoMedioLotes(prisma, produtoId, areaOrigem, estoqueOrigem.custoMedio)
       : decimal(estoqueOrigem.custoMedio, "custoMedio").toDecimalPlaces(ESCALA_CUSTO);
     if (!usaLotesTransferencia) {
       custoTotalTransferencia = custoTotal(quantidade, custoMedioOrigem);
@@ -1003,7 +1037,7 @@ export async function transferirEstoqueEntreAreas(contexto) {
       }));
     }
     const custoMedioDestino = usaLotesTransferencia
-      ? await recalcularCustoMedioLotes(prisma, produtoId, areaDestino)
+      ? await recalcularCustoMedioLotes(prisma, produtoId, areaDestino, estoqueDestino?.custoMedio)
       : saldoDestinoAnterior.equals(0)
         ? custoUnitarioTransferencia
         : saldoDestinoAnterior.times(decimal(estoqueDestino.custoMedio, "custoMedio"))

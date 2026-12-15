@@ -18,7 +18,23 @@ import type {
   PedidoCompra,
   SugestaoReposicao,
 } from "../../types/compras";
-import { formatarDataPura, textoCorrespondeBusca } from "../../utils/busca-e-datas";
+import {
+  erroDataAbsurda,
+  formatarDataPura,
+  textoCorrespondeBusca,
+  validadeVencida,
+} from "../../utils/busca-e-datas";
+import { confirmarInterno } from "../../utils/dialogo-interno";
+import {
+  centavosOuZero,
+  centavosParaTextoInput,
+  formatarCentavos,
+  totalItemCentavos,
+} from "../../utils/moeda-centavos";
+import {
+  confirmarDescartarAlteracoes,
+  useAlteracoesNaoSalvas,
+} from "../../utils/use-alteracoes-nao-salvas";
 import { rotuloPedidoCompra } from "../../utils/texto-legivel";
 import { exemplosPorArea, rotuloOpcaoArea } from "../../utils/area-sistema";
 import { contagemLegivel } from "../../utils/rotulos-clinica";
@@ -132,28 +148,64 @@ export default function PedidosCompra() {
     [produtos, buscaProduto],
   );
 
-  const total = useMemo(
+  // Total em centavos (varredura 10: item de R$ 10,00 totalizando
+  // R$ 11,00 — frete/desconto de um formulário anterior ficavam no
+  // estado e somavam no pedido novo; agora o formulário novo nasce
+  // zerado e o total é a soma exata exibida linha a linha).
+  const subtotalCentavos = useMemo(
     () =>
-      Math.max(
+      itens.reduce(
+        (soma, item) =>
+          soma +
+          totalItemCentavos(item.quantidade, item.valorUnitario) -
+          centavosOuZero(item.desconto),
         0,
-        itens.reduce(
-          (a, i) =>
-            a + Number(i.quantidade) * Number(i.valorUnitario) - Number(i.desconto || 0),
-          0,
-        ) -
-          Number(desconto || 0) +
-          Number(frete || 0),
       ),
-    [itens, desconto, frete],
+    [itens],
+  );
+  const totalCentavos = Math.max(
+    0,
+    subtotalCentavos - centavosOuZero(desconto) + centavosOuZero(frete),
+  );
+  useAlteracoesNaoSalvas(
+    formAberto &&
+      Boolean(
+        fornecedorId ||
+          observacao.trim() ||
+          centavosOuZero(desconto) ||
+          centavosOuZero(frete) ||
+          itens.some((item) => item.produtoId),
+      ),
   );
 
   const salvar = async () => {
+    if (centavosOuZero(desconto) > subtotalCentavos + centavosOuZero(frete)) {
+      await erroPt(
+        "Desconto maior que o subtotal",
+        `O desconto de ${formatarCentavos(centavosOuZero(desconto))} é maior que o subtotal dos itens (${formatarCentavos(subtotalCentavos)}). Reduza o desconto para salvar.`,
+      );
+      return;
+    }
+    const erroVencimento = erroDataAbsurda(
+      primeiroVencimento,
+      "O primeiro vencimento",
+    );
+    if (erroVencimento) {
+      await erroPt("Data incorreta", erroVencimento);
+      return;
+    }
     try {
       await criarPedidoCompra({
         fornecedorId,
-        itens,
-        desconto,
-        frete,
+        itens: itens.map((item) => ({
+          ...item,
+          valorUnitario: centavosParaTextoInput(
+            centavosOuZero(item.valorUnitario),
+          ),
+          desconto: centavosParaTextoInput(centavosOuZero(item.desconto)),
+        })),
+        desconto: centavosParaTextoInput(centavosOuZero(desconto)),
+        frete: centavosParaTextoInput(centavosOuZero(frete)),
         observacao,
         numeroParcelas,
         primeiroVencimento: primeiroVencimento || undefined,
@@ -161,6 +213,14 @@ export default function PedidosCompra() {
       });
       setFormAberto(false);
       setItens([{ ...vazio }]);
+      setFornecedorId("");
+      setDesconto("0");
+      setFrete("0");
+      setObservacao("");
+      setNumeroParcelas(1);
+      setPrimeiroVencimento("");
+      setIntervaloParcelasDias(30);
+      setBuscaProduto("");
       setAviso("Pedido de compra criado em rascunho.");
       await carregar();
     } catch (e: any) {
@@ -273,6 +333,25 @@ export default function PedidosCompra() {
         setRecebimento({ ...recebimento, erro: `Informe a data de validade de ${linha.produtoNome}.` });
         return;
       }
+      if (linha.dataValidade && erroDataAbsurda(linha.dataValidade, "A data de validade")) {
+        setRecebimento({ ...recebimento, erro: `A data de validade de ${linha.produtoNome} parece incorreta. Confira dia, mês e ano.` });
+        return;
+      }
+    }
+    const linhaVencida = recebimento.linhas.find((linha) =>
+      validadeVencida(linha.dataValidade),
+    );
+    if (linhaVencida) {
+      const confirmou = await confirmarInterno({
+        titulo: "Validade já vencida",
+        texto:
+          `O lote de ${linhaVencida.produtoNome} está com validade vencida (${formatarDataPura(linhaVencida.dataValidade)}). ` +
+          "Receber material vencido pode bloquear o uso no estoque. Deseja registrar o recebimento mesmo assim?",
+        confirmar: "Receber mesmo assim",
+        cancelar: "Voltar e conferir",
+        perigo: true,
+      });
+      if (!confirmou) return;
     }
     try {
       setRecebimento({ ...recebimento, salvando: true, erro: "" });
@@ -371,7 +450,7 @@ export default function PedidosCompra() {
           <button className="compras-button compras-button--secondary" onClick={usarSugestao} disabled={!sugestoes.length}>
             Gerar pedido de reposição ({sugestoes.length})
           </button>
-          <button className="compras-button compras-button--primary" onClick={() => setFormAberto(true)}>Novo pedido</button>
+          <button className="compras-button compras-button--primary" onClick={() => { setItens([{ ...vazio }]); setFornecedorId(""); setDesconto("0"); setFrete("0"); setObservacao(""); setNumeroParcelas(1); setPrimeiroVencimento(""); setIntervaloParcelasDias(30); setBuscaProduto(""); setFormAberto(true); }}>Novo pedido</button>
         </div>
       </header>
 
@@ -468,7 +547,8 @@ export default function PedidosCompra() {
               Frete
               <input type="number" value={frete} onChange={(e) => setFrete(e.target.value)} />
             </label>
-            <strong>Total: {moeda(total)}</strong>
+            <span>Subtotal: {formatarCentavos(subtotalCentavos)}</span>
+            <strong>Total: {formatarCentavos(totalCentavos)}</strong>
           </div>
           <h2>Condição de pagamento</h2>
           <div className="totais">
@@ -509,7 +589,7 @@ export default function PedidosCompra() {
             onChange={(e) => setObservacao(e.target.value)}
           />
           <div>
-            <button className="compras-button compras-button--secondary" onClick={() => setFormAberto(false)}>Cancelar</button>
+            <button className="compras-button compras-button--secondary" onClick={() => { void confirmarDescartarAlteracoes("fechar o pedido").then((descartar) => { if (descartar) setFormAberto(false); }); }}>Cancelar</button>
             <button className="compras-button compras-button--primary" onClick={salvar}>Salvar rascunho</button>
           </div>
         </section>

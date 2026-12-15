@@ -56,7 +56,15 @@ import FechamentoProcedimentosFinanceiro from "./FechamentoProcedimentos";
 
 import ProximoPasso from "../../../components/FluxoModulos/ProximoPasso";
 import { urlReceberGestao } from "../../../utils/contexto-fluxo";
-import { confirmarInterno } from "../../../utils/dialogo-interno";
+import {
+  confirmarInterno,
+  pedirMotivoInterno,
+} from "../../../utils/dialogo-interno";
+import {
+  centavosOuZero,
+  centavosParaNumero,
+  paraCentavos,
+} from "../../../utils/moeda-centavos";
 import "./financeiro-paciente.css";
 
 interface FinanceiroPacienteProps {
@@ -1016,9 +1024,13 @@ function FinanceiroPaciente({
 
     setFormularioPagamento({
       ...criarFormularioPagamento(parcela),
+      // Recebimento pré-seleciona a forma combinada no orçamento/
+      // conta (varredura 10); só sem combinada vale a última usada.
       formaPagamento: obterFormaPagamentoPadrao(
         opcoesFormaPagamento,
-        parcela.pagamentos?.filter((pg) => !pg.estornado).at(-1)?.formaPagamento ||
+        conta.formaPagamento ||
+          conta.orcamento?.formaPagamento ||
+          parcela.pagamentos?.filter((pg) => !pg.estornado).at(-1)?.formaPagamento ||
           conta.pagamentos?.filter((pg) => !pg.estornado).at(-1)?.formaPagamento,
       ),
     });
@@ -1098,11 +1110,9 @@ function FinanceiroPaciente({
 
       limparAvisos();
 
-      const valor =
-        Number(
-          formularioPagamento
-            .valor,
-        );
+      const valor = centavosParaNumero(
+        centavosOuZero(formularioPagamento.valor),
+      );
 
       const saldo =
         obterSaldoParcela(
@@ -1124,8 +1134,7 @@ function FinanceiroPaciente({
       }
 
       if (
-        valor >
-        saldo
+        (paraCentavos(valor) ?? 0) > (paraCentavos(saldo) ?? 0)
       ) {
         setErro(
           `O valor não pode ser maior que o saldo de ${formatarMoeda(
@@ -1532,26 +1541,15 @@ function FinanceiroPaciente({
   async function estornarPagamento(
     pagamento: PagamentoReceber,
   ) {
-    const motivo =
-      window.prompt(
-        "Informe o motivo do estorno:",
-      );
-
-    if (
-      motivo === null
-    ) {
-      return;
-    }
-
-    if (
-      !motivo.trim()
-    ) {
-      setErro(
-        "Informe o motivo do estorno.",
-      );
-
-      return;
-    }
+    const motivo = await pedirMotivoInterno({
+      titulo: "Estornar este pagamento?",
+      detalhes: [
+        "O valor voltará ao saldo da parcela e o recibo vinculado será tratado pelo sistema.",
+      ],
+      rotuloMotivo: "Motivo do estorno",
+      confirmar: "Estornar pagamento",
+    });
+    if (motivo === null) return;
 
     try {
       setProcessandoAcao(
@@ -1563,8 +1561,7 @@ function FinanceiroPaciente({
       await api.patch(
         `/pagamentos-receber/${pagamento.id}/estornar`,
         {
-          motivoEstorno:
-            motivo.trim(),
+          motivoEstorno: motivo,
         },
       );
 
@@ -1596,16 +1593,13 @@ function FinanceiroPaciente({
   async function cancelarConta(
     conta: ContaReceber,
   ) {
-    const motivo =
-      window.prompt(
-        `Informe o motivo do cancelamento da conta "${conta.descricao}":`,
-      );
-
-    if (
-      motivo === null
-    ) {
-      return;
-    }
+    const motivo = await pedirMotivoInterno({
+      titulo: "Cancelar esta conta?",
+      detalhes: [`Conta: ${conta.descricao}.`],
+      rotuloMotivo: "Motivo do cancelamento",
+      confirmar: "Cancelar conta",
+    });
+    if (motivo === null) return;
 
     try {
       setProcessandoAcao(
@@ -1617,9 +1611,7 @@ function FinanceiroPaciente({
       await api.patch(
         `/contas-receber/${conta.id}/cancelar`,
         {
-          motivo:
-            motivo.trim() ||
-            "Conta cancelada.",
+          motivo: motivo || "Conta cancelada.",
         },
       );
 

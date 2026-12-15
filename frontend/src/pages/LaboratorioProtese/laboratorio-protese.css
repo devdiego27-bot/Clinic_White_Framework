@@ -803,3 +803,23 @@
 .protese-detail-card.atrasado {
   border-color: #e5a49b;
 }
+
+/* Varredura 10 — filtro no padrão: rótulo acima, campo ocupando
+   a coluna (data estreita ao lado do rótulo desalinhava). */
+.protese-filter {
+  flex: 1 1 180px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.protese-filter select,
+.protese-filter input {
+  width: 100%;
+  min-height: var(--control-height, 44px);
+  box-sizing: border-box;
+  border-radius: var(--radius-field, 11px);
+  font-size: 14px;
+}

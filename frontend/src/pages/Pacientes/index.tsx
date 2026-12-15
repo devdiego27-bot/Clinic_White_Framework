@@ -29,6 +29,16 @@ import ProximoPasso from "../../components/FluxoModulos/ProximoPasso";
 import { urlAgendaPaciente } from "../../utils/contexto-fluxo";
 import { confirmarInterno } from "../../utils/dialogo-interno";
 import { rotuloOpcaoArea } from "../../utils/area-sistema";
+import {
+  erroDataNascimento,
+  hojeISOlocal,
+  normalizarTextoBusca,
+} from "../../utils/busca-e-datas";
+import {
+  confirmarDescartarAlteracoes,
+  formularioAlterado,
+  useAlteracoesNaoSalvas,
+} from "../../utils/use-alteracoes-nao-salvas";
 import "./pacientes.css";
 
 const nomesStatus: Record<
@@ -141,6 +151,9 @@ function Pacientes() {
     useState<PacienteFormData>(
       criarFormularioInicial,
     );
+
+  const [formularioBase, setFormularioBase] =
+    useState<PacienteFormData>(criarFormularioInicial);
 
   const [
     pacienteEmEdicao,
@@ -376,9 +389,9 @@ function Pacientes() {
   }
 
   function limparFormulario() {
-    setFormulario(
-      criarFormularioInicial(),
-    );
+    const inicial = criarFormularioInicial();
+    setFormulario(inicial);
+    setFormularioBase(inicial);
 
     setPacienteEmEdicao(
       null,
@@ -399,15 +412,20 @@ function Pacientes() {
     );
   }
 
-  function fecharFormulario() {
+  const formularioSujo =
+    formularioAberto &&
+    !salvando &&
+    formularioAlterado(formulario, formularioBase);
+  useAlteracoesNaoSalvas(formularioSujo);
+
+  async function fecharFormulario() {
     if (salvando) {
       return;
     }
-
-    setFormularioAberto(
-      false,
-    );
-
+    if (!(await confirmarDescartarAlteracoes("fechar o cadastro"))) {
+      return;
+    }
+    setFormularioAberto(false);
     limparFormulario();
   }
 
@@ -415,6 +433,57 @@ function Pacientes() {
     event: FormEvent,
   ) {
     event.preventDefault();
+
+    const erroNascimento = erroDataNascimento(formulario.dataNascimento);
+    if (erroNascimento) {
+      setErro(erroNascimento);
+      return;
+    }
+
+    // Possível duplicidade (varredura 10): mesmo nome (sem acento/
+    // caixa) + mesmo telefone/WhatsApp já cadastrado avisa antes de
+    // criar outro cadastro, com opção de continuar ou cancelar.
+    if (!pacienteEmEdicao) {
+      const digitos = (valor: string | null | undefined) =>
+        String(valor ?? "").replace(/\D/g, "");
+      const telefoneNovo = digitos(formulario.whatsapp || formulario.telefone);
+      if (formulario.nome.trim() && telefoneNovo.length >= 8) {
+        let candidatos: Paciente[] = pacientes;
+        try {
+          const busca = await api.get<Paciente[]>("/pacientes", {
+            params: { pesquisa: formulario.nome.trim() },
+          });
+          if (Array.isArray(busca.data)) candidatos = busca.data;
+        } catch {
+          // Sem a busca, usa a lista já carregada na tela.
+        }
+        const duplicado = candidatos.find(
+          (candidato) =>
+            normalizarTextoBusca(candidato.nome) ===
+              normalizarTextoBusca(formulario.nome) &&
+            [candidato.whatsapp, candidato.telefone].some((telefone) => {
+              const digitosCandidato = digitos(telefone);
+              return (
+                digitosCandidato.length >= 8 &&
+                (digitosCandidato.endsWith(telefoneNovo.slice(-8)) ||
+                  telefoneNovo.endsWith(digitosCandidato.slice(-8)))
+              );
+            }),
+        );
+        if (duplicado) {
+          const continuar = await confirmarInterno({
+            titulo: "Possível paciente duplicado",
+            texto:
+              `Já existe "${duplicado.nome}" com este telefone/WhatsApp. ` +
+              "Criar outro cadastro com o mesmo nome e telefone pode duplicar o prontuário. Deseja cadastrar mesmo assim?",
+            confirmar: "Cadastrar mesmo assim",
+            cancelar: "Cancelar e conferir",
+            perigo: true,
+          });
+          if (!continuar) return;
+        }
+      }
+    }
 
     try {
       setSalvando(true);
@@ -455,9 +524,9 @@ function Pacientes() {
         }
       }
 
-      setFormulario(
-        criarFormularioInicial(),
-      );
+      const inicialAposSalvar = criarFormularioInicial();
+      setFormulario(inicialAposSalvar);
+      setFormularioBase(inicialAposSalvar);
 
       setPacienteEmEdicao(
         null,
@@ -498,7 +567,7 @@ function Pacientes() {
       paciente.id,
     );
 
-    setFormulario({
+    const formularioEdicao: PacienteFormData = {
       nome:
         paciente.nome ??
         "",
@@ -653,7 +722,9 @@ dataUltimoContato:
       observacoes:
         paciente.observacoes ??
         "",
-    });
+    };
+    setFormulario(formularioEdicao);
+    setFormularioBase(formularioEdicao);
 
     setMensagem("");
     setErro("");
@@ -964,6 +1035,8 @@ dataUltimoContato:
                   <span>Data de nascimento</span>
                   <input
                     type="date"
+                    min="1900-01-01"
+                    max={hojeISOlocal()}
                     value={formulario.dataNascimento}
                     onChange={(event) =>
                       alterarCampo("dataNascimento", event.target.value)
@@ -1053,6 +1126,8 @@ dataUltimoContato:
 
                 <input
                   type="date"
+                  min="1900-01-01"
+                  max={hojeISOlocal()}
                   value={
                     formulario.dataNascimento
                   }

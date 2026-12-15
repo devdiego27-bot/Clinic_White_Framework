@@ -401,8 +401,14 @@
 }
 
 .marketing-empty {
-  padding: 80px 20px;
-  color: #958b7f;
+  /* Estado vazio padrão do sistema: compacto, sem vazio gigante
+     (varredura 10 — Marketing desconectado). */
+  padding: 28px 20px;
+  border: 1px dashed #d9d3c8;
+  border-radius: var(--radius-empty, 16px);
+  color: var(--muted, #737373);
+  font-size: 14px;
+  line-height: 1.5;
   text-align: center;
 }
 

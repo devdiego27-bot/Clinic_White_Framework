@@ -12,6 +12,7 @@ import type {
   ItemHistoricoPublicacao,
 } from "../../services/publicacao-automatica";
 
+import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
 import "./historico-publicacoes.css";
 
 const estados = [
@@ -179,10 +180,9 @@ function HistoricoPublicacoes() {
                 item.responsavel,
               ]
                 .filter(Boolean)
-                .join(" ")
-                .toLocaleLowerCase("pt-BR");
+                .join(" ");
 
-            return texto.includes(pesquisa);
+            return textoCorrespondeBusca(texto, pesquisa);
           },
         );
       },

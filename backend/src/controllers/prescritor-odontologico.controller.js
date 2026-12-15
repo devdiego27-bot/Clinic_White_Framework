@@ -121,6 +121,22 @@ function responderErro(
     });
 }
 
+// Decisão (varredura 10): rascunho pode nascer sem prescritor
+// (quem lança nem sempre é quem assina), mas fica MARCADO como tal
+// em toda resposta; a emissão continua exigindo prescritor válido.
+export function anotarRascunhoSemPrescritor(prescricao) {
+  if (!prescricao || typeof prescricao !== "object") return prescricao;
+  const semPrescritor = !prescricao.profissionalId;
+  return {
+    ...prescricao,
+    semPrescritor,
+    rascunhoSemPrescritor: semPrescritor && prescricao.status === "RASCUNHO",
+    avisoPrescritor: semPrescritor
+      ? "Rascunho sem profissional prescritor: selecione o prescritor antes de emitir."
+      : null,
+  };
+}
+
 function parametroTexto(
   valor,
 ) {
@@ -265,7 +281,7 @@ export async function listar(
       });
 
     return response.json({
-      prescricoes,
+      prescricoes: prescricoes.map(anotarRascunhoSemPrescritor),
 
       total:
         prescricoes.length,
@@ -297,7 +313,7 @@ export async function obterPorId(
       });
 
     return response.json({
-      prescricao,
+      prescricao: anotarRascunhoSemPrescritor(prescricao),
     });
   }
   catch (erro) {
@@ -333,7 +349,7 @@ export async function criarRascunho(
         mensagem:
           "Rascunho da prescrição criado com sucesso.",
 
-        prescricao,
+        prescricao: anotarRascunhoSemPrescritor(prescricao),
       });
   }
   catch (erro) {
@@ -371,7 +387,7 @@ export async function atualizarRascunho(
       mensagem:
         "Rascunho da prescrição atualizado com sucesso.",
 
-      prescricao,
+      prescricao: anotarRascunhoSemPrescritor(prescricao),
     });
   }
   catch (erro) {
@@ -415,7 +431,7 @@ export async function emitirPrescricao(
       mensagem:
         "Documento odontológico emitido com sucesso.",
 
-      prescricao,
+      prescricao: anotarRascunhoSemPrescritor(prescricao),
     });
   }
   catch (erro) {

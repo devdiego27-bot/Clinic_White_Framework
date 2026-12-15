@@ -1,4 +1,6 @@
 import {
+  useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -38,6 +40,11 @@ import {
 import type {
   AreaSistema,
 } from "../types/auth";
+
+import {
+  confirmarDescartarAlteracoes,
+  temAlteracoesNaoSalvas,
+} from "../utils/use-alteracoes-nao-salvas";
 
 import "./app-layout.css";
 
@@ -81,6 +88,51 @@ function AppLayout() {
   ] =
     useState(false);
 
+  // Navegação (varredura 10): página nova começa no topo (título
+  // cortado ao navegar com a página rolada) e o menu mobile fecha
+  // em qualquer navegação, não só no clique do item do menu.
+  // Voltar/avançar do navegador mantém a rolagem restaurada pelo
+  // próprio navegador apenas fora deste efeito de troca de rota
+  // interna; âncoras (#...) não são resetadas.
+  const primeiraRotaRef = useRef(true);
+  useEffect(() => {
+    setMenuAberto(false);
+    if (primeiraRotaRef.current) {
+      primeiraRotaRef.current = false;
+      return;
+    }
+    if (location.hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+    document
+      .querySelector(".app-layout-content")
+      ?.scrollTo({ top: 0, left: 0 });
+  }, [location.pathname, location.hash]);
+
+  // Alterações não salvas: clique em link interno com formulário
+  // sujo pede confirmação interna antes de descartar (o hook
+  // useAlteracoesNaoSalvas registra os formulários principais).
+  useEffect(() => {
+    async function interceptar(evento: MouseEvent) {
+      if (!temAlteracoesNaoSalvas()) return;
+      const alvo = (evento.target as HTMLElement | null)?.closest?.(
+        'a[href^="/"]',
+      ) as HTMLAnchorElement | null;
+      if (!alvo || alvo.target === "_blank") return;
+      const destino = new URL(alvo.href, window.location.origin);
+      if (destino.pathname === location.pathname) return;
+      evento.preventDefault();
+      evento.stopPropagation();
+      const descartar = await confirmarDescartarAlteracoes(
+        "sair desta tela",
+      );
+      if (descartar) {
+        navigate(`${destino.pathname}${destino.search}${destino.hash}`);
+      }
+    }
+    document.addEventListener("click", interceptar, true);
+    return () => document.removeEventListener("click", interceptar, true);
+  }, [location.pathname, navigate]);
+
   const areaEfetiva:
     AreaSistema =
       areaAtiva ||
@@ -98,7 +150,7 @@ function AppLayout() {
     areasDisponiveis.length >
     1;
 
-  function trocarArea(
+  async function trocarArea(
     novaArea:
       AreaSistema,
   ) {
@@ -108,9 +160,23 @@ function AppLayout() {
         .areasAcesso
         .includes(
           novaArea,
-        )
+        ) ||
+      novaArea === areaEfetiva
     ) {
       return;
+    }
+
+    // Trocar de área no meio de um formulário (varredura 10):
+    // orientação clara em vez de bloqueio mudo/perda silenciosa —
+    // a tela remonta no novo ambiente e o que não foi salvo some.
+    if (temAlteracoesNaoSalvas()) {
+      const descartar = await confirmarDescartarAlteracoes(
+        `trocar para ${nomesArea[novaArea]}`,
+      );
+      if (!descartar) {
+        // O select volta sozinho ao valor controlado (área atual).
+        return;
+      }
     }
 
     definirAreaAtiva(
@@ -254,7 +320,7 @@ function AppLayout() {
                 onChange={(
                   event,
                 ) =>
-                  trocarArea(
+                  void trocarArea(
                     event
                       .target
                       .value as
@@ -324,7 +390,7 @@ function AppLayout() {
                   onChange={(
                     event,
                   ) =>
-                    trocarArea(
+                    void trocarArea(
                       event
                         .target
                         .value as

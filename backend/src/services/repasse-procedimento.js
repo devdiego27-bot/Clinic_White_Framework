@@ -13,9 +13,16 @@
 // e ao liberar o repasse). Depois de LIBERADO, o snapshot fica
 // preservado: repasse liberado/pago não muda retroativamente.
 
+import {
+  arredondarCentavos,
+  deCentavos,
+  multiplicarCentavos,
+  paraCentavos,
+  percentualCentavos,
+} from "../utils/dinheiro.js";
+
 export function arredondarMoedaRepasse(valor) {
-  const numero = Number(valor ?? 0);
-  return Math.round((numero + Number.EPSILON) * 100) / 100;
+  return arredondarCentavos(valor ?? 0);
 }
 
 export function calcularRepasseProcedimento({
@@ -39,12 +46,16 @@ export function calcularRepasseProcedimento({
   const valorBase =
     baseCalculo === "VALOR_TABELA" ? Number(valorTabela) : Number(valorCobrado);
 
+  // Centavos exatos (varredura 10): percentual e valor fixo sem
+  // float (33,33% de R$ 450,00 fecha no centavo).
   let valorRepasse = 0;
   if (tipo === "PERCENTUAL" && percentual != null) {
-    valorRepasse = arredondarMoedaRepasse(valorBase * (percentual / 100));
+    valorRepasse = deCentavos(
+      percentualCentavos(paraCentavos(valorBase) ?? 0, percentual) ?? 0,
+    );
   }
   if (tipo === "VALOR_FIXO" && valorFixo != null) {
-    valorRepasse = arredondarMoedaRepasse(valorFixo * qtd);
+    valorRepasse = deCentavos(multiplicarCentavos(qtd, valorFixo) ?? 0);
   }
 
   return {

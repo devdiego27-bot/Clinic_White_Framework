@@ -183,7 +183,7 @@ function CategoriasProdutos() {
             const valor = typeof opcao === "string" ? opcao : opcao.valor;
             if (areaAtiva === "ODONTOLOGIA") return valor !== "Harmonização facial";
             if (areaAtiva === "HARMONIZACAO") return valor !== "Odontologia";
-            return true;
+            return valor !== "Harmonização facial" && valor !== "Odontologia";
           }),
         };
       }

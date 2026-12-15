@@ -1,10 +1,17 @@
 import {
   Prisma,
 } from "@prisma/client";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 import prisma from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { converterDataCalendario } from "../utils/data-calendario.js";
+import {
+  deCentavos,
+  paraCentavos,
+  parcelasCentavos,
+} from "../utils/dinheiro.js";
+import { subtotalOrcamentoCentavos } from "../services/orcamento-unificado.service.js";
 import {
   aprovarOrcamentoUnificado,
   aprovarPlanoLegadoUnificado,
@@ -433,7 +440,7 @@ function prepararPontosAplicacao(
 }
 
 function prepararDados(body) {
-  return {
+  const dados = {
     data:
       converterData(
         body.data,
@@ -513,6 +520,17 @@ function prepararDados(body) {
         body.pontosAplicacao,
       ),
   };
+  // Desconto maior que o total: erro claro (varredura 10), nunca
+  // clamp silencioso que faz o total divergir do desconto exibido.
+  const subtotalCentavos = subtotalOrcamentoCentavos(dados.itens);
+  const descontoCentavos = paraCentavos(dados.desconto) ?? 0;
+  const acrescimoCentavos = paraCentavos(dados.acrescimo) ?? 0;
+  if (descontoCentavos > subtotalCentavos + acrescimoCentavos) {
+    throw criarErroValidacao(
+      "O desconto é maior que o valor total do orçamento. Ajuste o desconto.",
+    );
+  }
+  return dados;
 }
 
 function serializarOrcamento(
@@ -557,29 +575,17 @@ function serializarOrcamento(
       }),
     );
 
-  const numeroSeguro = (valor) => {
-    const numero = Number(valor);
-    return Number.isFinite(numero) ? numero : 0;
-  };
-  const desconto = numeroSeguro(orcamento.desconto);
-  const acrescimo = numeroSeguro(orcamento.acrescimo);
-
-  const subtotal =
-    itens.reduce(
-      (total, item) =>
-        total +
-        item.quantidade *
-          item.valorUnitario,
-      0,
-    );
-
-  const total =
-    Math.max(
-      0,
-      subtotal -
-        desconto +
-        acrescimo,
-    );
+  // Centavos exatos (varredura 10): subtotal/total/valorParcela
+  // fecham no centavo; valorParcela é a primeira parcela real do
+  // rateio (soma das parcelas = total), não total/parcelas em float.
+  const subtotalCentavos = subtotalOrcamentoCentavos(itens);
+  const descontoCentavos = paraCentavos(orcamento.desconto) ?? 0;
+  const acrescimoCentavos = paraCentavos(orcamento.acrescimo) ?? 0;
+  const totalCentavos = subtotalCentavos - descontoCentavos + acrescimoCentavos;
+  const desconto = deCentavos(descontoCentavos);
+  const acrescimo = deCentavos(acrescimoCentavos);
+  const subtotal = deCentavos(subtotalCentavos);
+  const total = deCentavos(totalCentavos);
 
   const parcelas =
     Number.isInteger(Number(orcamento.parcelas)) &&
@@ -588,7 +594,7 @@ function serializarOrcamento(
       : 1;
 
   const valorParcela =
-    total / parcelas;
+    deCentavos(parcelasCentavos(totalCentavos, parcelas)[0] ?? 0);
 
   return {
     ...orcamento,
@@ -597,6 +603,8 @@ function serializarOrcamento(
     tipoDocumento: orcamento.areaSistema === "ODONTOLOGIA" ? "PLANO_TRATAMENTO" : "ORCAMENTO",
     profissionalNome: orcamento.profissionalNome || orcamento.profissional?.nome || null,
     formaPagamentoNome: orcamento.formaPagamento || null,
+    // Forma combinada explícita p/ pré-seleção no recebimento.
+    formaPagamentoCombinada: orcamento.formaPagamento || null,
     contaReceber: orcamento.contaReceber
       ? {
           ...orcamento.contaReceber,
@@ -851,18 +859,10 @@ export async function listarOrcamentosGeral(
         statusFiltro;
     }
 
-    if (busca) {
-      where.paciente = {
-        nome: {
-          contains: busca,
-          mode: "insensitive",
-        },
-      };
-    }
-
+    // Busca sem acento em memória (varredura 10).
     const [
-      total,
-      orcamentos,
+      totalBanco,
+      encontrados,
     ] = await Promise.all([
       prisma.orcamento.count({
         where,
@@ -908,13 +908,22 @@ export async function listarOrcamentosGeral(
           },
         ],
 
-        skip:
-          (pagina - 1) *
-          limite,
-
-        take: limite,
+        ...(busca
+          ? {}
+          : {
+              skip: (pagina - 1) * limite,
+              take: limite,
+            }),
       }),
     ]);
+    const filtrados = filtrarPorBuscaSemAcento(encontrados, busca, [
+      (orcamento) => orcamento.paciente?.nome,
+      "titulo",
+    ]);
+    const total = busca ? filtrados.length : totalBanco;
+    const orcamentos = busca
+      ? filtrados.slice((pagina - 1) * limite, pagina * limite)
+      : filtrados;
 
     return response.json({
       itens: orcamentos.map(
@@ -1204,7 +1213,9 @@ function serializarContaAprovacao(aprovacao) {
     origemContaReutilizada: aprovacao.origemContaReutilizada || null,
     avisoCobrancaUnica: aprovacao.avisoCobrancaUnica || null,
     idempotente: aprovacao.idempotente,
+    formaPagamentoCombinada: conta.formaPagamento || null,
     parcelas: (conta.parcelas || []).map((parcela) => ({
+      formaPagamentoCombinada: conta.formaPagamento || null,
       id: parcela.id,
       numero: parcela.numero,
       vencimento: parcela.vencimento,
@@ -1276,22 +1287,23 @@ export async function listarOrcamentosUnificados(request, response) {
 
     const whereOrcamento = {};
     if (statusFiltro) whereOrcamento.status = statusFiltro;
-    if (busca) whereOrcamento.paciente = { nome: { contains: busca, mode: "insensitive" } };
+    // Busca sem acento em memória (varredura 10).
 
-    const orcamentos = await prisma.orcamento.findMany({
-      where: whereOrcamento,
-      include: includeOrcamentoCompleto,
-      orderBy: [{ data: "desc" }, { createdAt: "desc" }],
-    });
+    const orcamentos = filtrarPorBuscaSemAcento(
+      await prisma.orcamento.findMany({
+        where: whereOrcamento,
+        include: includeOrcamentoCompleto,
+        orderBy: [{ data: "desc" }, { createdAt: "desc" }],
+      }),
+      busca,
+      [(orcamento) => orcamento.paciente?.nome, "titulo"],
+    );
 
     let planosLegados = [];
     if (areaSistema === "ODONTOLOGIA") {
       const planos = await prisma.planoTratamentoOdontologico.findMany({
         where: {
           ...(statusFiltro ? { status: statusFiltro } : {}),
-          ...(busca
-            ? { prontuario: { paciente: { nome: { contains: busca, mode: "insensitive" } } } }
-            : {}),
         },
         include: {
           itens: {
@@ -1308,7 +1320,10 @@ export async function listarOrcamentosUnificados(request, response) {
         },
         orderBy: [{ dataPlano: "desc" }, { createdAt: "desc" }],
       });
-      planosLegados = planos.map((plano) => {
+      planosLegados = filtrarPorBuscaSemAcento(planos, busca, [
+        (plano) => plano.prontuario?.paciente?.nome,
+        "titulo",
+      ]).map((plano) => {
         const mapeado = mapearPlanoLegado(plano);
         if (mapeado.contaReceber) {
           mapeado.contaReceber = { ...mapeado.contaReceber, valorTotal: Number(mapeado.contaReceber.valorTotal) };

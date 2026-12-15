@@ -225,3 +225,60 @@
     margin: 10px 12px 0 auto;
   }
 }
+
+/* Varredura 10 — guia compacto e alinhado à página: a faixa ocupa
+   a mesma medida do conteúdo (não mais larga que a tela), o cartão
+   tem respiro menor sem cobrir título/conteúdo (segue no fluxo) e
+   a barra de progresso fica em linha própria, abaixo de
+   "Passo X de Y", com a classe do preenchimento explícita. */
+.guia-tela-slot {
+  box-sizing: border-box;
+  width: min(var(--page-width, 1500px), calc(100% - var(--page-gutter, 40px)));
+  margin-inline: auto;
+}
+@media (max-width: 1400px) {
+  .guia-tela-slot {
+    width: calc(100% - 24px);
+  }
+}
+.guia-tela-botao-ver--fluxo {
+  margin: 10px 0 0 auto;
+}
+.guia-tela-cartao--fluxo {
+  margin: 10px 0 0;
+  padding: 12px 16px;
+}
+.guia-tela-cabecalho {
+  margin-bottom: 4px;
+}
+.guia-tela-barra {
+  height: 5px;
+  margin: 2px 0 8px;
+}
+.guia-tela-barra-preenchimento {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary, #c6a96b);
+  transition: width 0.25s ease;
+}
+.guia-tela-titulo {
+  margin-bottom: 4px;
+  font-size: 0.95rem;
+}
+.guia-tela-texto {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.guia-tela-acoes {
+  margin-top: 8px;
+}
+@media (max-width: 560px) {
+  .guia-tela-cartao--fluxo {
+    margin: 10px 0 0;
+    padding: 12px;
+  }
+  .guia-tela-botao-ver--fluxo {
+    margin: 10px 0 0 auto;
+  }
+}

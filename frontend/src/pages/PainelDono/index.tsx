@@ -33,6 +33,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
 
 import type {
   FormEvent,
@@ -449,18 +450,17 @@ function ListaTenants({
   }, [carregar]);
 
   const filtrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-
+    const termo = busca.trim();
     if (!termo) return tenants;
-
-    return tenants.filter((tenant) =>
-      [tenant.nome, tenant.slug, tenant.nomeSistema]
-        .join(" ")
-        .toLowerCase()
-        .includes(termo) ||
-      tenant.dominios.some((dominio) =>
-        dominio.host.toLowerCase().includes(termo),
-      ),
+    return tenants.filter(
+      (tenant) =>
+        textoCorrespondeBusca(
+          [tenant.nome, tenant.slug, tenant.nomeSistema].join(" "),
+          termo,
+        ) ||
+        tenant.dominios.some((dominio) =>
+          textoCorrespondeBusca(dominio.host, termo),
+        ),
     );
   }, [tenants, busca]);
 

@@ -36,7 +36,7 @@ test("6: anamnese/parcela/usuários atualizam a tela na hora, sem depender só d
   assert.match(usuarios, /sequenciaCargaRef/);
 });
 
-test("7: tabelas sem sticky/anywhere, título sem corte, drawer centralizado, data contida", () => {
+test("7: tabelas sem sticky/anywhere, título sem corte, drawer centralizado, data na largura da coluna", () => {
   for (const arquivo of [
     "pages/Produtos/produtos.css",
     "components/ModuloCrudGenerico/modulo-crud-generico.css",
@@ -54,7 +54,12 @@ test("7: tabelas sem sticky/anywhere, título sem corte, drawer centralizado, da
   }
   const design = ler("design-system.css");
   assert.match(design, /line-height: 1\.08 !important/);
-  assert.match(design, /input\[type="date"\][\s\S]{0,80}min\(220px, 100%\)/);
+  // Varredura 10: data ocupa a largura da coluna, igual aos demais
+  // campos (o teto de 220px deixava o campo estreito/desalinhado).
+  assert.match(
+    design,
+    /input\[type="date"\],\s*\nmain input\[type="datetime-local"\],[\s\S]{0,160}width: 100% !important/,
+  );
   assert.match(design, /patient-form-drawer, \.marketing-drawer/);
   assert.match(design, /place-items: center !important/);
 

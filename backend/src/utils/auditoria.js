@@ -187,6 +187,84 @@ export function sanitizarDescricaoAuditoria(descricao, entidadeId = null) {
   return texto;
 }
 
+// UMA entrada por ação (varredura 10, raiz): a reivindicação é
+// síncrona, no início do registro — middleware geral/clínica/
+// paciente/agenda e chamada manual do controller na MESMA
+// requisição disputam a mesma vaga e só a primeira grava. Antes a
+// marca só era posta DEPOIS do insert explícito e os middlewares
+// específicos nem olhavam a marca: a duplicidade voltava a cada
+// caminho novo (recibo, evolução, orçamento...). Se o insert
+// falhar, a vaga é liberada e o middleware vira rede de segurança.
+export function reivindicarAuditoria(request) {
+  if (!request || typeof request !== "object") return true;
+  if (request.auditoriaSuprimida) return false;
+  if (request.__auditoriaReivindicada) return false;
+  request.__auditoriaReivindicada = true;
+  request.auditoriaExplicitaRegistrada = true;
+  return true;
+}
+
+function liberarAuditoria(request) {
+  if (request && typeof request === "object") {
+    delete request.__auditoriaReivindicada;
+    delete request.auditoriaExplicitaRegistrada;
+  }
+}
+
+// Criar + emitir no mesmo clique (recibo) são UMA ação do usuário,
+// mas duas requisições: a emissão consolida a entrada de criação
+// recente do mesmo registro/usuário em vez de gerar a segunda
+// ("CADASTRO DE RECIBO" + "EMISSÃO DE RECIBO" no mesmo segundo).
+// Fora da janela, emissão de rascunho antigo audita normalmente.
+export async function consolidarAuditoriaCriacaoRecente({
+  request,
+  cliente = prisma,
+  modulo,
+  entidade,
+  entidadeId,
+  acaoFinal,
+  descricao,
+  dadosNovos = null,
+  janelaSegundos = 300,
+}) {
+  try {
+    if (!entidadeId || !cliente?.auditoria?.findFirst) return null;
+    const desde = new Date(Date.now() - janelaSegundos * 1000);
+    const criacao = await cliente.auditoria.findFirst({
+      where: {
+        modulo: String(modulo).toUpperCase(),
+        entidade,
+        entidadeId: String(entidadeId),
+        acao: "CRIAR",
+        ...(request?.usuario?.id ? { usuarioId: request.usuario.id } : {}),
+        createdAt: { gte: desde },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!criacao) return null;
+    if (!reivindicarAuditoria(request)) return criacao;
+    const atualizada = await cliente.auditoria.update({
+      where: { id: criacao.id },
+      data: {
+        acao: String(acaoFinal).toUpperCase(),
+        descricao: sanitizarDescricaoAuditoria(descricao, entidadeId),
+        dadosNovos: serializarDadosSeguros({
+          ...(criacao.dadosNovos && typeof criacao.dadosNovos === "object"
+            ? criacao.dadosNovos
+            : {}),
+          ...(dadosNovos && typeof dadosNovos === "object" ? dadosNovos : {}),
+          consolidadaDeCriacao: true,
+        }),
+      },
+    });
+    return atualizada;
+  } catch (error) {
+    liberarAuditoria(request);
+    console.error("Erro ao consolidar auditoria de criação recente:", error);
+    return null;
+  }
+}
+
 export async function registrarAuditoria({
   request,
   usuario = null,
@@ -198,6 +276,7 @@ export async function registrarAuditoria({
   dadosAnteriores = null,
   dadosNovos = null,
 }) {
+  if (!reivindicarAuditoria(request)) return null;
   try {
     const usuarioResponsavel =
       request?.usuario ||
@@ -299,21 +378,13 @@ export async function registrarAuditoria({
             : null,
       },
     });
-    // Auditoria uma entrada por ação (varredura 8): quem registrou
-    // explicitamente (ex.: controller de recibos, com descrição e
-    // dados próprios) marca a requisição para o middleware geral
-    // não gravar a segunda entrada da mesma operação. Se o registro
-    // explícito falhar (catch abaixo), a marca não é posta e o
-    // middleware continua como rede de segurança.
-    if (request && typeof request === "object") {
-      request.auditoriaExplicitaRegistrada = true;
-    }
     return registro;
   } catch (error) {
     /*
      * Uma falha na auditoria não deve desfazer uma operação
      * principal que já foi concluída.
      */
+    liberarAuditoria(request);
     console.error(
       "Erro ao registrar auditoria:",
       error,

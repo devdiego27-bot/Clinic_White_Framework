@@ -78,7 +78,15 @@ import type {
   TipoAgendamento,
 } from "../../types/agenda";
 
-import { confirmarInterno } from "../../utils/dialogo-interno";
+import {
+  confirmarInterno,
+  pedirMotivoInterno,
+} from "../../utils/dialogo-interno";
+import { exemplosPorArea } from "../../utils/area-sistema";
+import {
+  confirmarDescartarAlteracoes,
+  useAlteracoesNaoSalvas,
+} from "../../utils/use-alteracoes-nao-salvas";
 import { dataHoraInputValida } from "../../utils/busca-e-datas";
 import "./agenda.css";
 import { registroAgendaDaArea } from "../../services/area-e-forma-pagamento";
@@ -1603,10 +1611,32 @@ function Agenda() {
     }
   }
 
-  function fecharModal() {
-    if (
-      salvando
-    ) {
+  const formularioAgendaSujo = Boolean(
+    modalAberto &&
+      !salvando &&
+      (modalAberto === "AGENDAMENTO"
+        ? agendamentoEmEdicao
+          ? formularioAgendamento.titulo !== (agendamentoEmEdicao.titulo || "") ||
+            formularioAgendamento.pacienteId !== agendamentoEmEdicao.pacienteId ||
+            formularioAgendamento.observacoes !==
+              (agendamentoEmEdicao.observacoes || "")
+          : Boolean(
+              formularioAgendamento.pacienteId ||
+                formularioAgendamento.titulo.trim() ||
+                formularioAgendamento.observacoes.trim(),
+            )
+        : Boolean(
+            formularioBloqueio.titulo?.trim() ||
+              formularioBloqueio.motivo?.trim(),
+          )),
+  );
+  useAlteracoesNaoSalvas(formularioAgendaSujo);
+
+  async function fecharModal() {
+    if (salvando) {
+      return;
+    }
+    if (!(await confirmarDescartarAlteracoes("fechar o agendamento"))) {
       return;
     }
 
@@ -2120,30 +2150,16 @@ function Agenda() {
       novoStatus ===
       "CANCELADO"
     ) {
-      const motivo =
-        window.prompt(
-          "Informe o motivo do cancelamento:",
-        );
-
-      if (
-        motivo === null
-      ) {
+      const motivo = await pedirMotivoInterno({
+        titulo: "Cancelar este agendamento?",
+        rotuloMotivo: "Motivo do cancelamento",
+        confirmar: "Cancelar agendamento",
+        minimoCaracteres: 3,
+      });
+      if (motivo === null) {
         return;
       }
-
-      if (
-        !motivo.trim()
-      ) {
-        setErroModal({
-          mensagem: "Informe o motivo do cancelamento.",
-          sugestoes: [],
-        });
-
-        return;
-      }
-
-      motivoCancelamento =
-        motivo.trim();
+      motivoCancelamento = motivo;
     }
 
     try {
@@ -3359,7 +3375,7 @@ function Agenda() {
                             .value,
                         )
                       }
-                      placeholder="Ex.: Avaliação facial"
+                      placeholder={exemplosPorArea.tituloAgendamento(areaAtiva)}
                     />
                   </label>
 

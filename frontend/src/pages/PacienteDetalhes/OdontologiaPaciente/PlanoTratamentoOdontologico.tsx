@@ -63,7 +63,19 @@ import AssinaturaPlanoTratamentoOdontologico from "./AssinaturaPlanoTratamentoOd
 
 import FechamentoProcedimentosFinanceiro from "../FinanceiroPaciente/FechamentoProcedimentos";
 
-import { confirmarInterno } from "../../../utils/dialogo-interno";
+import {
+  confirmarInterno,
+  pedirMotivoInterno,
+} from "../../../utils/dialogo-interno";
+import {
+  centavosOuZero,
+  centavosParaNumero,
+  centavosParaTextoInput,
+  formatarCentavos,
+  paraCentavos,
+  totalItemCentavos,
+} from "../../../utils/moeda-centavos";
+import { useAlteracoesNaoSalvas } from "../../../utils/use-alteracoes-nao-salvas";
 import { obterProfissionalPadraoId } from "../../../utils/profissional-padrao";
 import AvisoSemProfissionais from "../../../components/AvisoSemProfissionais";
 import "./plano-tratamento-odontologico.css";
@@ -341,13 +353,10 @@ function formularioItemVazio():
 function converterNumero(
   valor: string,
 ) {
-  const normalizado =
-    valor
-      .trim()
-      .replace(
-        ",",
-        ".",
-      );
+  const bruto = valor.trim();
+  const normalizado = bruto.includes(",")
+    ? bruto.replace(/\./g, "").replace(",", ".")
+    : bruto;
 
   const numero =
     Number(
@@ -403,18 +412,14 @@ function formatarMoeda(
     | null
     | undefined,
 ) {
-  return converterValorMonetario(
-    valor,
-  ).toLocaleString(
-    "pt-BR",
-    {
-      style:
-        "currency",
+  // Exibição em centavos exatos (varredura 10): sem float drift.
+  return formatarCentavos(paraCentavos(valor) ?? 0);
+}
 
-      currency:
-        "BRL",
-    },
-  );
+// Dinheiro do formulário -> número de 2 casas derivado dos
+// centavos digitados (o que a tela mostra é o que o backend grava).
+function converterMoedaFormulario(valor: string): number {
+  return centavosParaNumero(centavosOuZero(valor));
 }
 
 function formatarData(
@@ -535,19 +540,9 @@ function preencherFormularioPlano(
       plano.objetivoClinico ??
       "",
 
-    desconto:
-      String(
-        converterValorMonetario(
-          plano.desconto,
-        ),
-      ),
+    desconto: centavosParaTextoInput(paraCentavos(plano.desconto) ?? 0),
 
-    acrescimo:
-      String(
-        converterValorMonetario(
-          plano.acrescimo,
-        ),
-      ),
+    acrescimo: centavosParaTextoInput(paraCentavos(plano.acrescimo) ?? 0),
 
     observacoes:
       plano.observacoes ??
@@ -829,6 +824,8 @@ function PlanoTratamentoOdontologicoView({
     });
   }
 
+  useAlteracoesNaoSalvas(formularioPlanoAlterado());
+
   async function carregarPlano(
     planoId: string,
   ) {
@@ -896,30 +893,17 @@ function PlanoTratamentoOdontologicoView({
     itemId: string,
     procedimentoNome: string,
   ) {
-    const motivo = window.prompt(
-      `Informe o motivo para cancelar a conclusão de "${procedimentoNome}":`,
-    )?.trim();
-
-    if (!motivo) {
-      return;
-    }
-
-    if (motivo.length < 5) {
-      setErro(
-        "Informe um motivo com pelo menos 5 caracteres.",
-      );
-      return;
-    }
-
-    const confirmado = await confirmarInterno({
+    const motivo = await pedirMotivoInterno({
       titulo: "Cancelar a conclusão deste procedimento?",
-      texto:
-        "Cancelar a conclusão e estornar o consumo de estoque deste procedimento?",
-      confirmar: "Cancelar conclusão",
-      perigo: true,
+      detalhes: [
+        `Procedimento: ${procedimentoNome}.`,
+        "O consumo de estoque deste procedimento será estornado.",
+      ],
+      rotuloMotivo: "Motivo do cancelamento da conclusão",
+      confirmar: "Cancelar conclusão e estornar",
     });
 
-    if (!confirmado) {
+    if (!motivo) {
       return;
     }
 
@@ -1148,6 +1132,30 @@ function PlanoTratamentoOdontologicoView({
       return;
     }
 
+    // Desconto maior que o subtotal (varredura 10): aviso claro
+    // antes de salvar, em centavos — nunca total negativo/quebrado.
+    if (planoSelecionado && planoSelecionado.itens.length > 0) {
+      const subtotalCentavos = planoSelecionado.itens.reduce(
+        (soma, item) => soma + (paraCentavos(item.valorTotal) ?? 0),
+        0,
+      );
+      const descontoCentavos = centavosOuZero(formularioPlano.desconto);
+      const acrescimoCentavos = centavosOuZero(formularioPlano.acrescimo);
+      if (descontoCentavos > subtotalCentavos + acrescimoCentavos) {
+        setErro(
+          `O desconto de ${formatarCentavos(descontoCentavos)} é maior que o subtotal dos itens (${formatarCentavos(subtotalCentavos)}). Reduza o desconto para salvar.`,
+        );
+        return;
+      }
+    }
+    if (
+      centavosOuZero(formularioPlano.desconto) < 0 ||
+      centavosOuZero(formularioPlano.acrescimo) < 0
+    ) {
+      setErro("Desconto e acréscimo não podem ser negativos.");
+      return;
+    }
+
     try {
       setOperacao(
         "salvar-plano",
@@ -1202,13 +1210,13 @@ function PlanoTratamentoOdontologicoView({
                   .trim(),
 
               desconto:
-                converterNumero(
+                converterMoedaFormulario(
                   formularioPlano
                     .desconto,
                 ),
 
               acrescimo:
-                converterNumero(
+                converterMoedaFormulario(
                   formularioPlano
                     .acrescimo,
                 ),
@@ -1327,13 +1335,13 @@ function PlanoTratamentoOdontologicoView({
                 null,
 
               desconto:
-                converterNumero(
+                converterMoedaFormulario(
                   formularioPlano
                     .desconto,
                 ),
 
               acrescimo:
-                converterNumero(
+                converterMoedaFormulario(
                   formularioPlano
                     .acrescimo,
                 ),
@@ -1448,6 +1456,20 @@ function PlanoTratamentoOdontologicoView({
       return;
     }
 
+    const brutoItemCentavos = totalItemCentavos(
+      formularioItem.quantidade,
+      formularioItem.valorUnitario,
+    );
+    if (
+      centavosOuZero(formularioItem.desconto) >
+      brutoItemCentavos + centavosOuZero(formularioItem.acrescimo)
+    ) {
+      setErro(
+        `O desconto do item (${formatarCentavos(centavosOuZero(formularioItem.desconto))}) é maior que o valor do item (${formatarCentavos(brutoItemCentavos)}). Reduza o desconto para adicionar.`,
+      );
+      return;
+    }
+
     const faceExistente =
       denteSelecionado
         ?.faces
@@ -1516,19 +1538,19 @@ function PlanoTratamentoOdontologicoView({
               ),
 
             valorUnitario:
-              converterNumero(
+              converterMoedaFormulario(
                 formularioItem
                   .valorUnitario,
               ),
 
             desconto:
-              converterNumero(
+              converterMoedaFormulario(
                 formularioItem
                   .desconto,
               ),
 
             acrescimo:
-              converterNumero(
+              converterMoedaFormulario(
                 formularioItem
                   .acrescimo,
               ),

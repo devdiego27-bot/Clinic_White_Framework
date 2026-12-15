@@ -9,6 +9,12 @@ import {
   validarFormaPagamentoCadastrada,
 } from "./orcamento-unificado.service.js";
 import { liberarProducoesDaContaQuitada } from "./gestao-repasse-profissional.service.js";
+import {
+  arredondarCentavos,
+  deCentavos,
+  multiplicarCentavos,
+  paraCentavos,
+} from "../utils/dinheiro.js";
 
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
@@ -60,16 +66,8 @@ function criarErro(
   return erro;
 }
 
-function arredondarMoeda(
-  valor,
-) {
-  return Math.round(
-    (
-      Number(valor) +
-      Number.EPSILON
-    ) *
-    100,
-  ) / 100;
+function arredondarMoeda(valor) {
+  return arredondarCentavos(valor ?? 0);
 }
 
 function normalizarValor({
@@ -984,21 +982,22 @@ export async function fecharFinanceiroProcedimento({
       itemInicial.valorUnitario,
     );
 
-  const subtotal =
-    arredondarMoeda(
-      quantidade *
-      valorUnitario,
+  // Centavos exatos (varredura 10); desconto maior que o subtotal
+  // é erro claro, nunca clamp silencioso para zero.
+  const subtotalCentavos = multiplicarCentavos(quantidade, valorUnitario) ?? 0;
+  const descontoCentavos = paraCentavos(desconto) ?? 0;
+  const acrescimoCentavos = paraCentavos(acrescimo) ?? 0;
+  if (descontoCentavos > subtotalCentavos + acrescimoCentavos) {
+    throw criarErro(
+      "O desconto é maior que o valor do procedimento. Ajuste o desconto.",
+      422,
+      "DESCONTO_MAIOR_QUE_TOTAL",
     );
-
-  const valorFinal =
-    arredondarMoeda(
-      Math.max(
-        0,
-        subtotal -
-          desconto +
-          acrescimo,
-      ),
-    );
+  }
+  const subtotal = deCentavos(subtotalCentavos);
+  const valorFinal = deCentavos(
+    subtotalCentavos - descontoCentavos + acrescimoCentavos,
+  );
 
   const numeroParcelas =
     normalizarInteiro({

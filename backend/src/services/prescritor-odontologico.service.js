@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma-multiarea.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 import {
   obterAreaAtivaContexto,
@@ -1867,61 +1868,8 @@ export async function buscarMedicamentosPrescritor({
       true,
   };
 
-  if (termo) {
-    where.OR = [
-      {
-        nome: {
-          contains:
-            termo,
-
-          mode:
-            "insensitive",
-        },
-      },
-
-      {
-        nomeComercial: {
-          contains:
-            termo,
-
-          mode:
-            "insensitive",
-        },
-      },
-
-      {
-        principioAtivo: {
-          contains:
-            termo,
-
-          mode:
-            "insensitive",
-        },
-      },
-
-      {
-        concentracao: {
-          contains:
-            termo,
-
-          mode:
-            "insensitive",
-        },
-      },
-
-      {
-        fabricante: {
-          contains:
-            termo,
-
-          mode:
-            "insensitive",
-        },
-      },
-    ];
-  }
-
-  return prisma
+  // Busca sem acento em memória (varredura 10).
+  const medicamentos = await prisma
     .medicamentoCatalogo
     .findMany({
       where,
@@ -1938,8 +1886,7 @@ export async function buscarMedicamentosPrescritor({
         },
       ],
 
-      take:
-        quantidade,
+      ...(termo ? {} : { take: quantidade }),
 
       select: {
         id:
@@ -1979,6 +1926,9 @@ export async function buscarMedicamentosPrescritor({
           true,
       },
     });
+  return filtrarPorBuscaSemAcento(medicamentos, termo, [
+    "nome", "nomeComercial", "principioAtivo", "concentracao", "fabricante",
+  ]).slice(0, quantidade);
 }
 
 export async function listarPrescricoesOdontologicas({

@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma-multiarea.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { garantirEstruturaDocumentoPrescritor } from "../services/seed-documentos-prescritor.js";
 import {
@@ -372,30 +373,7 @@ export async function listarModelosDocumentos(
       deletedAt: null,
     };
 
-    if (busca) {
-      where.OR = [
-        {
-          nome: {
-            contains: busca,
-            mode: "insensitive",
-          },
-        },
-        {
-          descricao: {
-            contains: busca,
-            mode: "insensitive",
-          },
-        },
-        {
-          tipoDocumento: {
-            nome: {
-              contains: busca,
-              mode: "insensitive",
-            },
-          },
-        },
-      ];
-    }
+    // Busca sem acento em memória (varredura 10).
 
     if (tipoDocumentoId) {
       where.tipoDocumentoId = tipoDocumentoId;
@@ -413,12 +391,17 @@ export async function listarModelosDocumentos(
 
     // Atestado padrão da área ativa sempre listável p/ emissão
     // (clínica nova/migrada sem seed — varredura 8).
-    await garantirEstruturaDocumentoPrescritor(
-      prisma,
-      obterAreaAtivaContexto() === "ODONTOLOGIA"
-        ? "ATESTADO"
-        : "ATESTADO_HARMONIZACAO",
-    ).catch(() => null);
+    const areaSeed = obterAreaAtivaContexto();
+    await Promise.all([
+      garantirEstruturaDocumentoPrescritor(
+        prisma,
+        areaSeed === "ODONTOLOGIA" ? "ATESTADO" : "ATESTADO_HARMONIZACAO",
+      ).catch(() => null),
+      garantirEstruturaDocumentoPrescritor(
+        prisma,
+        areaSeed === "ODONTOLOGIA" ? "RECEITA" : "RECEITA_HARMONIZACAO",
+      ).catch(() => null),
+    ]);
 
     const encontrados = await prisma.modeloDocumento.findMany({
       where,
@@ -426,8 +409,10 @@ export async function listarModelosDocumentos(
       orderBy: [{ ativo: "desc" }, { nome: "asc" }],
     });
     const areaAtiva = obterAreaAtivaContexto();
-    const visiveis = encontrados.filter(
-      (modelo) => !modeloDeOutraArea(modelo, areaAtiva),
+    const visiveis = filtrarPorBuscaSemAcento(
+      encontrados.filter((modelo) => !modeloDeOutraArea(modelo, areaAtiva)),
+      busca,
+      ["nome", "descricao", (modelo) => modelo.tipoDocumento?.nome],
     );
     const total = visiveis.length;
     const itens = visiveis

@@ -360,8 +360,19 @@ function GuiaTela() {
         </span>
       </header>
 
-      <div className="guia-tela-barra" aria-hidden="true">
+      {/* Barra em linha própria, abaixo do cabeçalho "Passo X de
+          Y" (varredura 10: cruzava o texto). Estrutura separada;
+          o ajuste fino de margem/altura é da frente visual. */}
+      <div
+        className="guia-tela-barra"
+        role="progressbar"
+        aria-label={`Progresso do guia: passo ${passoAtual + 1} de ${passos.length}`}
+        aria-valuemin={1}
+        aria-valuemax={passos.length}
+        aria-valuenow={passoAtual + 1}
+      >
         <span
+          className="guia-tela-barra-preenchimento"
           style={{
             width: `${((passoAtual + 1) / passos.length) * 100}%`,
           }}

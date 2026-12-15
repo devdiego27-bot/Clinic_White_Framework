@@ -63,7 +63,15 @@ import type {
 } from "../../../types/paciente";
 
 import AcoesPdfEvolucao from "./AcoesPdfEvolucao";
-import { confirmarInterno } from "../../../utils/dialogo-interno";
+import {
+  confirmarInterno,
+  pedirMotivoInterno,
+} from "../../../utils/dialogo-interno";
+import { exemplosPorArea } from "../../../utils/area-sistema";
+import { erroDataAbsurda } from "../../../utils/busca-e-datas";
+import {
+  useAlteracoesNaoSalvas,
+} from "../../../utils/use-alteracoes-nao-salvas";
 import {
   obterProfissionalPadraoId,
   profissionalVisivelNaArea,
@@ -270,6 +278,17 @@ function extrairMensagemErro(
   return mensagemPadrao;
 }
 
+function snapshotEvolucao(formulario: EvolucaoFormData): string {
+  return JSON.stringify({
+    descricao: formulario.descricao,
+    titulo: formulario.titulo,
+    produtosUtilizados: formulario.produtosUtilizados,
+    observacoes: formulario.observacoes,
+    fotos: formulario.fotos,
+    pontos: formulario.pontosAplicacao ?? [],
+  });
+}
+
 function ProntuarioPaciente({
   paciente,
   onEvolucoesAtualizadas,
@@ -294,6 +313,9 @@ function ProntuarioPaciente({
       criarFormularioVazio(),
     );
 
+  const [baseEvolucao, setBaseEvolucao] = useState(() =>
+    snapshotEvolucao(criarFormularioVazio()),
+  );
   const [parametrosBusca] = useSearchParams();
   const contextoFluxo = lerContextoFluxo(parametrosBusca);
   const areaAtiva = obterAreaAtivaArmazenada();
@@ -407,6 +429,10 @@ function ProntuarioPaciente({
       null,
     );
 
+  // Alterações não salvas: conteúdo clínico digitado e ainda não
+  // salvo avisa ao sair/trocar de área/recarregar (padrão único).
+  useAlteracoesNaoSalvas(snapshotEvolucao(formulario) !== baseEvolucao && !salvando);
+
   const [
     mensagem,
     setMensagem,
@@ -426,13 +452,21 @@ function ProntuarioPaciente({
   function atualizarLista(
     itens: EvolucaoClinica[],
   ) {
-    setEvolucoes(
-      itens,
-    );
-
-    onEvolucoesAtualizadas?.(
-      itens,
-    );
+    // Histórico sempre do mais recente para o mais antigo
+    // (varredura 10: fora de ordem conforme a origem da lista —
+    // carga, salvamento otimista ou cancelamento). Desempate por
+    // criação e id para a ordem não oscilar entre recargas.
+    const ordenados = [...itens].sort((a, b) => {
+      const dataA = String(a.data || "").slice(0, 10);
+      const dataB = String(b.data || "").slice(0, 10);
+      if (dataA !== dataB) return dataB.localeCompare(dataA);
+      const criacao = String(b.createdAt || "").localeCompare(
+        String(a.createdAt || ""),
+      );
+      return criacao !== 0 ? criacao : b.id.localeCompare(a.id);
+    });
+    setEvolucoes(ordenados);
+    onEvolucoesAtualizadas?.(ordenados);
   }
 
   async function carregarEvolucoes(
@@ -532,9 +566,9 @@ function ProntuarioPaciente({
     setProcedimentoSelecionado(null);
     setTituloEditadoManualmente(false);
     setConferenciaBaixa(null);
-    setFormulario(
-      criarFormularioVazio(),
-    );
+    const inicial = criarFormularioVazio();
+    setFormulario(inicial);
+    setBaseEvolucao(snapshotEvolucao(inicial));
 
     setEvolucaoEmEdicao(
       null,
@@ -585,6 +619,14 @@ function ProntuarioPaciente({
       setErro(
         "Selecione o profissional que realizou o procedimento.",
       );
+      return;
+    }
+
+    const erroData =
+      erroDataAbsurda(formulario.data, "A data da evolução") ||
+      erroDataAbsurda(formulario.proximoRetorno, "A data do próximo retorno");
+    if (erroData) {
+      setErro(erroData);
       return;
     }
 
@@ -643,9 +685,8 @@ function ProntuarioPaciente({
       );
       setConferenciaBaixa(null);
 
-      setFormulario(
-        criarFormularioVazio(),
-      );
+      setFormulario(criarFormularioVazio());
+      setBaseEvolucao(snapshotEvolucao(criarFormularioVazio()));
       setProcedimentoSelecionado(null);
       setTituloEditadoManualmente(false);
 
@@ -718,7 +759,7 @@ function ProntuarioPaciente({
     );
     setTituloEditadoManualmente(Boolean(evolucao.titulo));
 
-    setFormulario({
+    const formularioEdicao: EvolucaoFormData = {
       data:
         evolucao.data.slice(
           0,
@@ -780,7 +821,9 @@ function ProntuarioPaciente({
           cor: ponto.cor || "#B38B49",
         }),
       ),
-    });
+    };
+    setFormulario(formularioEdicao);
+    setBaseEvolucao(snapshotEvolucao(formularioEdicao));
 
     window.scrollTo({
       top:
@@ -832,9 +875,8 @@ function ProntuarioPaciente({
         evolucaoEmEdicao ===
         evolucao.id
       ) {
-        setFormulario(
-          criarFormularioVazio(),
-        );
+        setFormulario(criarFormularioVazio());
+        setBaseEvolucao(snapshotEvolucao(criarFormularioVazio()));
 
         setEvolucaoEmEdicao(
           null,
@@ -1039,9 +1081,8 @@ function ProntuarioPaciente({
         evolucaoEmEdicao ===
         evolucao.id
       ) {
-        setFormulario(
-          criarFormularioVazio(),
-        );
+        setFormulario(criarFormularioVazio());
+        setBaseEvolucao(snapshotEvolucao(criarFormularioVazio()));
 
         setEvolucaoEmEdicao(
           null,
@@ -1081,6 +1122,14 @@ function ProntuarioPaciente({
     evolucao:
       EvolucaoClinica,
   ) {
+    // Causa raiz (varredura 10): o motivo era pedido com
+    // prompt nativo, suprimido no navegador/ambiente da clínica —
+    // o clique não abria diálogo, não mostrava mensagem e não
+    // devolvia estoque (inerte, clicado 2×). Agora é o diálogo
+    // interno único, com o que será revertido, nas duas áreas
+    // (este componente é o prontuário da Harmonização e da
+    // Odontologia; lista/ficha/histórico são esta mesma tela).
+    if (processandoId === evolucao.id) return;
     if (
       evolucao.status !==
         "FINALIZADA" &&
@@ -1088,82 +1137,64 @@ function ProntuarioPaciente({
         "ASSINADA"
     ) {
       setErro(
-        "Somente evoluções finalizadas ou assinadas podem ser canceladas.",
+        evolucao.status === "CANCELADA"
+          ? "Esta evolução já está cancelada."
+          : "Somente evoluções finalizadas ou assinadas podem ser canceladas. Rascunho pode ser excluído.",
       );
-
       return;
     }
 
-    const motivo =
-      window.prompt(
-        "Informe o motivo do cancelamento:",
-      );
-
-    if (motivo === null) {
-      return;
-    }
-
-    const motivoNormalizado =
-      motivo.trim();
-
-    if (
-      motivoNormalizado.length <
-      5
-    ) {
-      setErro(
-        "Informe um motivo com pelo menos 5 caracteres.",
-      );
-
-      return;
-    }
-
-    const confirmou = await confirmarInterno({
-      titulo: "Confirmar o cancelamento?",
-      texto: "O registro permanecerá preservado no histórico clínico.",
-      confirmar: "Cancelar evolução",
-      perigo: true,
+    const motivo = await pedirMotivoInterno({
+      titulo: "Cancelar esta evolução?",
+      detalhes: [
+        `Registro: ${evolucao.titulo || nomesTipo[evolucao.tipo]} (${nomesStatus[evolucao.status].toLowerCase()}).`,
+        "A baixa de estoque desta evolução será devolvida ao saldo/lote de origem.",
+        "Conta a receber e produção/repasse gerados por esta evolução serão estornados pelo sistema; se já houver recebimento, o sistema recusará e explicará o caminho.",
+        "O registro clínico permanece preservado no histórico como cancelado, com o motivo.",
+      ],
+      rotuloMotivo: "Motivo do cancelamento",
+      confirmar: "Cancelar evolução e reverter",
     });
-
-    if (!confirmou) {
-      return;
-    }
+    if (motivo === null) return;
 
     try {
-      setProcessandoId(
-        evolucao.id,
-      );
-
+      setProcessandoId(evolucao.id);
       limparAvisos();
-
-      await cancelarEvolucaoPaciente(
+      const cancelada = await cancelarEvolucaoPaciente(
         evolucao.id,
-        motivoNormalizado,
+        motivo,
       );
-
+      // Idempotência visual imediata: some o botão Cancelar e o
+      // status vira Cancelada sem esperar a recarga.
+      atualizarLista(
+        evolucoes.map((item) =>
+          item.id === evolucao.id
+            ? {
+                ...item,
+                ...cancelada,
+                status: "CANCELADA" as StatusEvolucaoClinica,
+                motivoCancelamento:
+                  cancelada.motivoCancelamento || motivo,
+                canceladaEm:
+                  cancelada.canceladaEm || new Date().toISOString(),
+              }
+            : item,
+        ),
+      );
       setMensagem(
-        "Evolução cancelada e preservada no histórico.",
+        "Evolução cancelada: estoque devolvido e vínculos financeiros/produção estornados conforme o registro. O histórico foi preservado.",
       );
-
-      await carregarEvolucoes(
-        false,
-      );
-    }
-    catch (erroCancelamento) {
-      console.error(
-        erroCancelamento,
-      );
-
+      await carregarEvolucoes(false);
+    } catch (erroCancelamento) {
+      console.error(erroCancelamento);
       setErro(
         extrairMensagemErro(
           erroCancelamento,
-          "Não foi possível cancelar a evolução.",
+          "Não foi possível cancelar a evolução. Nada foi revertido; tente novamente.",
         ),
       );
-    }
-    finally {
-      setProcessandoId(
-        null,
-      );
+    } finally {
+      setProcessandoId(null);
     }
   }
 
@@ -1465,7 +1496,7 @@ function ProntuarioPaciente({
                       evento.target.value,
                     )
                   }
-                  placeholder="Produto, marca, lote, quantidade e região."
+                  placeholder={exemplosPorArea.produtosUtilizadosEvolucao(areaAtiva)}
                 />
               </label>
 

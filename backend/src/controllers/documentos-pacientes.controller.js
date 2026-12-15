@@ -1,4 +1,5 @@
 import { montarRegistroProfissional } from "../utils/registro-profissional.js";
+import { registrarAuditoria } from "../utils/auditoria.js";
 import {
   createHash,
 } from "node:crypto";
@@ -670,12 +671,19 @@ export async function listarDocumentosPaciente(
 
     // Atestado padrão da área ativa sempre disponível p/ emissão
     // (clínica nova/migrada sem seed — varredura 8).
-    await garantirEstruturaDocumentoPrescritor(
-      prisma,
-      obterAreaAtivaContexto() === "ODONTOLOGIA"
-        ? "ATESTADO"
-        : "ATESTADO_HARMONIZACAO",
-    ).catch(() => null);
+    // Atestado E receita padrão da área ativa sempre disponíveis
+    // para emissão (receita da Harmonização faltava — varredura 10).
+    const areaDocumentos = obterAreaAtivaContexto();
+    await Promise.all([
+      garantirEstruturaDocumentoPrescritor(
+        prisma,
+        areaDocumentos === "ODONTOLOGIA" ? "ATESTADO" : "ATESTADO_HARMONIZACAO",
+      ).catch(() => null),
+      garantirEstruturaDocumentoPrescritor(
+        prisma,
+        areaDocumentos === "ODONTOLOGIA" ? "RECEITA" : "RECEITA_HARMONIZACAO",
+      ).catch(() => null),
+    ]);
 
     const itens =
       await prisma.documentoEmitido.findMany({
@@ -883,6 +891,27 @@ export async function emitirDocumentoPaciente(
           includeDocumento,
       });
 
+    // Entrada própria e visível (varredura 10): atestado/receita da
+    // Harmonização não aparecia na auditoria. Uma entrada por ação
+    // (dedupe central suprime a do middleware geral).
+    await registrarAuditoria({
+      request,
+      acao: "EMITIR",
+      modulo: "DOCUMENTOS_PACIENTE",
+      entidade: "DocumentoEmitido",
+      entidadeId: documento.id,
+      descricao: `${modelo.tipoDocumento?.nome || titulo} emitido para ${paciente.nome}.`,
+      dadosNovos: {
+        documentoId: documento.id,
+        tipoDocumento: modelo.tipoDocumento?.nome || null,
+        categoriaDocumento: modelo.tipoDocumento?.categoriaDocumento || null,
+        pacienteId: paciente.id,
+        pacienteNome: paciente.nome,
+        profissionalId: profissional?.id || null,
+        areaSistema: obterAreaAtivaContexto(),
+      },
+    });
+
     return response
       .status(201)
       .json({
@@ -933,6 +962,9 @@ export async function cancelarDocumentoPaciente(
             includeDocumento,
         });
 
+      if (request && typeof request === "object") {
+        request.auditoriaSuprimida = true;
+      }
       return response.json({
         mensagem:
           "O documento já estava cancelado.",
@@ -954,6 +986,16 @@ export async function cancelarDocumentoPaciente(
         include:
           includeDocumento,
       });
+
+    await registrarAuditoria({
+      request,
+      acao: "CANCELAR",
+      modulo: "DOCUMENTOS_PACIENTE",
+      entidade: "DocumentoEmitido",
+      entidadeId: documento.id,
+      descricao: `${documento.titulo || "Documento"} cancelado.`,
+      dadosNovos: { documentoId: documento.id, status: documento.status },
+    });
 
     return response.json({
       mensagem:

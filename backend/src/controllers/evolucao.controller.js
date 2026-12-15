@@ -612,7 +612,7 @@ export async function listarEvolucoes(request, response) {
         procedimento: { select: { id: true, nome: true, valorPadrao: true, duracaoMinutos: true, areaSistema: true } },
         pontosAplicacao: { orderBy: { numero: "asc" } },
       },
-      orderBy: [{ data: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ data: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     });
     return response.json(evolucoes.map(serializarEvolucao));
   } catch (erro) {
@@ -1037,16 +1037,20 @@ export async function finalizarEvolucao(request, response) {
   }
 }
 
-export async function cancelarEvolucao(
-  request,
-  response,
-) {
+// Cancelamento completo (varredura 10), nas duas áreas, único
+// caminho de cancelamento de evolução:
+// - financeiro/produção primeiro: conta própria com valor recebido
+//   bloqueia com 409 claro (dinheiro recebido nunca some em
+//   silêncio; estornar no Financeiro antes);
+// - estoque devolve exatamente o que saiu (baixa parcial devolve só
+//   a parte baixada, transferência entre áreas desfaz as duas
+//   pernas) e a pendência de reposição é limpa;
+// - idempotente: cancelar de novo devolve a evolução já cancelada
+//   sem devolver estoque/financeiro segunda vez;
+// - tudo numa transação: qualquer falha desfaz o conjunto.
+export async function cancelarEvolucao(request, response) {
   try {
-    const motivo =
-      texto(
-        request.body?.motivo,
-      );
-
+    const motivo = texto(request.body?.motivo);
     if (motivo.length < 5) {
       throw criarErro(
         "Informe um motivo de cancelamento com pelo menos 5 caracteres.",
@@ -1056,85 +1060,93 @@ export async function cancelarEvolucao(
     }
 
     const cancelada = await prisma.$transaction(async (cliente) => {
-    const evolucao =
-      await buscarObrigatoria(
-        request.params.id,
-        {},
-        cliente,
-      );
+      const evolucao = await buscarObrigatoria(request.params.id, {}, cliente);
 
-    if (
-      ![
-        "FINALIZADA",
-        "ASSINADA",
-      ].includes(
-        evolucao.status,
-      )
-    ) {
-      throw criarErro(
-        "Somente evoluções finalizadas ou assinadas podem ser canceladas.",
-        409,
-        "EVOLUCAO_NAO_ELEGIVEL",
-      );
-    }
-
-    if (evolucao.tipo === "PROCEDIMENTO") {
-      await estornarEstoqueDoProcedimento({
-        cliente,
-        areaSistema: evolucao.areaSistema,
-        usuario: request.usuario,
-        origemTipo: `${evolucao.areaSistema}_EVOLUCAO`,
-        origemRegistroId: evolucao.id,
-        observacao: motivo,
-      });
-
-      await cancelarFinanceiroEProducaoEvolucao({
-        cliente,
-        evolucaoId: evolucao.id,
-        motivo,
-        areaSistema: evolucao.areaSistema,
-      });
-    }
-
-    const resultado =
-      await cliente
-        .evolucaoClinica
-        .updateMany({
-          where: {
-            id: evolucao.id,
-
-            status: {
-              in: [
-                "FINALIZADA",
-                "ASSINADA",
-              ],
-            },
+      if (evolucao.status === "CANCELADA") {
+        const atual = await buscarObrigatoria(
+          evolucao.id, { include: includeEvolucaoCompleta }, cliente,
+        );
+        return {
+          ...serializarEvolucao(atual),
+          jaCancelada: true,
+          idempotente: true,
+          cancelamento: {
+            estoqueEstornado: false,
+            pendenciasLimpas: 0,
+            financeiroCancelado: false,
+            mensagem: "Esta evolução já estava cancelada; nenhum estorno novo foi feito.",
           },
+        };
+      }
 
-          data: {
-            status: "CANCELADA",
-            canceladaEm: new Date(),
-            motivoCancelamento: motivo,
-          },
+      if (!["FINALIZADA", "ASSINADA"].includes(evolucao.status)) {
+        throw criarErro(
+          "Somente evoluções finalizadas ou assinadas podem ser canceladas.",
+          409,
+          "EVOLUCAO_NAO_ELEGIVEL",
+        );
+      }
+
+      let financeiroCancelado = false;
+      let estoqueEstornado = false;
+      let pendenciasLimpas = 0;
+      if (evolucao.tipo === "PROCEDIMENTO") {
+        const producao = await cancelarFinanceiroEProducaoEvolucao({
+          cliente,
+          evolucaoId: evolucao.id,
+          motivo,
+          areaSistema: evolucao.areaSistema,
         });
+        financeiroCancelado = Boolean(producao);
+        const estorno = await estornarEstoqueDoProcedimento({
+          cliente,
+          areaSistema: evolucao.areaSistema,
+          usuario: request.usuario,
+          origemTipo: `${evolucao.areaSistema}_EVOLUCAO`,
+          origemRegistroId: evolucao.id,
+          observacao: motivo,
+        });
+        estoqueEstornado = !estorno.idempotente;
+        pendenciasLimpas = estorno.pendenciasLimpas || 0;
+      }
 
-    if (resultado.count !== 1) {
-      throw criarErro(
-        "A evolução foi alterada por outro usuário e não pôde ser cancelada.",
-        409,
-        "EVOLUCAO_ALTERADA_CONCORRENTEMENTE",
+      const resultado = await cliente.evolucaoClinica.updateMany({
+        where: {
+          id: evolucao.id,
+          status: { in: ["FINALIZADA", "ASSINADA"] },
+        },
+        data: {
+          status: "CANCELADA",
+          canceladaEm: new Date(),
+          motivoCancelamento: motivo,
+        },
+      });
+      if (resultado.count !== 1) {
+        throw criarErro(
+          "A evolução foi alterada por outro usuário e não pôde ser cancelada.",
+          409,
+          "EVOLUCAO_ALTERADA_CONCORRENTEMENTE",
+        );
+      }
+
+      const atual = await buscarObrigatoria(
+        evolucao.id, { include: includeEvolucaoCompleta }, cliente,
       );
-    }
-
-    return serializarEvolucao(await buscarObrigatoria(evolucao.id, { include: includeEvolucaoCompleta }, cliente));
+      return {
+        ...serializarEvolucao(atual),
+        jaCancelada: false,
+        idempotente: false,
+        cancelamento: {
+          estoqueEstornado,
+          pendenciasLimpas,
+          financeiroCancelado,
+          mensagem: "Evolução cancelada: estoque devolvido, pendência limpa e financeiro/produção revertidos.",
+        },
+      };
     }, { timeout: 60_000 });
 
     return response.json(cancelada);
-  }
-  catch (erro) {
-    return responderErro(
-      erro,
-      response,
-    );
+  } catch (erro) {
+    return responderErro(erro, response);
   }
 }

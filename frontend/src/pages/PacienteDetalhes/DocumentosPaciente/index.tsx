@@ -90,6 +90,7 @@ import {
   montarRegistroProfissional,
   subtituloAreaClinica,
 } from "../../../utils/identidade-clinica";
+import { useAlteracoesNaoSalvas } from "../../../utils/use-alteracoes-nao-salvas";
 
 interface DocumentosPacienteProps {
   paciente: Paciente;
@@ -346,7 +347,7 @@ function calcularIdade(
     idade -= 1;
   }
 
-  return `${Math.max(idade, 0)} anos`;
+  return idade >= 0 && idade <= 130 ? `${idade} anos` : "Não informado";
 }
 
 function primeiroNome(
@@ -1691,6 +1692,16 @@ function DocumentosPaciente({
     setErro,
   ] = useState("");
 
+  useAlteracoesNaoSalvas(
+    Boolean(
+      modeloId ||
+        titulo.trim() ||
+        Object.values(camposAdicionais).some((valor) => valor.trim()),
+    ) &&
+      !emitindo &&
+      !assinandoDocumento,
+  );
+
   const modeloSelecionado =
     useMemo(
       () =>
@@ -2021,6 +2032,22 @@ function DocumentosPaciente({
 
   /* FLUXO_ASSINATURA_EMISSAO_V5_FUNCOES */
   function validarDadosEmissao() {
+    // Receita sem prescritor (varredura 10): no receituário (e em
+    // modelo de receita/prescrição em qualquer aba) o profissional
+    // responsável é obrigatório para emitir — nunca documento
+    // clínico sem prescritor identificado.
+    const exigePrescritor =
+      ehReceituario ||
+      (modeloSelecionado &&
+        PADRAO_RECEITUARIO.test(
+          `${modeloSelecionado.nome} ${modeloSelecionado.tipoDocumento?.nome ?? ""} ${modeloSelecionado.tipoDocumento?.categoriaDocumento ?? ""}`,
+        ));
+    if (exigePrescritor && !profissionalId) {
+      setErro(
+        "Selecione o profissional prescritor responsável antes de emitir a receita/documento.",
+      );
+      return false;
+    }
     if (!modeloSelecionado) {
       setErro(
         "Selecione um modelo.",
@@ -2793,7 +2820,9 @@ function DocumentosPaciente({
             </label>
 
             <label>
-              <span>Profissional responsável</span>
+              <span>
+                Profissional responsável{ehReceituario ? " *" : ""}
+              </span>
               <select
                 value={profissionalId}
                 onChange={(evento) => setProfissionalId(evento.target.value)}
@@ -2808,6 +2837,11 @@ function DocumentosPaciente({
                   </option>
                 ))}
               </select>
+              {ehReceituario && !profissionalId && (
+                <small>
+                  Obrigatório para emitir receita: selecione o prescritor.
+                </small>
+              )}
               {profissionais.length === 0 && <AvisoSemProfissionais />}
             </label>
 

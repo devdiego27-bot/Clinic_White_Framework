@@ -391,8 +391,11 @@ export async function estornarEstoqueDoProcedimento({
   const consumo = await cliente.consumoEstoqueProcedimento.findFirst({
     where: { areaSistema, origemTipo, origemRegistroId },
     include: {
+      // SEM filtro de área (varredura 10): a saída da transferência
+      // automática mora na OUTRA área; filtrar por areaSistema
+      // deixava essa perna sem estorno e o saldo da outra área
+      // nunca voltava no cancelamento.
       construtorIaConsumoEstoqueProcedimentoMovimentacaoConsumoEstoqueProcedimentoId: {
-        where: { areaSistema },
         include: { movimentacaoEstoque: { select: { id: true, produtoId: true, tipoMovimentacao: true, areaSistema: true } } },
       },
     },
@@ -424,9 +427,15 @@ export async function estornarEstoqueDoProcedimento({
     estornos.push(resultado.movimentacao);
   }
 
+  // Devolve exatamente o que saiu (baixa parcial devolve só a
+  // parte baixada, via estorno de cada movimentação) e limpa a
+  // pendência: cancelada a evolução, não há reposição a cobrar.
+  const pendenciasLimpas = Array.isArray(consumo.pendenciasEstoque)
+    ? consumo.pendenciasEstoque.length
+    : 0;
   const atualizado = await cliente.consumoEstoqueProcedimento.update({
     where: { id: consumo.id },
-    data: { estornadoEm: new Date() },
+    data: { estornadoEm: new Date(), pendenciasEstoque: null },
   });
-  return { consumo: atualizado, idempotente: false, estornos };
+  return { consumo: atualizado, idempotente: false, estornos, pendenciasLimpas };
 }

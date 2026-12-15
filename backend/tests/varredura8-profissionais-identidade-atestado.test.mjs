@@ -211,11 +211,13 @@ test("clínica nova/migrada sem tipos: seed cria atestado das duas áreas e dema
     "SOLICITACAO_EXAMES_CIRURGIAS_ODONTOLOGICAS",
     CODIGO_TIPO_ATESTADO_ODONTOLOGICO,
     CODIGO_TIPO_ATESTADO_HARMONIZACAO,
+    // Varredura 10: receita da Harmonização entrou no seed.
+    "RECEITUARIO_HARMONIZACAO",
   ]) {
     assert.ok(codigos.includes(codigo), `tipo ${codigo} deveria existir`);
   }
-  assert.equal(modelos.length, 5);
-  assert.equal(versoes.length, 5);
+  assert.equal(modelos.length, 6);
+  assert.equal(versoes.length, 6);
   const atestadoOdonto = tipos.find((item) => item.codigo === CODIGO_TIPO_ATESTADO_ODONTOLOGICO);
   assert.equal(atestadoOdonto.areaSistema, "ODONTOLOGIA");
   const atestadoHarm = tipos.find((item) => item.codigo === CODIGO_TIPO_ATESTADO_HARMONIZACAO);
@@ -226,8 +228,8 @@ test("seed é idempotente: segunda execução não duplica tipo nem modelo", asy
   const { cliente, tipos, modelos } = clienteFakeDocumentos();
   await garantirEstruturasDocumentosClinica(cliente);
   await garantirEstruturasDocumentosClinica(cliente);
-  assert.equal(tipos.length, 5);
-  assert.equal(modelos.length, 5);
+  assert.equal(tipos.length, 6);
+  assert.equal(modelos.length, 6);
 });
 
 test("tipo legado inativo/excluído/sem área é reativado e corrigido pelo código", async () => {

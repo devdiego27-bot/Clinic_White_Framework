@@ -161,7 +161,8 @@ function calcularIdadePerfil(
     idade -= 1;
   }
 
-  return idade;
+  // Nascimento futuro/absurdo legado: nunca idade negativa.
+  return idade >= 0 && idade <= 130 ? idade : null;
 }
 
 function obterWhatsappPerfil(

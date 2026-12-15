@@ -16,6 +16,7 @@ export const CODIGO_TIPO_RECEITUARIO = "RECEITUARIO_ODONTOLOGICO";
 export const NOME_MODELO_RECEITUARIO = "Receituário Odontológico Padrão";
 export const CODIGO_TIPO_ATESTADO_ODONTOLOGICO = "ATESTADO_ODONTOLOGICO";
 export const CODIGO_TIPO_ATESTADO_HARMONIZACAO = "ATESTADO_HARMONIZACAO";
+export const CODIGO_TIPO_RECEITUARIO_HARMONIZACAO = "RECEITUARIO_HARMONIZACAO";
 
 const MARGENS_MODELO = {
   superior: 20,
@@ -177,6 +178,21 @@ export const DEFINICOES_DOCUMENTOS_PRESCRITOR = Object.freeze({
     corpoHtml: CORPO_ATESTADO,
     parametrosExtra: ["atestado.finalidade", "atestado.periodo", "atestado.texto"],
   }),
+  // Receita da Harmonização (varredura 10): só existia receituário
+  // odontológico; na Harmonização a receita ficava indisponível.
+  RECEITA_HARMONIZACAO: definicaoDocumento({
+    areaSistema: "HARMONIZACAO",
+    codigo: CODIGO_TIPO_RECEITUARIO_HARMONIZACAO,
+    nomeTipo: "Receituário de Harmonização Facial",
+    categoriaDocumento: "Receita",
+    nomeModelo: "Receituário de Harmonização Facial Padrão",
+    descricao:
+      "Receituário clínico emitido por profissional da área de harmonização facial e vinculado ao prontuário do paciente. Não utilizar para medicamentos sujeitos a controle especial ou formulários sanitários específicos.",
+    titulo: "RECEITUÁRIO",
+    corpoHtml: `
+    <div style="min-height: 330px; margin-top: 26px; padding: 18px 4px; white-space: pre-line; font-size: 15px;">{{receituario.prescricao}}</div>`,
+    parametrosExtra: ["receituario.prescricao"],
+  }),
   ATESTADO_HARMONIZACAO: definicaoDocumento({
     areaSistema: "HARMONIZACAO",
     codigo: CODIGO_TIPO_ATESTADO_HARMONIZACAO,
@@ -327,6 +343,13 @@ export async function garantirEstruturasDocumentosClinica(clientePrisma) {
     );
   }
   return resultado;
+}
+
+export async function garantirEstruturaReceitaHarmonizacao(clientePrisma) {
+  return garantirEstruturaDocumentoPrescritor(
+    clientePrisma,
+    "RECEITA_HARMONIZACAO",
+  );
 }
 
 export async function garantirEstruturaAtestadoHarmonizacao(clientePrisma) {

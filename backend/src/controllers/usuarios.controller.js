@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 import {
   registrarAuditoria,
@@ -741,29 +742,9 @@ export async function listarUsuarios(
 
     const where = {};
 
-    if (busca) {
-      where.OR = [
-        {
-          nome: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          email: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-      ];
-    }
+    // Busca sem acento dos dois lados (varredura 10): o contains
+    // do Postgres é sensível a acento ("jose" não achava "José");
+    // filtra em memória sobre os demais filtros, como Pedidos.
 
     if (
       perfilInformado &&
@@ -1004,7 +985,7 @@ export async function listarUsuarios(
       ]);
 
     return response.json({
-      usuarios,
+      usuarios: filtrarPorBuscaSemAcento(usuarios, busca, ["nome", "email"]),
 
       resumo: {
         total,

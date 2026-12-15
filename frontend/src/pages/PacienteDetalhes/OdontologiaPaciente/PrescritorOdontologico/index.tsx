@@ -77,8 +77,9 @@ import EditorFormulaOdontologica
 import EditorReceitaOdontologica
   from "./EditorReceitaOdontologica";
 
-import { confirmarInterno } from "../../../../utils/dialogo-interno";
+import { confirmarInterno, escolherOpcaoInterna } from "../../../../utils/dialogo-interno";
 import "./prescritor-odontologico.css";
+import { textoCorrespondeBusca } from "../../../../utils/busca-e-datas";
 
 interface PrescritorOdontologicoProps {
   pacienteId:
@@ -584,12 +585,7 @@ function PrescritorOdontologico({
   const prescricoesFiltradas =
     useMemo(
       () => {
-        const termo =
-          buscaHistorico
-            .trim()
-            .toLocaleLowerCase(
-              "pt-BR",
-            );
+        const termo = buscaHistorico.trim();
 
         if (!termo) {
           return prescricoesDoTipo;
@@ -624,19 +620,10 @@ function PrescritorOdontologico({
                     " ",
                   ),
               ]
-                .filter(
-                  Boolean,
-                )
-                .join(
-                  " ",
-                )
-                .toLocaleLowerCase(
-                  "pt-BR",
-                );
+                .filter(Boolean)
+                .join(" ");
 
-            return textoPesquisa.includes(
-              termo,
-            );
+            return textoCorrespondeBusca(textoPesquisa, termo);
           },
         );
       },
@@ -736,16 +723,7 @@ function PrescritorOdontologico({
             );
 
         const escolha =
-          window.prompt(
-            [
-              "Selecione o certificado:",
-              "",
-              opcoes,
-            ].join(
-              "\n",
-            ),
-            "1",
-          );
+          await escolherOpcaoInterna({ titulo: "Escolha o certificado", opcoes: opcoes.split("\n").map((linha) => ({ valor: linha.split(" - ")[0].trim(), rotulo: linha })) });
 
         if (escolha === null) {
           return;
@@ -2188,9 +2166,12 @@ function PrescritorOdontologico({
                   >
                     <FiClock />
 
-                    {nomesStatus[
-                      prescricao.status
-                    ]}
+                    {nomesStatus[prescricao.status]}
+                    {prescricao.status === "RASCUNHO" &&
+                    !prescricao.profissionalId &&
+                    !prescricao.profissional
+                      ? " incompleto — sem prescritor"
+                      : ""}
                   </span>
                 </article>
               ),

@@ -29,6 +29,7 @@ import {
 } from "react-icons/fi";
 
 import api from "../../services/api";
+import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
 
 import {
   useAuth,
@@ -732,11 +733,11 @@ function Usuarios() {
           "/usuarios",
           {
             params: {
-              busca:
-                filtrosConsulta
-                  .busca
-                  .trim() ||
-                undefined,
+              // Busca textual é filtrada no cliente com o helper
+              // único sem acento (varredura 10: "jose" não achava
+              // "José" na busca do servidor). Os demais filtros
+              // continuam no servidor.
+              busca: undefined,
 
               perfil:
                 filtrosConsulta
@@ -759,7 +760,14 @@ function Usuarios() {
 
       if (sequencia !== sequenciaCargaRef.current) return;
       setUsuarios(
-        [...new Map(response.data.usuarios.map((u) => [u.id, u])).values()].sort(
+        [...new Map(response.data.usuarios.map((u) => [u.id, u])).values()]
+          .filter((usuario) =>
+            textoCorrespondeBusca(
+              `${usuario.nome} ${usuario.email} ${usuario.profissao ?? ""}`,
+              filtrosConsulta.busca,
+            ),
+          )
+          .sort(
           (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime(),
         ),
       );

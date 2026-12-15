@@ -48,7 +48,7 @@ import {
   visualizarBlobEvolucao,
 } from "../gerar-pdf-evolucao";
 
-import { confirmarInterno } from "../../../../utils/dialogo-interno";
+import { confirmarInterno, escolherOpcaoInterna } from "../../../../utils/dialogo-interno";
 
 /*
  * ACOES_PDF_ASSINATURA_EVOLUCAO
@@ -116,7 +116,7 @@ function formatarData(
   );
 }
 
-function escolherCertificado(
+async function escolherCertificado(
   certificados:
     CertificadoWindows[],
 ) {
@@ -166,17 +166,7 @@ function escolherCertificado(
       );
 
   const resposta =
-    window.prompt(
-      [
-        "Escolha o certificado:",
-        "",
-        opcoes,
-        "",
-        "Digite o número correspondente.",
-      ].join(
-        "\n",
-      ),
-    );
+    await escolherOpcaoInterna({ titulo: "Escolha o certificado", opcoes: opcoes.split("\n").map((linha) => ({ valor: linha.split(" - ")[0].trim(), rotulo: linha })) });
 
   if (
     resposta === null
@@ -208,23 +198,9 @@ function escolherCertificado(
   ];
 }
 
-function escolherMetodoAssinatura():
-  | MetodoAssinaturaWindows
-  | null {
+async function escolherMetodoAssinatura(): Promise<MetodoAssinaturaWindows | null> {
   const resposta =
-    window.prompt(
-      [
-        "Informe o tipo do certificado:",
-        "",
-        "1 - A1 instalado no Windows",
-        "2 - A3 conectado por token ou cartão",
-        "",
-        "Digite 1 ou 2.",
-      ].join(
-        "\n",
-      ),
-      "1",
-    );
+    await escolherOpcaoInterna({ titulo: "Informe o tipo do certificado", opcoes: [{ valor: "1", rotulo: "A1 instalado no Windows" }, { valor: "2", rotulo: "A3 em token ou cartão" }] });
 
   if (
     resposta === null
@@ -513,7 +489,7 @@ function AcoesPdfEvolucao({
         );
 
       const certificado =
-        escolherCertificado(
+        await escolherCertificado(
           certificados,
         );
 
@@ -524,7 +500,7 @@ function AcoesPdfEvolucao({
       }
 
       const metodo =
-        escolherMetodoAssinatura();
+        await escolherMetodoAssinatura();
 
       if (
         !metodo

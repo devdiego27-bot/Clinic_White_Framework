@@ -48,7 +48,7 @@ import {
   gerarPdfPlanoTratamentoOdontologico,
 } from "./gerar-pdf-plano-tratamento-odontologico";
 
-import { confirmarInterno } from "../../../utils/dialogo-interno";
+import { confirmarInterno, escolherOpcaoInterna } from "../../../utils/dialogo-interno";
 
 interface AssinaturaPlanoTratamentoOdontologicoProps {
   pacienteId: string;
@@ -191,7 +191,7 @@ function formatarDataHora(
   );
 }
 
-function escolherCertificado(
+async function escolherCertificado(
   certificados:
     CertificadoWindows[],
 ) {
@@ -241,16 +241,7 @@ function escolherCertificado(
       );
 
   const escolha =
-    window.prompt(
-      [
-        "Escolha o certificado digital:",
-        "",
-        opcoes,
-      ].join(
-        "\n",
-      ),
-      "1",
-    );
+    await escolherOpcaoInterna({ titulo: "Escolha o certificado", opcoes: opcoes.split("\n").map((linha) => ({ valor: linha.split(" - ")[0].trim(), rotulo: linha })) });
 
   if (
     escolha ===
@@ -285,21 +276,9 @@ function escolherCertificado(
   ];
 }
 
-function escolherMetodoAssinatura():
-  MetodoAssinaturaWindows |
-  null {
+async function escolherMetodoAssinatura(): Promise<MetodoAssinaturaWindows | null> {
   const escolha =
-    window.prompt(
-      [
-        "Informe o tipo do certificado:",
-        "",
-        "1 - A1 instalado no Windows",
-        "3 - A3 em token ou cartão",
-      ].join(
-        "\n",
-      ),
-      "1",
-    );
+    await escolherOpcaoInterna({ titulo: "Informe o tipo do certificado", opcoes: [{ valor: "1", rotulo: "A1 instalado no Windows" }, { valor: "3", rotulo: "A3 em token ou cartão" }] });
 
   if (
     escolha ===
@@ -446,7 +425,7 @@ function AssinaturaPlanoTratamentoOdontologico({
         );
 
       const certificado =
-        escolherCertificado(
+        await escolherCertificado(
           certificados,
         );
 
@@ -457,7 +436,7 @@ function AssinaturaPlanoTratamentoOdontologico({
       }
 
       const metodo =
-        escolherMetodoAssinatura();
+        await escolherMetodoAssinatura();
 
       if (
         !metodo

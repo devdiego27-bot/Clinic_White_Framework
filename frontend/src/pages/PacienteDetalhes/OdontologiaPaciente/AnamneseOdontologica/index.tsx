@@ -1,8 +1,7 @@
 import axios from "axios";
 
 import {
-  confirmarInterno,
-} from "../../../../utils/dialogo-interno";
+  confirmarInterno, escolherOpcaoInterna, pedirMotivoInterno } from "../../../../utils/dialogo-interno";
 
 import {
   useAuth,
@@ -801,7 +800,7 @@ function AnamneseOdontologicaPaciente({
     );
   }
 
-  function escolherCertificado(
+  async function escolherCertificado(
     certificados:
       CertificadoWindows[],
   ) {
@@ -831,14 +830,7 @@ function AnamneseOdontologicaPaciente({
         .join("\n");
 
     const escolha =
-      window.prompt(
-        [
-          "Escolha o certificado:",
-          "",
-          opcoes,
-        ].join("\n"),
-        "1",
-      );
+      await escolherOpcaoInterna({ titulo: "Escolha o certificado", opcoes: opcoes.split("\n").map((linha) => ({ valor: linha.split(" - ")[0].trim(), rotulo: linha })) });
 
     if (escolha === null) {
       return null;
@@ -863,19 +855,9 @@ function AnamneseOdontologicaPaciente({
     return disponiveis[indice];
   }
 
-  function escolherMetodoAssinatura():
-    MetodoAssinaturaWindows |
-    null {
+  async function escolherMetodoAssinatura(): Promise<MetodoAssinaturaWindows | null> {
     const escolha =
-      window.prompt(
-        [
-          "Informe o tipo do certificado:",
-          "",
-          "1 - A1 instalado no Windows",
-          "3 - A3 em token ou cartão",
-        ].join("\n"),
-        "1",
-      );
+      await escolherOpcaoInterna({ titulo: "Informe o tipo do certificado", opcoes: [{ valor: "1", rotulo: "A1 instalado no Windows" }, { valor: "3", rotulo: "A3 em token ou cartão" }] });
 
     if (escolha === null) {
       return null;
@@ -1015,7 +997,7 @@ function AnamneseOdontologicaPaciente({
         );
 
       const certificado =
-        escolherCertificado(
+        await escolherCertificado(
           certificados,
         );
 
@@ -1024,7 +1006,7 @@ function AnamneseOdontologicaPaciente({
       }
 
       const metodo =
-        escolherMetodoAssinatura();
+        await escolherMetodoAssinatura();
 
       if (!metodo) {
         return;
@@ -1341,9 +1323,7 @@ function AnamneseOdontologicaPaciente({
     }
 
     const motivo =
-      window.prompt(
-        "Informe o motivo da reabertura da anamnese:",
-      );
+      await pedirMotivoInterno({ titulo: "Reabrir esta anamnese?", rotuloMotivo: "Motivo da reabertura", confirmar: "Continuar" });
 
     if (motivo === null) {
       return;
@@ -1422,12 +1402,11 @@ function AnamneseOdontologicaPaciente({
       return;
     }
 
-    const motivo =
-      window
-        .prompt(
-          "Informe o motivo do cancelamento da anamnese:",
-        )
-        ?.trim();
+    const motivo = await pedirMotivoInterno({
+      titulo: "Cancelar esta anamnese?",
+      rotuloMotivo: "Motivo do cancelamento",
+      confirmar: "Cancelar anamnese",
+    });
 
     if (!motivo) {
       return;

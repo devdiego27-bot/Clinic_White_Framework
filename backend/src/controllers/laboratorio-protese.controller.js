@@ -348,12 +348,7 @@ export async function listarPedidos(request, response) {
       where.tipo = tipo;
     }
 
-    if (request.query.laboratorio) {
-      where.laboratorio = {
-        contains: String(request.query.laboratorio).trim(),
-        mode: "insensitive",
-      };
-    }
+    // Filtro de laboratório sem acento em memória (varredura 10).
 
     // Busca por paciente sem acento dos dois lados filtra em memória
     // abaixo (nome completo em qualquer ordem).
@@ -392,7 +387,7 @@ export async function listarPedidos(request, response) {
       where.prazoEntrega = { ...(where.prazoEntrega || {}), lt: inicioHoje };
     }
 
-    const [pedidos, contadores] = await Promise.all([
+    let [pedidos, contadores] = await Promise.all([
       prisma.pedidoProtese.findMany({
         where,
         include: incluirPedido,
@@ -404,13 +399,13 @@ export async function listarPedidos(request, response) {
       calcularContadores(),
     ]);
 
-    const pedidosFiltrados = request.query.busca
-      ? filtrarPorBuscaSemAcento(pedidos, request.query.busca, [
-          (pedido) => pedido.paciente?.nome,
-          "laboratorio",
-          "descricao",
-        ])
-      : pedidos;
+    // Filtro de laboratório também sem acento, antes da busca geral.
+    pedidos = filtrarPorBuscaSemAcento(
+      pedidos, request.query.laboratorio, ["laboratorio"],
+    );
+    const pedidosFiltrados = filtrarPorBuscaSemAcento(pedidos, request.query.busca, [
+      (pedido) => pedido.paciente?.nome, "laboratorio", "descricao",
+    ]);
 
     return response.json({
       pedidos: pedidosFiltrados.map(serializarPedido),

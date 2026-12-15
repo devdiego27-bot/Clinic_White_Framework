@@ -105,3 +105,89 @@ export function formatarDataPagamento(valor: unknown): string {
   );
   return formatarDataHoraBrasilia(texto);
 }
+
+// --- Varredura 10: validação de datas de tela -----------------------
+// Nascimento ano 9999 era aceito e a ficha mostrava idade −7973;
+// validade de lote vencida entrava sem aviso. Regra única de tela
+// (o backend continua sendo a autoridade e pode recusar):
+
+export function hojeISOlocal(agora = new Date()): string {
+  return `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}`;
+}
+
+/** Data pura AAAA-MM-DD real (mês/dia existentes), ano de 4 dígitos. */
+export function dataPuraValida(valor: unknown): boolean {
+  const pura = extrairDataPuraISO(valor);
+  if (!pura || String(valor).trim().length !== 10) return false;
+  const [ano, mes, dia] = pura.split("-").map(Number);
+  if (ano < 1900 || ano > 2100) return false;
+  const data = new Date(Date.UTC(ano, mes - 1, dia));
+  return (
+    data.getUTCFullYear() === ano &&
+    data.getUTCMonth() === mes - 1 &&
+    data.getUTCDate() === dia
+  );
+}
+
+/**
+ * Erro de nascimento ou null se válido/vazio. Não futuro e idade
+ * plausível (até 130 anos): ano 9999 e ano 1800 são recusados na
+ * tela com mensagem, em vez de idade negativa/absurda na ficha.
+ */
+export function erroDataNascimento(valor: unknown): string | null {
+  const texto = String(valor ?? "").trim();
+  if (!texto) return null;
+  if (!dataPuraValida(texto)) {
+    return "Informe uma data de nascimento válida (dia, mês e ano reais).";
+  }
+  const hoje = hojeISOlocal();
+  if (texto > hoje) {
+    return "A data de nascimento não pode estar no futuro. Confira o ano digitado.";
+  }
+  const anoMinimo = Number(hoje.slice(0, 4)) - 130;
+  if (Number(texto.slice(0, 4)) < anoMinimo) {
+    return "A data de nascimento parece incorreta (idade acima de 130 anos). Confira o ano digitado.";
+  }
+  return null;
+}
+
+/** Idade plausível ou null (nunca negativa nem absurda na tela). */
+export function idadePlausivel(valor: unknown): number | null {
+  const pura = extrairDataPuraISO(valor);
+  if (!pura || erroDataNascimento(pura)) return null;
+  const [ano, mes, dia] = pura.split("-").map(Number);
+  const agora = new Date();
+  let idade = agora.getFullYear() - ano;
+  if (
+    agora.getMonth() + 1 < mes ||
+    (agora.getMonth() + 1 === mes && agora.getDate() < dia)
+  ) {
+    idade -= 1;
+  }
+  return idade >= 0 && idade <= 130 ? idade : null;
+}
+
+/** Validade já vencida (antes de hoje) — exige confirmação explícita. */
+export function validadeVencida(valor: unknown): boolean {
+  const pura = extrairDataPuraISO(valor);
+  return Boolean(pura && dataPuraValida(pura) && pura < hojeISOlocal());
+}
+
+/**
+ * Data absurda em campo comum (validade, vencimento, previsão...):
+ * ano fora de 2000–2100 ou dia inexistente. Nascimento tem regra
+ * própria (erroDataNascimento); datas históricas legítimas de
+ * cadastro (aquisição/manutenção) usam só dataPuraValida.
+ */
+export function erroDataAbsurda(
+  valor: unknown,
+  rotulo = "A data",
+): string | null {
+  const texto = String(valor ?? "").trim();
+  if (!texto) return null;
+  const pura = texto.slice(0, 10);
+  if (!dataPuraValida(pura) || Number(pura.slice(0, 4)) < 2000) {
+    return `${rotulo} parece incorreta. Confira dia, mês e ano digitados.`;
+  }
+  return null;
+}

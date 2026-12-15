@@ -14,7 +14,11 @@ import {
   profissionalAtendeArea,
   whereProfissionaisDaArea,
 } from "../lib/profissionais-area.js";
-import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
+import {
+  filtrarPorBuscaSemAcento,
+  normalizarTextoComparacao,
+} from "../utils/normalizacao-texto.js";
+import { validarDataNascimento } from "../utils/data-calendario.js";
 
 const statusPermitidos = new Set([
   "ATIVO",
@@ -378,6 +382,11 @@ function prepararDadosPaciente(
           body[campoData.nome],
           campoData.rotulo,
         );
+      // Nascimento futuro/implausível é erro claro (varredura 10):
+      // ano 9999 gerava idade -7973 na ficha.
+      if (campoData.nome === "dataNascimento" && dados[campoData.nome]) {
+        validarDataNascimento(dados[campoData.nome]);
+      }
     }
   }
 
@@ -564,7 +573,17 @@ function tratarErro(
       });
   }
 
+  if (error.codigo === "PACIENTE_POSSIVEL_DUPLICADO") {
+    return response.status(409).json({
+      erro: error.message,
+      codigo: error.codigo,
+      requerConfirmacaoDuplicado: true,
+      pacienteExistente: error.pacienteExistente || null,
+    });
+  }
+
   if (
+    error.codigo?.startsWith("DATA_") ||
     error.message?.includes(
       "inválid",
     ) ||
@@ -611,6 +630,46 @@ export function serializarPacienteArea(paciente, areaSistema) {
       ? comSeloEscopoArea(paciente.origemPaciente, areaSistema)
       : paciente.origemPaciente,
   };
+}
+
+// Paciente duplicado (varredura 10): mesmo nome (sem acento/caixa)
+// + mesmo telefone/whatsapp (só dígitos) devolve conflito
+// confirmável — a tela pergunta e reenvia com
+// confirmarDuplicado=true. Homônimo com telefone diferente, ou
+// mesmo telefone com nome diferente, cadastra normal.
+export function pacientePareceDuplicado(dados, existente) {
+  const nomeNovo = normalizarTextoComparacao(dados?.nome);
+  const nomeExistente = normalizarTextoComparacao(existente?.nome);
+  if (!nomeNovo || nomeNovo !== nomeExistente) return false;
+  const telefones = (registro) => [registro?.telefone, registro?.whatsapp]
+    .map((valor) => String(valor ?? "").replace(/\D/g, ""))
+    .filter((digitos) => digitos.length >= 8);
+  const novos = telefones(dados);
+  const existentes = telefones(existente);
+  return novos.some((telefone) => existentes.includes(telefone));
+}
+
+async function garantirPacienteNaoDuplicado(dados, { ignorarId = null, confirmarDuplicado = false } = {}) {
+  if (confirmarDuplicado === true || !dados?.nome) return;
+  const candidatos = await prisma.paciente.findMany({
+    where: ignorarId ? { id: { not: ignorarId } } : {},
+    select: { id: true, nome: true, telefone: true, whatsapp: true, codigoPublico: true },
+  }).catch(() => []);
+  const duplicado = (candidatos || []).find((candidato) =>
+    pacientePareceDuplicado(dados, candidato));
+  if (duplicado) {
+    const erro = criarErroPaciente(
+      `Já existe um paciente cadastrado com o nome "${duplicado.nome}" e o mesmo telefone. Se for a mesma pessoa, use o cadastro existente; se for outra pessoa, confirme para cadastrar mesmo assim.`,
+      409,
+    );
+    erro.codigo = "PACIENTE_POSSIVEL_DUPLICADO";
+    erro.pacienteExistente = {
+      id: duplicado.id,
+      nome: duplicado.nome,
+      codigoPublico: duplicado.codigoPublico ?? null,
+    };
+    throw erro;
+  }
 }
 
 async function validarOrigemEResponsavelPaciente(dados, areaSistema) {
@@ -886,6 +945,9 @@ export async function criarPaciente(
       );
 
     await validarOrigemEResponsavelPaciente(dados, areaSistema);
+    await garantirPacienteNaoDuplicado(dados, {
+      confirmarDuplicado: request.body?.confirmarDuplicado === true,
+    });
 
     const paciente =
       await prisma.paciente.create({

@@ -20,6 +20,11 @@ import {
 import { converterDataCalendario } from "../utils/data-calendario.js";
 import { listarProfissionaisClinica } from "./orcamento-unificado.service.js";
 import { profissionalAtendeArea } from "../lib/profissionais-area.js";
+import {
+  deCentavos,
+  multiplicarCentavos,
+  paraCentavos,
+} from "../utils/dinheiro.js";
 
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
@@ -648,14 +653,9 @@ function normalizarValor({
     );
   }
 
-  return Math.round(
-    (
-      numero +
-      Number.EPSILON
-    ) *
-    100,
-  ) /
-    100;
+  // Centavos exatos (varredura 10): Decimal da forma textual, sem
+  // float — desconto de R$ 50,00 grava 50,00, nunca 49,93.
+  return deCentavos(paraCentavos(numero));
 }
 
 function normalizarQuantidade(
@@ -737,29 +737,25 @@ function normalizarInteiro({
   return numero;
 }
 
-function calcularValorItem({
+export function calcularValorItemPlano({
   quantidade,
   valorUnitario,
   desconto,
   acrescimo,
 }) {
-  const valor =
-    quantidade *
-      valorUnitario -
-    desconto +
-    acrescimo;
-
-  return Math.max(
-    0,
-    Math.round(
-      (
-        valor +
-        Number.EPSILON
-      ) *
-      100,
-    ) /
-      100,
-  );
+  // Centavos exatos (varredura 10) e desconto maior que o item é
+  // erro claro, nunca clamp silencioso para zero.
+  const brutoCentavos = multiplicarCentavos(quantidade, valorUnitario) ?? 0;
+  const descontoCentavos = paraCentavos(desconto) ?? 0;
+  const acrescimoCentavos = paraCentavos(acrescimo) ?? 0;
+  if (descontoCentavos > brutoCentavos + acrescimoCentavos) {
+    throw criarErro(
+      "O desconto do item é maior que o valor do item. Ajuste o desconto ou o valor unitário.",
+      422,
+      "DESCONTO_ITEM_MAIOR_QUE_VALOR",
+    );
+  }
+  return deCentavos(brutoCentavos - descontoCentavos + acrescimoCentavos);
 }
 
 function garantirAreaOdontologia() {
@@ -1761,7 +1757,7 @@ async function montarDadosItem({
     acrescimo,
 
     valorTotal:
-      calcularValorItem({
+      calcularValorItemPlano({
         quantidade,
         valorUnitario,
         desconto,
@@ -1850,37 +1846,26 @@ async function recalcularTotalPlano({
     );
   }
 
-  const subtotal =
-    plano.itens.reduce(
-      (
-        acumulado,
-        item,
-      ) =>
-        acumulado +
-        Number(
-          item.valorTotal,
-        ),
-      0,
+  // Centavos exatos (varredura 10): subtotal 500,00 - desconto
+  // 50,00 = 450,00 sempre; desconto maior que subtotal+acréscimo é
+  // erro claro (antes o clamp para zero escondia o desconto errado
+  // e o total saía divergente do desconto exibido).
+  const subtotalCentavos = plano.itens.reduce(
+    (acumulado, item) => acumulado + (paraCentavos(item.valorTotal) ?? 0),
+    0,
+  );
+  const descontoCentavos = paraCentavos(plano.desconto) ?? 0;
+  const acrescimoCentavos = paraCentavos(plano.acrescimo) ?? 0;
+  if (descontoCentavos > subtotalCentavos + acrescimoCentavos) {
+    throw criarErro(
+      "O desconto do plano é maior que o valor total dos itens. Ajuste o desconto do plano.",
+      422,
+      "DESCONTO_PLANO_MAIOR_QUE_TOTAL",
     );
-
-  const valorTotal =
-    Math.max(
-      0,
-      Math.round(
-        (
-          subtotal -
-          Number(
-            plano.desconto,
-          ) +
-          Number(
-            plano.acrescimo,
-          ) +
-          Number.EPSILON
-        ) *
-        100,
-      ) /
-        100,
-    );
+  }
+  const valorTotal = deCentavos(
+    subtotalCentavos - descontoCentavos + acrescimoCentavos,
+  );
 
   await cliente
     .planoTratamentoOdontologico

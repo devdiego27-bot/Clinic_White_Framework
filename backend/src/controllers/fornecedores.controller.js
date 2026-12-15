@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
   comSeloEscopoArea,
@@ -466,97 +467,7 @@ export async function listarFornecedores(
     const escopo = whereEscopoArea(obterAreaAtivaContexto());
     const where = escopo.OR ? { AND: [escopo] } : {};
 
-    if (busca) {
-      const digitosBusca =
-        busca.replace(
-          /\D/g,
-          "",
-        );
-
-      where.OR = [
-        {
-          nomeFantasia: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          razaoSocial: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          contatoResponsavel: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          email: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          telefone: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          whatsapp: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        ...(digitosBusca
-          ? [
-              {
-                cpfCnpj: {
-                  contains:
-                    digitosBusca,
-                },
-              },
-            ]
-          : []),
-      ];
-    }
-
-    if (cidade) {
-      where.cidade = {
-        contains:
-          cidade,
-
-        mode:
-          "insensitive",
-      };
-    }
-
+    // Busca/cidade sem acento em memória (varredura 10).
     if (estado) {
       where.estado =
         estado;
@@ -570,12 +481,17 @@ export async function listarFornecedores(
         ativoInformado;
     }
 
-    const fornecedores = await prisma.fornecedor.findMany({
+    const encontrados = await prisma.fornecedor.findMany({
       where,
       select: selecaoFornecedor,
       // Lista/dropdown alfabéticos e estáveis (varredura 6).
       orderBy: [{ nomeFantasia: "asc" }, { createdAt: "desc" }],
     });
+    const fornecedores = filtrarPorBuscaSemAcento(
+      filtrarPorBuscaSemAcento(encontrados, cidade, ["cidade"]),
+      busca,
+      ["nomeFantasia", "razaoSocial", "contatoResponsavel", "email", "telefone", "whatsapp", "cpfCnpj"],
+    );
 
     // Dropdown/API sem duplicados: mesmo CPF/CNPJ ou mesmo nome
     // normalizado aparece uma vez (área ativa vence Ambas).

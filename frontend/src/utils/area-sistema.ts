@@ -78,4 +78,56 @@ export const exemplosPorArea = {
         : "Ex.: Termo de consentimento",
   grupoCategoriaProduto: (areaAtiva: string | null | undefined) =>
     ehOdontologia(areaAtiva) ? "Odontologia" : "Harmonização facial",
+  // Varredura 10: textos fixos da outra área em telas compartilhadas
+  // (agendamento Odontologia "Avaliação facial", orçamento
+  // Harmonização "Plano de tratamento", item Odontologia falando de
+  // regiões/produto). Toda tela compartilhada usa estes exemplos.
+  tituloAgendamento: (areaAtiva: string | null | undefined) =>
+    ehOdontologia(areaAtiva)
+      ? "Ex.: Avaliação odontológica"
+      : areaAtiva === "HARMONIZACAO"
+        ? "Ex.: Avaliação facial"
+        : "Ex.: Avaliação",
+  tituloOrcamento: (areaAtiva: string | null | undefined) =>
+    ehOdontologia(areaAtiva)
+      ? "Ex.: Plano de tratamento odontológico"
+      : areaAtiva === "HARMONIZACAO"
+        ? "Ex.: Planejamento de harmonização facial"
+        : "Ex.: Orçamento de tratamento",
+  descricaoItemOrcamento: (areaAtiva: string | null | undefined) =>
+    ehOdontologia(areaAtiva)
+      ? "Dente, face, material ou informações adicionais."
+      : areaAtiva === "HARMONIZACAO"
+        ? "Regiões, quantidade de produto ou informações adicionais."
+        : "Detalhes do item ou informações adicionais.",
+  nomeLivreItemOrcamento: (areaAtiva: string | null | undefined) =>
+    ehOdontologia(areaAtiva)
+      ? "Ex.: Clareamento dental (pacote)"
+      : areaAtiva === "HARMONIZACAO"
+        ? "Ex.: Pacote de harmonização facial"
+        : "Ex.: Pacote promocional de avaliação",
+  produtosUtilizadosEvolucao: (areaAtiva: string | null | undefined) =>
+    ehOdontologia(areaAtiva)
+      ? "Material, marca, lote, quantidade e dente/região."
+      : areaAtiva === "HARMONIZACAO"
+        ? "Produto, marca, lote, quantidade e região."
+        : "Produto/material, marca, lote e quantidade.",
+  equipamentoNome: (areaAtiva: string | null | undefined) =>
+    ehOdontologia(areaAtiva)
+      ? "Ex.: Autoclave 21 litros"
+      : areaAtiva === "HARMONIZACAO"
+        ? "Ex.: Aparelho de radiofrequência"
+        : "Ex.: Equipamento da clínica",
+  equipamentoMarca: (areaAtiva: string | null | undefined) =>
+    ehOdontologia(areaAtiva)
+      ? "Ex.: Cristófoli"
+      : areaAtiva === "HARMONIZACAO"
+        ? "Ex.: Marca do aparelho"
+        : "Ex.: Marca do equipamento",
+  equipamentoSala: (areaAtiva: string | null | undefined) =>
+    ehOdontologia(areaAtiva)
+      ? "Ex.: Consultório 01"
+      : areaAtiva === "HARMONIZACAO"
+        ? "Ex.: Sala de procedimentos 01"
+        : "Ex.: Sala 01",
 } as const;

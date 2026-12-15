@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { arredondarCentavos } from "../utils/dinheiro.js";
 import {
   dadosRepasseProducaoPrevista,
 } from "./repasse-procedimento.js";
@@ -36,18 +37,8 @@ function numero(
   );
 }
 
-function arredondarMoeda(
-  valor,
-) {
-  return (
-    Math.round(
-      Number(
-        valor ??
-        0,
-      ) *
-      100,
-    ) / 100
-  );
+function arredondarMoeda(valor) {
+  return arredondarCentavos(valor ?? 0);
 }
 
 function usuarioPodeGerenciar(

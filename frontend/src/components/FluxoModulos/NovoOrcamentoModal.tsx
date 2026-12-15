@@ -6,7 +6,6 @@ import { useAuth } from "../../contexts/AuthContext";
 import SeletorProcedimento from "./SeletorProcedimento";
 import AvisoSemProfissionais from "../AvisoSemProfissionais";
 import {
-  formatarMoedaFluxo,
   listarFormasPagamentoCadastradas,
   listarProfissionaisReais,
   type FormaPagamentoCadastrada,
@@ -16,6 +15,18 @@ import {
 import type { Orcamento } from "../../types/orcamento";
 import { profissionalVisivelNaArea } from "../../utils/profissional-padrao";
 import { rotuloFormaComArea } from "../../services/area-e-forma-pagamento";
+import { exemplosPorArea } from "../../utils/area-sistema";
+import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
+import {
+  centavosOuZero,
+  centavosParaNumero,
+  formatarCentavos,
+  totalItemCentavos,
+} from "../../utils/moeda-centavos";
+import {
+  confirmarDescartarAlteracoes,
+  useAlteracoesNaoSalvas,
+} from "../../utils/use-alteracoes-nao-salvas";
 import "./fluxo-modulos.css";
 
 interface PacienteOpcao {
@@ -111,11 +122,23 @@ function NovoOrcamentoModal({
       .catch(() => setProfissionais([]));
   }, [aberto, pacienteInicial?.id]);
 
+  const sujo =
+    aberto &&
+    Boolean(
+      titulo.trim() ||
+        formaPagamento ||
+        profissionalId ||
+        itens.some(
+          (item) =>
+            item.procedimento || item.nomeLivre.trim() || item.valorUnitario,
+        ),
+    );
+  useAlteracoesNaoSalvas(sujo && !salvando);
+
   if (!aberto) return null;
 
-  const valorItem = (item: ItemNovo) =>
-    (Number(String(item.quantidade).replace(",", ".")) || 0) *
-    (Number(String(item.valorUnitario).replace(",", ".")) || 0);
+  const valorItemCentavos = (item: ItemNovo) =>
+    totalItemCentavos(item.quantidade, item.valorUnitario);
   // Linha que entra no orçamento: procedimento cadastrado OU nome
   // livre. Linha totalmente vazia é ignorada; linha com valor/
   // quantidade mas sem nome nem procedimento bloqueia no salvar —
@@ -124,11 +147,11 @@ function NovoOrcamentoModal({
     Boolean(item.procedimento || item.nomeLivre.trim());
   const itemVazio = (item: ItemNovo) =>
     !itemEntra(item) &&
-    !(Number(String(item.valorUnitario).replace(",", ".")) || 0) &&
+    !centavosOuZero(item.valorUnitario) &&
     (item.quantidade.trim() === "" || Number(item.quantidade) === 1);
-  const total = itens
+  const totalCentavos = itens
     .filter(itemEntra)
-    .reduce((soma, item) => soma + valorItem(item), 0);
+    .reduce((soma, item) => soma + valorItemCentavos(item), 0);
 
   function buscarPacientes(texto: string) {
     if (temporizador.current) window.clearTimeout(temporizador.current);
@@ -141,7 +164,17 @@ function NovoOrcamentoModal({
           const lista = Array.isArray(resposta.data)
             ? resposta.data
             : resposta.data.pacientes ?? [];
-          setPacientes(lista.slice(0, 30));
+          // Busca sem acento também no cliente: o digitado manda.
+          setPacientes(
+            lista
+              .filter((opcao) =>
+                textoCorrespondeBusca(
+                  `${opcao.nome ?? ""} ${opcao.telefone ?? ""}`,
+                  texto,
+                ),
+              )
+              .slice(0, 30),
+          );
           setListaPacientesAberta(true);
         })
         .catch(() => {
@@ -219,7 +252,7 @@ function NovoOrcamentoModal({
                   quantidade:
                     Number(String(item.quantidade).replace(",", ".")) || 1,
                   valorUnitario:
-                    Number(String(item.valorUnitario).replace(",", ".")) ||
+                    centavosParaNumero(centavosOuZero(item.valorUnitario)) ||
                     item.procedimento.valorPadrao,
                 }
               : {
@@ -228,8 +261,8 @@ function NovoOrcamentoModal({
                   procedimento: item.nomeLivre.trim(),
                   quantidade:
                     Number(String(item.quantidade).replace(",", ".")) || 1,
-                  valorUnitario: Number(
-                    String(item.valorUnitario).replace(",", "."),
+                  valorUnitario: centavosParaNumero(
+                    centavosOuZero(item.valorUnitario),
                   ),
                 },
           ),
@@ -339,7 +372,7 @@ function NovoOrcamentoModal({
             Título
             <input
               value={titulo}
-              placeholder="Ex.: Plano de tratamento"
+              placeholder={exemplosPorArea.tituloOrcamento(areaAtiva)}
               onChange={(evento) => setTitulo(evento.target.value)}
             />
           </label>
@@ -371,7 +404,7 @@ function NovoOrcamentoModal({
                 Nome livre do item (sem vincular procedimento)
                 <input
                   value={item.nomeLivre}
-                  placeholder="Ex.: Pacote promocional de avaliação"
+                  placeholder={exemplosPorArea.nomeLivreItemOrcamento(areaAtiva)}
                   onChange={(evento) =>
                     setItens((atuais) =>
                       atuais.map((linha) =>
@@ -502,13 +535,19 @@ function NovoOrcamentoModal({
         </div>
 
         <p>
-          Total: <strong>{formatarMoedaFluxo(total)}</strong>
+          Total: <strong>{formatarCentavos(totalCentavos)}</strong>
         </p>
         <div className="fluxo-modal-acoes">
           <button
             type="button"
             className="fluxo-botao"
-            onClick={onFechar}
+            onClick={() => {
+              void confirmarDescartarAlteracoes("fechar este orçamento").then(
+                (descartar) => {
+                  if (descartar) onFechar();
+                },
+              );
+            }}
             disabled={salvando}
           >
             Cancelar

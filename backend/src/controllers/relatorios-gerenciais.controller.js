@@ -1,4 +1,5 @@
 ﻿import prisma from "../lib/prisma-multiarea.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 
 import {
@@ -945,15 +946,7 @@ export async function obterRelatoriosGerenciais(
         statusAgendamento;
     }
 
-    if (procedimentoFiltro) {
-      whereAgendamentos.procedimento = {
-        contains:
-          procedimentoFiltro,
-
-        mode:
-          "insensitive",
-      };
-    }
+    // Filtro de procedimento sem acento em memória (varredura 10).
 
     const whereOrcamentos = {
       data: {
@@ -992,15 +985,7 @@ export async function obterRelatoriosGerenciais(
         pacienteId;
     }
 
-    if (procedimentoFiltro) {
-      whereItensOrcamentos.procedimento = {
-        contains:
-          procedimentoFiltro,
-
-        mode:
-          "insensitive",
-      };
-    }
+    // Filtro de procedimento sem acento em memória (varredura 10).
 
     const [
       recebimentos,
@@ -1008,9 +993,9 @@ export async function obterRelatoriosGerenciais(
       parcelasReceberAbertas,
       parcelasPagarAbertas,
       pacientesNovos,
-      agendamentos,
+      agendamentosBrutos,
       orcamentos,
-      itensOrcamentos,
+      itensOrcamentosBrutos,
       produtos,
       procedimentosCadastro,
     ] =
@@ -1572,6 +1557,12 @@ export async function obterRelatoriosGerenciais(
     let totalPagarAbertoCentavos =
       0;
 
+    const agendamentos = filtrarPorBuscaSemAcento(
+      agendamentosBrutos, procedimentoFiltro, ["procedimento"],
+    );
+    const itensOrcamentos = filtrarPorBuscaSemAcento(
+      itensOrcamentosBrutos, procedimentoFiltro, ["procedimento"],
+    );
     const receitasPorForma =
       new Map();
 

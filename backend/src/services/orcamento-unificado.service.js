@@ -21,6 +21,12 @@ import {
   obterAreaAtivaContexto,
 } from "../lib/contexto-area-requisicao.js";
 import { normalizarAreaSistema, rotuloAreaSistema } from "../lib/escopo-area.js";
+import {
+  deCentavos,
+  multiplicarCentavos,
+  paraCentavos,
+  parcelasCentavos,
+} from "../utils/dinheiro.js";
 
 /*
  * Orçamento unificado (aprovado pelo Diego em 2026-12-12).
@@ -291,12 +297,34 @@ export async function validarProfissionalOrcamento(cliente, profissionalId, { ar
   return { id: profissional.id, nome: profissional.nome };
 }
 
+// Centavos exatos (varredura 10): item com desconto/acréscimo
+// próprio entra na conta (antes era ignorado e o total divergia do
+// item), e desconto maior que o total é erro claro, nunca clamp
+// silencioso para zero.
+export function subtotalOrcamentoCentavos(itens = []) {
+  return (itens || []).reduce((total, item) => {
+    const bruto = item?.valorTotal !== undefined && item?.valorTotal !== null
+      && item?.quantidade === undefined
+      ? (paraCentavos(item.valorTotal) ?? 0)
+      : (multiplicarCentavos(item?.quantidade ?? 1, item?.valorUnitario ?? 0) ?? 0)
+        - (paraCentavos(item?.desconto ?? 0) ?? 0)
+        + (paraCentavos(item?.acrescimo ?? 0) ?? 0);
+    return total + bruto;
+  }, 0);
+}
+
 export function totalOrcamentoCentavos({ itens = [], desconto = 0, acrescimo = 0 }) {
-  const subtotal = itens.reduce(
-    (total, item) => total + Math.round(Number(item.quantidade) * Number(item.valorUnitario) * 100),
-    0,
-  );
-  return Math.max(0, subtotal - Math.round(Number(desconto) * 100) + Math.round(Number(acrescimo) * 100));
+  const subtotal = subtotalOrcamentoCentavos(itens);
+  const descontoCentavos = paraCentavos(desconto ?? 0) ?? 0;
+  const acrescimoCentavos = paraCentavos(acrescimo ?? 0) ?? 0;
+  if (descontoCentavos > subtotal + acrescimoCentavos) {
+    throw erroOrcamentoUnificado(
+      "O desconto é maior que o valor total do orçamento. Ajuste o desconto.",
+      422,
+      "DESCONTO_MAIOR_QUE_TOTAL",
+    );
+  }
+  return subtotal - descontoCentavos + acrescimoCentavos;
 }
 
 function adicionarMeses(dataOriginal, quantidade) {
@@ -318,12 +346,11 @@ export function gerarParcelasReceber({ valorTotalCentavos, numeroParcelas, prime
     throw erroOrcamentoUnificado("O valor total é muito baixo para a quantidade de parcelas informada.");
   }
   const vencimento = converterDataCalendario(primeiroVencimento) || converterDataCalendario(new Date().toISOString().slice(0, 10));
-  const valorBase = Math.floor(valorTotalCentavos / parcelas);
-  const restantes = valorTotalCentavos - valorBase * parcelas;
+  const valores = parcelasCentavos(valorTotalCentavos, parcelas);
   return Array.from({ length: parcelas }, (_, indice) => ({
     numero: indice + 1,
     vencimento: adicionarMeses(vencimento, indice),
-    valor: new Prisma.Decimal(((valorBase + (indice < restantes ? 1 : 0)) / 100).toFixed(2)),
+    valor: new Prisma.Decimal(deCentavos(valores[indice]).toFixed(2)),
     valorPago: new Prisma.Decimal(0),
     status: "PENDENTE",
   }));
@@ -335,7 +362,7 @@ function centavosDe(valor, campo) {
   if (!Number.isFinite(numero) || numero < 0) {
     throw erroOrcamentoUnificado(`${campo} deve ser um valor válido, igual ou maior que zero.`);
   }
-  return Math.round(numero * 100);
+  return paraCentavos(numero) ?? 0;
 }
 
 // Cria ou sincroniza a conta a receber da aprovação, sem duplicar:
@@ -681,15 +708,26 @@ export function mapearPlanoLegado(plano) {
     duracaoMinutos: item.procedimento?.duracaoMinutos ?? null,
     status: item.status,
   }));
-  const desconto = numeroSeguro(plano.desconto);
-  const acrescimo = numeroSeguro(plano.acrescimo);
-  const subtotalItens = itens.reduce(
-    (total, item) => total + item.quantidade * item.valorUnitario,
-    0,
-  );
-  const totalCalculado = Math.max(0, subtotalItens - desconto + acrescimo);
-  const total = numeroSeguro(plano.valorTotal) || totalCalculado;
-  const subtotal = subtotalItens || Math.max(0, total + desconto - acrescimo);
+  // Centavos exatos (varredura 10): subtotal soma o valorTotal de
+  // cada item (já com desconto/acréscimo do item); antes somava
+  // quantidade x valorUnitario em float e o desconto exibido
+  // divergia do desconto gravado (50,00 virava 49,93 na tela).
+  const descontoCentavos = paraCentavos(plano.desconto) ?? 0;
+  const acrescimoCentavos = paraCentavos(plano.acrescimo) ?? 0;
+  const subtotalCentavos = (plano.itens || []).reduce((total, item) => {
+    const gravado = paraCentavos(item.valorTotal);
+    if (gravado !== null) return total + gravado;
+    return total
+      + multiplicarCentavos(item.quantidade || 1, item.valorUnitario)
+      - (paraCentavos(item.desconto) ?? 0)
+      + (paraCentavos(item.acrescimo) ?? 0);
+  }, 0);
+  const totalCentavos = paraCentavos(plano.valorTotal)
+    || (subtotalCentavos - descontoCentavos + acrescimoCentavos);
+  const desconto = deCentavos(descontoCentavos);
+  const acrescimo = deCentavos(acrescimoCentavos);
+  const subtotal = deCentavos(subtotalCentavos);
+  const total = deCentavos(totalCentavos);
   const parcelas = Math.max(1, Math.trunc(numeroSeguro(plano.parcelas)) || 1);
   return {
     id: plano.id,
@@ -706,8 +744,9 @@ export function mapearPlanoLegado(plano) {
     acrescimo,
     subtotal,
     total,
-    valorParcela: total / parcelas,
+    valorParcela: deCentavos(parcelasCentavos(totalCentavos, parcelas)[0] ?? 0),
     formaPagamento: plano.formaPagamento ?? null,
+    formaPagamentoCombinada: plano.formaPagamento ?? null,
     parcelas,
     primeiroVencimento: null,
     profissionalId: plano.profissionalResponsavelId,

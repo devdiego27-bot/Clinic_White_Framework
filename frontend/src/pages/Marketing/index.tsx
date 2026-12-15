@@ -16,6 +16,7 @@ import {
 } from "./validacao-conexao-meta";
 
 import "./marketing.css";
+import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
 
 type Aba =
   | "GERAL"
@@ -1699,12 +1700,7 @@ function Marketing() {
     dashboard
       ?.indicadores;
 
-  const filtroBusca =
-    busca
-      .trim()
-      .toLocaleLowerCase(
-        "pt-BR",
-      );
+  const filtroBusca = busca.trim();
 
   function filtrarBusca(
     itens:
@@ -1716,18 +1712,8 @@ function Marketing() {
       return itens;
     }
 
-    return itens.filter(
-      (item) =>
-        item.nome
-          .toLocaleLowerCase(
-            "pt-BR",
-          )
-          .includes(
-            filtroBusca,
-          ) ||
-        item.metaId.includes(
-          filtroBusca,
-        ),
+    return itens.filter((item) =>
+      textoCorrespondeBusca(`${item.nome} ${item.metaId}`, filtroBusca),
     );
   }
 

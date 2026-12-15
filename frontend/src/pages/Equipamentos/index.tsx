@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import ModuloCrudGenerico from "../../components/ModuloCrudGenerico";
 import { useAuth } from "../../contexts/AuthContext";
+import { exemplosPorArea } from "../../utils/area-sistema";
 
 import type {
   ConfiguracaoModuloCrud,
@@ -273,7 +274,13 @@ function configuracaoComArea(
   return {
     ...configuracao,
     campos: configuracao.campos.map((campo) =>
-      campo.nome === "tipo"
+      campo.nome === "nome"
+        ? { ...campo, placeholder: exemplosPorArea.equipamentoNome(areaAtiva) }
+        : campo.nome === "marca"
+          ? { ...campo, placeholder: exemplosPorArea.equipamentoMarca(areaAtiva) }
+          : campo.nome === "salaAtual"
+            ? { ...campo, placeholder: exemplosPorArea.equipamentoSala(areaAtiva) }
+            : campo.nome === "tipo"
         ? {
             ...campo,
             // Sem padrão presumido (nasce vazio) e sem o tipo da
@@ -282,7 +289,13 @@ function configuracaoComArea(
               const valor = typeof opcao === "string" ? opcao : opcao.valor;
               if (areaAtiva === "HARMONIZACAO") return valor !== "Equipamento odontológico";
               if (areaAtiva === "ODONTOLOGIA") return valor !== "Equipamento de harmonização";
-              return true;
+              // Sem área conhecida, nenhum tipo de área específica
+              // (era assim que "Equipamento odontológico" aparecia
+              // na Harmonização quando a área ainda não carregou).
+              return (
+                valor !== "Equipamento odontológico" &&
+                valor !== "Equipamento de harmonização"
+              );
             }),
           }
         : campo.nome === "areaSistema"

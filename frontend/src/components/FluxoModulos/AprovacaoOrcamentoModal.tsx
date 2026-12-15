@@ -16,6 +16,13 @@ import {
   rotuloFormaComArea,
 } from "../../services/area-e-forma-pagamento";
 import { formatarValorClinica } from "../../utils/rotulos-clinica";
+import {
+  centavosOuZero,
+  centavosParaNumero,
+  formatarCentavos,
+  paraCentavos,
+  rotuloParcelamento,
+} from "../../utils/moeda-centavos";
 import "./fluxo-modulos.css";
 
 export interface OrcamentoParaAprovar {
@@ -72,7 +79,7 @@ function AprovacaoOrcamentoModal({
     const totalSeguro = Number(orcamento.total);
     setValorTotal(
       Number.isFinite(totalSeguro) && totalSeguro > 0
-        ? String(totalSeguro)
+        ? ((paraCentavos(totalSeguro) ?? 0) / 100).toFixed(2)
         : "",
     );
     const parcelasSeguras = Math.trunc(Number(orcamento.parcelas));
@@ -110,7 +117,7 @@ function AprovacaoOrcamentoModal({
 
   async function confirmar(confirmarCobrancaDistinta = false) {
     if (!orcamento) return;
-    const valorNumerico = Number(String(valorTotal).replace(",", "."));
+    const valorNumerico = centavosParaNumero(centavosOuZero(valorTotal));
     if (!Number.isFinite(valorNumerico) || valorNumerico <= 0) {
       setErro(
         "Informe um valor total válido, maior que zero, para aprovar o orçamento.",
@@ -123,7 +130,7 @@ function AprovacaoOrcamentoModal({
       const resposta = await aprovarOrcamento(
         orcamento.id,
         {
-          valorTotal: Number(String(valorTotal).replace(",", ".")) || undefined,
+          valorTotal: valorNumerico || undefined,
           numeroParcelas: Math.max(1, Math.trunc(Number(parcelas) || 1)),
           primeiroVencimento: primeiroVencimento || undefined,
           formaPagamento: formaPagamento || undefined,
@@ -254,7 +261,7 @@ function AprovacaoOrcamentoModal({
                       forma.nome === formaPagamento,
                   ) ? (
                     <option value={formaPagamento}>
-                      {formaPagamento} (forma combinada)
+                      {rotuloFormaComArea(formaPagamento, null)}
                     </option>
                   ) : null}
                 </select>
@@ -278,26 +285,12 @@ function AprovacaoOrcamentoModal({
             </div>
             <p>
               Total a aprovar:{" "}
-              <strong>
-                {formatarMoedaFluxo(
-                  Number(String(valorTotal).replace(",", ".")) || 0,
-                )}
-              </strong>
+              <strong>{formatarCentavos(centavosOuZero(valorTotal))}</strong>
               {" — "}
-              {Math.max(1, Math.trunc(Number(parcelas) || 1))}x de{" "}
               <strong>
-                {formatarMoedaFluxo(
-                  (Number(String(valorTotal).replace(",", ".")) || 0) /
-                    Math.max(1, Math.trunc(Number(parcelas) || 1)),
-                )}
-              </strong>
-            </p>
-            <p>
-              Valor por parcela:{" "}
-              <strong>
-                {formatarMoedaFluxo(
-                  (Number(String(valorTotal).replace(",", ".")) || 0) /
-                    Math.max(1, Math.trunc(Number(parcelas) || 1)),
+                {rotuloParcelamento(
+                  centavosOuZero(valorTotal),
+                  Math.max(1, Math.trunc(Number(parcelas) || 1)),
                 )}
               </strong>
             </p>

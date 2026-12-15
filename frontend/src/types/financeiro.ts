@@ -57,6 +57,8 @@ export interface OrcamentoContaReceber {
   titulo: string | null;
   data: string;
   status: string;
+  // Forma combinada no orçamento (quando o backend devolve).
+  formaPagamento?: string | null;
 }
 
 export interface PagamentoReceber {

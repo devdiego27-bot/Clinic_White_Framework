@@ -2112,3 +2112,32 @@ a {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+/* Varredura 10 — modal único centralizado também no celular
+   (mesmo padrão do sistema principal, sem gaveta encostada na
+   borda inferior) e campo de data ocupando a coluna. */
+.modal-overlay,
+.install-overlay {
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.appointment-modal,
+.install-sheet {
+  width: min(660px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  border-radius: var(--radius-modal);
+  padding: 20px;
+}
+.modal-handle {
+  display: none;
+}
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"],
+input[type="month"] {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}

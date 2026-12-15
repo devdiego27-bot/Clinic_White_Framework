@@ -1,3 +1,5 @@
+import { arredondarCentavos } from "../utils/dinheiro.js";
+
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
 
@@ -27,20 +29,8 @@ function criarErroIntegracao(
   return erro;
 }
 
-function arredondarMoeda(
-  valor,
-) {
-  return Math.round(
-    (
-      Number(
-        valor ||
-        0,
-      ) +
-      Number.EPSILON
-    ) *
-    100,
-  ) /
-    100;
+function arredondarMoeda(valor) {
+  return arredondarCentavos(valor ?? 0);
 }
 
 function descricaoContaPlano(

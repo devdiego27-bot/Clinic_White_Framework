@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { paraCentavos } from "../utils/dinheiro.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { ROTULO_AREA, areaUnicaProducoes } from "./cobranca-unica.service.js";
 
@@ -128,16 +129,8 @@ function textoOpcional(
     null;
 }
 
-function decimalParaCentavos(
-  valor,
-) {
-  return Math.round(
-    Number(
-      valor ??
-      0,
-    ) *
-      100,
-  );
+function decimalParaCentavos(valor) {
+  return paraCentavos(valor ?? 0) ?? 0;
 }
 
 function centavosParaNumero(
@@ -954,6 +947,7 @@ export async function simularFechamentoRepasseProfissional({
   dataFim,
   areaSistema = null,
   usuario,
+  cliente = prisma,
 }) {
   exigirPermissao(
     usuario,
@@ -961,7 +955,7 @@ export async function simularFechamentoRepasseProfissional({
 
   const simulacao =
     await montarSimulacao(
-      prisma,
+      cliente,
       {
         profissionalId,
         dataInicio,
@@ -1005,13 +999,14 @@ export async function fecharRepasseProfissional({
   vencimento = null,
   observacoes = null,
   usuario,
+  cliente = prisma,
 }) {
   exigirPermissao(
     usuario,
   );
 
   try {
-    return await prisma.$transaction(
+    return await cliente.$transaction(
       async (
         transaction,
       ) => {

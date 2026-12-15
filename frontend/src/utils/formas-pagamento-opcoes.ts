@@ -90,8 +90,13 @@ export function obterFormaPagamentoPadrao(
 ): string {
   const combinada = String(formaCombinada ?? "").trim();
   if (combinada) {
+    // valor = nome cadastrado; nome exibido pode trazer o selo
+    // "· Ambas" — casa pelos dois (senão a forma combinada Ambas
+    // nunca pré-selecionava, varredura 10).
     const porNome = opcoes.find(
-      (o) => o.nome.toLowerCase() === combinada.toLowerCase(),
+      (o) =>
+        o.valor.toLowerCase() === combinada.toLowerCase() ||
+        o.nome.toLowerCase() === combinada.toLowerCase(),
     );
     if (porNome) return porNome.valor;
     const porTipo = opcoes.filter((o) => o.tipo === combinada.toUpperCase());

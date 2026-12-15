@@ -42,6 +42,18 @@ import AprovacaoOrcamentoModal, {
 } from "../../../components/FluxoModulos/AprovacaoOrcamentoModal";
 import ProximoPasso from "../../../components/FluxoModulos/ProximoPasso";
 import { confirmarInterno } from "../../../utils/dialogo-interno";
+import { exemplosPorArea } from "../../../utils/area-sistema";
+import { erroDataAbsurda } from "../../../utils/busca-e-datas";
+import {
+  centavosOuZero,
+  centavosParaNumero,
+  formatarCentavos,
+  rotuloParcelamento,
+  totalItemCentavos,
+} from "../../../utils/moeda-centavos";
+import {
+  useAlteracoesNaoSalvas,
+} from "../../../utils/use-alteracoes-nao-salvas";
 import {
   obterProfissionalPadraoId,
   profissionalVisivelNaArea,
@@ -386,6 +398,24 @@ function sanitizarNomeArquivo(
     .replace(/^-|-$/g, "");
 }
 
+// Snapshot p/ dirty-check: forma/profissional fora (resolução
+// nome->id e padrão automático não são edição do usuário).
+function snapshotOrcamento(formulario: OrcamentoFormData): string {
+  return JSON.stringify({
+    titulo: formulario.titulo,
+    desconto: formulario.desconto,
+    acrescimo: formulario.acrescimo,
+    observacoes: formulario.observacoes,
+    itens: formulario.itens.map((item) => ({
+      procedimento: item.procedimento,
+      descricao: item.descricao,
+      quantidade: item.quantidade,
+      valorUnitario: item.valorUnitario,
+    })),
+    pontos: formulario.pontosAplicacao,
+  });
+}
+
 function OrcamentosPaciente({
   paciente,
 }: OrcamentosPacienteProps) {
@@ -401,6 +431,10 @@ function OrcamentosPaciente({
     useState<OrcamentoFormData>(
       criarFormularioOrcamento(),
     );
+
+  const [baseOrcamento, setBaseOrcamento] = useState(() =>
+    snapshotOrcamento(criarFormularioOrcamento()),
+  );
 
   const [
     orcamentoEmEdicaoId,
@@ -583,58 +617,30 @@ function OrcamentosPaciente({
       null,
     );
 
-  const subtotal = useMemo(
+  // Totais em centavos inteiros (varredura 10): a tela exibe e
+  // envia o mesmo valor, sem drift de float.
+  const subtotalCentavos = useMemo(
     () =>
       formulario.itens.reduce(
-        (totalAtual, item) =>
-          totalAtual +
-          converterNumero(
-            item.quantidade,
-          ) *
-            converterNumero(
-              item.valorUnitario,
-            ),
+        (soma, item) =>
+          soma + totalItemCentavos(item.quantidade, item.valorUnitario),
         0,
       ),
     [formulario.itens],
   );
+  const subtotal = centavosParaNumero(subtotalCentavos);
 
-  const desconto = useMemo(
-    () =>
-      Math.max(
-        0,
-        converterNumero(
-          formulario.desconto,
-        ),
-      ),
-    [formulario.desconto],
-  );
+  const descontoCentavos = Math.max(0, centavosOuZero(formulario.desconto));
+  const desconto = centavosParaNumero(descontoCentavos);
 
-  const acrescimo = useMemo(
-    () =>
-      Math.max(
-        0,
-        converterNumero(
-          formulario.acrescimo,
-        ),
-      ),
-    [formulario.acrescimo],
-  );
+  const acrescimoCentavos = Math.max(0, centavosOuZero(formulario.acrescimo));
+  const acrescimo = centavosParaNumero(acrescimoCentavos);
 
-  const total = useMemo(
-    () =>
-      Math.max(
-        0,
-        subtotal -
-          desconto +
-          acrescimo,
-      ),
-    [
-      subtotal,
-      desconto,
-      acrescimo,
-    ],
+  const totalCentavos = Math.max(
+    0,
+    subtotalCentavos - descontoCentavos + acrescimoCentavos,
   );
+  const total = centavosParaNumero(totalCentavos);
 
   const parcelas = useMemo(
     () =>
@@ -649,8 +655,6 @@ function OrcamentosPaciente({
     [formulario.parcelas],
   );
 
-  const valorParcela =
-    total / parcelas;
 
   const pontoSelecionado =
     formulario.pontosAplicacao.find(
@@ -658,6 +662,8 @@ function OrcamentosPaciente({
         ponto.localId ===
         pontoSelecionadoId,
     ) ?? null;
+
+  useAlteracoesNaoSalvas(snapshotOrcamento(formulario) !== baseOrcamento);
 
   async function carregarOrcamentos(
     mostrarCarregamento = true,
@@ -980,9 +986,9 @@ function OrcamentosPaciente({
   }
 
   function limparFormulario() {
-    setFormulario(
-      criarFormularioOrcamento(),
-    );
+    const inicial = criarFormularioOrcamento();
+    setFormulario(inicial);
+    setBaseOrcamento(snapshotOrcamento(inicial));
 
     setOrcamentoEmEdicaoId(
       null,
@@ -1002,7 +1008,7 @@ function OrcamentosPaciente({
       orcamento.id,
     );
 
-    setFormulario({
+    const formularioEdicao: OrcamentoFormData = {
       titulo:
         orcamento.titulo ?? "",
 
@@ -1121,7 +1127,9 @@ function OrcamentosPaciente({
               "#B38B49",
           }),
         ),
-    });
+    };
+    setFormulario(formularioEdicao);
+    setBaseOrcamento(snapshotOrcamento(formularioEdicao));
 
     setProcedimentosItens(
       Object.fromEntries(
@@ -1158,6 +1166,14 @@ function OrcamentosPaciente({
   }
 
   function validarFormulario() {
+    const erroData =
+      erroDataAbsurda(formulario.data, "A data do orçamento") ||
+      erroDataAbsurda(formulario.validade, "A validade do orçamento") ||
+      erroDataAbsurda(formulario.primeiroVencimento, "O primeiro vencimento");
+    if (erroData) return erroData;
+    if (descontoCentavos > subtotalCentavos + acrescimoCentavos) {
+      return `O desconto de ${formatarCentavos(descontoCentavos)} é maior que o subtotal (${formatarCentavos(subtotalCentavos)}). Reduza o desconto para salvar.`;
+    }
     const itensValidos =
       formulario.itens.filter(
         (item) =>
@@ -1267,19 +1283,9 @@ function OrcamentosPaciente({
 
         status: formulario.status,
 
-        desconto: Math.max(
-          0,
-          converterNumero(
-            formulario.desconto,
-          ),
-        ),
+        desconto: centavosParaNumero(descontoCentavos),
 
-        acrescimo: Math.max(
-          0,
-          converterNumero(
-            formulario.acrescimo,
-          ),
-        ),
+        acrescimo: centavosParaNumero(acrescimoCentavos),
 
         formaPagamento:
           formulario.formaPagamento.trim() ||
@@ -1317,10 +1323,9 @@ function OrcamentosPaciente({
                 item.quantidade,
               ),
 
-            valorUnitario:
-              converterNumero(
-                item.valorUnitario,
-              ),
+            valorUnitario: centavosParaNumero(
+              centavosOuZero(item.valorUnitario),
+            ),
           }),
         ),
 
@@ -1411,9 +1416,9 @@ function OrcamentosPaciente({
         });
       }
 
-      setFormulario(
-        criarFormularioOrcamento(),
-      );
+      const inicialAposSalvar = criarFormularioOrcamento();
+      setFormulario(inicialAposSalvar);
+      setBaseOrcamento(snapshotOrcamento(inicialAposSalvar));
 
       setOrcamentoEmEdicaoId(
         null,
@@ -1737,11 +1742,7 @@ function OrcamentosPaciente({
                       event.target.value,
                     )
                   }
-                  placeholder={
-                    areaAtiva === "ODONTOLOGIA"
-                      ? "Ex.: Plano de tratamento odontológico"
-                      : "Ex.: Planejamento de harmonização facial"
-                  }
+                  placeholder={exemplosPorArea.tituloOrcamento(areaAtiva)}
                 />
               </label>
 
@@ -1845,13 +1846,9 @@ function OrcamentosPaciente({
                   item,
                   index,
                 ) => {
-                  const totalItem =
-                    converterNumero(
-                      item.quantidade,
-                    ) *
-                    converterNumero(
-                      item.valorUnitario,
-                    );
+                  const totalItem = centavosParaNumero(
+                    totalItemCentavos(item.quantidade, item.valorUnitario),
+                  );
 
                   return (
                     <article
@@ -2010,7 +2007,7 @@ function OrcamentosPaciente({
                                 event.target.value,
                               )
                             }
-                            placeholder="Regiões, quantidade de produto ou informações adicionais."
+                            placeholder={exemplosPorArea.descricaoItemOrcamento(areaAtiva)}
                           />
                         </label>
 
@@ -2120,7 +2117,7 @@ function OrcamentosPaciente({
                       forma.nome === formulario.formaPagamento,
                   ) ? (
                     <option value={formulario.formaPagamento}>
-                      {formulario.formaPagamento} (forma combinada)
+                      {rotuloFormaComArea(formulario.formaPagamento, null)}
                     </option>
                   ) : null}
                 </select>
@@ -2231,10 +2228,7 @@ function OrcamentosPaciente({
                 </span>
 
                 <strong>
-                  {parcelas}x de{" "}
-                  {formatarMoeda(
-                    valorParcela,
-                  )}
+                  {rotuloParcelamento(totalCentavos, parcelas)}
                 </strong>
               </div>
             </div>

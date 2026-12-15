@@ -80,13 +80,43 @@ const ACOES_POR_SUBROTA = [
   // segurança se o registro explícito falhar.
   [/\/recibos\/[^/]+\/documento$/, "PREPARAR_DOCUMENTO", "preparou o documento de"],
   [/\/cancelar$/, "CANCELAR", "cancelou"],
+  [/\/finalizar$/, "FINALIZAR", "finalizou"],
+  [/\/concluir$/, "CONCLUIR", "concluiu"],
+  [/\/aceite$/, "ACEITAR", "registrou o aceite de"],
+  [/\/reabrir$/, "REABRIR", "reabriu"],
+  [/\/assinatura-local$/, "ASSINAR", "registrou assinatura de"],
+  [/\/cancelar-conclusao$/, "CANCELAR_CONCLUSAO", "cancelou a conclusão de"],
   [/\/pagamentos$/, "PAGAR", "registrou pagamento em"],
   [/\/estornar$/, "ESTORNAR", "estornou pagamento em"],
   [/\/fechar$/, "FECHAR", "fechou"],
   [/\/simular$/, null, null],
 ];
 
+// Rotas aninhadas/de ação que o prefixo simples não alcançava
+// (varredura 10): cadastro de orçamento e de conta nascem em
+// /pacientes/:id/..., parcela/pagamento têm prefixo próprio,
+// atestado/receita saem por documentos-pacientes e prescrições, e
+// finalizar/cancelar evolução não era auditado por nenhum
+// middleware. Cada padrão casa UMA ação; o dedupe central em
+// registrarAuditoria garante uma entrada mesmo se outro middleware
+// ou o controller também registrar.
+const ROTAS_AUDITORIA_PADRAO = [
+  [/^\/api\/pacientes\/[^/]+\/orcamentos(?:\/|$)/, "ORCAMENTOS", "orçamento"],
+  [/^\/api\/pacientes\/[^/]+\/contas-receber(?:\/|$)/, "CONTAS_RECEBER", "conta a receber"],
+  [/^\/api\/parcelas-receber(?:\/|$)/, "CONTAS_RECEBER", "parcela a receber"],
+  [/^\/api\/pagamentos-receber(?:\/|$)/, "CONTAS_RECEBER", "pagamento recebido"],
+  [/^\/api\/documentos-pacientes(?:\/|$)/, "DOCUMENTOS_PACIENTE", "documento do paciente"],
+  [/^\/api\/pacientes\/[^/]+\/odontologia\/prescricoes(?:\/|$)/, "PRESCRICOES", "receita/prescrição"],
+  [/^\/api\/evolucoes\/[^/]+\/(finalizar|cancelar|assinatura-local)$/, "EVOLUCOES", "evolução clínica"],
+  [/^\/api\/pacientes\/[^/]+\/odontologia\/planos-tratamento(?:\/|$)/, "PLANOS_TRATAMENTO", "plano de tratamento"],
+  [/^\/api\/anamneses\/[^/]+\/(finalizar|cancelar)$/, "ANAMNESES", "anamnese"],
+  [/^\/api\/pacientes\/[^/]+\/odontologia\/anamneses\/[^/]+\/(finalizar|cancelar|reabrir)$/, "ANAMNESES", "anamnese odontológica"],
+];
+
 export function identificarRotaAuditoria(caminho) {
+  for (const [padrao, modulo, entidade] of ROTAS_AUDITORIA_PADRAO) {
+    if (padrao.test(caminho)) return { modulo, entidade };
+  }
   for (const [prefixo, modulo, entidade] of ROTAS_AUDITORIA) {
     if (caminho === prefixo || caminho.startsWith(`${prefixo}/`)) {
       return { modulo, entidade };
@@ -131,6 +161,7 @@ export function extrairNomeRegistroAuditoria({ corpoResposta, corpoRequisicao } 
     corpoResposta?.contaReceber,
     corpoResposta?.producao,
     corpoResposta?.orcamento,
+    corpoResposta?.documento,
     corpoResposta,
     corpoRequisicao,
   ];
@@ -214,9 +245,14 @@ export function auditarOperacoesGerais(request, response, next) {
     const segmentos = caminho.split("/").filter(Boolean);
     const ultimo = segmentos[segmentos.length - 1] || "";
     const entidadeId =
-      segmentos.length > 2 && /^[a-z0-9_-]{8,}$/i.test(ultimo)
+      corpoResposta?.documento?.id ||
+      corpoResposta?.orcamento?.id ||
+      corpoResposta?.recibo?.id ||
+      corpoResposta?.item?.id ||
+      corpoResposta?.id ||
+      (segmentos.length > 2 && /^[a-z0-9_-]{8,}$/i.test(ultimo)
         ? ultimo
-        : corpoResposta?.item?.id || corpoResposta?.id || null;
+        : null);
 
     const nomeRegistro = extrairNomeRegistroAuditoria({
       corpoResposta,

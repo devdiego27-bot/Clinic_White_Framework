@@ -617,3 +617,35 @@ rgba(var(--primary-rgb), 0.14);
   font-size: 12px;
   line-height: 1.45;
 }
+
+/* Varredura 10 — celular: formulário em 1 coluna (a regra de
+   1400px, posterior no arquivo, sobrescrevia a de 700px e
+   espremia os campos em 2 colunas), busca sem largura mínima
+   maior que a tela, vazio compacto e dropdown de relação no
+   padrão único (camada, sem rolagem horizontal). */
+.modulo-crud-search > input,
+.modulo-crud-search > select,
+.modulo-crud-search > div {
+  min-width: min(300px, 100%);
+}
+.modulo-crud-empty {
+  padding: 28px 20px;
+}
+.modulo-crud-relation-options {
+  z-index: var(--z-dropdown, 1300);
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+.modulo-crud-relation-options button {
+  overflow-wrap: break-word;
+  font-size: 14px;
+  line-height: 1.4;
+}
+@media (max-width: 700px) {
+  .modulo-crud-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .modulo-crud-card {
+    padding: 16px;
+  }
+}

@@ -50,6 +50,11 @@ export default function SeletorBuscavel({
   const [paraCima, setParaCima] = useState(false);
   const [paraEsquerda, setParaEsquerda] = useState(false);
   const caixaRef = useRef<HTMLDivElement>(null);
+  // Após selecionar, o clique no <label> que envolve o seletor
+  // (modal de agendamento) refocava o campo e reabria a lista
+  // vazia/branca de ~260px (varredura 10). Ignora a reabertura
+  // imediata pós-seleção; clicar de novo depois abre normalmente.
+  const ignorarAberturaAteRef = useRef(0);
   const entradaRef = useRef<HTMLInputElement>(null);
   const idBase = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const idLista = `${idBase}-lista`;
@@ -89,6 +94,7 @@ export default function SeletorBuscavel({
 
   function abrir() {
     if (disabled) return;
+    if (Date.now() < ignorarAberturaAteRef.current) return;
     const caixa = caixaRef.current?.getBoundingClientRect();
     if (caixa) {
       const espacoAbaixo = window.innerHeight - caixa.bottom;
@@ -108,6 +114,7 @@ export default function SeletorBuscavel({
   }
 
   function escolher(opcao: OpcaoSeletorBuscavel) {
+    ignorarAberturaAteRef.current = Date.now() + 350;
     onChange(opcao.valor);
     setBusca(null);
     setAberto(false);
@@ -197,6 +204,7 @@ export default function SeletorBuscavel({
       {aberto && !disabled && (
         <div
           id={idLista}
+          className="seletor-buscavel-lista"
           role="listbox"
           aria-label={ariaLabel}
           style={{

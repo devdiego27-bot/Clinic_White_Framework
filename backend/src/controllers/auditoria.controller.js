@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { sanitizarDescricaoAuditoria } from "../utils/auditoria.js";
 
@@ -375,96 +376,30 @@ export async function listarAuditorias(
       }
     }
 
+    // Busca sem acento em memória (varredura 10), abaixo.
+    let auditorias;
+    let total;
     if (busca) {
-      where.OR = [
-        {
-          usuarioNome: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          usuarioEmail: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          descricao: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          modulo: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          acao: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          entidade: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-      ];
-    }
-
-    const [
-      auditorias,
-      total,
-    ] =
-      await prisma.$transaction([
+      const encontradas = await prisma.auditoria.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+      });
+      const filtradas = filtrarPorBuscaSemAcento(encontradas, busca, [
+        "usuarioNome", "usuarioEmail", "descricao", "modulo", "acao", "entidade",
+      ]).filter((registro) => auditoriaVisivelNaArea(registro, areaSistema));
+      total = filtradas.length;
+      auditorias = filtradas.slice((pagina - 1) * limite, pagina * limite);
+    } else {
+      [auditorias, total] = await prisma.$transaction([
         prisma.auditoria.findMany({
           where,
-
-          orderBy: {
-            createdAt:
-              "desc",
-          },
-
-          skip:
-            (pagina - 1) *
-            limite,
-
-          take:
-            limite,
+          orderBy: { createdAt: "desc" },
+          skip: (pagina - 1) * limite,
+          take: limite,
         }),
-
-        prisma.auditoria.count({
-          where,
-        }),
+        prisma.auditoria.count({ where }),
       ]);
+    }
 
     return response.json({
       auditorias: auditorias

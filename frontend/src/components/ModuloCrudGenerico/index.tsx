@@ -20,8 +20,20 @@ import {
 } from "../../utils/rotulos-clinica";
 
 import {
+  dataPuraValida,
+  erroDataAbsurda,
+  erroDataNascimento,
   formatarDataPura,
+  validadeVencida,
 } from "../../utils/busca-e-datas";
+import {
+  centavosParaNumero,
+  paraCentavos,
+} from "../../utils/moeda-centavos";
+import {
+  formularioAlterado,
+  useAlteracoesNaoSalvas,
+} from "../../utils/use-alteracoes-nao-salvas";
 
 import { confirmarInterno } from "../../utils/dialogo-interno";
 import { rotuloAreaSistema } from "../../utils/area-sistema";
@@ -1107,7 +1119,10 @@ function criarPayload(
         continue;
       }
 
-      payload[campo.nome] = converterNumeroPtBr(texto);
+      payload[campo.nome] =
+        campo.tipo === "moeda"
+          ? centavosParaNumero(paraCentavos(texto) ?? 0)
+          : converterNumeroPtBr(texto);
 
       continue;
     }
@@ -1280,6 +1295,11 @@ function ModuloCrudGenerico({
         ),
     );
 
+  const [formularioBase, setFormularioBase] =
+    useState<FormularioModulo>(() =>
+      criarFormularioInicial(configuracao.campos),
+    );
+
   const [
     filtros,
     setFiltros,
@@ -1384,6 +1404,10 @@ function ModuloCrudGenerico({
       "",
     );
 
+  useAlteracoesNaoSalvas(
+    !salvando && formularioAlterado(formulario, formularioBase),
+  );
+
   type AcaoModulo = NonNullable<ConfiguracaoModuloCrud["acoes"]>[number];
   const [acaoAberta, setAcaoAberta] = useState<AcaoModulo | null>(null);
   const [formularioAcao, setFormularioAcao] = useState<FormularioModulo>({});
@@ -1479,6 +1503,25 @@ function ModuloCrudGenerico({
         }
       }
     }
+    if (acao.nome !== "ajustarInventario") {
+      const campoAcaoVencida = camposVisiveis.find(
+        (campo) =>
+          /validade/i.test(campo.nome) &&
+          validadeVencida(formularioAcao[campo.nome]),
+      );
+      if (campoAcaoVencida) {
+        const confirmouValidade = await confirmarInterno({
+          titulo: "Validade já vencida",
+          texto:
+            `O campo “${campoAcaoVencida.rotulo}” está com data vencida (${formatarDataPura(formularioAcao[campoAcaoVencida.nome])}). ` +
+            "Confira o lote antes de continuar. Deseja executar mesmo assim?",
+          confirmar: "Executar mesmo assim",
+          cancelar: "Voltar e conferir",
+          perigo: true,
+        });
+        if (!confirmouValidade) return;
+      }
+    }
     if (acao.confirmacao) {
       const confirmouAcao = await confirmarInterno({
         titulo: "Confirmar esta ação?",
@@ -1519,12 +1562,9 @@ function ModuloCrudGenerico({
   }
 
   function limparFormulario() {
-    setFormulario(
-      criarFormularioInicial(
-        configuracao
-          .campos,
-      ),
-    );
+    const inicial = criarFormularioInicial(configuracao.campos);
+    setFormulario(inicial);
+    setFormularioBase(inicial);
 
     setRegistroEmEdicao(
       null,
@@ -1718,6 +1758,29 @@ function ModuloCrudGenerico({
       }
 
       if (
+        (campo.tipo === "data" || campo.tipo === "data_hora") &&
+        String(valor ?? "").trim()
+      ) {
+        const textoData = String(valor).trim();
+        if (/nascimento/i.test(campo.nome)) {
+          const erroNascimento = erroDataNascimento(textoData.slice(0, 10));
+          if (erroNascimento) return erroNascimento;
+        } else if (
+          /validade|vencimento|previsao|proxima|garantia|retorno/i.test(
+            campo.nome,
+          )
+        ) {
+          const erroData = erroDataAbsurda(
+            textoData,
+            `O campo “${campo.rotulo}”`,
+          );
+          if (erroData) return erroData;
+        } else if (!dataPuraValida(textoData.slice(0, 10))) {
+          return `O campo “${campo.rotulo}” deve possuir uma data válida.`;
+        }
+      }
+
+      if (
         [
           "inteiro",
           "decimal",
@@ -1798,6 +1861,28 @@ function ModuloCrudGenerico({
       );
 
       return;
+    }
+
+    // Validade de lote vencida (varredura 10): confirmação
+    // explícita antes de gravar; o backend pode recusar e a
+    // mensagem dele é exibida.
+    const campoValidadeVencida = configuracao.campos.find(
+      (campo) =>
+        /validade/i.test(campo.nome) &&
+        !campo.somenteLeitura &&
+        validadeVencida(formulario[campo.nome]),
+    );
+    if (campoValidadeVencida) {
+      const confirmouValidade = await confirmarInterno({
+        titulo: "Validade já vencida",
+        texto:
+          `O campo “${campoValidadeVencida.rotulo}” está com data vencida (${formatarDataPura(formulario[campoValidadeVencida.nome])}). ` +
+          "Confira o lote: gravar material vencido pode bloquear o uso no estoque. Deseja salvar mesmo assim?",
+        confirmar: "Salvar mesmo assim",
+        cancelar: "Voltar e conferir",
+        perigo: true,
+      });
+      if (!confirmouValidade) return;
     }
 
     try {
@@ -1921,9 +2006,8 @@ function ModuloCrudGenerico({
       registro.id,
     );
 
-    setFormulario(
-      novoFormulario,
-    );
+    setFormulario(novoFormulario);
+    setFormularioBase(novoFormulario);
 
     window.setTimeout(
       () => {

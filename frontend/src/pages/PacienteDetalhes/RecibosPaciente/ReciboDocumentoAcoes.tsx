@@ -35,6 +35,7 @@ import type {
 import {
   gerarPdfDocumento,
 } from "../DocumentosPaciente/gerar-pdf-documento";
+import { escolherOpcaoInterna } from "../../../utils/dialogo-interno";
 
 interface ProfissionalRecibo {
   id: string;
@@ -541,7 +542,7 @@ function certificadoWindowsAptoParaAssinatura(
   );
 }
 
-function escolherCertificado(
+async function escolherCertificado(
   certificados:
     CertificadoWindows[],
 ) {
@@ -569,10 +570,7 @@ function escolherCertificado(
       );
 
   const resposta =
-    window.prompt(
-      `Selecione o certificado:\n\n${lista}`,
-      "1",
-    );
+    await escolherOpcaoInterna({ titulo: "Escolha o certificado", opcoes: lista.split("\n").map((linha) => ({ valor: linha.split(" - ")[0].trim(), rotulo: linha })) });
 
   if (!resposta) {
     return null;
@@ -993,7 +991,7 @@ export default function ReciboDocumentoAcoes({
       }
 
       const certificado =
-        escolherCertificado(
+        await escolherCertificado(
           certificadosAptos,
         );
 

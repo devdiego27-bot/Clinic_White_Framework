@@ -5,6 +5,7 @@ import {
 import prisma from "../lib/prisma-multiarea.js";
 
 import {
+  consolidarAuditoriaCriacaoRecente,
   registrarAuditoria,
 } from "../utils/auditoria.js";
 
@@ -1613,7 +1614,23 @@ export async function emitirRecibo(
       });
     }
 
-    await registrarAuditoria({
+    // Criar+emitir no mesmo clique = uma ação, uma entrada
+    // (varredura 10): consolida o "CADASTRO DE RECIBO" recente
+    // nesta emissão em vez de somar a segunda entrada.
+    const consolidada = await consolidarAuditoriaCriacaoRecente({
+      request,
+      modulo: "RECIBOS",
+      entidade: "ReciboPagamento",
+      entidadeId: atualizado.id,
+      acaoFinal: "EMITIR",
+      descricao: `Recibo ${atualizado.numero} emitido.`,
+      dadosNovos: {
+        status: atualizado.status,
+        numero: atualizado.numero,
+        emitidoEm: atualizado.emitidoEm,
+      },
+    });
+    if (!consolidada) await registrarAuditoria({
       request,
 
       acao:

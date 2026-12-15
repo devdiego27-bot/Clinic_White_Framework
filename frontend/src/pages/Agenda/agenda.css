@@ -1204,3 +1204,56 @@
     padding-inline: 20px;
   }
 }
+
+/* Varredura 10 — agenda no padrão: rótulos de resumo/filtro em
+   11px, campos 14px, grade de resumo sem colunas espremidas no
+   celular (a regra de 1400px sobrescrevia a do celular) e
+   calendário sem sobrepor cartões. */
+.agenda-summary-card > span {
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+.agenda-summary-card > small {
+  font-size: 12px;
+}
+.agenda-filter-card label > span {
+  font-size: 11px;
+}
+.agenda-filter-card select {
+  min-height: var(--control-height, 44px);
+  font-size: 14px;
+}
+.agenda-filter-card > button {
+  min-height: var(--control-height, 44px);
+  font-size: 13px;
+  font-weight: 750;
+}
+.agenda-filter-legend span {
+  font-size: 12px;
+}
+.agenda-filter-legend small {
+  font-size: 12px;
+}
+@media (max-width: 680px) {
+  .agenda-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .agenda-summary-card.total {
+    grid-column: auto;
+  }
+  .agenda-calendar-card,
+  .agenda-upcoming-card {
+    padding: 16px;
+    border-radius: var(--radius-card, 18px);
+  }
+  .agenda-calendar-card .fc .fc-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+@media (max-width: 440px) {
+  .agenda-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}

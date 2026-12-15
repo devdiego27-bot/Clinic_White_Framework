@@ -1,3 +1,4 @@
+import { validarValidadeLote } from "../modules/estoque/handlers-movimentacao-estoque.js";
 import {
   ErroCrudGenerico,
   criarCrudGenerico,
@@ -137,6 +138,8 @@ export function buscarProdutoLotePorId(
 export function criarProdutoLote(
   entrada,
 ) {
+  // Lote vencido só com confirmação explícita (varredura 10).
+  validarValidadeLote(entrada?.dataValidade, entrada || {});
   return crud.criar(
     entrada,
   );
@@ -146,6 +149,9 @@ export function atualizarProdutoLote(
   id,
   entrada,
 ) {
+  if (entrada && Object.prototype.hasOwnProperty.call(entrada, "dataValidade")) {
+    validarValidadeLote(entrada.dataValidade, entrada);
+  }
   return crud.atualizar(
     id,
     entrada,

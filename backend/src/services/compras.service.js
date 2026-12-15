@@ -45,8 +45,18 @@ const dataPura = (valor, campo) => {
   catch { throw erro(`${campo}_invalido`, `Informe uma data válida para ${campo}.`); }
 };
 
+// Decimal exato também para texto brasileiro ("10,00" /
+// "1.000,00"): Prisma.Decimal("10,00") lança erro e o pedido de
+// 1 x R$ 10,00 não fechava em R$ 10,00 (varredura 10). Número JS
+// entra pela forma textual curta, nunca pela expansão binária.
 const D = (valor, campo = "valor") => {
-  try { return new Prisma.Decimal(valor); } catch { throw erro(`${campo}_invalido`, `Informe ${campo} valido.`); }
+  try {
+    if (typeof valor === "number") return new Prisma.Decimal(String(valor));
+    if (typeof valor === "string" && valor.includes(",")) {
+      return new Prisma.Decimal(valor.trim().replace(/\./g, "").replace(",", "."));
+    }
+    return new Prisma.Decimal(valor);
+  } catch { throw erro(`${campo}_invalido`, `Informe ${campo} valido.`); }
 };
 const erro = (codigo, mensagem, statusCode = 422) => Object.assign(new Error(mensagem), { codigo, statusCode });
 const positivo = (valor, campo, escala) => {
@@ -218,7 +228,7 @@ export async function receberPedidoCompra({ id, areaSistema, usuario, chaveIdemp
       if (total.gt(pendente)) throw erro("quantidade_excede_pendente", "Quantidade recebida excede o saldo pendente do item.", 409);
       for (const lote of lotes) {
         const quantidade = positivo(lote.quantidade, "quantidade", 3);
-        const resultado = await registrarEntradaEstoqueComMetadados({ prisma: tx, areaSistema, usuario, entrada: { produtoId: item.produtoId, quantidade, custoUnitario: item.valorUnitario, numeroLote: lote.numeroLote, dataValidade: lote.dataValidade, observacao: "Recebimento de pedido de compra." } }, { origem: "COMPRA", observacaoPrefixo: "Recebimento de compra" });
+        const resultado = await registrarEntradaEstoqueComMetadados({ prisma: tx, areaSistema, usuario, entrada: { produtoId: item.produtoId, quantidade, custoUnitario: item.valorUnitario, numeroLote: lote.numeroLote, dataValidade: lote.dataValidade, confirmarValidadeVencida: lote.confirmarValidadeVencida === true || entrada.confirmarValidadeVencida === true, observacao: "Recebimento de pedido de compra." } }, { origem: "COMPRA", observacaoPrefixo: "Recebimento de compra" });
         await tx.recebimentoCompraItem.create({ data: { recebimentoCompraId: recebimento.id, pedidoCompraItemId: item.id, quantidade, valorUnitario: item.valorUnitario, numeroLote: lote.numeroLote || null, dataValidade: dataPura(lote.dataValidade, "data_validade"), movimentacaoEstoqueId: resultado.movimentacao.id } });
       }
       await tx.pedidoCompraItem.update({ where: { id: item.id }, data: { quantidadeRecebida: { increment: total } } });

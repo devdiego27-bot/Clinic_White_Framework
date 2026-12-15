@@ -80,8 +80,16 @@ test("placeholder do orçamento segue a área (sem harmonização em Odonto)", (
   const tela = ler(
     "../../frontend/src/pages/PacienteDetalhes/OrcamentosPaciente/index.tsx",
   );
-  assert.match(tela, /Plano de tratamento odontológico/);
+  // Contrato novo (varredura 10): placeholder por área via
+  // exemplosPorArea.tituloOrcamento(areaAtiva), nunca texto fixo de
+  // uma área na tela compartilhada.
+  assert.match(tela, /placeholder=\{exemplosPorArea\.tituloOrcamento\(areaAtiva\)\}/);
   assert.doesNotMatch(tela, /placeholder="Ex\.: Planejamento de harmonização facial"/);
+  assert.doesNotMatch(tela, /placeholder="Ex\.: Plano de tratamento odontológico"/);
+  const areaSistema = ler("../../frontend/src/utils/area-sistema.ts");
+  assert.match(areaSistema, /tituloOrcamento:/);
+  assert.match(areaSistema, /"Ex\.: Plano de tratamento odontológico"/);
+  assert.match(areaSistema, /"Ex\.: Planejamento de harmonização facial"/);
 });
 
 test("origens da produção são da área ativa (sem Harmonização em Odonto)", () => {

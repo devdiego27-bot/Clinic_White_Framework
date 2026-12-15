@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma-multiarea.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 export class ErroConvenio extends Error {
   constructor(
     mensagem,
@@ -710,57 +711,8 @@ export async function listarConvenios({
       "",
     );
 
-  const filtrosPesquisa =
-    termo
-      ? [
-          {
-            nome: {
-              contains:
-                termo,
-
-              mode:
-                "insensitive",
-            },
-          },
-
-          {
-            email: {
-              contains:
-                termo,
-
-              mode:
-                "insensitive",
-            },
-          },
-
-          {
-            cnpj: {
-              contains:
-                digitos || termo,
-            },
-          },
-
-          {
-            telefone: {
-              contains:
-                digitos || termo,
-            },
-          },
-        ]
-      : [];
-
-  const where = {
-    deletedAt:
-      null,
-
-    ...(filtrosPesquisa.length >
-    0
-      ? {
-          OR:
-            filtrosPesquisa,
-        }
-      : {}),
-  };
+  // Busca sem acento em memória (varredura 10).
+  const where = { deletedAt: null };
 
   const [
     itens,
@@ -782,24 +734,28 @@ export async function listarConvenios({
           },
         ],
 
-        skip:
-          (
-            paginaSegura -
-            1
-          ) *
-          limiteSeguro,
-
-        take:
-          limiteSeguro,
+        ...(termo
+          ? {}
+          : {
+              skip: (paginaSegura - 1) * limiteSeguro,
+              take: limiteSeguro,
+            }),
       }),
 
       prisma.convenio.count({
         where,
       }),
     ]);
+  const filtrados = filtrarPorBuscaSemAcento(itens, termo, [
+    "nome", "email", "cnpj", "telefone",
+  ]);
+  const totalFiltrado = termo ? filtrados.length : total;
+  const itensPagina = termo
+    ? filtrados.slice((paginaSegura - 1) * limiteSeguro, paginaSegura * limiteSeguro)
+    : filtrados;
 
   return {
-    itens,
+    itens: itensPagina,
 
     paginacao: {
       pagina:
@@ -808,13 +764,13 @@ export async function listarConvenios({
       limite:
         limiteSeguro,
 
-      total,
+      total: totalFiltrado,
 
       totalPaginas:
         Math.max(
           1,
           Math.ceil(
-            total /
+            totalFiltrado /
             limiteSeguro,
           ),
         ),

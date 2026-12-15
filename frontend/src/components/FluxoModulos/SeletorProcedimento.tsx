@@ -71,6 +71,24 @@ function SeletorProcedimento({
     }, 250);
   }
 
+  // Filtro imediato do digitado sobre a lista já carregada
+  // (varredura 10: a lista não filtrava enquanto digitava, só
+  // depois da resposta da API — e resposta antiga/unfiltered
+  // parecia ignorar o termo). A API continua sendo consultada e
+  // o resultado dela passa pelo mesmo filtro.
+  const termoDigitado =
+    busca.trim() && busca !== procedimentoSelecionado?.nome
+      ? busca.trim()
+      : "";
+  const opcoesExibidas = termoDigitado
+    ? opcoes.filter((item) =>
+        textoCorrespondeBusca(
+          `${item.nome} ${item.categoria || ""}`,
+          termoDigitado,
+        ),
+      )
+    : opcoes;
+
   function fecharLista() {
     if (temporizador.current) window.clearTimeout(temporizador.current);
     sequenciaBusca.current += 1;
@@ -124,12 +142,12 @@ function SeletorProcedimento({
         <div className="fluxo-seletor-lista" role="listbox" aria-label={rotulo}>
           {carregando ? (
             <div className="fluxo-seletor-vazio">Buscando procedimentos...</div>
-          ) : opcoes.length === 0 ? (
+          ) : opcoesExibidas.length === 0 ? (
             <div className="fluxo-seletor-vazio">
               Nenhum procedimento cadastrado nesta área com essa busca.
             </div>
           ) : (
-            opcoes.map((procedimento) => (
+            opcoesExibidas.map((procedimento) => (
               <button
                 key={procedimento.id}
                 type="button"

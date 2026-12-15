@@ -1,6 +1,7 @@
 import {
   randomUUID,
 } from "node:crypto";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 import prisma from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
@@ -1061,64 +1062,8 @@ function criarWhereListagem(
 
   const where = { areaSistema: obterAreaAtivaContexto() };
 
-  if (busca) {
-    where.OR = [
-      {
-        descricao: {
-          contains:
-            busca,
-
-          mode:
-            "insensitive",
-        },
-      },
-
-      {
-        numeroDocumento: {
-          contains:
-            busca,
-
-          mode:
-            "insensitive",
-        },
-      },
-
-      {
-        observacoes: {
-          contains:
-            busca,
-
-          mode:
-            "insensitive",
-        },
-      },
-
-      {
-        fornecedor: {
-          nomeFantasia: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-      },
-
-      {
-        categoria: {
-          nome: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-      },
-    ];
-  }
-
+  // Busca sem acento em memória na listagem (varredura 10).
+  void busca;
   if (categoriaId) {
     where.categoriaId =
       categoriaId;
@@ -1377,6 +1322,11 @@ export async function listarContasPagar(
           select: {
             valorTotal: true,
             status: true,
+            descricao: true,
+            numeroDocumento: true,
+            observacoes: true,
+            fornecedor: { select: { nomeFantasia: true } },
+            categoria: { select: { nome: true } },
 
             parcelas: {
               select: {
@@ -1396,7 +1346,15 @@ export async function listarContasPagar(
         }),
       ]);
 
-    const contasOrdenadas = ordenarContasPagar(contasTodas);
+    const buscaListagem = normalizarTexto(request.query.busca);
+    const camposBuscaConta = [
+      "descricao", "numeroDocumento", "observacoes",
+      (conta) => conta.fornecedor?.nomeFantasia,
+      (conta) => conta.categoria?.nome,
+    ];
+    const contasFiltradas = filtrarPorBuscaSemAcento(contasTodas, buscaListagem, camposBuscaConta);
+    const contasResumoFiltradas = filtrarPorBuscaSemAcento(contasResumo, buscaListagem, camposBuscaConta);
+    const contasOrdenadas = ordenarContasPagar(contasFiltradas);
     const total = contasOrdenadas.length;
     const contas = contasOrdenadas.slice(
       (pagina - 1) * limite,
@@ -1405,7 +1363,7 @@ export async function listarContasPagar(
 
     const resumo =
       calcularResumoContasPagarGestao(
-        contasResumo,
+        contasResumoFiltradas,
         {
           filtroCanceladas:
             where.status === "CANCELADA",

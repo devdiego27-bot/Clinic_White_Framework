@@ -14,7 +14,7 @@ export function converterDataCalendario(valor, mensagem = "Data inválida.") {
       erro.codigo = "DATA_INVALIDA";
       throw erro;
     }
-    return valor;
+    return validarAnoPlausivel(valor, "Data");
   }
 
   const texto = String(valor).trim();
@@ -34,7 +34,7 @@ export function converterDataCalendario(valor, mensagem = "Data inválida.") {
       erro.codigo = "DATA_INVALIDA";
       throw erro;
     }
-    return data;
+    return validarAnoPlausivel(data, "Data");
   }
 
   const data = new Date(texto);
@@ -45,7 +45,7 @@ export function converterDataCalendario(valor, mensagem = "Data inválida.") {
     erro.codigo = "DATA_INVALIDA";
     throw erro;
   }
-  return data;
+  return validarAnoPlausivel(data, "Data");
 }
 
 // Horário local da clínica para mensagens ao usuário (o servidor roda em
@@ -105,4 +105,56 @@ export function hojeSaoPauloISO(agora = new Date()) {
   }).formatToParts(agora);
   const valor = (tipo) => partes.find((parte) => parte.type === tipo).value;
   return `${valor("year")}-${valor("month")}-${valor("day")}`;
+}
+
+// Validações de data plausível (varredura 10): ano 9999 de
+// nascimento era aceito e a idade saía -7973. Nascimento não pode
+// ser futuro nem passar de 130 anos; demais datas de cadastro
+// (validade, vencimento, procedimento) ficam numa faixa sã.
+function erroDataPlausivel(mensagem, codigo = "DATA_IMPLAUSIVEL") {
+  const erro = new Error(mensagem);
+  erro.status = 422;
+  erro.statusCode = 422;
+  erro.codigo = codigo;
+  return erro;
+}
+
+export function validarDataNascimento(valor, { hoje = new Date() } = {}) {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const texto = valor instanceof Date ? null : String(valor).trim();
+  const nascimento = valor instanceof Date
+    ? valor
+    : new Date(/^\d{4}-\d{2}-\d{2}$/.test(texto) ? `${texto}T12:00:00.000Z` : texto);
+  if (Number.isNaN(nascimento.getTime())) {
+    throw erroDataPlausivel("Data de nascimento inválida.", "DATA_NASCIMENTO_INVALIDA");
+  }
+  const hojeISO = hojeSaoPauloISO(hoje);
+  const nascimentoISO = extrairDataPuraISO(nascimento);
+  if (nascimentoISO > hojeISO) {
+    throw erroDataPlausivel(
+      "Data de nascimento não pode estar no futuro. Confira o ano informado.",
+      "DATA_NASCIMENTO_FUTURA",
+    );
+  }
+  const limite = new Date(`${hojeISO}T12:00:00.000Z`);
+  limite.setUTCFullYear(limite.getUTCFullYear() - 130);
+  if (nascimento.getTime() < limite.getTime()) {
+    throw erroDataPlausivel(
+      "Data de nascimento implausível (idade acima de 130 anos). Confira o ano informado.",
+      "DATA_NASCIMENTO_IMPLAUSIVEL",
+    );
+  }
+  return nascimento;
+}
+
+export function validarAnoPlausivel(valor, campo = "Data", { anoMinimo = 1900, anoMaximo = 2100 } = {}) {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const data = valor instanceof Date ? valor : new Date(valor);
+  const ano = data.getUTCFullYear();
+  if (Number.isNaN(data.getTime()) || ano < anoMinimo || ano > anoMaximo) {
+    throw erroDataPlausivel(
+      `${campo} possui um ano implausível (${Number.isNaN(ano) ? "inválido" : ano}). Confira a data informada.`,
+    );
+  }
+  return data;
 }

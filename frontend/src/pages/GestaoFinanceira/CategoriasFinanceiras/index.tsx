@@ -21,6 +21,7 @@ import {
 } from "react-icons/fi";
 
 import Swal from "sweetalert2";
+import { textoCorrespondeBusca } from "../../../utils/busca-e-datas";
 
 import {
   alterarStatusCategoriaFinanceira,
@@ -239,12 +240,7 @@ function CategoriasFinanceiras({
   const categoriasFiltradas =
     useMemo(
       () => {
-        const busca =
-          filtros.busca
-            .trim()
-            .toLocaleLowerCase(
-              "pt-BR",
-            );
+        const busca = filtros.busca.trim();
 
         return categorias
           .filter(
@@ -259,21 +255,10 @@ function CategoriasFinanceiras({
                     : null
                 );
 
-              const correspondeBusca =
-                !busca ||
-                categoria.nome
-                  .toLocaleLowerCase("pt-BR")
-                  .includes(busca) ||
-                (
-                  categoria.descricao ?? ""
-                )
-                  .toLocaleLowerCase("pt-BR")
-                  .includes(busca) ||
-                (
-                  categoriaPai?.nome ?? ""
-                )
-                  .toLocaleLowerCase("pt-BR")
-                  .includes(busca);
+              const correspondeBusca = textoCorrespondeBusca(
+                `${categoria.nome} ${categoria.descricao ?? ""} ${categoriaPai?.nome ?? ""}`,
+                busca,
+              );
 
               const correspondeTipo =
                 !filtros.tipo ||

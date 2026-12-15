@@ -54,6 +54,7 @@ import {
 import "./producao-repasse.css";
 
 import FechamentosRepasseAdmin from "./FechamentosRepasseAdmin";
+import { formatarCentavos, paraCentavos } from "../../utils/moeda-centavos";
 
 interface FiltrosTela {
   busca:
@@ -177,19 +178,7 @@ function formatarMoeda(
   valor:
     number,
 ) {
-  return new Intl.NumberFormat(
-    "pt-BR",
-    {
-      style:
-        "currency",
-
-      currency:
-        "BRL",
-    },
-  ).format(
-    valor ||
-    0,
-  );
+  return formatarCentavos(paraCentavos(valor) ?? 0);
 }
 
 function formatarDataHora(

@@ -2,6 +2,13 @@ import {
   dadosRepasseProducaoPrevista,
 } from "./repasse-procedimento.js";
 import { avisoReutilizacaoConta, buscarContasManuaisCompativeis } from "./cobranca-unica.service.js";
+import {
+  arredondarCentavos,
+  deCentavos,
+  multiplicarCentavos,
+  paraCentavos,
+  percentualCentavos,
+} from "../utils/dinheiro.js";
 
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
@@ -18,23 +25,8 @@ export function origemEvolucaoArea(areaSistema) {
     : ORIGEM_HARMONIZACAO;
 }
 
-function arredondarMoeda(
-  valor,
-) {
-  const numero =
-    Number(
-      valor ??
-      0,
-    );
-
-  return Math.round(
-    (
-      numero +
-      Number.EPSILON
-    ) *
-    100,
-  ) /
-    100;
+function arredondarMoeda(valor) {
+  return arredondarCentavos(valor ?? 0);
 }
 
 function criarErroProducao(
@@ -170,29 +162,14 @@ function calcularRepasse({
   let valorRepasse =
     0;
 
-  if (
-    tipo ===
-    "PERCENTUAL"
-  ) {
-    valorRepasse =
-      arredondarMoeda(
-        valorBase *
-        (
-          percentual /
-          100
-        ),
-      );
+  // Centavos exatos (varredura 10), sem float no percentual/fixo.
+  if (tipo === "PERCENTUAL") {
+    valorRepasse = deCentavos(
+      percentualCentavos(paraCentavos(valorBase) ?? 0, percentual) ?? 0,
+    );
   }
-
-  if (
-    tipo ===
-    "VALOR_FIXO"
-  ) {
-    valorRepasse =
-      arredondarMoeda(
-        valorFixo *
-        quantidade,
-      );
+  if (tipo === "VALOR_FIXO") {
+    valorRepasse = deCentavos(multiplicarCentavos(quantidade, valorFixo) ?? 0);
   }
 
   return {
@@ -381,12 +358,12 @@ export async function registrarFinanceiroEProducaoEvolucao({
 
   validarConfiguracaoRepasse(procedimento);
   const quantidade = Number(evolucao.quantidadeRealizada ?? 1) || 1;
-  const valorTabela = arredondarMoeda(Number(procedimento.valorPadrao) * quantidade);
+  const valorTabela = deCentavos(multiplicarCentavos(quantidade, procedimento.valorPadrao) ?? 0);
   const vinculo = await buscarOrcamentoAprovadoVinculavel(cliente, { evolucao, procedimento, areaSistema });
   // Dentro do orçamento aprovado, o valor cobrado é o combinado nele
   // (valor unitário do item), não o valor de tabela atual.
   const valorCobrado = vinculo
-    ? arredondarMoeda(Number(vinculo.item.valorUnitario) * quantidade)
+    ? deCentavos(multiplicarCentavos(quantidade, vinculo.item.valorUnitario) ?? 0)
     : valorTabela;
   const repasse = calcularRepasse({ procedimento, quantidade, valorTabela, valorCobrado });
   const agora = new Date();
@@ -516,7 +493,7 @@ export async function cancelarFinanceiroEProducaoEvolucao({
         origemRegistroId: evolucaoId,
       },
     },
-    include: { contaReceber: { include: { pagamentos: true } } },
+    include: { contaReceber: { include: { pagamentos: true, parcelas: true } } },
   });
 
   if (!producao || producao.statusRepasse === "CANCELADO") return producao;
@@ -534,9 +511,23 @@ export async function cancelarFinanceiroEProducaoEvolucao({
     || producao.dadosSnapshot?.orcamentoId
     || producao.dadosSnapshot?.contaManualReutilizada,
   );
-  if (!contaDoOrcamento && producao.contaReceber?.pagamentos?.length) {
+  // Decisão (varredura 10): conta própria da evolução com dinheiro
+  // recebido (pagamento não estornado ou parcela paga/parcial)
+  // BLOQUEIA o cancelamento — nunca apagar dinheiro recebido em
+  // silêncio. O caminho é estornar o pagamento no Financeiro e só
+  // então cancelar a evolução. Conta compartilhada (orçamento/
+  // manual) não é tocada: ela não pertence a esta evolução.
+  const pagamentosAtivos = (Array.isArray(producao.contaReceber?.pagamentos)
+    ? producao.contaReceber.pagamentos : [])
+    .filter((pagamento) => !pagamento.estornado);
+  const parcelaComRecebimento = (Array.isArray(producao.contaReceber?.parcelas)
+    ? producao.contaReceber.parcelas : [])
+    .some((parcela) =>
+      ["PAGA", "PARCIAL"].includes(parcela.status)
+      || Number(parcela.valorPago || 0) > 0);
+  if (!contaDoOrcamento && (pagamentosAtivos.length || parcelaComRecebimento)) {
     throw criarErroProducao(
-      "A conta da evolução possui pagamentos e deve ser estornada pelo Financeiro.",
+      "A conta da evolução já possui valor recebido e não pode ser cancelada junto. Estorne o pagamento no Financeiro e depois cancele a evolução.",
       409,
       "FINANCEIRO_EVOLUCAO_NAO_CANCELAVEL",
     );

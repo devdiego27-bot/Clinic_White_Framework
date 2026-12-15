@@ -181,13 +181,23 @@ test("contratos front: status e forma de pagamento sem contradição", async () 
   );
   assert.match(orcamentos, /"APROVADO", "CONCLUIDO", "CANCELADO", "RECUSADO"/);
   assert.match(orcamentos, /Orçamento aprovado/);
-  assert.match(orcamentos, /forma combinada/);
+  // Varredura 10: a forma combinada no orçamento segue para a conta
+  // (formaPagamento do orçamento na aprovação) sem texto contraditório.
+  assert.match(orcamentos, /formaPagamento: orcamento\.formaPagamento/);
 
   const contas = await ler(
     "../../frontend/src/components/FluxoModulos/ContasReceberGestao.tsx",
   );
-  assert.match(contas, /Forma combinada na conta:/);
-  assert.match(contas, /setFormaBaixa\(""\)/);
+  // Contrato novo (varredura 10): o recebimento pré-seleciona a forma
+  // combinada na conta — casando com o cadastro ou como opção própria
+  // — em vez de abrir em branco; sem forma combinada, exige seleção.
+  assert.match(contas, /const combinada = String\(conta\.formaPagamento/);
+  assert.match(contas, /setFormaBaixa\(cadastrada\?\.nome \|\| combinada\)/);
+  assert.doesNotMatch(contas, /setFormaBaixa\(""\)/);
+  assert.match(
+    contas,
+    /Esta conta não tem forma combinada: selecione a forma do recebimento\./,
+  );
 
   const fluxo = await ler("../../frontend/src/services/fluxo-modulos.ts");
   assert.match(fluxo, /formasPagamentoPadrao/);

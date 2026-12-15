@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
   escopoVisivelNaArea,
@@ -498,29 +499,7 @@ export async function listarCategoriasFinanceiras(
 
     const where = { ...andEscopo() };
 
-    if (busca) {
-      where.OR = [
-        {
-          nome: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-
-        {
-          descricao: {
-            contains:
-              busca,
-
-            mode:
-              "insensitive",
-          },
-        },
-      ];
-    }
+    // Busca sem acento em memória (varredura 10).
 
     if (
       tipoInformado &&
@@ -625,7 +604,7 @@ export async function listarCategoriasFinanceiras(
       ]);
 
     return response.json({
-      categorias,
+      categorias: filtrarPorBuscaSemAcento(categorias, busca, ["nome", "descricao"]),
 
       resumo: {
         total,

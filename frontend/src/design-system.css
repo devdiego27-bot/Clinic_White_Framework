@@ -337,19 +337,16 @@ main input:not([type="checkbox"]):not([type="radio"]):not(
   min-height: var(--control-height) !important;
 }
 
-/* Data/hora não estica pela coluna inteira (campo gigante em
-   filtro/formulário largo): largura do conteúdo, mesma altura. */
-main input[type="date"] {
-  width: min(220px, 100%) !important;
-}
-main input[type="datetime-local"] {
-  width: min(280px, 100%) !important;
-}
-main input[type="time"] {
-  width: min(160px, 100%) !important;
-}
+/* Data/hora ocupa a largura da coluna, igual aos demais campos
+   (varredura 10: teto de 220px deixava o campo estreito e
+   desalinhado do vizinho em todos os formulários). */
+main input[type="date"],
+main input[type="datetime-local"],
+main input[type="time"],
 main input[type="month"] {
-  width: min(200px, 100%) !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
 }
 
 /* Foco único: borda na cor do tema + anel de 4px. */
@@ -689,5 +686,202 @@ main :is(
   ),
   .cadastro-rapido-global__cabecalho {
     padding-inline: 20px !important;
+  }
+}
+
+/* =====================================================================
+   Varredura 10 — padronização completa (mesmo padrão, sem variante)
+   ===================================================================== */
+
+/* ---------- KPI/resumo: grade e cartão únicos ----------
+   Grade auto-fit com piso de 210px: em 1257px cabem 3-4 por linha,
+   no celular 1-2 — nunca 5 colunas espremidas sobrepondo texto
+   (agenda no celular) nem cartão esticado pelo vizinho com
+   explicação (Confirmações ~520-560px de branco). A explicação
+   (<small>) ocupa a largura inteira do cartão, abaixo do número,
+   e o conteúdo ancora no topo (sem rótulo centralizado no vazio). */
+main :is(
+  [class*="summary-grid"], [class*="kpi-grid"]
+) {
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(210px, 100%), 1fr)) !important;
+  align-items: start !important;
+}
+main :is([class*="summary-card"], [class*="kpi-card"]) {
+  align-content: start !important;
+  min-height: 0 !important;
+}
+main :is([class*="summary-card"], [class*="kpi-card"]) > small {
+  grid-column: 1 / -1 !important;
+  min-width: 0 !important;
+  color: var(--muted) !important;
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+  white-space: normal !important;
+  overflow-wrap: break-word;
+}
+main :is([class*="summary-card"], [class*="kpi-card"]) > span {
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+  overflow-wrap: break-word;
+}
+
+/* ---------- Tabelas: ação sempre visível ----------
+   A coluna de ações (última, quando tem botão/link) fica fixa à
+   direita dentro do contêiner rolável: "Excluir"/"Ações" nunca
+   cortam nem somem fora da tela em 1257px, 1920px ou no celular;
+   quem rola é o meio da tabela, com barra visível como indicação.
+   Mesmo padrão em todas as tabelas do sistema. */
+main table:not(.fc table):not(.budget-document table)
+  :is(th, td):last-child:has(> :is(button, a), > * > :is(button, a)) {
+  position: sticky !important;
+  right: 0 !important;
+  z-index: 2;
+  background: var(--surface) !important;
+  box-shadow: -10px 0 14px -10px rgba(42, 36, 24, 0.28);
+  white-space: nowrap !important;
+}
+main table:not(.fc table):not(.budget-document table):has(
+    tbody td:last-child :is(button, a)
+  )
+  thead th:last-child {
+  position: sticky !important;
+  right: 0 !important;
+  z-index: 3;
+  background: var(--table-head-bg) !important;
+  box-shadow: -10px 0 14px -10px rgba(42, 36, 24, 0.28);
+  white-space: nowrap !important;
+}
+main table:not(.fc table):not(.budget-document table)
+  tbody tr:hover td:last-child:has(> :is(button, a), > * > :is(button, a)) {
+  background: #fcfbf8 !important;
+}
+/* Botão de ação de linha nunca encolhe nem corta o rótulo. */
+main table :is(button, a) {
+  flex: none !important;
+  white-space: nowrap !important;
+}
+main :is(
+  [class*="table-wrapper"], [class*="table-wrap"],
+  [class*="table-container"], [class*="tabela-wrapper"],
+  [class*="tabela-wrap"], [class*="tabela-container"]
+) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* ---------- Dropdown do seletor buscável: padrão único ----------
+   Lista na largura do campo (teto 28rem), dentro da tela, sem
+   rolagem horizontal, texto quebrando entre palavras e camada
+   acima de cabeçalho/menu/modal (abaixo do SweetAlert). Os estilos
+   inline do componente são a base; aqui o padrão vence. */
+.seletor-buscavel-lista {
+  z-index: var(--z-dropdown, 1300) !important;
+  box-sizing: border-box !important;
+  /* Largura do campo, como o select nativo: nunca sai da tela
+     nem cobre o vizinho além do próprio campo. */
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 32px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: var(--radius-field) !important;
+  background: var(--surface) !important;
+  box-shadow: var(--shadow-modal) !important;
+}
+.seletor-buscavel-lista > button {
+  box-sizing: border-box !important;
+  white-space: normal !important;
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+}
+.seletor-buscavel-lista > button small {
+  overflow-wrap: break-word !important;
+}
+
+/* ---------- Estado vazio compacto (padrão único) ----------
+   Sem vazio gigante: respiro de 28px, tracejado e raio do padrão
+   (Marketing desconectado e demais telas). */
+main :is(
+  [class*="-empty"], [class*="__vazio"], [class*="-vazio"],
+  .empty-state
+):not([class*="icon"]):not([class*="icone"]):not([class*="-note"]):not(
+  .fluxo-seletor-vazio
+):not(.modulo-crud-relation-empty) {
+  min-height: 0 !important;
+  padding: 28px 20px !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+}
+
+/* ---------- Remover da ficha: texto sempre visível ----------
+   Ação de linha com rótulo inteiro também no celular. */
+main :is(.budget-remove-button, .plano-tratamento-remover) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  flex: none !important;
+  min-height: 40px !important;
+  padding: 0 14px !important;
+  border-radius: 9px !important;
+  font-size: 13px !important;
+  font-weight: 750 !important;
+  white-space: nowrap !important;
+}
+
+/* ---------- Título nunca sob o cabeçalho fixo ----------
+   Âncora/destaque do guia e rolagem programática respeitam a
+   altura da barra superior (desktop e celular). */
+main h1,
+main section[id] {
+  scroll-margin-top: 84px;
+}
+@media (max-width: 900px) {
+  main h1,
+  main section[id] {
+    scroll-margin-top: 76px;
+  }
+  /* Menu mobile: marca não empurra o seletor de área nem cobre o
+     título; o overlay fica acima do cabeçalho e abaixo do menu. */
+  .app-mobile-brand strong,
+  .app-mobile-brand span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app-layout-overlay {
+    z-index: calc(var(--z-sidebar) - 10) !important;
+  }
+  .main-sidebar {
+    z-index: var(--z-sidebar) !important;
+    max-width: 86vw !important;
+  }
+}
+
+/* ---------- Modal único centralizado também no celular ----------
+   Caixa sempre dentro da janela, centrada nos dois eixos, sem
+   gaveta encostada na borda e sem branco gigante (altura do
+   conteúdo, teto da janela com rolagem interna). */
+@media (max-width: 700px) {
+  :is(
+    .agenda-modal, .auditoria-modal, .cadastro-rapido-global__modal,
+    .category-modal, .compra-modal, .edit-account-modal,
+    .finance-modal, .fluxo-modal, .modulo-crud-modal,
+    .new-account-modal, .payment-modal,
+    .plano-tratamento-conclusao-modal, .users-modal, .whatsapp-modal,
+    .assinatura-local__modal, .finance-close-modal,
+    .recibos-modal__painel, .photo-modal-content,
+    .patient-form-drawer, .marketing-drawer
+  ) {
+    width: min(100%, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    margin: auto !important;
+    border-radius: var(--radius-modal) !important;
+    overflow-y: auto !important;
   }
 }

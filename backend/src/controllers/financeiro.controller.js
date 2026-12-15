@@ -1,6 +1,7 @@
 import {
   Prisma,
 } from "@prisma/client";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 import prisma from "../lib/prisma-multiarea.js";
 import {
@@ -680,6 +681,7 @@ function serializarPagamento(
 
 function serializarParcela(
   parcela,
+  formaPagamentoCombinada = null,
 ) {
   const valor =
     Number(
@@ -693,6 +695,11 @@ function serializarParcela(
 
   return {
     ...parcela,
+
+    // Forma combinada da conta/orçamento exposta na parcela para a
+    // tela de recebimento pré-selecionar (varredura 10).
+    formaPagamentoCombinada:
+      parcela.formaPagamentoCombinada || formaPagamentoCombinada || null,
 
     valor,
     valorPago,
@@ -791,12 +798,14 @@ function serializarConta(
         ).toFixed(2),
       ),
 
+    formaPagamentoCombinada: conta.formaPagamento || null,
+
     parcelas:
       (
         conta.parcelas ||
         []
-      ).map(
-        serializarParcela,
+      ).map((parcela) =>
+        serializarParcela(parcela, conta.formaPagamento || null),
       ),
 
     pagamentos,
@@ -2795,12 +2804,7 @@ export async function listarContasReceberGestao(request, response) {
 
     const where = {};
     if (pacienteId) where.pacienteId = pacienteId;
-    if (busca) {
-      where.OR = [
-        { descricao: { contains: busca, mode: "insensitive" } },
-        { paciente: { nome: { contains: busca, mode: "insensitive" } } },
-      ];
-    }
+    // Busca sem acento em memória (varredura 10).
     if (vencimentoDe || vencimentoAte) {
       where.parcelas = {
         some: {
@@ -2812,11 +2816,15 @@ export async function listarContasReceberGestao(request, response) {
       };
     }
 
-    const contas = await prisma.contaReceber.findMany({
+    const encontradas = await prisma.contaReceber.findMany({
       where,
       include: includeContaReceber,
       orderBy: [{ dataCompetencia: "desc" }, { createdAt: "desc" }],
     });
+    const contas = filtrarPorBuscaSemAcento(encontradas, busca, [
+      "descricao",
+      (conta) => conta.paciente?.nome,
+    ]);
 
     const mapaDuplicadasGestao = mapearPossiveisDuplicadas(contas);
     const serializadas = contas

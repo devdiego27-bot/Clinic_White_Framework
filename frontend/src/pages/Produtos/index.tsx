@@ -61,6 +61,8 @@ import {
   rotuloEscopoArea,
 } from "../../services/area-e-forma-pagamento";
 import "./produtos.css";
+import { confirmarInterno } from "../../utils/dialogo-interno";
+import { erroDataAbsurda, formatarDataPura, validadeVencida } from "../../utils/busca-e-datas";
 
 interface OpcaoCadastro {
   id: string;
@@ -996,6 +998,29 @@ function Produtos() {
     if (custo < 0 || estoqueMinimo < 0) {
       setErro("Custo e estoque mínimo não podem ser negativos.");
       return;
+    }
+
+    if (formulario.controlaValidade && formulario.dataValidade) {
+      const erroValidade = erroDataAbsurda(
+        formulario.dataValidade,
+        "A data de validade",
+      );
+      if (erroValidade) {
+        setErro(erroValidade);
+        return;
+      }
+      if (validadeVencida(formulario.dataValidade)) {
+        const confirmou = await confirmarInterno({
+          titulo: "Validade já vencida",
+          texto:
+            `A data de validade (${formatarDataPura(formulario.dataValidade)}) já passou. ` +
+            "Confira o lote antes de salvar. Deseja salvar mesmo assim?",
+          confirmar: "Salvar mesmo assim",
+          cancelar: "Voltar e conferir",
+          perigo: true,
+        });
+        if (!confirmou) return;
+      }
     }
 
     const dados:

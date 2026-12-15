@@ -8,8 +8,7 @@ import {
 import axios from "axios";
 
 import {
-  confirmarInterno,
-} from "../../../utils/dialogo-interno";
+  confirmarInterno, escolherOpcaoInterna, pedirMotivoInterno } from "../../../utils/dialogo-interno";
 
 import {
   useAuth,
@@ -1175,9 +1174,7 @@ function AnamnesePaciente({
     anamnese: Anamnese,
   ) {
     const motivo =
-      window.prompt(
-        "Informe o motivo do cancelamento da anamnese:",
-      );
+      await pedirMotivoInterno({ titulo: "Cancelar esta anamnese?", rotuloMotivo: "Motivo do cancelamento", confirmar: "Continuar" });
 
     if (
       motivo ===
@@ -1269,7 +1266,7 @@ function AnamnesePaciente({
     }
   }
 
-  function escolherCertificado(
+  async function escolherCertificado(
     certificados:
       CertificadoWindows[],
   ) {
@@ -1314,16 +1311,7 @@ function AnamnesePaciente({
         );
 
     const escolha =
-      window.prompt(
-        [
-          "Escolha o certificado:",
-          "",
-          opcoes,
-        ].join(
-          "\n",
-        ),
-        "1",
-      );
+      await escolherOpcaoInterna({ titulo: "Escolha o certificado", opcoes: opcoes.split("\n").map((linha) => ({ valor: linha.split(" - ")[0].trim(), rotulo: linha })) });
 
     if (
       escolha ===
@@ -1358,21 +1346,9 @@ function AnamnesePaciente({
     ];
   }
 
-  function escolherMetodoAssinatura():
-    MetodoAssinaturaWindows |
-    null {
+  async function escolherMetodoAssinatura(): Promise<MetodoAssinaturaWindows | null> {
     const escolha =
-      window.prompt(
-        [
-          "Informe o tipo do certificado:",
-          "",
-          "1 - A1 instalado no Windows",
-          "3 - A3 em token ou cartão",
-        ].join(
-          "\n",
-        ),
-        "1",
-      );
+      await escolherOpcaoInterna({ titulo: "Informe o tipo do certificado", opcoes: [{ valor: "1", rotulo: "A1 instalado no Windows" }, { valor: "3", rotulo: "A3 em token ou cartão" }] });
 
     if (
       escolha ===
@@ -1526,7 +1502,7 @@ function AnamnesePaciente({
         );
 
       const certificado =
-        escolherCertificado(
+        await escolherCertificado(
           certificados,
         );
 
@@ -1537,7 +1513,7 @@ function AnamnesePaciente({
       }
 
       const metodo =
-        escolherMetodoAssinatura();
+        await escolherMetodoAssinatura();
 
       if (
         !metodo

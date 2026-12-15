@@ -16,6 +16,12 @@ import {
 import { lerContextoFluxo, urlFinanceiroPaciente } from "../../utils/contexto-fluxo";
 import { formatarValorClinica } from "../../utils/rotulos-clinica";
 import { rotuloFormaComArea } from "../../services/area-e-forma-pagamento";
+import {
+  centavosOuZero,
+  centavosParaNumero,
+  centavosParaTextoInput,
+  paraCentavos,
+} from "../../utils/moeda-centavos";
 import "./fluxo-modulos.css";
 
 const NOMES_STATUS: Record<string, string> = {
@@ -118,19 +124,30 @@ function ContasReceberGestao({
   }, [areaAtiva]);
 
   function abrirBaixa(conta: ContaReceberGestao, parcela: ParcelaReceberGestao) {
-    const saldoParcela = Math.max(0, parcela.valor - (parcela.valorPago || 0));
+    const saldoCentavos = Math.max(
+      0,
+      (paraCentavos(parcela.valor) ?? 0) -
+        (paraCentavos(parcela.valorPago || 0) ?? 0),
+    );
     setBaixa({ conta, parcela });
-    setValorBaixa(String(saldoParcela));
-    // Forma combinada na conta já vale: não pede a forma de novo.
-    // O select só serve para trocar, se o recebimento foi diferente.
-    setFormaBaixa("");
+    setValorBaixa(centavosParaTextoInput(saldoCentavos));
+    // Recebimento pré-seleciona a forma combinada no orçamento/
+    // conta (varredura 10): o select já abre nela, e só troca se o
+    // recebimento foi diferente. Nome cadastrado casa sem acento/
+    // caixa; sem cadastro correspondente, a combinada entra como
+    // opção própria com selo Ambas.
+    const combinada = String(conta.formaPagamento ?? "").trim();
+    const cadastrada = formas.find(
+      (forma) => forma.nome.trim().toLowerCase() === combinada.toLowerCase(),
+    );
+    setFormaBaixa(cadastrada?.nome || combinada);
     setDataBaixa(hojeLocal());
     setErro("");
   }
 
   async function confirmarBaixa() {
     if (!baixa) return;
-    const valor = Number(String(valorBaixa).replace(",", "."));
+    const valor = centavosParaNumero(centavosOuZero(valorBaixa));
     if (!Number.isFinite(valor) || valor <= 0) {
       setErro("Informe um valor recebido maior que zero.");
       return;
@@ -411,11 +428,7 @@ function ContasReceberGestao({
                   value={formaBaixa}
                   onChange={(evento) => setFormaBaixa(evento.target.value)}
                 >
-                  <option value="">
-                    {baixa.conta.formaPagamento
-                      ? `Forma combinada na conta: ${formatarValorClinica(baixa.conta.formaPagamento)}`
-                      : "Selecione a forma do recebimento"}
-                  </option>
+                  <option value="">Selecione a forma do recebimento</option>
                   {formas.map((forma) => (
                     <option
                       key={forma.id}
@@ -427,7 +440,9 @@ function ContasReceberGestao({
                   ))}
                   {formaBaixa &&
                   !formas.some((forma) => forma.nome === formaBaixa) ? (
-                    <option value={formaBaixa}>{formaBaixa}</option>
+                    <option value={formaBaixa}>
+                      {rotuloFormaComArea(formaBaixa, null)}
+                    </option>
                   ) : null}
                 </select>
               </label>

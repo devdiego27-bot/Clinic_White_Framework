@@ -825,3 +825,163 @@
 .confirmation-appointment-card {
   align-items: start;
 }
+
+/* =====================================================================
+   Varredura 10 — Confirmações no padrão do sistema inteiro.
+   Antes: fontes de 7-10px fora do padrão, cartão de resumo com
+   ~520-560px (explicação espremida na coluna estreita esticando a
+   linha e rótulo pequeno centralizado no branco) e cartão de
+   agendamento alto com ações espremendo o conteúdo.
+   Agora: mesmos tamanhos das demais telas (rótulo 11px, texto
+   13-15px, botão 13px/40px, badge 11px), resumo compacto com a
+   explicação em largura inteira e ações com largura própria.
+   ===================================================================== */
+.central-summary-grid {
+  align-items: start;
+}
+.central-summary-card {
+  align-content: start;
+  padding: 16px 18px;
+}
+.central-summary-card > span {
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: left;
+}
+.central-summary-card > small {
+  grid-column: 1 / -1;
+  color: var(--muted, #737373);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.central-refresh-button {
+  min-height: var(--control-height, 44px);
+  font-size: 13px;
+  font-weight: 750;
+}
+.central-confirmations-alert {
+  font-size: 13px;
+}
+.central-day-tabs button {
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 750;
+}
+.central-search-field input {
+  font-size: 14px;
+}
+.central-status-filter > span {
+  font-size: 11px;
+}
+.central-status-filter select {
+  min-height: var(--control-height, 44px);
+  font-size: 14px;
+}
+.confirmation-day-section {
+  padding: var(--card-padding, 20px);
+  border-radius: var(--radius-card, 18px);
+}
+.confirmation-day-header span {
+  font-size: 11px;
+}
+.confirmation-day-header h2 {
+  font-size: 18px;
+}
+.confirmation-appointment-card {
+  grid-template-columns: 84px minmax(0, 1fr) minmax(300px, 380px);
+  align-items: start;
+  padding: var(--card-padding, 20px);
+}
+.confirmation-time-column {
+  min-height: 72px;
+}
+.confirmation-time-column > strong {
+  font-size: 18px;
+}
+.confirmation-time-column > span {
+  font-size: 12px;
+}
+.confirmation-patient-header a {
+  font-size: 15px;
+}
+.confirmation-patient-header > div > div > span {
+  font-size: 13px;
+}
+.confirmation-status-badge {
+  min-height: 0;
+  padding: 6px 10px;
+  font-size: 11px;
+}
+.confirmation-procedure strong {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.confirmation-procedure span {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.confirmation-message-history > div {
+  flex: 1 1 220px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.confirmation-actions-label {
+  margin: 2px 0 0;
+  font-size: 11px;
+}
+.confirmation-card-actions {
+  gap: 8px;
+}
+.confirmation-whatsapp-actions,
+.confirmation-secondary-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.confirmation-card-actions button,
+.confirmation-card-actions a {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 750;
+  white-space: normal;
+  text-align: center;
+}
+.confirmation-empty {
+  padding: 28px 20px;
+}
+.confirmation-empty strong {
+  font-size: 15px;
+}
+.confirmation-empty p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.central-confirmations-loading {
+  min-height: 120px;
+  font-size: 14px;
+}
+@media (max-width: 1280px) {
+  .confirmation-appointment-card {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .confirmation-card-actions {
+    grid-column: 2;
+  }
+}
+@media (max-width: 680px) {
+  .confirmation-appointment-card {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+  .confirmation-card-actions {
+    grid-column: auto;
+  }
+  .confirmation-time-column {
+    min-height: 56px;
+  }
+}

@@ -247,7 +247,11 @@ test("corrida de aprovação em paralelo: uma conta só (unique + P2002 devolve 
 });
 
 test("valores zerados/negativos e desconto maior que subtotal não geram conta", async () => {
-  assert.equal(totalOrcamentoCentavos({ itens: [item("p", "X", 100)], desconto: 150 }), 0);
+  // Varredura 10: desconto maior que o total é erro claro, sem clamp.
+  assert.throws(
+    () => totalOrcamentoCentavos({ itens: [item("p", "X", 100)], desconto: 150 }),
+    (erro) => erro.codigo === "DESCONTO_MAIOR_QUE_TOTAL",
+  );
   assert.equal(totalOrcamentoCentavos({ itens: [item("p", "X", 100, 2)], desconto: 50, acrescimo: 10 }), 16000);
   const cliente = clienteOrcamento({ itens: [item("proc-1", "Botox", 0)] });
   await assert.rejects(aprovar(cliente), /maior que zero/);
