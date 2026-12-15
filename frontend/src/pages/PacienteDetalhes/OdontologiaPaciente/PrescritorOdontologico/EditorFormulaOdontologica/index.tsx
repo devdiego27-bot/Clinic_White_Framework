@@ -29,6 +29,13 @@ interface EditorFormulaOdontologicaProps {
   pacienteId:
     string;
 
+  // Prescritor selecionado em Documentos: o rascunho nasce com ele
+  // (antes só o atestado recebia e os demais salvavam "sem
+  // prescritor" mesmo com prescritor selecionado — varredura 13).
+  profissionalPrescritorId?: string;
+
+  aoAlterar?: (dados: CriarPrescricaoOdontologicaInput) => void;
+
   prescricaoInicial?:
     PrescricaoOdontologica |
     null;
@@ -92,9 +99,11 @@ function obterMensagemErro(
 
 export default function EditorFormulaOdontologica({
   pacienteId,
+  profissionalPrescritorId = "",
   prescricaoInicial =
     null,
   aoCancelarEdicao,
+  aoAlterar,
   aoSalvar,
 }: EditorFormulaOdontologicaProps) {
   const [
@@ -235,6 +244,31 @@ export default function EditorFormulaOdontologica({
     ],
   );
 
+  function montarDados(): CriarPrescricaoOdontologicaInput {
+    return {
+      tipo: "FORMULA",
+      profissionalId:
+        profissionalPrescritorId || prescricaoInicial?.profissionalId || null,
+      titulo: titulo.trim() || nomeFormula.trim() || "Fórmula odontológica",
+      conteudoLivre: composicao.trim(),
+      observacoes: observacoes.trim() || null,
+      itens: [
+        {
+          tipo: "FORMULA",
+          ordem: 0,
+          nome: nomeFormula.trim(),
+          instrucoes: modoUso.trim() || null,
+          observacoes: observacoes.trim() || null,
+        },
+      ],
+    };
+  }
+
+  useEffect(() => {
+    aoAlterar?.(montarDados());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [titulo, nomeFormula, composicao, modoUso, observacoes, profissionalPrescritorId]);
+
   async function salvarFormula() {
     const nomeNormalizado =
       nomeFormula.trim();
@@ -262,54 +296,10 @@ export default function EditorFormulaOdontologica({
       return;
     }
 
-    const tituloNormalizado =
-      titulo.trim() ||
-      nomeNormalizado ||
-      "Fórmula odontológica";
 
-    const modoUsoNormalizado =
-      modoUso.trim();
 
-    const observacoesNormalizadas =
-      observacoes.trim();
 
-    const dados:
-      CriarPrescricaoOdontologicaInput =
-      {
-        tipo:
-          "FORMULA",
-
-        titulo:
-          tituloNormalizado,
-
-        conteudoLivre:
-          composicaoNormalizada,
-
-        observacoes:
-          observacoesNormalizadas ||
-          null,
-
-        itens: [
-          {
-            tipo:
-              "FORMULA",
-
-            ordem:
-              0,
-
-            nome:
-              nomeNormalizado,
-
-            instrucoes:
-              modoUsoNormalizado ||
-              null,
-
-            observacoes:
-              observacoesNormalizadas ||
-              null,
-          },
-        ],
-      };
+    const dados = montarDados();
 
     try {
       setSalvando(

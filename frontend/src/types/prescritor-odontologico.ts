@@ -222,6 +222,10 @@ export interface ItemPrescricaoOdontologicaInput {
 
 export interface CriarPrescricaoOdontologicaInput {
   profissionalId?: string | null;
+  // Modelo selecionado em Documentos + campos extras do modelo:
+  // gravados no snapshot do rascunho e renderizados na emissão.
+  modeloId?: string | null;
+  camposAdicionais?: Record<string, string>;
   tipo: TipoPrescricaoOdontologica;
   titulo?: string | null;
   conteudoLivre?: string | null;
@@ -231,6 +235,8 @@ export interface CriarPrescricaoOdontologicaInput {
 
 export interface AtualizarPrescricaoOdontologicaInput {
   profissionalId?: string | null;
+  modeloId?: string | null;
+  camposAdicionais?: Record<string, string>;
   tipo?: TipoPrescricaoOdontologica;
   titulo?: string | null;
   conteudoLivre?: string | null;

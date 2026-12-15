@@ -146,11 +146,25 @@ function clienteFakeSeed({ tipos = [], modelos = [] } = {}) {
       return registro;
     },
   });
+  estado.medicamentos = [];
   const cliente = {
     estado,
     tipoDocumento: colecao("tipos"),
     modeloDocumento: colecao("modelos"),
     modeloDocumentoVersao: colecao("versoes"),
+    medicamentoCatalogo: {
+      findMany: async ({ where } = {}) =>
+        estado.medicamentos.filter((r) => corresponde(r, where)),
+      upsert: async ({ where, update, create }) => {
+        const existente = estado.medicamentos.find(
+          (r) => r.chaveNormalizada === where.chaveNormalizada,
+        );
+        if (existente) return Object.assign(existente, update);
+        const registro = { id: `med-${++seq}`, ...create };
+        estado.medicamentos.push(registro);
+        return registro;
+      },
+    },
     $transaction: async (cb) => cb(cliente),
   };
   return cliente;
@@ -291,8 +305,10 @@ test("prévia: HTML é o do modelo de atestado selecionado, nunca declaração g
   assert.match(previa.conteudoHtml, /Necessita repouso\./);
   assert.doesNotMatch(previa.conteudoHtml, /compareceu|COMPARECIMENTO/i);
   assert.equal(previa.modeloNome, "Atestado Odontológico Padrão");
-  assert.deepEqual(previa.camposFaltantes, ["atestado.periodo"]);
-  assert.match(previa.conteudoHtml, /\{\{atestado\.periodo\}\}/);
+  // Período do atestado é opcional (varredura 13): vazio omite,
+  // não bloqueia nem fica marcador no documento.
+  assert.deepEqual(previa.camposFaltantes, []);
+  assert.doesNotMatch(previa.conteudoHtml, /\{\{atestado\.periodo\}\}/);
 });
 
 // ---------- Regra dura do prescritor via Documentos ----------

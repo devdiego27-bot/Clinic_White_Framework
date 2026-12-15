@@ -126,7 +126,9 @@ function responderErro(
 // em toda resposta; a emissão continua exigindo prescritor válido.
 export function anotarRascunhoSemPrescritor(prescricao) {
   if (!prescricao || typeof prescricao !== "object") return prescricao;
-  const semPrescritor = !prescricao.profissionalId;
+  // Rótulo fiel (varredura 13): prescritor gravado na relação conta
+  // mesmo se profissionalId vier ausente na resposta.
+  const semPrescritor = !prescricao.profissionalId && !prescricao.profissional?.id;
   // Histórico sem "Modelo removido" (varredura 12): nome do modelo da
   // relação ou do snapshot da emissão.
   const documento = prescricao.documentoEmitido;
@@ -446,6 +448,15 @@ export async function emitirPrescricao(
 
         profissionalId:
           request.body?.profissionalId || null,
+
+        modeloId:
+          request.body?.modeloId || null,
+
+        camposAdicionais:
+          request.body?.camposAdicionais || null,
+
+        titulo:
+          request.body?.titulo || null,
 
         nomeClinica:
           identidadeClinicaDeContexto(request, "ODONTOLOGIA").nome,

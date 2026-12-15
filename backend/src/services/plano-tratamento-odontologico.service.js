@@ -13,6 +13,8 @@ import { avaliarRecebimentoConta } from "./cobranca-unica.service.js";
 import {
   consumirEstoqueDoProcedimento,
   estornarEstoqueDoProcedimento,
+  itensEstoqueComNome,
+  resumirBaixaEstoqueConsumo,
 } from "./consumo-procedimento.service.js";
 
 import {
@@ -2989,6 +2991,7 @@ export async function atualizarItemPlanoTratamentoOdontologico({
     });
   }
 
+  let baixaEstoque = null;
   /*
    * PROTECAO_CONCLUSAO_INDIVIDUAL
    */
@@ -3010,16 +3013,21 @@ export async function atualizarItemPlanoTratamentoOdontologico({
     });
 
     if (dadosItem.procedimentoId) {
-      await consumirEstoqueDoProcedimento({
+      // Baixa nomeada na resposta (varredura 13): a auditoria do
+      // concluir item registra produto+quantidade, nunca genérico.
+      baixaEstoque = await resumirBaixaEstoqueConsumo(
         cliente,
-        areaSistema: AREA_ODONTOLOGIA,
-        usuario,
-        procedimentoId: dadosItem.procedimentoId,
-        quantidadeRealizada: dadosItem.quantidade,
-        origemTipo: "ODONTOLOGIA_PLANO_ITEM",
-        origemRegistroId: atual.id,
-        pacienteId,
-      });
+        await consumirEstoqueDoProcedimento({
+          cliente,
+          areaSistema: AREA_ODONTOLOGIA,
+          usuario,
+          procedimentoId: dadosItem.procedimentoId,
+          quantidadeRealizada: dadosItem.quantidade,
+          origemTipo: "ODONTOLOGIA_PLANO_ITEM",
+          origemRegistroId: atual.id,
+          pacienteId,
+        }),
+      );
     }
   }
   const item =
@@ -3063,6 +3071,10 @@ export async function atualizarItemPlanoTratamentoOdontologico({
 
   return {
     item,
+
+    // Só quando esta ação concluiu e baixou estoque; edição comum
+    // não inventa baixa na auditoria.
+    ...(baixaEstoque ? { baixaEstoque } : {}),
 
     plano:
       await buscarPlanoInterno({
@@ -3213,6 +3225,7 @@ export async function concluirPlanoTratamentoOdontologico({
       });
   }
 
+  const baixasEstoquePlano = [];
   for (
     const item of
     itensParaConcluir
@@ -3222,16 +3235,21 @@ export async function concluirPlanoTratamentoOdontologico({
       "CONCLUIDO"
     ) {
       if (item.procedimentoId) {
-        await consumirEstoqueDoProcedimento({
-          cliente,
-          areaSistema: AREA_ODONTOLOGIA,
-          usuario,
-          procedimentoId: item.procedimentoId,
-          quantidadeRealizada: item.quantidade,
-          origemTipo: "ODONTOLOGIA_PLANO_ITEM",
-          origemRegistroId: item.id,
-          pacienteId,
-        });
+        baixasEstoquePlano.push(
+          await resumirBaixaEstoqueConsumo(
+            cliente,
+            await consumirEstoqueDoProcedimento({
+              cliente,
+              areaSistema: AREA_ODONTOLOGIA,
+              usuario,
+              procedimentoId: item.procedimentoId,
+              quantidadeRealizada: item.quantidade,
+              origemTipo: "ODONTOLOGIA_PLANO_ITEM",
+              origemRegistroId: item.id,
+              pacienteId,
+            }),
+          ),
+        );
       }
 
       await cliente
@@ -3313,12 +3331,23 @@ export async function concluirPlanoTratamentoOdontologico({
       },
     });
 
-  return buscarPlanoInterno({
+  const planoConcluido = await buscarPlanoInterno({
     cliente,
     pacienteId,
     planoId:
       plano.id,
   });
+  // Baixa nomeada na resposta (varredura 13) para a auditoria do
+  // concluir plano: itens de todos os procedimentos concluídos.
+  return {
+    ...planoConcluido,
+    baixaEstoque: {
+      itens: baixasEstoquePlano.flatMap((baixa) => baixa.itens),
+      pendencias: baixasEstoquePlano.flatMap((baixa) => baixa.pendencias),
+      transferencias: baixasEstoquePlano.flatMap((baixa) => baixa.transferencias),
+      idempotente: baixasEstoquePlano.every((baixa) => baixa.idempotente),
+    },
+  };
 }
 
 export async function cancelarConclusaoItemPlanoTratamentoOdontologico({
@@ -3376,6 +3405,9 @@ export async function cancelarConclusaoItemPlanoTratamentoOdontologico({
     idempotente: false,
     cancelamento: {
       estoqueEstornado: !estorno.idempotente,
+      // Devolução nomeada (varredura 13): produto+quantidade que
+      // voltou ao estoque, para a auditoria nunca ficar genérica.
+      itensDevolvidos: await itensEstoqueComNome(cliente, estorno.estornos || []),
       pendenciasLimpas: estorno.pendenciasLimpas || 0,
       contasCanceladas: financeiro.contasCanceladas,
       contasPreservadas: financeiro.contasPreservadas,

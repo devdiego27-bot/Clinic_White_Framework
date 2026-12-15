@@ -305,11 +305,16 @@ export async function prepararEnvioMensagem({
 
 // Status de uma confirmação na lista do módulo, combinando o status do
 // agendamento, o registro de envio que já existia e o histórico do módulo.
-// "falhou" = a última mensagem registrada para o agendamento falhou.
+// "falhou" = a última mensagem de confirmação/lembrete falhou e ainda
+// não há envio registrado depois dela. Mensagem de outro tipo
+// (reagendamento/cancelamento/geral) não muda a conta de confirmação.
+const TIPOS_CONFIRMACAO = new Set(["CONFIRMACAO", "LEMBRETE"]);
+
 export function obterStatusConfirmacao(agendamento, mensagensDoAgendamento) {
-  const mensagens = Array.isArray(mensagensDoAgendamento)
+  const mensagens = (Array.isArray(mensagensDoAgendamento)
     ? mensagensDoAgendamento
-    : [];
+    : []
+  ).filter((mensagem) => !mensagem?.tipo || TIPOS_CONFIRMACAO.has(mensagem.tipo));
 
   const ultimaMensagem = mensagens[0] || null;
 
@@ -320,15 +325,14 @@ export function obterStatusConfirmacao(agendamento, mensagensDoAgendamento) {
 
   if (agendamento.status === "CONFIRMADO") return "confirmado";
 
-  if (ultimaMensagem?.status === "FALHOU") return "falhou";
-
-  if (
+  const envioRegistrado = Boolean(
     agendamento.confirmacaoEnviadaEm ||
     agendamento.lembreteEnviadoEm ||
-    ultimaMensagem?.status === "ENVIADO"
-  ) {
-    return "enviado";
-  }
+    mensagens.some((mensagem) => mensagem.status === "ENVIADO"),
+  );
+  if (envioRegistrado) return "enviado";
+
+  if (ultimaMensagem?.status === "FALHOU") return "falhou";
 
   return "pendente";
 }
@@ -342,18 +346,93 @@ export function confirmacaoSemMensagem(agendamento, mensagensDoAgendamento) {
   return obterStatusConfirmacao(agendamento, mensagensDoAgendamento) === "pendente";
 }
 
-export function resumirConfirmacoes(confirmacoes = []) {
+function chaveDataSaoPaulo(valor) {
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return null;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(data);
+}
+
+// Início do dia corrente em São Paulo (UTC-3, sem horário de verão
+// desde 2019) como instante, para a janela padrão hoje/amanhã não
+// depender do fuso do servidor.
+export function inicioDiaSaoPaulo(agora = new Date()) {
+  const chave = chaveDataSaoPaulo(agora);
+  return new Date(`${chave}T00:00:00-03:00`);
+}
+
+function somarDiasChave(chave, dias) {
+  if (!chave) return null;
+  const data = new Date(`${chave}T12:00:00Z`);
+  data.setUTCDate(data.getUTCDate() + dias);
+  return data.toISOString().slice(0, 10);
+}
+
+// FONTE ÚNICA de contagem de confirmações (varredura 13): Central de
+// Confirmações, WhatsApp e Agenda leem ESTE resumo, do mesmo
+// endpoint e do mesmo período (hoje e amanhã). Antes cada tela
+// contava por conta própria, com período e critério diferentes
+// (Central 2 dias por status do agendamento; WhatsApp 7 dias por
+// status combinado, "aguardando" = sem mensagem) e os números
+// divergiam. Critérios rotulados:
+// - hoje/amanhã: atendimentos do dia sem cancelados/faltas;
+// - aguardando: status AGENDADO (ainda não confirmou, tenha ou não
+//   recebido mensagem);
+// - semMensagem: aguardando e sem confirmação/lembrete enviado;
+// - enviadosAguardandoResposta: mensagem enviada, paciente ainda
+//   não confirmou;
+// - confirmados: status CONFIRMADO.
+// aguardando = semMensagem + enviadosAguardandoResposta + falhou.
+export function resumirConfirmacoes(confirmacoes = [], { inicio = null, fim = null } = {}) {
   const contar = (status) =>
     confirmacoes.filter((item) => item.statusConfirmacao === status).length;
+  // "Hoje" é o dia corrente em São Paulo, nunca derivado do início
+  // da janela: meia-noite UTC é 21h do dia anterior em SP e jogava
+  // os atendimentos de hoje para "amanhã" (provado em Postgres real).
+  const chaveHoje = chaveDataSaoPaulo(new Date());
+  const chaveAmanha = somarDiasChave(chaveHoje, 1);
+  const ativos = confirmacoes.filter(
+    (item) => !["CANCELADO", "FALTOU"].includes(item.status),
+  );
+  const noDia = (chave) =>
+    ativos.filter((item) => chaveDataSaoPaulo(item.inicio) === chave).length;
+  const aguardando = confirmacoes.filter(
+    (item) => item.status === "AGENDADO",
+  ).length;
   return {
     total: confirmacoes.length,
+    totalAtivos: ativos.length,
+    hoje: noDia(chaveHoje),
+    amanha: noDia(chaveAmanha),
+    aguardando,
     semMensagem: contar("pendente"),
     pendente: contar("pendente"),
     enviado: contar("enviado"),
+    enviadosAguardandoResposta: contar("enviado"),
     confirmado: contar("confirmado"),
+    confirmados: contar("confirmado"),
     falhou: contar("falhou"),
     cancelado: contar("cancelado"),
     encerrado: contar("encerrado"),
+    periodo: {
+      inicio: inicio ? new Date(inicio).toISOString() : null,
+      fim: fim ? new Date(fim).toISOString() : null,
+      rotulo: "Hoje e amanhã",
+    },
+    definicoes: {
+      hojeAmanha: "Atendimentos de hoje/amanhã sem cancelados/faltas.",
+      aguardando:
+        "Aguardando confirmação = agendamento ainda AGENDADO (tenha ou não recebido mensagem).",
+      semMensagem:
+        "Sem mensagem = aguardando e sem confirmação/lembrete enviado (cancelado/atendido/faltou/confirmado fora).",
+      enviadosAguardandoResposta:
+        "Mensagem enviada e paciente ainda não confirmou.",
+      confirmados: "Confirmados = agendamento com status CONFIRMADO.",
+    },
     definicaoSemMensagem:
       "Sem mensagem = agendamento ativo sem confirmação e sem mensagem/lembrete enviado (cancelado/atendido/faltou/confirmado fora).",
   };

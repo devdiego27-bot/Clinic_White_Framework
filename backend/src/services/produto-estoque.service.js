@@ -88,12 +88,14 @@ export {
 };
 
 // Status sempre preenchido na tela (antes a coluna vinha vazia):
-// derivado do saldo x mínimo da área ativa.
+// derivado do saldo x mínimo da área ativa, com o critério único
+// de estoque baixo (varredura 13): mínimo > 0 e saldo <= mínimo —
+// o mesmo do alerta do Dashboard e da sugestão de compra.
 export function statusEstoqueArea(registro) {
   const saldo = Number(registro?.saldoAtual ?? 0);
   const minimo = Number(registro?.estoqueMinimo ?? 0);
   if (saldo <= 0) return "SEM_ESTOQUE";
-  if (saldo <= minimo) return "ESTOQUE_BAIXO";
+  if (minimo > 0 && saldo <= minimo) return "ESTOQUE_BAIXO";
   return "EM_ESTOQUE";
 }
 

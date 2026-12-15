@@ -253,8 +253,12 @@ test("valores zerados/negativos e desconto maior que subtotal não geram conta",
     (erro) => erro.codigo === "DESCONTO_MAIOR_QUE_TOTAL",
   );
   assert.equal(totalOrcamentoCentavos({ itens: [item("p", "X", 100, 2)], desconto: 50, acrescimo: 10 }), 16000);
+  // Varredura 13: valor zero (desconto de 100%/cortesia) aprova
+  // SEM conta — nunca conta/parcela de R$ 0,00.
   const cliente = clienteOrcamento({ itens: [item("proc-1", "Botox", 0)] });
-  await assert.rejects(aprovar(cliente), /maior que zero/);
+  const cortesia = await aprovar(cliente);
+  assert.equal(cortesia.cortesia, true);
+  assert.equal(cortesia.conta, null);
   assert.equal(cliente.estado.criadas, 0);
   assert.throws(
     () => gerarParcelasReceber({ valorTotalCentavos: 2, numeroParcelas: 3, primeiroVencimento: agora }),

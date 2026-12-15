@@ -638,6 +638,14 @@ export function serializarPacienteArea(paciente, areaSistema) {
 // confirmarDuplicado=true. Homônimo com telefone diferente, ou
 // mesmo telefone com nome diferente, cadastra normal.
 export function pacientePareceDuplicado(dados, existente) {
+  // Mesmo CPF (só dígitos, com ou sem máscara) é a mesma pessoa
+  // mesmo com nome/telefone diferentes — o unique do banco não
+  // pega "123.456.789-09" x "12345678909" (varredura 13).
+  const cpfDigitos = (valor) => String(valor ?? "").replace(/\D/g, "");
+  const cpfNovo = cpfDigitos(dados?.cpf);
+  if (cpfNovo.length === 11 && cpfNovo === cpfDigitos(existente?.cpf)) {
+    return true;
+  }
   const nomeNovo = normalizarTextoComparacao(dados?.nome);
   const nomeExistente = normalizarTextoComparacao(existente?.nome);
   if (!nomeNovo || nomeNovo !== nomeExistente) return false;
@@ -653,13 +661,13 @@ async function garantirPacienteNaoDuplicado(dados, { ignorarId = null, confirmar
   if (confirmarDuplicado === true || !dados?.nome) return;
   const candidatos = await prisma.paciente.findMany({
     where: ignorarId ? { id: { not: ignorarId } } : {},
-    select: { id: true, nome: true, telefone: true, whatsapp: true, codigoPublico: true },
+    select: { id: true, nome: true, cpf: true, telefone: true, whatsapp: true, codigoPublico: true },
   }).catch(() => []);
   const duplicado = (candidatos || []).find((candidato) =>
     pacientePareceDuplicado(dados, candidato));
   if (duplicado) {
     const erro = criarErroPaciente(
-      `Já existe um paciente cadastrado com o nome "${duplicado.nome}" e o mesmo telefone. Se for a mesma pessoa, use o cadastro existente; se for outra pessoa, confirme para cadastrar mesmo assim.`,
+      `Já existe um paciente cadastrado com o nome "${duplicado.nome}" e o mesmo CPF ou telefone. Se for a mesma pessoa, use o cadastro existente; se for outra pessoa, confirme para cadastrar mesmo assim.`,
       409,
     );
     erro.codigo = "PACIENTE_POSSIVEL_DUPLICADO";

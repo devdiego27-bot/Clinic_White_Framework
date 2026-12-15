@@ -319,6 +319,24 @@ export function totalOrcamentoCentavos({ itens = [], desconto = 0, acrescimo = 0
   const subtotal = subtotalOrcamentoCentavos(itens);
   const descontoCentavos = paraCentavos(desconto ?? 0) ?? 0;
   const acrescimoCentavos = paraCentavos(acrescimo ?? 0) ?? 0;
+  // Zero/negativos (varredura 13): desconto negativo inflava o
+  // total em silêncio e subtotal negativo (item com desconto maior
+  // que o valor) gerava conta negativa. Total zero (desconto de
+  // 100%) é válido aqui; quem aprova decide a cortesia sem conta.
+  if (descontoCentavos < 0 || acrescimoCentavos < 0) {
+    throw erroOrcamentoUnificado(
+      "Desconto e acréscimo não podem ser negativos.",
+      422,
+      "DESCONTO_OU_ACRESCIMO_NEGATIVO",
+    );
+  }
+  if (subtotal < 0) {
+    throw erroOrcamentoUnificado(
+      "O subtotal dos itens ficou negativo. Confira desconto e valores dos itens.",
+      422,
+      "SUBTOTAL_NEGATIVO",
+    );
+  }
   if (descontoCentavos > subtotal + acrescimoCentavos) {
     throw erroOrcamentoUnificado(
       "O desconto é maior que o valor total do orçamento. Ajuste o desconto.",
@@ -604,6 +622,35 @@ function dadosContaAprovacao(dados = {}) {
   };
 }
 
+// Desconto de 100% / cortesia (varredura 13): aprova SEM conta a
+// receber — conta de R$ 0,00 com parcela de R$ 0,00 quebraria saldo,
+// baixa e recibo. Se já existe conta vinculada não cancelada, não
+// apaga cobrança em silêncio: bloqueia orientando cancelar antes.
+async function garantirSemContaParaCortesia(cliente, vinculo, rotulo) {
+  if (!cliente.contaReceber?.findFirst) return;
+  const existente = await cliente.contaReceber.findFirst({
+    where: { ...vinculo, status: { not: "CANCELADA" } },
+  }).catch(() => null);
+  if (existente) {
+    throw erroOrcamentoUnificado(
+      `Já existe conta a receber vinculada a este ${rotulo}. Para aprovar como cortesia (valor zero), cancele a conta no financeiro do paciente antes.`,
+      409,
+      "CONTA_EXISTENTE_PARA_CORTESIA",
+    );
+  }
+}
+
+function validarValorAprovacao(valorTotalCentavos, rotulo) {
+  if (valorTotalCentavos < 0) {
+    throw erroOrcamentoUnificado(
+      `O ${rotulo} aprovado não pode ter valor total negativo. Confira desconto e valores dos itens.`,
+      422,
+      "VALOR_TOTAL_NEGATIVO",
+    );
+  }
+  return valorTotalCentavos === 0;
+}
+
 // Aprova o orçamento unificado e gera/sincroniza a conta. Edição manual
 // enviada na aprovação (valorTotal, numeroParcelas, primeiroVencimento,
 // formaPagamento) vale sobre os valores do orçamento e fica gravada nele.
@@ -626,42 +673,54 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
   const edicao = dadosContaAprovacao(dados);
   const valorTotalCentavos = edicao.valorTotalCentavos
     ?? totalOrcamentoCentavos({ itens: orcamento.itens, desconto: orcamento.desconto, acrescimo: orcamento.acrescimo });
-  if (valorTotalCentavos <= 0) {
-    throw erroOrcamentoUnificado("O orçamento aprovado precisa ter valor total maior que zero para gerar a conta a receber.");
-  }
+  const cortesia = validarValorAprovacao(valorTotalCentavos, "orçamento");
   const numeroParcelas = Number(edicao.numeroParcelas ?? orcamento.parcelas) || 1;
   const primeiroVencimento = edicao.primeiroVencimento ?? orcamento.primeiroVencimento ?? new Date();
-  const forma = await validarFormaPagamentoCadastrada(
-    cliente,
-    edicao.formaPagamento ?? orcamento.formaPagamento,
-    { areaSistema: orcamento.areaSistema },
-  );
-
-  const { adotavel, conflito, origemAdotavel } = await buscarContaAdotavelOrcamento(cliente, {
-    pacienteId: orcamento.pacienteId,
-    areaSistema: orcamento.areaSistema,
-    itens: orcamento.itens,
-    valorTotalCentavos,
-    orcamentoId: orcamento.id,
-  });
-  if (conflito && dados?.confirmarCobrancaDistinta !== true) {
-    throw erroConflitoCobranca(conflito);
-  }
-  const { conta, criada, sincronizada, adotada } = await sincronizarContaAprovacao(cliente, {
-    adotavel,
-    pacienteId: orcamento.pacienteId,
-    areaSistema: orcamento.areaSistema,
-    descricao: descricaoContaOrcamento({
-      titulo: orcamento.titulo,
+  let conta = null;
+  let criada = false;
+  let sincronizada = false;
+  let adotada = false;
+  let origemAdotavel = null;
+  let forma = null;
+  if (cortesia) {
+    await garantirSemContaParaCortesia(
+      cliente,
+      { orcamentoId: orcamento.id },
+      "orçamento",
+    );
+  } else {
+    forma = await validarFormaPagamentoCadastrada(
+      cliente,
+      edicao.formaPagamento ?? orcamento.formaPagamento,
+      { areaSistema: orcamento.areaSistema },
+    );
+    const busca = await buscarContaAdotavelOrcamento(cliente, {
+      pacienteId: orcamento.pacienteId,
+      areaSistema: orcamento.areaSistema,
       itens: orcamento.itens,
-      pacienteNome: orcamento.paciente?.nome,
-    }),
-    vinculo: { orcamentoId: orcamento.id },
-    valorTotalCentavos,
-    numeroParcelas,
-    primeiroVencimento,
-    formaPagamentoNome: forma?.nome || null,
-  });
+      valorTotalCentavos,
+      orcamentoId: orcamento.id,
+    });
+    origemAdotavel = busca.origemAdotavel;
+    if (busca.conflito && dados?.confirmarCobrancaDistinta !== true) {
+      throw erroConflitoCobranca(busca.conflito);
+    }
+    ({ conta, criada, sincronizada, adotada } = await sincronizarContaAprovacao(cliente, {
+      adotavel: busca.adotavel,
+      pacienteId: orcamento.pacienteId,
+      areaSistema: orcamento.areaSistema,
+      descricao: descricaoContaOrcamento({
+        titulo: orcamento.titulo,
+        itens: orcamento.itens,
+        pacienteNome: orcamento.paciente?.nome,
+      }),
+      vinculo: { orcamentoId: orcamento.id },
+      valorTotalCentavos,
+      numeroParcelas,
+      primeiroVencimento,
+      formaPagamentoNome: forma?.nome || null,
+    }));
+  }
 
   const atualizado = await cliente.orcamento.update({
     where: { id: orcamento.id },
@@ -685,7 +744,10 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
     contaAdotada: Boolean(adotada),
     contaReutilizada: Boolean(adotada),
     origemContaReutilizada: adotada ? origemAdotavel : null,
-    avisoCobrancaUnica: adotada ? avisoReutilizacaoConta(origemAdotavel) : null,
+    avisoCobrancaUnica: cortesia
+      ? "Orçamento aprovado como cortesia (valor zero): nenhuma conta a receber foi gerada."
+      : adotada ? avisoReutilizacaoConta(origemAdotavel) : null,
+    cortesia,
     idempotente: !criada && !sincronizada,
   };
 }
@@ -781,20 +843,39 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
   }
 
   const edicao = dadosContaAprovacao(dados);
-  const totalItens = plano.itens.reduce(
-    (total, item) => total + Math.round(Number(item.valorTotal) * 100),
-    0,
-  );
+  // Total do plano em centavos exatos, igual ao mapeamento de
+  // leitura: subtotal dos itens - desconto + acréscimo. Antes,
+  // valorTotal zero (desconto de 100%) caía para a soma cheia dos
+  // itens e a aprovação cobrava o valor sem desconto.
+  const subtotalPlanoCentavos = plano.itens.reduce((total, item) => {
+    const gravado = paraCentavos(item.valorTotal);
+    if (gravado !== null) return total + gravado;
+    return total
+      + (multiplicarCentavos(item.quantidade || 1, item.valorUnitario) ?? 0)
+      - (paraCentavos(item.desconto) ?? 0)
+      + (paraCentavos(item.acrescimo) ?? 0);
+  }, 0);
+  const totalCalculadoCentavos = subtotalPlanoCentavos
+    - (paraCentavos(plano.desconto) ?? 0)
+    + (paraCentavos(plano.acrescimo) ?? 0);
+  const valorGravadoCentavos = paraCentavos(plano.valorTotal) ?? 0;
   const valorTotalCentavos = edicao.valorTotalCentavos
-    ?? (Math.round(Number(plano.valorTotal) * 100) || totalItens);
-  if (valorTotalCentavos <= 0) {
-    throw erroOrcamentoUnificado("O plano aprovado precisa ter valor total maior que zero para gerar a conta a receber.");
-  }
+    ?? (valorGravadoCentavos !== 0 ? valorGravadoCentavos : totalCalculadoCentavos);
+  const cortesia = validarValorAprovacao(valorTotalCentavos, "plano");
   const numeroParcelas = Number(edicao.numeroParcelas) || 1;
   const primeiroVencimento = edicao.primeiroVencimento ?? new Date();
-  const forma = await validarFormaPagamentoCadastrada(cliente, edicao.formaPagamento, {
-    areaSistema: plano.areaSistema,
-  });
+  const forma = cortesia
+    ? null
+    : await validarFormaPagamentoCadastrada(cliente, edicao.formaPagamento, {
+        areaSistema: plano.areaSistema,
+      });
+  if (cortesia) {
+    await garantirSemContaParaCortesia(
+      cliente,
+      { planoTratamentoOdontologicoId: plano.id },
+      "plano",
+    );
+  }
 
   // Conta gerada na conclusão do plano (produções vinculadas) ou no
   // fechamento de item é adotada, não duplicada — inclusive plano
@@ -808,7 +889,7 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
         where: { planoTratamentoOdontologicoId: plano.id, status: { not: "CANCELADA" } },
       }).catch(() => null)
     : null;
-  if (!contaPlanoExistente && cliente.producaoProfissional?.findMany) {
+  if (!cortesia && !contaPlanoExistente && cliente.producaoProfissional?.findMany) {
     const producoes = await cliente.producaoProfissional.findMany({
       where: {
         pacienteId: plano.prontuario.pacienteId,
@@ -843,7 +924,9 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
       }
     }
   }
-  const { conta, criada, sincronizada, adotada } = await sincronizarContaAprovacao(cliente, {
+  const { conta, criada, sincronizada, adotada } = cortesia
+    ? { conta: null, criada: false, sincronizada: false, adotada: false }
+    : await sincronizarContaAprovacao(cliente, {
     adotavel: adotavelPlano,
     pacienteId: plano.prontuario.pacienteId,
     areaSistema: plano.areaSistema,
@@ -882,7 +965,10 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
     contaAdotada: Boolean(adotada),
     contaReutilizada: Boolean(adotada),
     origemContaReutilizada: adotada ? origemAdotavelPlano : null,
-    avisoCobrancaUnica: adotada ? avisoReutilizacaoConta(origemAdotavelPlano) : null,
+    avisoCobrancaUnica: cortesia
+      ? "Plano aprovado como cortesia (valor zero): nenhuma conta a receber foi gerada."
+      : adotada ? avisoReutilizacaoConta(origemAdotavelPlano) : null,
+    cortesia,
     idempotente: !criada && !sincronizada,
   };
 }

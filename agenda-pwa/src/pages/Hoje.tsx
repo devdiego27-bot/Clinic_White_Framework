@@ -174,11 +174,13 @@ export default function Hoje() {
         ),
     );
 
+  // Mesmo critério da agenda web/Central (varredura 13):
+  // atendimentos de hoje sem cancelados e sem faltas. Antes a
+  // falta entrava no total de "pacientes programados".
   const ativosHoje =
     agendamentosHoje.filter(
       (item) =>
-        item.status !==
-        "CANCELADO",
+        !["CANCELADO", "FALTOU"].includes(item.status),
     );
 
   const pendentes =
@@ -210,7 +212,7 @@ export default function Hoje() {
     ).length;
 
   const faltas =
-    ativosHoje.filter(
+    agendamentosHoje.filter(
       (item) =>
         item.status ===
         "FALTOU",
@@ -559,8 +561,7 @@ export default function Hoje() {
                   const quantidade =
                     agendamentos.filter(
                       (item) =>
-                        item.status !==
-                          "CANCELADO" &&
+                        !["CANCELADO", "FALTOU"].includes(item.status) &&
                         mesmaData(
                           new Date(
                             item.inicio,

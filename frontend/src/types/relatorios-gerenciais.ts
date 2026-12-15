@@ -383,6 +383,9 @@ export interface RelatorioProducaoRepasses {
     | "HARMONIZACAO";
 
   resumo: AcumuladoProducaoRepasse & {
+    quantidadeRegistros: number;
+    cancelados: AcumuladoProducaoRepasse;
+    definicaoTotais: string;
     valorPago: number;
     valorPendente: number;
     valorCompensado: number;

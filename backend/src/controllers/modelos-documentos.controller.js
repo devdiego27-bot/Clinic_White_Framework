@@ -2,6 +2,7 @@ import prisma from "../lib/prisma-multiarea.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { garantirModelosPadraoArea } from "../services/seed-documentos-prescritor.js";
+import { validarConteudoModeloClinico } from "../services/documentos-modelo-renderizacao.service.js";
 import {
   comSeloEscopoArea,
   escopoVisivelNaArea,
@@ -271,7 +272,7 @@ async function validarTipoDocumento(tipoDocumentoId) {
       },
 
       select: {
-        id: true, nome: true, codigo: true, areaSistema: true,
+        id: true, nome: true, codigo: true, categoriaDocumento: true, areaSistema: true,
         assinaturaPaciente: true, assinaturaProfissional: true,
       },
     });
@@ -363,6 +364,7 @@ function responderErro(error, response) {
       erro:
         error?.message ||
         "Não foi possível concluir a operação.",
+      ...(error?.codigo ? { codigo: error.codigo } : {}),
     });
 }
 
@@ -521,6 +523,10 @@ export async function criarModeloDocumento(
       );
 
     validarCompatibilidadeAreaModeloTipo(dados, tipoDocumento);
+    // Modelo clínico sem o campo estruturado do tipo não nasce nem
+    // é editado em silêncio (varredura 13): receituário antigo com
+    // texto genérico de declaração aponta o que falta ao salvar.
+    validarConteudoModeloClinico({ ...dados, tipoDocumento });
     await validarNomeModeloUnico(dados);
 
     if (
@@ -628,6 +634,10 @@ export async function atualizarModeloDocumento(
         tipoDocumentoAtualizado,
       );
     }
+    validarConteudoModeloClinico({
+      ...dados,
+      tipoDocumento: tipoDocumentoAtualizado,
+    });
     await validarNomeModeloUnico(dados, atual.id);
 
     const usuarioId = request.usuario?.id || null;

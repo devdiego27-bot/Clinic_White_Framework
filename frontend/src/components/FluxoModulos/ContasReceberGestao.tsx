@@ -17,6 +17,7 @@ import {
 import { lerContextoFluxo, urlFinanceiroPaciente } from "../../utils/contexto-fluxo";
 import { formatarValorClinica } from "../../utils/rotulos-clinica";
 import { rotuloFormaComArea } from "../../services/area-e-forma-pagamento";
+import MensagemAcao from "../MensagemAcao";
 import BaixaParcelaReceberModal, {
   type DadosBaixaParcela,
 } from "./BaixaParcelaReceberModal";
@@ -65,8 +66,6 @@ function ContasReceberGestao({
   const [formaInicialBaixa, setFormaInicialBaixa] = useState("");
   const [formas, setFormas] = useState<FormaPagamentoCadastrada[]>([]);
   const [salvando, setSalvando] = useState(false);
-  const avisoRef = useRef<HTMLDivElement | null>(null);
-
   const sequenciaCargaRef = useRef(0);
   const carregar = useCallback(async () => {
     const sequencia = ++sequenciaCargaRef.current;
@@ -102,11 +101,8 @@ function ContasReceberGestao({
     void carregar();
   }, [carregar]);
 
-  useEffect(() => {
-    if (mensagem || erro) {
-      avisoRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, [mensagem, erro]);
+  // Mensagem junto à ação (varredura 13): MensagemAcao acima da
+  // tabela de contas, mesmo padrão da ficha do paciente.
 
   useEffect(() => {
     listarFormasPagamentoCadastradas(areaAtiva)
@@ -266,14 +262,7 @@ function ContasReceberGestao({
         </button>
       </form>
 
-      <div ref={avisoRef}>
-        {mensagem && (
-          <div className="fluxo-modal-sucesso" role="status">{mensagem}</div>
-        )}
-        {erro && !baixa && (
-          <div className="fluxo-modal-erro" role="alert">{erro}</div>
-        )}
-      </div>
+      <MensagemAcao erro={baixa ? "" : erro} sucesso={mensagem} />
 
       {carregando ? (
         <p>Carregando contas a receber...</p>

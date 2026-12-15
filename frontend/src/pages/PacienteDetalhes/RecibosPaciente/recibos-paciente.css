@@ -573,3 +573,27 @@
 /* Varredura 7 (baixos): nome longo quebra dentro da célula/cartão,
    sem sobrepor a coluna vizinha. */
 .patient-profile-page table td, .patient-profile-page table th { overflow-wrap: anywhere; }
+
+/* Varredura 13: combobox do modal de recibo cortado. O select de
+   profissional (nome + conselho + registro) estourava a caixa de
+   ações do modal; agora encolhe com reticências dentro do flex,
+   no padrão de campo do sistema. Idem grade do novo recibo:
+   rótulo e select podem encolher, opção longa não empurra o modal. */
+.recibos-profissional-select {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid #d8d2c6;
+  border-radius: 8px;
+  background: #fff;
+  text-overflow: ellipsis;
+}
+.recibos-form-grid label {
+  min-width: 0;
+}
+.recibos-form-grid select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}

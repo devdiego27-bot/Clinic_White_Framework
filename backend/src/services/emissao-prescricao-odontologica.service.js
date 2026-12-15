@@ -1,4 +1,3 @@
-import { montarRegistroProfissional } from "../utils/registro-profissional.js";
 import {
   createHash,
   randomUUID,
@@ -12,15 +11,20 @@ import {
 } from "../lib/contexto-area-requisicao.js";
 
 import {
-  montarHtmlDocumentoPrescritor,
   obterConfiguracaoEmissaoPrescritor,
   validarRascunhoParaEmissao,
 } from "./documentos-prescritor-odontologico.service.js";
-
 import {
-  normalizarNomeSistemaExibicao,
-  resolverIdentidadeClinica,
-} from "../utils/nome-sistema.js";
+  camposEstruturadosDaPrescricao,
+  construirValoresAutomaticosDocumento,
+  normalizarCamposAdicionaisDocumento,
+  renderizarModeloDocumento,
+  rotuloVariavelDocumento,
+  tipoClinicoDoModeloDocumento,
+  validarConteudoModeloClinico,
+  variaveisNaoResolvidasDocumento,
+} from "./documentos-modelo-renderizacao.service.js";
+import { DEFINICOES_DOCUMENTOS_PRESCRITOR } from "./seed-documentos-prescritor.js";
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
 
@@ -44,6 +48,16 @@ const incluirPrescricaoEmitida = {
 
       whatsapp:
         true,
+
+      rg: true,
+      email: true,
+      cep: true,
+      rua: true,
+      numero: true,
+      bairro: true,
+      cidade: true,
+      estado: true,
+      complemento: true,
     },
   },
 
@@ -211,390 +225,6 @@ function objetoSeguro(
   }
 
   return {};
-}
-
-function escaparHtml(
-  valor,
-) {
-  return String(
-    valor ??
-    "",
-  )
-    .replace(
-      /&/g,
-      "&amp;",
-    )
-    .replace(
-      /</g,
-      "&lt;",
-    )
-    .replace(
-      />/g,
-      "&gt;",
-    )
-    .replace(
-      /"/g,
-      "&quot;",
-    )
-    .replace(
-      /'/g,
-      "&#039;",
-    )
-    .replace(
-      /\r?\n/g,
-      "<br>",
-    );
-}
-
-function formatarData(
-  valor,
-) {
-  const data =
-    valor instanceof Date
-      ? valor
-      : new Date(
-          valor,
-        );
-
-  if (
-    Number.isNaN(
-      data.getTime(),
-    )
-  ) {
-    return "Data não informada";
-  }
-
-  return new Intl.DateTimeFormat(
-    "pt-BR",
-    {
-      timeZone:
-        "America/Sao_Paulo",
-
-      day:
-        "2-digit",
-
-      month:
-        "2-digit",
-
-      year:
-        "numeric",
-    },
-  ).format(
-    data,
-  );
-}
-
-
-function montarHtmlItem(
-  item,
-  indice,
-) {
-  const detalhes =
-    [
-      texto(
-        item.principioAtivo,
-      )
-        ? `Princípio ativo: ${escaparHtml(
-            item.principioAtivo,
-          )}`
-        : "",
-
-      texto(
-        item.concentracao,
-      )
-        ? `Concentração: ${escaparHtml(
-            item.concentracao,
-          )}`
-        : "",
-
-      texto(
-        item.formaFarmaceutica,
-      )
-        ? `Forma: ${escaparHtml(
-            item.formaFarmaceutica,
-          )}`
-        : "",
-
-      texto(
-        item.apresentacao,
-      )
-        ? `Apresentação: ${escaparHtml(
-            item.apresentacao,
-          )}`
-        : "",
-    ]
-      .filter(
-        Boolean,
-      )
-      .join(
-        " • ",
-      );
-
-  const quantidade =
-    [
-      texto(
-        item.quantidade,
-      ),
-      texto(
-        item.unidade,
-      ),
-    ]
-      .filter(
-        Boolean,
-      )
-      .join(
-        " ",
-      );
-
-  const tratamento =
-    [
-      texto(
-        item.viaAdministracao,
-      )
-        ? `Via: ${escaparHtml(
-            item.viaAdministracao,
-          )}`
-        : "",
-
-      texto(
-        item.frequencia,
-      )
-        ? `Frequência: ${escaparHtml(
-            item.frequencia,
-          )}`
-        : "",
-
-      texto(
-        item.duracao,
-      )
-        ? `Duração: ${escaparHtml(
-            item.duracao,
-          )}`
-        : "",
-
-      quantidade
-        ? `Quantidade: ${escaparHtml(
-            quantidade,
-          )}`
-        : "",
-    ]
-      .filter(
-        Boolean,
-      )
-      .join(
-        " • ",
-      );
-
-  return `
-    <section style="margin-top:18px;padding:16px 18px;border:1px solid #d7dce2;border-radius:10px;page-break-inside:avoid;">
-      <div style="display:flex;align-items:flex-start;gap:12px;">
-        <strong style="display:inline-flex;min-width:28px;height:28px;align-items:center;justify-content:center;border-radius:50%;background:#1f2937;color:#ffffff;">
-          ${indice + 1}
-        </strong>
-
-        <div style="flex:1;">
-          <h2 style="margin:0;font-size:17px;color:#111827;">
-            ${escaparHtml(
-              item.nome,
-            )}
-          </h2>
-
-          ${
-            detalhes
-              ? `
-                <p style="margin:6px 0 0;color:#4b5563;font-size:12px;">
-                  ${detalhes}
-                </p>
-              `
-              : ""
-          }
-        </div>
-      </div>
-
-      <div style="margin-top:14px;padding:12px 14px;border-left:4px solid #b99a60;background:#faf8f4;">
-        <strong style="display:block;margin-bottom:4px;">
-          Posologia
-        </strong>
-
-        <span>
-          ${escaparHtml(
-            item.posologia,
-          )}
-        </span>
-      </div>
-
-      ${
-        tratamento
-          ? `
-            <p style="margin:12px 0 0;color:#374151;">
-              ${tratamento}
-            </p>
-          `
-          : ""
-      }
-
-      ${
-        texto(
-          item.instrucoes,
-        )
-          ? `
-            <p style="margin:10px 0 0;">
-              <strong>Orientações:</strong>
-              ${escaparHtml(
-                item.instrucoes,
-              )}
-            </p>
-          `
-          : ""
-      }
-
-      ${
-        texto(
-          item.observacoes,
-        )
-          ? `
-            <p style="margin:8px 0 0;color:#4b5563;">
-              <strong>Observações:</strong>
-              ${escaparHtml(
-                item.observacoes,
-              )}
-            </p>
-          `
-          : ""
-      }
-    </section>
-  `;
-}
-
-function montarHtmlReceita({
-  prescricao,
-  profissional,
-  codigoVerificacao,
-  emitidaEm,
-  nomeClinica,
-  identidadeClinica = null,
-}) {
-  const identidade =
-    identidadeClinica ||
-    resolverIdentidadeClinica({
-      configuracaoClinica: { nomeSistema: nomeClinica },
-      areaSistema: AREA_ODONTOLOGIA,
-    });
-  const itensHtml =
-    prescricao.itens
-      .map(
-        montarHtmlItem,
-      )
-      .join(
-        "",
-      );
-
-  return `
-    <article style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:14px;line-height:1.55;">
-      <header style="padding-bottom:16px;border-bottom:2px solid #b99a60;text-align:center;">
-        <h1 style="margin:0;font-size:22px;color:#111827;">
-          ${escaparHtml(identidade.nome)}
-        </h1>
-
-        <p style="margin:5px 0 0;color:#4b5563;">
-          ${escaparHtml(identidade.subtituloArea || "Odontologia")}
-        </p>
-        ${
-          identidade.linhaContato
-            ? `<p style="margin:3px 0 0;color:#4b5563;font-size:12px;">${escaparHtml(identidade.linhaContato)}</p>`
-            : ""
-        }
-      </header>
-
-      <section style="margin-top:24px;text-align:center;">
-        <h2 style="margin:0;font-size:21px;letter-spacing:.06em;text-transform:uppercase;">
-          Receita Odontológica
-        </h2>
-      </section>
-
-      <section style="margin-top:22px;padding:15px 17px;border:1px solid #d7dce2;border-radius:10px;background:#fafafa;">
-        <p style="margin:0;">
-          <strong>Paciente:</strong>
-          ${escaparHtml(
-            prescricao
-              .paciente
-              .nome,
-          )}
-        </p>
-
-        <p style="margin:6px 0 0;">
-          <strong>CPF:</strong>
-          ${escaparHtml(
-            texto(
-              prescricao
-                .paciente
-                .cpf,
-              "Não informado",
-            ),
-          )}
-        </p>
-
-        <p style="margin:6px 0 0;">
-          <strong>Data de emissão:</strong>
-          ${escaparHtml(
-            formatarData(
-              emitidaEm,
-            ),
-          )}
-        </p>
-      </section>
-
-      <section style="margin-top:24px;">
-        <h2 style="margin:0 0 8px;font-size:16px;">
-          Medicamentos prescritos
-        </h2>
-
-        ${itensHtml}
-      </section>
-
-      ${
-        texto(
-          prescricao.observacoes,
-        )
-          ? `
-            <section style="margin-top:20px;padding:14px 16px;border-radius:10px;background:#f5f5f4;">
-              <strong>Observações gerais</strong>
-
-              <p style="margin:7px 0 0;">
-                ${escaparHtml(
-                  prescricao.observacoes,
-                )}
-              </p>
-            </section>
-          `
-          : ""
-      }
-
-      <section style="margin-top:58px;text-align:center;page-break-inside:avoid;">
-        <div style="width:320px;max-width:100%;margin:0 auto;border-top:1px solid #374151;"></div>
-
-        <strong style="display:block;margin-top:8px;">
-          ${escaparHtml(
-            profissional.nome,
-          )}
-        </strong>
-
-        <span style="display:block;margin-top:3px;color:#4b5563;">
-          ${escaparHtml(
-            montarRegistroProfissional(
-              profissional,
-            ),
-          )}
-        </span>
-      </section>
-
-      <footer style="margin-top:38px;padding-top:12px;border-top:1px solid #d7dce2;color:#6b7280;font-size:10px;text-align:center;">
-
-        <br>
-
-      </footer>
-    </article>
-  `;
 }
 
 function possuiRegistroProfissional(
@@ -781,7 +411,6 @@ async function obterProfissional({
 
 import {
   garantirEstruturaDocumentoPrescritor,
-  garantirEstruturaReceituario,
 } from "./seed-documentos-prescritor.js";
 
 // Busca tipo de documento por código na Odontologia (ou Ambas).
@@ -798,89 +427,6 @@ export async function buscarTipoDocumentoOdontologico(cliente, codigo) {
     orderBy: [{ areaSistema: "desc" }],
     select: { id: true, nome: true, codigo: true },
   });
-}
-
-async function obterEstruturaDocumento() {
-  // Garante tipo + modelo do receituário antes de procurar: clínicas
-  // provisionadas sem o seed (todas as atuais) falhavam aqui com 422.
-  await garantirEstruturaReceituario(prisma);
-
-  const tipoDocumento = await buscarTipoDocumentoOdontologico(
-    prisma,
-    "RECEITUARIO_ODONTOLOGICO",
-  );
-
-  if (!tipoDocumento) {
-    throw criarErro(
-      "O tipo de documento RECEITUARIO_ODONTOLOGICO não foi localizado.",
-      422,
-      "TIPO_RECEITUARIO_NAO_CONFIGURADO",
-    );
-  }
-
-  const modelo =
-    await prisma
-      .modeloDocumento
-      .findFirst({
-        where: {
-          // Modelo da área ou Ambas (null) — varredura 12.
-          OR: [
-            { areaSistema: AREA_ODONTOLOGIA },
-            { areaSistema: null },
-          ],
-
-          tipoDocumentoId:
-            tipoDocumento.id,
-
-          ativo:
-            true,
-
-          deletedAt:
-            null,
-        },
-
-        orderBy: [
-          {
-            versaoAtual:
-              "desc",
-          },
-
-          {
-            updatedAt:
-              "desc",
-          },
-        ],
-
-        select: {
-          id:
-            true,
-
-          nome:
-            true,
-
-          versaoAtual:
-            true,
-
-          tipoDocumentoId:
-            true,
-
-          parametros:
-            true,
-        },
-      });
-
-  if (!modelo) {
-    throw criarErro(
-      "O modelo de Receituário Odontológico não foi localizado ou está inativo.",
-      422,
-      "MODELO_RECEITUARIO_NAO_CONFIGURADO",
-    );
-  }
-
-  return {
-    tipoDocumento,
-    modelo,
-  };
 }
 
 async function obterRascunho(
@@ -941,150 +487,149 @@ async function obterRascunho(
   return prescricao;
 }
 
-async function obterEstruturaDocumentoPorTipo(
-  tipoPrescricao,
-) {
-  if (
-    tipoPrescricao ===
-    "RECEITA"
-  ) {
-    return obterEstruturaDocumento();
-  }
+const selecionarModeloEmissao = {
+  id: true,
+  nome: true,
+  versaoAtual: true,
+  tipoDocumentoId: true,
+  areaSistema: true,
+  conteudoHtml: true,
+  parametros: true,
+  exigeAssinaturaPaciente: true,
+  exigeAssinaturaProfissional: true,
+  tipoDocumento: {
+    select: { id: true, nome: true, codigo: true, categoriaDocumento: true, areaSistema: true },
+  },
+};
 
-  const configuracao =
-    obterConfiguracaoEmissaoPrescritor(
-      tipoPrescricao,
-    );
-
-  // Varredura 8: fórmula/exames/atestado também têm tipo+modelo
-  // garantidos sob demanda (antes só a receita; o atestado falhava
-  // com ATESTADO_ODONTOLOGICO não localizado em clínica nova/migrada).
+// Estrutura da emissão estruturada (varredura 13): o modelo é o
+// SELECIONADO na tela (ou gravado no rascunho); sem seleção, o
+// modelo PADRÃO do tipo pelo nome padrão — nunca "qualquer modelo
+// do tipo" (modelo antigo genérico sequestrava a emissão) e nunca
+// HTML montado por código ignorando o modelo editado. Modelo
+// selecionado inválido/sem o campo estruturado é erro claro, sem
+// troca silenciosa por outro modelo.
+async function obterEstruturaDocumentoPorTipo(tipoPrescricao, modeloIdPreferido = null) {
+  const configuracao = obterConfiguracaoEmissaoPrescritor(tipoPrescricao);
   await garantirEstruturaDocumentoPrescritor(prisma, tipoPrescricao);
-
   const tipoDocumento = await buscarTipoDocumentoOdontologico(
     prisma,
     configuracao.codigoTipoDocumento,
   );
-
   if (!tipoDocumento) {
     throw criarErro(
       `O tipo de documento ${configuracao.codigoTipoDocumento} não foi localizado.`,
       422,
       "TIPO_DOCUMENTO_PRESCRITOR_NAO_CONFIGURADO",
-      {
-        tipoPrescricao,
-        codigoTipoDocumento:
-          configuracao
-            .codigoTipoDocumento,
-      },
+      { tipoPrescricao, codigoTipoDocumento: configuracao.codigoTipoDocumento },
     );
   }
 
-  const modelo =
-    await prisma
-      .modeloDocumento
-      .findFirst({
-        where: {
-          // Modelo da área ou Ambas (null) — varredura 12.
-          OR: [
-            { areaSistema: AREA_ODONTOLOGIA },
-            { areaSistema: null },
-          ],
-
-          tipoDocumentoId:
-            tipoDocumento.id,
-
-          ativo:
-            true,
-
-          deletedAt:
-            null,
-        },
-
-        orderBy: [
-          {
-            versaoAtual:
-              "desc",
-          },
-
-          {
-            updatedAt:
-              "desc",
-          },
-        ],
-
-        select: {
-          id:
-            true,
-
-          nome:
-            true,
-
-          versaoAtual:
-            true,
-
-          tipoDocumentoId:
-            true,
-
-          parametros:
-            true,
-        },
-      });
+  let modelo = null;
+  if (modeloIdPreferido) {
+    modelo = await prisma.modeloDocumento.findFirst({
+      where: {
+        id: modeloIdPreferido,
+        OR: [{ areaSistema: AREA_ODONTOLOGIA }, { areaSistema: null }],
+        ativo: true,
+        deletedAt: null,
+      },
+      select: selecionarModeloEmissao,
+    });
+    if (!modelo) {
+      throw criarErro(
+        "O modelo selecionado não existe, está inativo ou é de outra área. Selecione outro modelo em Documentos do paciente.",
+        422,
+        "MODELO_SELECIONADO_INVALIDO",
+      );
+    }
+    const tipoDoModelo = tipoClinicoDoModeloDocumento(modelo);
+    if (tipoDoModelo !== tipoPrescricao) {
+      throw criarErro(
+        `O modelo "${modelo.nome}" não é um modelo de ${configuracao.nomeDocumento.toLowerCase()}. Selecione o modelo do tipo certo antes de emitir.`,
+        422,
+        "MODELO_SELECIONADO_TIPO_DIFERENTE",
+      );
+    }
+  } else {
+    const nomePadrao =
+      DEFINICOES_DOCUMENTOS_PRESCRITOR[tipoPrescricao].dadosModelo(
+        tipoDocumento.id,
+      ).nome;
+    modelo = await prisma.modeloDocumento.findFirst({
+      where: {
+        nome: nomePadrao,
+        tipoDocumentoId: tipoDocumento.id,
+        OR: [{ areaSistema: AREA_ODONTOLOGIA }, { areaSistema: null }],
+        ativo: true,
+        deletedAt: null,
+      },
+      select: selecionarModeloEmissao,
+    });
+  }
 
   if (!modelo) {
     throw criarErro(
       `Nenhum modelo ativo foi localizado para ${configuracao.nomeDocumento}.`,
       422,
       "MODELO_DOCUMENTO_PRESCRITOR_NAO_CONFIGURADO",
-      {
-        tipoPrescricao,
-        tipoDocumentoId:
-          tipoDocumento.id,
-      },
+      { tipoPrescricao, tipoDocumentoId: tipoDocumento.id },
     );
   }
-
-  return {
-    tipoDocumento,
-    modelo,
-  };
+  validarConteudoModeloClinico(modelo, tipoPrescricao);
+  return { tipoDocumento: modelo.tipoDocumento || tipoDocumento, modelo };
 }
 
+// Conteúdo emitido = modelo selecionado renderizado com os campos
+// estruturados compostos canonicamente: o mesmo texto da prévia.
 function montarConteudoEmitido({
   rascunho,
+  modelo,
   profissional,
   codigoVerificacao,
   emitidaEm,
   nomeClinica,
   identidadeClinica = null,
+  camposAdicionais = {},
 }) {
-  if (
-    rascunho.tipo ===
-    "RECEITA"
-  ) {
-    return montarHtmlReceita({
-      prescricao:
-        rascunho,
-
-      profissional,
-      codigoVerificacao,
-      emitidaEm,
-      nomeClinica,
-      identidadeClinica,
-    });
-  }
-
-  return montarHtmlDocumentoPrescritor({
-    prescricao:
-      rascunho,
-
+  const valoresAutomaticos = construirValoresAutomaticosDocumento({
+    paciente: rascunho.paciente,
     profissional,
-    codigoVerificacao,
-    emitidaEm,
+    codigo: codigoVerificacao,
+    data: emitidaEm,
     nomeClinica,
     identidadeClinica,
   });
+  const campos = {
+    ...normalizarCamposAdicionaisDocumento(camposAdicionais),
+    ...camposEstruturadosDaPrescricao(rascunho),
+  };
+  const variaveisFaltantes = variaveisNaoResolvidasDocumento({
+    modelo,
+    valoresAutomaticos,
+    camposAdicionais: campos,
+  });
+  if (variaveisFaltantes.length > 0) {
+    throw criarErro(
+      `Não foi possível emitir: falta ${variaveisFaltantes
+        .map(rotuloVariavelDocumento)
+        .join(", ")}.`,
+      422,
+      "VARIAVEIS_DOCUMENTO_FALTANTES",
+      { variaveisFaltantes },
+    );
+  }
+  return {
+    conteudoHtml: renderizarModeloDocumento({
+      modelo,
+      valoresAutomaticos,
+      camposAdicionais: campos,
+    }),
+    camposAdicionais: campos,
+    valoresUtilizados: { ...campos, ...valoresAutomaticos },
+  };
 }
+
 export async function emitirPrescricaoOdontologica({
   pacienteId,
   prescricaoId,
@@ -1092,6 +637,9 @@ export async function emitirPrescricaoOdontologica({
   nomeClinica,
   identidadeClinica = null,
   profissionalId = null,
+  modeloId = null,
+  camposAdicionais = null,
+  titulo = null,
 }) {
   garantirAreaOdontologia();
 
@@ -1125,6 +673,9 @@ export async function emitirPrescricaoOdontologica({
 
       obterEstruturaDocumentoPorTipo(
         rascunho.tipo,
+        texto(modeloId) ||
+          texto(objetoSeguro(rascunho.dadosSnapshot).modeloId) ||
+          null,
       ),
     ]);
 
@@ -1161,15 +712,23 @@ export async function emitirPrescricaoOdontologica({
       "-",
     );
 
-  const conteudoHtml =
-    montarConteudoEmitido({
-      rascunho,
-      profissional,
-      codigoVerificacao,
-      emitidaEm,
-      nomeClinica,
-      identidadeClinica,
-    });
+  const {
+    conteudoHtml,
+    camposAdicionais: camposEmitidos,
+    valoresUtilizados,
+  } = montarConteudoEmitido({
+    rascunho,
+    modelo: estrutura.modelo,
+    profissional,
+    codigoVerificacao,
+    emitidaEm,
+    nomeClinica,
+    identidadeClinica,
+    camposAdicionais:
+      camposAdicionais ??
+      objetoSeguro(rascunho.dadosSnapshot).camposAdicionais ??
+      {},
+  });
   const hashConteudo =
     createHash(
       "sha256",
@@ -1193,6 +752,9 @@ export async function emitirPrescricaoOdontologica({
     // Snapshot nunca fica "sem prescritor" com prescritor da emissão,
     // e o nome do modelo fica gravado para o histórico (varredura 12).
     profissional,
+    modeloId: estrutura.modelo.id,
+    camposAdicionais: camposEmitidos,
+    valoresUtilizados,
     modeloNome: estrutura.modelo.nome,
     modelo: {
       id: estrutura.modelo.id,
@@ -1339,7 +901,7 @@ export async function emitirPrescricaoOdontologica({
                 profissional.id,
 
               titulo: texto(
-                String(rascunho.titulo || "")
+                String(titulo || rascunho.titulo || "")
                   .replace(/\(?\s*sem\s+prescritor\s*\)?/gi, " ")
                   .replace(/\s{2,}/g, " ")
                   .trim(),
@@ -1364,10 +926,10 @@ export async function emitirPrescricaoOdontologica({
                 hashConteudo,
 
               exigeAssinaturaPaciente:
-                false,
+                estrutura.modelo.exigeAssinaturaPaciente || false,
 
               exigeAssinaturaProfissional:
-                true,
+                estrutura.modelo.exigeAssinaturaProfissional !== false,
 
               emitidoEm:
                 emitidaEm,

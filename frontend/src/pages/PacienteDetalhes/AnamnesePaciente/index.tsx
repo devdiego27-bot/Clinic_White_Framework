@@ -19,6 +19,9 @@ import {
   nomeClinicaExibicao,
 } from "../../../services/tenant-contexto";
 import { montarRegistroProfissional } from "../../../utils/identidade-clinica";
+import MensagemAcao, {
+  AvisoDivergenciaSaudeGeral,
+} from "../../../components/MensagemAcao";
 
 import {
   assinarPdfNoWindows,
@@ -33,7 +36,6 @@ import type {
 } from "../../../services/documentos-pacientes";
 
 import {
-  FiAlertCircle,
   FiCheckCircle,
   FiClock,
   FiDownload,
@@ -735,12 +737,8 @@ function AnamnesePaciente({
       "",
     );
 
-  const feedbackRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (erro || mensagem) {
-      feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, [erro, mensagem]);
+  // Mensagem junto à ação (varredura 13): uma só, no rodapé de
+  // salvar/finalizar — antes duplicada no topo e no rodapé.
 
   function formularioPreenchido() {
     return Object.entries(formulario).some(([campo, valor]) =>
@@ -1781,40 +1779,11 @@ function AnamnesePaciente({
         </div>
       </header>
 
-      <div ref={feedbackRef}>
-      {mensagem && (
-        <div role="status" className="anamnese-v2__alerta anamnese-v2__alerta--sucesso">
-          <FiCheckCircle />
-
-          <span>
-            {mensagem}
-          </span>
-        </div>
-      )}
-
-      {erro && (
-        <div role="alert" className="anamnese-v2__alerta anamnese-v2__alerta--erro">
-          <FiAlertCircle />
-
-          <span>
-            {erro}
-          </span>
-
-          <button
-            type="button"
-            title="Fechar"
-            onClick={() =>
-              setErro(
-                "",
-              )
-            }
-          >
-            <FiX />
-          </button>
-        </div>
-      )}
-
-      </div>
+      <AvisoDivergenciaSaudeGeral
+        divergencias={
+          (anamneses[0] ?? anamneseSelecionada)?.divergenciasSaudeGeral
+        }
+      />
 
       <div className="anamnese-v2__layout">
         <section className="anamnese-v2__formulario">
@@ -2160,18 +2129,7 @@ function AnamnesePaciente({
               />
             </label>
 
-            {erro && (
-              <div className="anamnese-v2__alerta anamnese-v2__alerta--erro" role="alert">
-                <FiAlertCircle />
-                <span>{erro}</span>
-              </div>
-            )}
-            {mensagem && (
-              <div className="anamnese-v2__alerta anamnese-v2__alerta--sucesso" role="status">
-                <FiCheckCircle />
-                <span>{mensagem}</span>
-              </div>
-            )}
+            <MensagemAcao erro={erro} sucesso={mensagem} />
 
             <footer className="anamnese-v2__acoes-formulario">
               <button

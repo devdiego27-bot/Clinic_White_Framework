@@ -768,7 +768,7 @@ function DashboardFinanceiro() {
       <section className="dashboard-kpi-grid dashboard-stock-alerts" aria-label="Alertas de estoque">
         <Link className="dashboard-kpi stock-low" to="/produto-estoque">
           <div className="dashboard-kpi-icon"><FiAlertTriangle /></div>
-          <div><span>Estoque baixo</span><strong>{alertasEstoque?.estoqueBaixo.quantidade ?? 0}</strong><small>produtos na área ativa</small></div>
+          <div><span>Estoque baixo</span><strong>{alertasEstoque?.estoqueBaixo.quantidade ?? 0}</strong><small>produtos da área ativa com saldo ≤ mínimo de Produtos</small></div>
         </Link>
         <Link className="dashboard-kpi stock-expired" to="/produto-lote">
           <div className="dashboard-kpi-icon"><FiAlertTriangle /></div>

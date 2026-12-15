@@ -26,6 +26,7 @@ import {
 } from "../../../../../services/prescritor-odontologico";
 
 import type {
+  CriarPrescricaoOdontologicaInput,
   ItemPrescricaoOdontologicaInput,
   MedicamentoCatalogoPrescritor,
   PrescricaoOdontologica,
@@ -36,6 +37,10 @@ import "./editor-receita-odontologica.css";
 interface EditorReceitaOdontologicaProps {
   pacienteId:
     string;
+
+  profissionalPrescritorId?: string;
+
+  aoAlterar?: (dados: CriarPrescricaoOdontologicaInput) => void;
 
   prescricaoInicial?:
     PrescricaoOdontologica |
@@ -398,8 +403,10 @@ function obterMensagemErro(
 
 function EditorReceitaOdontologica({
   pacienteId,
+  profissionalPrescritorId = "",
   prescricaoInicial,
   aoCancelarEdicao,
+  aoAlterar,
   aoSalvar,
 }: EditorReceitaOdontologicaProps) {
   const [
@@ -934,6 +941,27 @@ function EditorReceitaOdontologica({
     );
   }
 
+  function montarDados(): CriarPrescricaoOdontologicaInput {
+    const itensValidos = itens.filter(
+      (item) => Boolean(item.nome.trim() || item.medicamentoCatalogoId),
+    );
+    return {
+      tipo: "RECEITA",
+      profissionalId:
+        profissionalPrescritorId || prescricaoInicial?.profissionalId || null,
+      titulo: textoOuNull(titulo),
+      observacoes: textoOuNull(observacoesGerais),
+      itens: itensValidos.map((item, indice) =>
+        converterItem(item, indice + 1),
+      ),
+    };
+  }
+
+  useEffect(() => {
+    aoAlterar?.(montarDados());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [titulo, observacoesGerais, itens, profissionalPrescritorId]);
+
   async function salvarRascunho() {
     const itensValidos =
       itens.filter(
@@ -1007,32 +1035,7 @@ function EditorReceitaOdontologica({
         "",
       );
 
-      const dados = {
-        tipo:
-          "RECEITA" as const,
-
-        titulo:
-          textoOuNull(
-            titulo,
-          ),
-
-        observacoes:
-          textoOuNull(
-            observacoesGerais,
-          ),
-
-        itens:
-          itensValidos.map(
-            (
-              item,
-              indice,
-            ) =>
-              converterItem(
-                item,
-                indice + 1,
-              ),
-          ),
-      };
+      const dados = montarDados();
 
       const resposta =
         prescricaoInicial

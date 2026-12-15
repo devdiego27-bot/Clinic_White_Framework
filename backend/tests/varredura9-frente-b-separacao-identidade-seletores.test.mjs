@@ -211,8 +211,12 @@ test("modelo padrão de atestado tem subtítulo/contato e reparo idempotente", a
 });
 
 test("campo adicional não sobrescreve registro automático do documento", () => {
-  const controller = ler("../src/controllers/documentos-pacientes.controller.js");
-  assert.match(controller, /\.\.\.camposAdicionais,\s*\n\s*\.\.\.valoresAutomaticos,/);
+  // Varredura 13: a renderização única mora no serviço; a ordem
+  // (automática vence campo adicional) segue a mesma.
+  const controller = ler(
+    "../src/services/documentos-modelo-renderizacao.service.js",
+  );
+  assert.match(controller, /\.\.\.adicionais, \.\.\.valoresAutomaticos/);
   assert.match(controller, /"clinica\.subtitulo"/);
   assert.match(controller, /"clinica\.linha_contato"/);
   const preview = ler(

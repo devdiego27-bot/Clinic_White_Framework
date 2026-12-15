@@ -40,6 +40,8 @@ import {
   listarTodosModelosDocumentos,
 } from "../../../services/modelos-documentos";
 import {
+  atualizarRascunhoPrescricaoOdontologica,
+  criarRascunhoPrescricaoOdontologica,
   emitirPrescricaoOdontologica,
   excluirRascunhoPrescricaoOdontologica,
   listarPrescricoesOdontologicas,
@@ -48,6 +50,7 @@ import {
 import { listarAnamnesesPaciente } from "../../../services/anamneses";
 import type {
   ContextoPrescritorOdontologico,
+  CriarPrescricaoOdontologicaInput,
   PrescricaoOdontologica,
 } from "../../../types/prescritor-odontologico";
 import EditorReceitaOdontologica from "../OdontologiaPaciente/PrescritorOdontologico/EditorReceitaOdontologica";
@@ -61,8 +64,12 @@ import "../OdontologiaPaciente/PrescritorOdontologico/EditorAtestadoOdontologico
 import {
   ROTULOS_TIPO_CLINICO,
   classeStatusDocumento,
+  comporCamposEstruturados,
   comporTextoExames,
   comporTextoReceita,
+  erroModeloClinicoSemCampo,
+  itensExameDoTextoComposto,
+  itensReceitaDoTextoComposto,
   ehModeloClinicoPadrao,
   contadoresHistorico,
   filtrarHistoricoDocumentos,
@@ -71,8 +78,10 @@ import {
   prescritorComRegistroCompleto,
   rotuloModeloComArea,
   rotuloStatusDocumento,
+  rotuloVariavelDocumento,
   seloAreaModelo,
   tipoClinicoDoModelo,
+  variaveisNaoResolvidasDocumento,
   type ItemExameEstruturado,
   type ItemReceitaEstruturado,
   type TipoClinicoDocumento,
@@ -86,6 +95,8 @@ import {
 import {
   assinarPdfNoWindows,
   baixarPdfAssinadoWindows,
+  buscarMedicamentosDocumentos,
+  type MedicamentoCatalogoDocumento,
   cancelarDocumentoPaciente,
   emitirDocumentoPaciente,
   listarCertificadosWindows,
@@ -147,6 +158,10 @@ interface RascunhoLocalDocumento {
   titulo: string;
   profissionalId: string;
   camposAdicionais: Record<string, string>;
+  // Campos estruturados restaurados ao reabrir (varredura 13:
+  // antes só o texto composto voltava e os itens abriam vazios).
+  itensReceita?: ItemReceitaEstruturado[];
+  itensExame?: ItemExameEstruturado[];
   atualizadoEm: string;
 }
 
@@ -457,7 +472,8 @@ function preencherConteudo(
             chave,
           )
       ) {
-        return marcador;
+        // Período do atestado opcional vazio some, igual ao PDF.
+        return chave === "atestado.periodo" ? "" : marcador;
       }
 
       return escaparHtml(
@@ -1636,22 +1652,27 @@ function DocumentosPaciente({
   const ehOdontologia = areaTela === "ODONTOLOGIA";
   const [profissionais, setProfissionais] = useState<ProfissionalReal[]>([]);
   const [profissionalId, setProfissionalId] = useState("");
+  // Profissional recém-criado aparece sem recarregar a página
+  // (varredura 13): a lista recarrega junto com os dados da tela
+  // (Atualizar, voltar para a aba, após emitir), não só na abertura.
+  async function carregarProfissionais() {
+    try {
+      const { itens } = await listarProfissionaisReais();
+      // Quem o backend devolveu e é da área aparece (inclusive
+      // TESTE/demo/OUTRO, varredura 8); só o profissional de
+      // outra área fica fora.
+      setProfissionais(
+        itens.filter((profissional) =>
+          profissionalVisivelNaArea(profissional, areaTela),
+        ),
+      );
+    } catch {
+      // Falha ao recarregar mantém a lista atual em vez de esvaziar.
+    }
+  }
   useEffect(() => {
-    let cancelado = false;
-    listarProfissionaisReais()
-      .then(({ itens }) => {
-        if (cancelado) return;
-        // Quem o backend devolveu e é da área aparece (inclusive
-        // TESTE/demo/OUTRO, varredura 8); só o profissional de
-        // outra área fica fora.
-        setProfissionais(
-          itens.filter((profissional) =>
-            profissionalVisivelNaArea(profissional, areaTela),
-          ),
-        );
-      })
-      .catch(() => { if (!cancelado) setProfissionais([]); });
-    return () => { cancelado = true; };
+    void carregarProfissionais();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areaTela]);
 
   const [
@@ -1766,6 +1787,20 @@ function DocumentosPaciente({
   const [itensExame, setItensExame] = useState<ItemExameEstruturado[]>([
     { nome: "", instrucoes: "" },
   ]);
+  // Payload vivo do editor estruturado da Odontologia: alimenta a
+  // prévia com o conteúdo real e a emissão direta (varredura 13).
+  const [dadosEditorEstruturado, setDadosEditorEstruturado] =
+    useState<CriarPrescricaoOdontologicaInput | null>(null);
+  const [rascunhoLocalEmEdicaoId, setRascunhoLocalEmEdicaoId] =
+    useState<string | null>(null);
+  const [chaveEditorEstruturado, setChaveEditorEstruturado] = useState(0);
+  const [buscaMedicamentoHarmonizacao, setBuscaMedicamentoHarmonizacao] =
+    useState("");
+  const [medicamentosHarmonizacao, setMedicamentosHarmonizacao] = useState<
+    MedicamentoCatalogoDocumento[]
+  >([]);
+  const [buscandoMedicamentoHarmonizacao, setBuscandoMedicamentoHarmonizacao] =
+    useState(false);
   const chaveRascunhosLocais = `dm-documentos-rascunhos:${paciente.id}:${areaTela}`;
   const [rascunhosLocais, setRascunhosLocais] = useState<RascunhoLocalDocumento[]>(
     () => {
@@ -1812,13 +1847,23 @@ function DocumentosPaciente({
     modelos.length > 0 &&
     !modelos.some((modelo) => tipoClinicoDoModelo(modelo));
   // Editor estruturado do motor de prescrição: só Odontologia (rota
-  // exige a área). Na Harmonização os campos estruturados compõem o
-  // parâmetro do modelo selecionado, no mesmo fluxo único.
+  // exige a área), para modelo padrão E customizado clínico — o
+  // modelo selecionado é renderizado na emissão (varredura 13).
+  // Na Harmonização os campos estruturados compõem o parâmetro do
+  // modelo selecionado, no mesmo fluxo único.
   const usaEditorEstruturadoServidor =
     ehOdontologia &&
     Boolean(tipoClinicoSelecionado) &&
-    (ehModeloClinicoPadrao(modeloSelecionado) ||
-      (!modeloSelecionado && Boolean(tipoClinicoFallback)));
+    (Boolean(modeloSelecionado) || Boolean(tipoClinicoFallback));
+  const erroModeloClinico = erroModeloClinicoSemCampo(modeloSelecionado);
+  const camposEditorEstruturado = useMemo(
+    () =>
+      usaEditorEstruturadoServidor &&
+      dadosEditorEstruturado?.tipo === tipoClinicoSelecionado
+        ? comporCamposEstruturados(dadosEditorEstruturado)
+        : {},
+    [usaEditorEstruturadoServidor, dadosEditorEstruturado, tipoClinicoSelecionado],
+  );
   const profissionalSelecionado = profissionais.find(
     (item) => item.id === profissionalId,
   );
@@ -2010,44 +2055,58 @@ function DocumentosPaciente({
       ],
     );
 
+  // Campos que entram no modelo: adicionais da tela + estruturados
+  // do editor. Automática sempre vence (rascunho antigo com
+  // "clinica.nome" vazio apagava a clínica da declaração).
+  const camposParaModelo = useMemo(() => {
+    const automaticas = new Set(Object.keys(valoresAutomaticos));
+    const adicionais = Object.fromEntries(
+      Object.entries(camposAdicionais).filter(
+        ([chave]) => !automaticas.has(chave),
+      ),
+    );
+    return { ...adicionais, ...camposEditorEstruturado };
+  }, [camposAdicionais, camposEditorEstruturado, valoresAutomaticos]);
+
+  const variaveisFaltantes = useMemo(
+    () =>
+      modeloSelecionado
+        ? variaveisNaoResolvidasDocumento({
+            modelo: modeloSelecionado,
+            valoresAutomaticos,
+            camposAdicionais: camposParaModelo,
+          })
+        : [],
+    [modeloSelecionado, valoresAutomaticos, camposParaModelo],
+  );
+
   const conteudoPreview =
     useMemo(
       () => {
         if (!modeloSelecionado) {
           return "";
         }
-
+        if (erroModeloClinico) {
+          return sanitizarHtml(
+            `<p><strong>Este modelo não pode emitir ${tipoClinicoSelecionado ? ROTULOS_TIPO_CLINICO[tipoClinicoSelecionado].toLowerCase() : "este documento"}.</strong> ${escaparHtml(erroModeloClinico)}</p>`,
+          );
+        }
         if (!modeloSelecionado.conteudoHtml?.trim()) {
           return sanitizarHtml(
             "<p><strong>Este modelo está sem conteúdo.</strong> Edite o modelo em Modelos de Documentos antes de emitir.</p>",
           );
         }
-        const camposPreview = { ...camposAdicionais };
-        if (usaEditorEstruturadoServidor) {
-          for (const chave of Object.keys(camposPreview)) {
-            if (
-              chave.startsWith("receituario.") ||
-              chave.startsWith("formula.") ||
-              chave.startsWith("solicitacao.") ||
-              chave.startsWith("atestado.")
-            ) {
-              camposPreview[chave] =
-                "— conteúdo preenchido no editor estruturado acima —";
-            }
-          }
-        }
+        // Prévia = conteúdo real do modelo selecionado com os
+        // campos estruturados compostos: o mesmo texto do PDF
+        // (varredura 13, sem placeholder).
         const preenchido = preencherConteudo(
           modeloSelecionado.conteudoHtml,
           {
+            ...camposParaModelo,
             ...valoresAutomaticos,
-            ...camposPreview,
           },
         );
-        // Texto digitado que o modelo não traz como marcador
-        // (varredura 11: prescrição digitada não aparecia na
-        // prévia) entra ao final, identificado — a prévia mostra
-        // tudo o que será emitido, sem esconder campo preenchido.
-        const naoExibidos = Object.entries(camposAdicionais).filter(
+        const naoExibidos = Object.entries(camposParaModelo).filter(
           ([chave, valor]) =>
             valor.trim() &&
             !modeloSelecionado.conteudoHtml.includes(`{{${chave}}}`),
@@ -2065,8 +2124,9 @@ function DocumentosPaciente({
       [
         modeloSelecionado,
         valoresAutomaticos,
-        camposAdicionais,
-        usaEditorEstruturadoServidor,
+        camposParaModelo,
+        erroModeloClinico,
+        tipoClinicoSelecionado,
       ],
     );
 
@@ -2078,6 +2138,7 @@ function DocumentosPaciente({
       const [respostaModelos, respostaDocumentos] = await Promise.all([
         listarTodosModelosDocumentos({ ativo: "true" }),
         listarDocumentosPaciente(paciente.id),
+        carregarProfissionais(),
       ]);
 
       // Backend já filtra por área (null = Ambas): frontend exibe
@@ -2152,6 +2213,66 @@ function DocumentosPaciente({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paciente.id, areaTela]);
 
+  // Busca no catálogo de medicamentos também na Harmonização
+  // (varredura 13): escolher preenche a identificação do item e
+  // preserva quantidade/posologia já digitadas (texto livre segue).
+  useEffect(() => {
+    const busca = buscaMedicamentoHarmonizacao.trim();
+    if (ehOdontologia || busca.length < 2) {
+      setMedicamentosHarmonizacao([]);
+      return;
+    }
+    let cancelado = false;
+    const temporizador = window.setTimeout(() => {
+      setBuscandoMedicamentoHarmonizacao(true);
+      buscarMedicamentosDocumentos(paciente.id, busca)
+        .then((medicamentos) => {
+          if (!cancelado) setMedicamentosHarmonizacao(medicamentos);
+        })
+        .catch(() => {
+          if (!cancelado) setMedicamentosHarmonizacao([]);
+        })
+        .finally(() => {
+          if (!cancelado) setBuscandoMedicamentoHarmonizacao(false);
+        });
+    }, 350);
+    return () => {
+      cancelado = true;
+      window.clearTimeout(temporizador);
+    };
+  }, [buscaMedicamentoHarmonizacao, ehOdontologia, paciente.id]);
+
+  function aplicarMedicamentoHarmonizacao(
+    medicamento: MedicamentoCatalogoDocumento,
+  ) {
+    const indiceVazio = itensReceita.findIndex((item) => !item.nome.trim());
+    const indice = indiceVazio >= 0 ? indiceVazio : itensReceita.length;
+    const base =
+      indice < itensReceita.length
+        ? itensReceita
+        : [...itensReceita, { nome: "", posologia: "", quantidade: "" }];
+    sincronizarItensReceita(
+      base.map((item, i) =>
+        i === indice
+          ? {
+              ...item,
+              nome: medicamento.nome,
+              medicamentoCatalogoId: medicamento.id,
+              nomeComercial: medicamento.nomeComercial || "",
+              principioAtivo: medicamento.principioAtivo || "",
+              apresentacao: medicamento.apresentacao || "",
+              concentracao: medicamento.concentracao || "",
+              formaFarmaceutica: medicamento.formaFarmaceutica || "",
+              fabricante: medicamento.fabricante || "",
+              viaAdministracao: medicamento.viaAdministracaoPadrao || "",
+            }
+          : item,
+      ),
+    );
+    setBuscaMedicamentoHarmonizacao("");
+    setMedicamentosHarmonizacao([]);
+  }
+
   function selecionarModelo(
     novoModeloId: string,
   ) {
@@ -2203,6 +2324,8 @@ function DocumentosPaciente({
     );
     setItensReceita([{ nome: "", posologia: "", quantidade: "" }]);
     setItensExame([{ nome: "", instrucoes: "" }]);
+    setDadosEditorEstruturado(null);
+    setRascunhoLocalEmEdicaoId(null);
     setRascunhoEmEdicao(null);
     setTipoClinicoFallback(null);
     limparAssinaturaPendente();
@@ -2230,6 +2353,10 @@ function DocumentosPaciente({
       setErro("Selecione um modelo.");
       return false;
     }
+    if (erroModeloClinico) {
+      setErro(erroModeloClinico);
+      return false;
+    }
     // Regra dura do prescritor em toda emissão clínica (receita,
     // fórmula, exames, atestado): seleção explícita + conselho e
     // número de registro completos. Nunca emite sem prescritor.
@@ -2246,12 +2373,52 @@ function DocumentosPaciente({
         );
         return false;
       }
-    }
-    if (usaEditorEstruturadoServidor) {
+    } else if (modeloSelecionado?.exigeAssinaturaProfissional && !profissionalId) {
       setErro(
-        "Este documento clínico é preparado no editor estruturado acima: salve o rascunho e emita na seção Rascunhos.",
+        "Selecione o profissional responsável pela assinatura antes de emitir.",
       );
       return false;
+    }
+    // Emissão direta do editor estruturado (varredura 13): valida o
+    // payload vivo do editor, sem mandar salvar rascunho antes.
+    if (usaEditorEstruturadoServidor) {
+      const dados = dadosEditorEstruturado;
+      const faltantes: string[] = [];
+      if (!dados || dados.tipo !== tipoClinicoSelecionado) {
+        faltantes.push("dados do editor estruturado");
+      } else if (dados.tipo === "RECEITA") {
+        const itens = dados.itens || [];
+        if (!itens.length) faltantes.push("ao menos um medicamento");
+        if (itens.some((item) => !String(item.nome || "").trim())) {
+          faltantes.push("nome de todos os medicamentos");
+        }
+        if (itens.some((item) => !String(item.posologia || "").trim())) {
+          faltantes.push("posologia de todos os medicamentos");
+        }
+      } else if (dados.tipo === "FORMULA") {
+        if (!String(dados.itens?.[0]?.nome || "").trim()) {
+          faltantes.push("nome da fórmula");
+        }
+        if (!String(dados.conteudoLivre || "").trim()) {
+          faltantes.push("composição da fórmula");
+        }
+      } else if (dados.tipo === "EXAME_CIRURGIA") {
+        const itens = dados.itens || [];
+        if (!itens.length || itens.some((item) => !String(item.nome || "").trim())) {
+          faltantes.push("ao menos um exame com nome");
+        }
+      } else if (dados.tipo === "ATESTADO") {
+        if (!String(dados.itens?.[0]?.nome || "").trim()) {
+          faltantes.push("finalidade do atestado");
+        }
+        if (!String(dados.conteudoLivre || "").trim()) {
+          faltantes.push("texto do atestado");
+        }
+      }
+      if (faltantes.length > 0) {
+        setErro(`Preencha: ${faltantes.join(", ")}.`);
+        return false;
+      }
     }
     // Campos estruturados da Harmonização entram na validação.
     const faltantesEstruturados: string[] = [];
@@ -2289,14 +2456,139 @@ function DocumentosPaciente({
       setErro(`Preencha: ${faltantes.join(", ")}.`);
       return false;
     }
+    // Variável essencial sem valor (clínica/profissional/registro):
+    // avisa o que falta em vez de emitir com buraco no texto.
+    if (variaveisFaltantes.length > 0) {
+      setErro(
+        `Não foi possível emitir: falta ${variaveisFaltantes
+          .map(rotuloVariavelDocumento)
+          .join(", ")}.`,
+      );
+      return false;
+    }
     return true;
+  }
+
+  // Emissão direta estruturada: salva/atualiza o registro clínico
+  // e emite na mesma ação, renderizando o modelo selecionado.
+  // Se a emissão falhar depois de salvar, o rascunho fica em edição
+  // e a nova tentativa atualiza o mesmo registro — sem duplicada.
+  async function emitirEstruturadoDireto(): Promise<DocumentoEmitidoPaciente> {
+    const dados = dadosEditorEstruturado;
+    if (!dados) throw new Error("Preencha o editor estruturado antes de emitir.");
+    const payload: CriarPrescricaoOdontologicaInput = {
+      ...dados,
+      profissionalId,
+      modeloId: modeloSelecionado?.id || null,
+      camposAdicionais: Object.fromEntries(
+        Object.entries(camposAdicionais).filter(
+          ([chave]) =>
+            !chave.startsWith("receituario.") &&
+            !chave.startsWith("formula.") &&
+            !chave.startsWith("solicitacao.") &&
+            !chave.startsWith("atestado."),
+        ),
+      ),
+      titulo: titulo.trim() || dados.titulo || modeloSelecionado?.nome || null,
+    };
+    const salva = rascunhoEmEdicao
+      ? await atualizarRascunhoPrescricaoOdontologica(
+          paciente.id,
+          rascunhoEmEdicao.id,
+          payload,
+        )
+      : await criarRascunhoPrescricaoOdontologica(paciente.id, payload);
+    setRascunhoEmEdicao(salva.prescricao);
+    const emitida = await emitirPrescricaoOdontologica(
+      paciente.id,
+      salva.prescricao.id,
+      profissionalId,
+      {
+        modeloId: modeloSelecionado?.id || null,
+        camposAdicionais: payload.camposAdicionais,
+        titulo: payload.titulo,
+      },
+    );
+    const documento = emitida.prescricao.documentoEmitido;
+    if (!documento) {
+      throw new Error(
+        "O documento foi emitido, mas o conteúdo não voltou para gerar o PDF. Baixe pelo histórico único.",
+      );
+    }
+    return {
+      id: documento.id,
+      modeloId: modeloSelecionado?.id || null,
+      modeloVersao: modeloSelecionado?.versaoAtual || null,
+      tipoDocumentoId: modeloSelecionado?.tipoDocumentoId || "",
+      pacienteId: paciente.id,
+      profissionalId,
+      titulo: documento.titulo || payload.titulo || "Documento",
+      conteudoHtml: documento.conteudoHtml,
+      dadosSnapshot: null,
+      parametros: null,
+      status: "EMITIDO",
+      pdfUrl: documento.pdfUrl || null,
+      nomeArquivo: documento.nomeArquivo || null,
+      hashDocumento: documento.hashDocumento || null,
+      exigeAssinaturaPaciente: false,
+      exigeAssinaturaProfissional: true,
+      assinadoPacienteEm: null,
+      assinadoProfissionalEm: documento.assinadoProfissionalEm || null,
+      emitidoEm: documento.emitidoEm || null,
+      createdAt: documento.createdAt,
+      updatedAt: documento.updatedAt,
+      modelo: modeloSelecionado
+        ? {
+            id: modeloSelecionado.id,
+            nome: modeloSelecionado.nome,
+            versaoAtual: modeloSelecionado.versaoAtual,
+          }
+        : null,
+      tipoDocumento: {
+        id: modeloSelecionado?.tipoDocumentoId || "",
+        nome:
+          modeloSelecionado?.tipoDocumento?.nome ||
+          (tipoClinicoSelecionado
+            ? ROTULOS_TIPO_CLINICO[tipoClinicoSelecionado]
+            : "Documento"),
+        categoriaDocumento:
+          modeloSelecionado?.tipoDocumento?.categoriaDocumento || "",
+      },
+      profissional: profissionalSelecionado
+        ? {
+            id: profissionalSelecionado.id,
+            nome: profissionalSelecionado.nome,
+            email: profissionalSelecionado.email || "",
+          }
+        : null,
+    } satisfies DocumentoEmitidoPaciente;
+  }
+
+  // Depois de emitir, o formulário e o rascunho local em edição são
+  // limpos: o mesmo rascunho não emite de novo (varredura 13).
+  function limparFormularioAposEmissao() {
+    if (rascunhoLocalEmEdicaoId) {
+      persistirRascunhosLocais(
+        rascunhosLocais.filter((item) => item.id !== rascunhoLocalEmEdicaoId),
+      );
+    }
+    setRascunhoLocalEmEdicaoId(null);
+    setRascunhoEmEdicao(null);
+    setDadosEditorEstruturado(null);
+    setChaveEditorEstruturado((atual) => atual + 1);
+    setModeloId("");
+    setTitulo("");
+    setCamposAdicionais({});
+    setItensReceita([{ nome: "", posologia: "", quantidade: "" }]);
+    setItensExame([{ nome: "", instrucoes: "" }]);
+    setTipoClinicoFallback(null);
   }
 
   async function assinarParaPrevisualizacao() {
     const modeloParaEmissao =
       modeloSelecionado;
 
-    if (!modeloParaEmissao) {
+    if (!modeloParaEmissao && !usaEditorEstruturadoServidor) {
       setErro(
         "Selecione um modelo.",
       );
@@ -2479,21 +2771,22 @@ function DocumentosPaciente({
           certificadoEscolhido;
       }
 
-      documentoCriado =
-        await emitirDocumentoPaciente(
-          paciente.id,
-          {
-            modeloId:
-              modeloParaEmissao.id,
+      documentoCriado = usaEditorEstruturadoServidor
+        ? await emitirEstruturadoDireto()
+        : await emitirDocumentoPaciente(
+            paciente.id,
+            {
+              modeloId:
+                modeloParaEmissao!.id,
 
-            titulo:
-              titulo.trim() ||
-              modeloParaEmissao.nome,
+              titulo:
+                titulo.trim() ||
+                modeloParaEmissao!.nome,
 
-            camposAdicionais,
-            profissionalId: profissionalId || null,
-          },
-        );
+              camposAdicionais: camposParaModelo,
+              profissionalId: profissionalId || null,
+            },
+          );
 
       const dataAssinatura =
         new Date();
@@ -2581,13 +2874,23 @@ function DocumentosPaciente({
 
       if (
         documentoCriado &&
-        !assinaturaRegistrada
+        !assinaturaRegistrada &&
+        !usaEditorEstruturadoServidor
       ) {
         await cancelarDocumentoPaciente(
           documentoCriado.id,
         ).catch(
           () => {},
         );
+      }
+      if (
+        documentoCriado &&
+        !assinaturaRegistrada &&
+        usaEditorEstruturadoServidor
+      ) {
+        // Documento estruturado já emitido fica no histórico para
+        // assinar por lá; cancelar aqui cancelaria a prescrição.
+        await carregarDados(true).catch(() => {});
       }
 
       setErro(
@@ -2610,7 +2913,8 @@ function DocumentosPaciente({
       modeloSelecionado;
 
     if (
-      !modeloParaEmissao
+      !modeloParaEmissao &&
+      !usaEditorEstruturadoServidor
     ) {
       setErro(
         "Selecione um modelo.",
@@ -2644,21 +2948,22 @@ function DocumentosPaciente({
         "",
       );
 
-      const documento =
-        await emitirDocumentoPaciente(
-          paciente.id,
-          {
-            modeloId:
-              modeloParaEmissao.id,
+      const documento = usaEditorEstruturadoServidor
+        ? await emitirEstruturadoDireto()
+        : await emitirDocumentoPaciente(
+            paciente.id,
+            {
+              modeloId:
+                modeloParaEmissao!.id,
 
-            titulo:
-              titulo.trim() ||
-              modeloParaEmissao.nome,
+              titulo:
+                titulo.trim() ||
+                modeloParaEmissao!.nome,
 
-            camposAdicionais,
-            profissionalId: profissionalId || null,
-          },
-        );
+              camposAdicionais: camposParaModelo,
+              profissionalId: profissionalId || null,
+            },
+          );
 
       await gerarEBaixarPdf(
         documento,
@@ -2668,17 +2973,7 @@ function DocumentosPaciente({
 
       await carregarDados();
 
-      setModeloId(
-        "",
-      );
-
-      setTitulo(
-        "",
-      );
-
-      setCamposAdicionais(
-        {},
-      );
+      limparFormularioAposEmissao();
 
       await Swal.fire({
         icon:
@@ -2745,17 +3040,7 @@ function DocumentosPaciente({
 
       limparAssinaturaPendente();
 
-      setModeloId(
-        "",
-      );
-
-      setTitulo(
-        "",
-      );
-
-      setCamposAdicionais(
-        {},
-      );
+      limparFormularioAposEmissao();
 
       await Swal.fire({
         icon:
@@ -2912,16 +3197,24 @@ function DocumentosPaciente({
       setErro("Selecione um modelo para salvar o rascunho.");
       return;
     }
+    // Salvar de novo o rascunho em edição atualiza o mesmo registro
+    // (antes cada salvamento criava outro rascunho duplicado).
     const rascunho: RascunhoLocalDocumento = {
-      id: `local-${Date.now()}`,
+      id: rascunhoLocalEmEdicaoId || `local-${Date.now()}`,
       modeloId: modeloSelecionado.id,
       modeloNome: modeloSelecionado.nome,
       titulo: titulo.trim() || modeloSelecionado.nome,
       profissionalId,
-      camposAdicionais: { ...camposAdicionais },
+      camposAdicionais: { ...camposParaModelo },
+      itensReceita: itensReceita.map((item) => ({ ...item })),
+      itensExame: itensExame.map((item) => ({ ...item })),
       atualizadoEm: new Date().toISOString(),
     };
-    persistirRascunhosLocais([rascunho, ...rascunhosLocais]);
+    persistirRascunhosLocais([
+      rascunho,
+      ...rascunhosLocais.filter((item) => item.id !== rascunho.id),
+    ]);
+    setRascunhoLocalEmEdicaoId(rascunho.id);
     setErro("");
     void Swal.fire({
       icon: "success",
@@ -2937,27 +3230,67 @@ function DocumentosPaciente({
       );
       return;
     }
+    // Restaura TUDO (varredura 13): modelo, título, profissional,
+    // campos e itens estruturados — rascunho antigo sem itens
+    // reconstrói os itens do texto composto gravado.
+    const automaticas = new Set(Object.keys(valoresAutomaticos));
+    const campos = Object.fromEntries(
+      Object.entries(rascunho.camposAdicionais || {}).filter(
+        ([chave]) => !automaticas.has(chave),
+      ),
+    );
     setModeloId(modelo.id);
     setTitulo(rascunho.titulo);
     setProfissionalId(rascunho.profissionalId || "");
-    setCamposAdicionais({ ...rascunho.camposAdicionais });
+    setCamposAdicionais(campos);
+    setItensReceita(
+      rascunho.itensReceita?.length
+        ? rascunho.itensReceita.map((item) => ({ ...item }))
+        : itensReceitaDoTextoComposto(campos["receituario.prescricao"] || ""),
+    );
+    setItensExame(
+      rascunho.itensExame?.length
+        ? rascunho.itensExame.map((item) => ({ ...item }))
+        : itensExameDoTextoComposto(campos["solicitacao.itens"] || ""),
+    );
+    setRascunhoLocalEmEdicaoId(rascunho.id);
     setRascunhoEmEdicao(null);
+    setDadosEditorEstruturado(null);
     limparAssinaturaPendente();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function excluirRascunhoLocal(id: string) {
     persistirRascunhosLocais(rascunhosLocais.filter((item) => item.id !== id));
+    if (rascunhoLocalEmEdicaoId === id) setRascunhoLocalEmEdicaoId(null);
   }
 
   function abrirRascunhoPrescricao(prescricao: PrescricaoOdontologica) {
-    const modelo = modelos.find(
-      (item) => tipoClinicoDoModelo(item) === prescricao.tipo,
+    const snapshot = (prescricao.dadosSnapshot || {}) as Record<string, unknown>;
+    const modeloGravado = modelos.find(
+      (item) => item.id === snapshot.modeloId,
     );
+    const modeloPadrao = modelos.find(
+      (item) =>
+        tipoClinicoDoModelo(item) === prescricao.tipo &&
+        ehModeloClinicoPadrao(item),
+    );
+    const modelo =
+      modeloGravado ||
+      modeloPadrao ||
+      modelos.find((item) => tipoClinicoDoModelo(item) === prescricao.tipo);
     if (modelo) {
       setModeloId(modelo.id);
-      setTitulo(modelo.nome);
+      setTitulo(prescricao.titulo || modelo.nome);
     }
     if (prescricao.profissionalId) setProfissionalId(prescricao.profissionalId);
+    const camposGravados =
+      snapshot.camposAdicionais &&
+      typeof snapshot.camposAdicionais === "object" &&
+      !Array.isArray(snapshot.camposAdicionais)
+        ? (snapshot.camposAdicionais as Record<string, string>)
+        : {};
+    setCamposAdicionais({ ...camposGravados });
+    setRascunhoLocalEmEdicaoId(null);
     setRascunhoEmEdicao(prescricao);
     window.setTimeout(() => {
       document
@@ -2993,8 +3326,26 @@ function DocumentosPaciente({
     try {
       setProcessandoRascunhoId(prescricao.id);
       setErro("");
-      await emitirPrescricaoOdontologica(paciente.id, prescricao.id, prescritorId);
-      if (rascunhoEmEdicao?.id === prescricao.id) setRascunhoEmEdicao(null);
+      const snapshot = (prescricao.dadosSnapshot || {}) as Record<string, unknown>;
+      await emitirPrescricaoOdontologica(paciente.id, prescricao.id, prescritorId, {
+        modeloId:
+          (typeof snapshot.modeloId === "string" && snapshot.modeloId) ||
+          (modeloSelecionado &&
+          tipoClinicoDoModelo(modeloSelecionado) === prescricao.tipo
+            ? modeloSelecionado.id
+            : null),
+        camposAdicionais:
+          snapshot.camposAdicionais &&
+          typeof snapshot.camposAdicionais === "object" &&
+          !Array.isArray(snapshot.camposAdicionais)
+            ? (snapshot.camposAdicionais as Record<string, string>)
+            : undefined,
+      });
+      if (rascunhoEmEdicao?.id === prescricao.id) {
+        setRascunhoEmEdicao(null);
+        setDadosEditorEstruturado(null);
+        setChaveEditorEstruturado((atual) => atual + 1);
+      }
       await carregarDados(true);
       await Swal.fire({
         icon: "success",
@@ -3423,7 +3774,9 @@ function DocumentosPaciente({
             <section className="documentos-paciente__editor-estruturado">
               {tipoClinicoSelecionado === "RECEITA" ? (
                 <EditorReceitaOdontologica
-                  key={rascunhoEmEdicao?.id || "nova-receita"}
+                  profissionalPrescritorId={profissionalId}
+                  aoAlterar={setDadosEditorEstruturado}
+                  key={`${rascunhoEmEdicao?.id || "nova-receita"}-${chaveEditorEstruturado}`}
                   pacienteId={paciente.id}
                   prescricaoInicial={rascunhoEmEdicao}
                   aoCancelarEdicao={() => setRascunhoEmEdicao(null)}
@@ -3434,7 +3787,9 @@ function DocumentosPaciente({
                 />
               ) : tipoClinicoSelecionado === "FORMULA" ? (
                 <EditorFormulaOdontologica
-                  key={rascunhoEmEdicao?.id || "nova-formula"}
+                  profissionalPrescritorId={profissionalId}
+                  aoAlterar={setDadosEditorEstruturado}
+                  key={`${rascunhoEmEdicao?.id || "nova-formula"}-${chaveEditorEstruturado}`}
                   pacienteId={paciente.id}
                   prescricaoInicial={rascunhoEmEdicao}
                   aoCancelarEdicao={() => setRascunhoEmEdicao(null)}
@@ -3445,7 +3800,9 @@ function DocumentosPaciente({
                 />
               ) : tipoClinicoSelecionado === "EXAME_CIRURGIA" ? (
                 <EditorExamesCirurgiasOdontologicos
-                  key={rascunhoEmEdicao?.id || "nova-solicitacao"}
+                  profissionalPrescritorId={profissionalId}
+                  aoAlterar={setDadosEditorEstruturado}
+                  key={`${rascunhoEmEdicao?.id || "nova-solicitacao"}-${chaveEditorEstruturado}`}
                   pacienteId={paciente.id}
                   prescricaoInicial={rascunhoEmEdicao}
                   aoCancelarEdicao={() => setRascunhoEmEdicao(null)}
@@ -3456,7 +3813,8 @@ function DocumentosPaciente({
                 />
               ) : (
                 <EditorAtestadoOdontologico
-                  key={rascunhoEmEdicao?.id || "novo-atestado"}
+                  aoAlterar={setDadosEditorEstruturado}
+                  key={`${rascunhoEmEdicao?.id || "novo-atestado"}-${chaveEditorEstruturado}`}
                   pacienteId={paciente.id}
                   profissionalPrescritorId={profissionalId}
                   prescricaoInicial={rascunhoEmEdicao}
@@ -3468,9 +3826,9 @@ function DocumentosPaciente({
                 />
               )}
               <p className="documentos-paciente__nota-estruturado">
-                Salve o rascunho no editor e emita na seção Rascunhos
-                abaixo, com o prescritor selecionado. A prévia mostra o
-                modelo escolhido.
+                Confira a prévia abaixo: ela mostra o conteúdo real do
+                modelo escolhido, igual ao PDF. Emita direto nos botões
+                abaixo ou salve como rascunho no editor para emitir depois.
               </p>
             </section>
           )}
@@ -3479,8 +3837,51 @@ function DocumentosPaciente({
             <section className="documentos-paciente__adicionais documentos-paciente__estruturado">
               <header>
                 <h4>Medicamentos da receita</h4>
-                <p>Um item por medicamento, com posologia.</p>
+                <p>
+                  Busque no catálogo (dipirona, paracetamol, amoxicilina…)
+                  ou digite em texto livre. Um item por medicamento, com
+                  posologia.
+                </p>
               </header>
+              <label>
+                <span>Buscar no catálogo de medicamentos</span>
+                <input
+                  type="search"
+                  value={buscaMedicamentoHarmonizacao}
+                  onChange={(evento) =>
+                    setBuscaMedicamentoHarmonizacao(evento.target.value)
+                  }
+                  placeholder="Ex.: dipirona"
+                />
+              </label>
+              {buscandoMedicamentoHarmonizacao && <p>Buscando no catálogo…</p>}
+              {medicamentosHarmonizacao.length > 0 && (
+                <div className="documentos-paciente__contadores">
+                  {medicamentosHarmonizacao.map((medicamento) => (
+                    <button
+                      key={medicamento.id}
+                      type="button"
+                      className="documentos-paciente__secundario"
+                      onClick={() =>
+                        aplicarMedicamentoHarmonizacao(medicamento)
+                      }
+                    >
+                      {medicamento.nome}
+                      {medicamento.apresentacao
+                        ? ` — ${medicamento.apresentacao}`
+                        : ""}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {buscaMedicamentoHarmonizacao.trim().length >= 2 &&
+                !buscandoMedicamentoHarmonizacao &&
+                medicamentosHarmonizacao.length === 0 && (
+                  <p>
+                    Nenhum medicamento do catálogo para essa busca — digite
+                    em texto livre no item abaixo.
+                  </p>
+                )}
               {itensReceita.map((item, indice) => (
                 <div key={indice} className="documentos-paciente__item-estruturado">
                   <label>
@@ -3771,8 +4172,17 @@ function DocumentosPaciente({
                   <p>
                     {assinaturaPendente
                       ? "Confira abaixo o PDF já assinado antes de emitir."
-                      : "Confira o conteúdo. Você pode emitir sem assinatura ou assinar com o certificado."}
+                      : "Confira o conteúdo: é o mesmo texto do PDF. Você pode emitir sem assinatura ou assinar com o certificado."}
                   </p>
+                  {variaveisFaltantes.length > 0 && !assinaturaPendente && (
+                    <p role="alert">
+                      Falta para emitir:{" "}
+                      {variaveisFaltantes
+                        .map(rotuloVariavelDocumento)
+                        .join(", ")}
+                      .
+                    </p>
+                  )}
                 </div>
               </header>
 
@@ -3822,8 +4232,8 @@ function DocumentosPaciente({
                 emitindoSemAssinatura ||
                 assinandoDocumento ||
                 emitindo ||
-                !modeloSelecionado ||
-                usaEditorEstruturadoServidor ||
+                (!modeloSelecionado && !usaEditorEstruturadoServidor) ||
+                Boolean(erroModeloClinico) ||
                 Boolean(
                   assinaturaPendente,
                 )
@@ -3851,8 +4261,8 @@ function DocumentosPaciente({
                 assinandoDocumento ||
                 emitindoSemAssinatura ||
                 emitindo ||
-                !modeloSelecionado ||
-                usaEditorEstruturadoServidor ||
+                (!modeloSelecionado && !usaEditorEstruturadoServidor) ||
+                Boolean(erroModeloClinico) ||
                 Boolean(
                   assinaturaPendente,
                 )
@@ -3930,7 +4340,9 @@ function DocumentosPaciente({
                     <FiFileText />
                     <span className="documentos-paciente__status rascunho">
                       Rascunho
-                      {!prescricao.profissionalId && !prescricao.profissional
+                      {!prescricao.profissionalId &&
+                      !prescricao.profissional &&
+                      !profissionalId
                         ? " incompleto — sem prescritor"
                         : ""}
                     </span>
@@ -3947,7 +4359,13 @@ function DocumentosPaciente({
                   </div>
                   <div>
                     <dt>Prescritor</dt>
-                    <dd>{prescricao.profissional?.nome || "Não selecionado"}</dd>
+                    <dd>
+                      {prescricao.profissional?.nome ||
+                        profissionais.find(
+                          (item) => item.id === profissionalId,
+                        )?.nome ||
+                        "Não selecionado"}
+                    </dd>
                   </div>
                   <div>
                     <dt>Atualizado</dt>

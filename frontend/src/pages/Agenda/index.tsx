@@ -67,6 +67,8 @@ import {
 } from "../../utils/profissional-padrao";
 
 import WhatsAppAgendaActions from "../../components/WhatsAppAgendaActions";
+import { obterResumoConfirmacoes } from "../../services/whatsapp";
+import type { ResumoConfirmacoes } from "../../types/whatsapp";
 
 import type {
   AgendaResposta,
@@ -610,6 +612,11 @@ function extrairPacientes(
 function Agenda() {
   const { usuario, areaAtiva } = useAuth();
 
+  // Resumo de confirmações hoje/amanhã da fonte única (varredura
+  // 13): mesmos números da Central e do WhatsApp.
+  const [resumoConfirmacoes, setResumoConfirmacoes] =
+    useState<ResumoConfirmacoes | null>(null);
+
   const [
     agenda,
     setAgenda,
@@ -889,6 +896,9 @@ function Agenda() {
           ),
         ),
       });
+      void obterResumoConfirmacoes()
+        .then(setResumoConfirmacoes)
+        .catch(() => undefined);
     } catch (error) {
       console.error(
         error,
@@ -2709,7 +2719,7 @@ function Agenda() {
           </div>
 
           <span>
-            Atendimentos hoje
+            Atendimentos hoje (no período/filtros exibidos)
           </span>
 
           <strong>
@@ -2731,6 +2741,11 @@ function Agenda() {
           <small>
             {`de ${estatisticas.total} agendamentos no período, com os filtros atuais`}
           </small>
+          {resumoConfirmacoes && (
+            <small>
+              {`Hoje e amanhã (mesma conta de Confirmações/WhatsApp): ${resumoConfirmacoes.confirmados} confirmados · ${resumoConfirmacoes.aguardando} aguardando confirmação · ${resumoConfirmacoes.semMensagem} sem mensagem`}
+            </small>
+          )}
         </article>
 
         <article className="agenda-summary-card attended">

@@ -170,7 +170,8 @@ export interface ContaReceberResumo {
 }
 
 export interface AprovacaoOrcamentoResultado {
-  contaReceberGerada?: ContaReceberResumo & {
+  // null = cortesia (desconto de 100%): aprovado sem conta.
+  contaReceberGerada?: (ContaReceberResumo & {
     criada: boolean;
     sincronizada: boolean;
     adotada?: boolean;
@@ -186,7 +187,7 @@ export interface AprovacaoOrcamentoResultado {
       valorPago: number;
       status: string;
     }>;
-  };
+  }) | null;
   [chave: string]: unknown;
 }
 

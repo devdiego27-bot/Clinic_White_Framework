@@ -53,6 +53,7 @@ import type {
 
 import { exemplosPorArea } from "../../utils/area-sistema";
 import {
+  erroModeloClinicoSemCampo,
   rotuloModeloComArea,
   seloAreaModelo,
 } from "../PacienteDetalhes/DocumentosPaciente/documentos-unificados";
@@ -77,14 +78,13 @@ interface FormularioModelo {
   ativo: boolean;
 }
 
+// Conteúdo inicial NEUTRO (varredura 13): o texto genérico de
+// declaração que vinha aqui virava modelo de receita/atestado sem
+// o campo clínico quando a pessoa só trocava o título.
 const conteudoInicial = `
   <h1 style="text-align: center;">Título do documento</h1>
   <p><br></p>
-  <p>
-    Eu, <strong>{{paciente.nome}}</strong>, inscrito(a) no CPF
-    <strong>{{paciente.cpf}}</strong>, declaro que recebi todas as
-    informações necessárias.
-  </p>
+  <p>{{paciente.nome}}</p>
   <p><br></p>
   <p>{{documento.data_extenso}}</p>
 `;
@@ -365,6 +365,48 @@ exemplo: "Rua Exemplo, nº 100, Centro",
     chave: "campo.quantidade_sessoes",
     rotulo: "Quantidade de sessões",
     exemplo: "3 sessões",
+  },
+  {
+    grupo: "Documento clínico",
+    chave: "receituario.prescricao",
+    rotulo: "Medicamentos e posologia da receita (editor estruturado)",
+    exemplo: "1. Dipirona monoidratada 500 mg\nQuantidade: 1 caixa\n1 comprimido de 6/6h por 3 dias",
+  },
+  {
+    grupo: "Documento clínico",
+    chave: "formula.composicao",
+    rotulo: "Composição da fórmula (editor estruturado)",
+    exemplo: "Fórmula manipulada\nComponentes e concentrações",
+  },
+  {
+    grupo: "Documento clínico",
+    chave: "solicitacao.itens",
+    rotulo: "Exames solicitados (editor estruturado)",
+    exemplo: "1. Exame: Radiografia panorâmica",
+  },
+  {
+    grupo: "Documento clínico",
+    chave: "atestado.texto",
+    rotulo: "Texto do atestado (editor estruturado)",
+    exemplo: "Texto clínico do atestado",
+  },
+  {
+    grupo: "Documento clínico",
+    chave: "atestado.finalidade",
+    rotulo: "Finalidade do atestado",
+    exemplo: "Afastamento de atividades",
+  },
+  {
+    grupo: "Documento clínico",
+    chave: "atestado.periodo",
+    rotulo: "Período/afastamento do atestado",
+    exemplo: "3 dias a partir de hoje",
+  },
+  {
+    grupo: "Documento clínico",
+    chave: "consentimento.procedimento",
+    rotulo: "Procedimento do termo de consentimento",
+    exemplo: "Procedimento realizado",
   },
   {
     grupo: "Assinaturas",
@@ -743,6 +785,25 @@ function ModelosDocumentos() {
         "Digite o conteúdo do documento.",
       );
 
+      return;
+    }
+
+    const tipoSelecionado = tiposDocumentos.find(
+      (item) => item.id === formulario.tipoDocumentoId,
+    );
+    const erroClinico = erroModeloClinicoSemCampo({
+      nome: formulario.nome.trim(),
+      conteudoHtml,
+      parametros: [],
+      tipoDocumento: tipoSelecionado
+        ? {
+            codigo: tipoSelecionado.codigo,
+            categoriaDocumento: tipoSelecionado.categoriaDocumento,
+          }
+        : null,
+    });
+    if (erroClinico) {
+      setErro(erroClinico);
       return;
     }
 

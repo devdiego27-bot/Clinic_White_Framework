@@ -8,6 +8,10 @@ import {
   classeStatusDocumento,
   comporTextoExames,
   comporTextoReceita,
+  erroModeloClinicoSemCampo,
+  itensExameDoTextoComposto,
+  itensReceitaDoTextoComposto,
+  variaveisNaoResolvidasDocumento,
   contadoresHistorico,
   ehModeloClinicoPadrao,
   filtrarHistoricoDocumentos,
@@ -162,7 +166,7 @@ test("itens estruturados da Harmonização compõem o parâmetro do modelo", () 
   );
   assert.equal(
     comporTextoExames([{ nome: "Hemograma", instrucoes: "jejum 8h" }]),
-    "1. Hemograma — jejum 8h",
+    "1. Exame: Hemograma — Instruções: jejum 8h",
   );
 });
 
@@ -212,4 +216,61 @@ test("modelo clínico padrão usa motor estruturado; customizado, o próprio HTM
   assert.equal(ehModeloClinicoPadrao({ nome: "Atestado Odontológico Padrão" }), true);
   assert.equal(ehModeloClinicoPadrao({ nome: "Atestado da clínica" }), false);
   assert.equal(ehModeloClinicoPadrao(null), false);
+});
+
+
+// Varredura 13 parte 1 — regressão nomeada por defeito (frontend).
+test("defeito 2: modelo receituário antigo genérico é erro claro no front", () => {
+  const erro = erroModeloClinicoSemCampo({
+    nome: "Receituário antigo",
+    conteudoHtml: "<p>declaro que recebi as informações</p>",
+    parametros: [],
+    tipoDocumento: { codigo: "RECEITUARIO_ODONTOLOGICO", categoriaDocumento: "Receita" },
+  });
+  assert.match(erro, /\{\{receituario\.prescricao\}\}/);
+  assert.equal(
+    erroModeloClinicoSemCampo({
+      nome: "Receituário",
+      conteudoHtml: "<div>{{receituario.prescricao}}</div>",
+      parametros: [],
+      tipoDocumento: { codigo: "RECEITUARIO_ODONTOLOGICO" },
+    }),
+    null,
+  );
+});
+
+test("defeito 4: rascunho local antigo reconstrói itens do texto composto", () => {
+  const receita = itensReceitaDoTextoComposto(
+    "1. Dipirona 500 mg\nQuantidade: 1 caixa\n1 comprimido de 6/6h\n\n2. Amoxicilina 500 mg\n1 cápsula de 8/8h",
+  );
+  assert.equal(receita.length, 2);
+  assert.match(receita[0].nome, /Dipirona/);
+  assert.match(receita[0].posologia, /6\/6h/);
+  const exames = itensExameDoTextoComposto(
+    "1. Exame: Hemograma — Instruções: jejum 8h",
+  );
+  assert.deepEqual(exames, [{ nome: "Hemograma", instrucoes: "jejum 8h" }]);
+});
+
+test("defeito 5: variável clínica genérica é falta nomeada; real resolve", () => {
+  const modelo = {
+    conteudoHtml: "<p>compareceu à {{clinica.nome}}</p>",
+    parametros: ["clinica.nome"],
+  };
+  assert.deepEqual(
+    variaveisNaoResolvidasDocumento({
+      modelo,
+      valoresAutomaticos: { "clinica.nome": "Sistema da clínica" },
+      camposAdicionais: {},
+    }),
+    ["clinica.nome"],
+  );
+  assert.deepEqual(
+    variaveisNaoResolvidasDocumento({
+      modelo,
+      valoresAutomaticos: { "clinica.nome": "Clínica Teste" },
+      camposAdicionais: { "clinica.nome": "" },
+    }),
+    [],
+  );
 });

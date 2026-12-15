@@ -10,6 +10,7 @@ import {
 } from "../../utils/moeda-centavos";
 import { formatarDataPura } from "../../utils/busca-e-datas";
 import { validarBaixaParcela } from "../../utils/baixa-parcela";
+import MensagemAcao from "../MensagemAcao";
 import "./fluxo-modulos.css";
 
 // Baixa de parcela a receber em UM componente só (varredura 12,
@@ -150,11 +151,7 @@ function BaixaParcelaReceberModal({
             <strong>{formatarCentavos(saldoCentavos)}</strong>
           </div>
         </div>
-        {erroExibido && (
-          <div className="fluxo-modal-erro" role="alert">
-            {erroExibido}
-          </div>
-        )}
+        <MensagemAcao erro={erroExibido} />
         <form noValidate onSubmit={confirmar}>
           <div className="fluxo-modal-grade">
             <label>

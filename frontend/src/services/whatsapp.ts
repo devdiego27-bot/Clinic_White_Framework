@@ -8,6 +8,7 @@ import type {
   EnvioMensagemWhatsAppResposta,
   MensagemWhatsAppHistorico,
   ModeloMensagemWhatsApp,
+  ResumoConfirmacoes,
   StatusConexaoWhatsApp,
   StatusConfirmacaoWhatsApp,
   StatusMensagemWhatsApp,
@@ -72,19 +73,39 @@ export async function desconectarWhatsApp(): Promise<{ desconectado: boolean; me
   return response.data;
 }
 
+export interface RespostaConfirmacoesWhatsApp {
+  confirmacoes: ConfirmacaoWhatsApp[];
+  resumo: ResumoConfirmacoes;
+  periodo: { inicio: string; fim: string; rotulo: string };
+}
+
 export async function listarConfirmacoesWhatsApp(
   filtros: {
     inicio?: string;
     fim?: string;
     statusConfirmacao?: StatusConfirmacaoWhatsApp;
   } = {},
-): Promise<ConfirmacaoWhatsApp[]> {
-  const response = await api.get<{ confirmacoes: ConfirmacaoWhatsApp[] }>(
+): Promise<RespostaConfirmacoesWhatsApp> {
+  const response = await api.get<RespostaConfirmacoesWhatsApp>(
     "/whatsapp/confirmacoes",
     { params: filtros },
   );
 
-  return response.data.confirmacoes;
+  return response.data;
+}
+
+// Resumo hoje/amanhã da fonte única, para Central e Agenda exibirem
+// os mesmos números do WhatsApp sem recontar no navegador.
+export async function obterResumoConfirmacoes(): Promise<ResumoConfirmacoes> {
+  const inicio = new Date();
+  inicio.setHours(0, 0, 0, 0);
+  const fim = new Date(inicio);
+  fim.setDate(fim.getDate() + 2);
+  const resposta = await listarConfirmacoesWhatsApp({
+    inicio: inicio.toISOString(),
+    fim: fim.toISOString(),
+  });
+  return resposta.resumo;
 }
 
 export async function listarModelosWhatsApp(): Promise<

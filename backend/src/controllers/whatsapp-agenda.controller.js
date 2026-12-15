@@ -743,12 +743,61 @@ export async function marcarMensagemWhatsAppEnviada(
       );
     }
 
-    await buscarAgendamentoCompleto(
-      request.params.id,
-    );
+    const agendamentoCompleto =
+      await buscarAgendamentoCompleto(
+        request.params.id,
+      );
 
     const agora =
       new Date();
+
+    // Histórico reconciliado (varredura 13): envio registrado pela
+    // Central/Agenda grava a MESMA MensagemWhatsApp do módulo
+    // WhatsApp — antes só o timestamp no agendamento mudava e o
+    // histórico do WhatsApp não enxergava o envio. Clique repetido
+    // em seguida (mesmo agendamento+tipo, menos de 2 minutos) é o
+    // mesmo envio: não duplica histórico nem timestamp.
+    const recente = await prisma.mensagemWhatsApp.findFirst({
+      where: {
+        agendamentoId: agendamentoCompleto.id,
+        tipo,
+        status: "ENVIADO",
+        enviadoEm: { gte: new Date(agora.getTime() - 2 * 60 * 1000) },
+      },
+      orderBy: { enviadoEm: "desc" },
+    }).catch(() => null);
+    if (recente) {
+      return response.json({
+        mensagem:
+          tipo === "CONFIRMACAO"
+            ? "Envio da confirmação já estava registrado."
+            : "Envio do lembrete já estava registrado.",
+        tipo,
+        idempotente: true,
+        agendamento: {
+          id: agendamentoCompleto.id,
+          confirmacaoEnviadaEm: agendamentoCompleto.confirmacaoEnviadaEm,
+          lembreteEnviadoEm: agendamentoCompleto.lembreteEnviadoEm,
+          updatedAt: agendamentoCompleto.updatedAt,
+        },
+        mensagemWhatsAppId: recente.id,
+      });
+    }
+
+    const identidadeMensagem =
+      await obterIdentidadeClinicaMensagem(
+        request,
+      );
+    const conteudo = criarMensagem(
+      tipo,
+      agendamentoCompleto,
+      identidadeMensagem.nome,
+      identidadeMensagem.endereco,
+    );
+    const telefone = normalizarTelefoneWhatsApp(
+      agendamentoCompleto.paciente.whatsapp ||
+        agendamentoCompleto.paciente.telefone,
+    );
 
     const dados =
       tipo ===
@@ -762,8 +811,12 @@ export async function marcarMensagemWhatsAppEnviada(
               agora,
           };
 
-    const agendamento =
-      await prisma.agendamento.update({
+    // Transação interativa: a forma em array quebra no proxy
+    // multi-área ("All elements of the array need to be Prisma
+    // Client promises"), provado em Postgres real na varredura 13.
+    const { agendamento, registroHistorico } = await prisma.$transaction(
+      async (tx) => {
+        const agendamentoAtualizado = await tx.agendamento.update({
         where: {
           id:
             request.params.id,
@@ -781,7 +834,26 @@ export async function marcarMensagemWhatsAppEnviada(
           updatedAt:
             true,
         },
-      });
+        });
+        const historicoCriado = await tx.mensagemWhatsApp.create({
+        data: {
+          pacienteId: agendamentoCompleto.pacienteId,
+          agendamentoId: agendamentoCompleto.id,
+          tipo,
+          telefone,
+          conteudo,
+          status: "ENVIADO",
+          enviadoEm: agora,
+          modoEnvio: "manual",
+        },
+        select: { id: true },
+        });
+        return {
+          agendamento: agendamentoAtualizado,
+          registroHistorico: historicoCriado,
+        };
+      },
+    );
 
     return response.json({
       mensagem:
@@ -793,6 +865,8 @@ export async function marcarMensagemWhatsAppEnviada(
       tipo,
 
       agendamento,
+
+      mensagemWhatsAppId: registroHistorico.id,
     });
   } catch (error) {
     return tratarErro(

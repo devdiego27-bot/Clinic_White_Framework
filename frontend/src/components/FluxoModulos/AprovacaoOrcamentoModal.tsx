@@ -24,6 +24,7 @@ import {
   previaParcelasCentavos,
   rotuloParcelamento,
 } from "../../utils/moeda-centavos";
+import MensagemAcao from "../MensagemAcao";
 import "./fluxo-modulos.css";
 
 export interface OrcamentoParaAprovar {
@@ -79,7 +80,7 @@ function AprovacaoOrcamentoModal({
     if (!orcamento) return;
     const totalSeguro = Number(orcamento.total);
     setValorTotal(
-      Number.isFinite(totalSeguro) && totalSeguro > 0
+      Number.isFinite(totalSeguro) && totalSeguro >= 0
         ? ((paraCentavos(totalSeguro) ?? 0) / 100).toFixed(2)
         : "",
     );
@@ -119,9 +120,11 @@ function AprovacaoOrcamentoModal({
   async function confirmar(confirmarCobrancaDistinta = false) {
     if (!orcamento) return;
     const valorNumerico = centavosParaNumero(centavosOuZero(valorTotal));
-    if (!Number.isFinite(valorNumerico) || valorNumerico <= 0) {
+    // Zero é cortesia (desconto de 100%): aprova sem conta.
+    // Negativo nunca aprova.
+    if (!Number.isFinite(valorNumerico) || valorNumerico < 0 || valorTotal.trim() === "") {
       setErro(
-        "Informe um valor total válido, maior que zero, para aprovar o orçamento.",
+        "Informe um valor total válido (zero para cortesia) para aprovar o orçamento.",
       );
       return;
     }
@@ -131,7 +134,7 @@ function AprovacaoOrcamentoModal({
       const resposta = await aprovarOrcamento(
         orcamento.id,
         {
-          valorTotal: valorNumerico || undefined,
+          valorTotal: valorNumerico,
           numeroParcelas: Math.max(1, Math.trunc(Number(parcelas) || 1)),
           primeiroVencimento: primeiroVencimento || undefined,
           formaPagamento: formaPagamento || undefined,
@@ -168,9 +171,17 @@ function AprovacaoOrcamentoModal({
           conta deste orçamento, ela é sincronizada, sem duplicar.
         </p>
 
-        {erro && <div className="fluxo-modal-erro" role="alert">{erro}</div>}
 
-        {conta ? (
+        {resultado && !conta ? (
+          <>
+            <MensagemAcao sucesso="Orçamento aprovado como cortesia (valor zero): nenhuma conta a receber foi gerada." />
+            <div className="fluxo-modal-acoes">
+              <button type="button" className="fluxo-botao fluxo-botao--principal" onClick={onFechar}>
+                Fechar
+              </button>
+            </div>
+          </>
+        ) : conta ? (
           <>
             <div className="fluxo-modal-sucesso" role="status">
               <strong>
@@ -320,6 +331,7 @@ function AprovacaoOrcamentoModal({
                 </button>
               </div>
             ) : null}
+            <MensagemAcao erro={erro} />
             <div className="fluxo-modal-acoes">
               <button
                 type="button"

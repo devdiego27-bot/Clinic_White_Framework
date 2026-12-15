@@ -1154,7 +1154,11 @@ function ProducaoRepasse() {
             </strong>
 
             <p>
-              procedimentos produzidos
+              procedimentos produzidos (sem canceladas
+              {(cancelado?.quantidade || 0) > 0
+                ? `; ${contagemLegivel(cancelado?.quantidade, "cancelada fora", "canceladas fora")} dos totais`
+                : ""}
+              )
             </p>
           </div>
         </article>
@@ -1179,7 +1183,7 @@ function ProducaoRepasse() {
             </strong>
 
             <p>
-              valor cobrado dos procedimentos
+              valor cobrado dos procedimentos válidos (sem canceladas)
             </p>
           </div>
         </article>
@@ -1396,18 +1400,38 @@ function ProducaoRepasse() {
             </p>
           </div>
         </article>
+        <article>
+          <span className="icone cancelado">
+            <FiXCircle />
+          </span>
+
+          <div>
+            <small>Canceladas (fora dos totais)</small>
+
+            <strong>
+              {formatarMoeda(cancelado?.valorRepasseLiquido || 0)}
+            </strong>
+
+            <p>
+              {contagemLegivel(cancelado?.quantidade, "produção cancelada", "produções canceladas")}
+              {" "}· produzido {formatarMoeda(cancelado?.valorCobrado || 0)} não entra
+              em Produções, Valor produzido nem no repasse
+            </p>
+          </div>
+        </article>
       </section>
       <p className="producao-repasse-definicao-contadores">
         Como os cards somam: Previsto + Liberado + Em fechamento + Pago
         {(compensado?.quantidade || 0) > 0
           ? ` + Compensado (${formatarMoeda(compensado?.valorRepasseLiquido || 0)})`
           : ""}
-        {(cancelado?.quantidade || 0) > 0
-          ? ` + Cancelado (${formatarMoeda(cancelado?.valorRepasseLiquido || 0)})`
-          : ""}{" "}
         = Repasse líquido de {formatarMoeda(resumo?.valorRepasseLiquido || 0)}{" "}
-        em {contagemLegivel(resumo?.quantidade, "produção", "produções")} no
-        período e filtros atuais. “Em fechamento” já entrou num fechamento
+        em {contagemLegivel(resumo?.quantidade, "produção válida", "produções válidas")} no
+        período e filtros atuais.
+        {(cancelado?.quantidade || 0) > 0
+          ? ` Canceladas (${contagemLegivel(cancelado?.quantidade, "produção", "produções")}, repasse líquido ${formatarMoeda(cancelado?.valorRepasseLiquido || 0)}) ficam fora de todos os totais e aparecem separadas no cartão Canceladas.`
+          : " Nenhuma produção cancelada no período/filtros."}{" "}
+        “Em fechamento” já entrou num fechamento
         e ainda não foi pago — por isso não está em Liberado nem em Pago.
       </p>
       {podeGerenciarRepasse && (

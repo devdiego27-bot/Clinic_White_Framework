@@ -4,7 +4,6 @@ import axios from "axios";
 import {
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 
@@ -41,6 +40,7 @@ import type {
 } from "../../../types/recibos";
 
 import ReciboDocumentoAcoes from "./ReciboDocumentoAcoes";
+import MensagemAcao from "../../../components/MensagemAcao";
 import api from "../../../services/api";
 import { listarFormasPagamento } from "../../../services/formas-pagamento";
 import { obterFormaPagamentoPadrao } from "../../../utils/formas-pagamento-opcoes";
@@ -353,7 +353,6 @@ function RecibosPaciente({
     useState("");
   const [salvandoVinculo, setSalvandoVinculo] = useState(false);
 
-  const feedbackRef = useRef<HTMLDivElement>(null);
   const [opcoesFormaPagamento, setOpcoesFormaPagamento] = useState<OpcaoFormaPagamentoArea[]>([]);
   const [contasPaciente, setContasPaciente] = useState<ContaReceber[]>([]);
   useEffect(() => {
@@ -417,11 +416,9 @@ function RecibosPaciente({
     }));
   }
 
-  useEffect(() => {
-    if (erro || sucesso) {
-      feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, [erro, sucesso]);
+  // Mensagem junto à ação (varredura 13): MensagemAcao no histórico
+  // (emitir/cancelar) e dentro de cada modal (salvar/vincular/
+  // cancelar) — nunca só no topo atrás do modal.
 
   const resumo =
     useMemo(
@@ -916,26 +913,6 @@ function RecibosPaciente({
         </div>
       )}
 
-      {erro && (
-        <div
-          ref={feedbackRef}
-          className="recibos-feedback recibos-feedback--erro"
-          role="alert"
-        >
-          {erro}
-        </div>
-      )}
-
-      {sucesso && (
-        <div
-          ref={feedbackRef}
-          className="recibos-feedback recibos-feedback--sucesso"
-          role="status"
-        >
-          {sucesso}
-        </div>
-      )}
-
       <section className="recibos-resumo">
         <article>
           <span>
@@ -981,6 +958,10 @@ function RecibosPaciente({
       </section>
 
       <section className="recibos-historico">
+        <MensagemAcao
+          erro={modalNovo || cancelando || vinculando ? "" : erro}
+          sucesso={sucesso}
+        />
         <div className="recibos-historico__titulo">
           <div>
             <span>
@@ -1239,6 +1220,7 @@ function RecibosPaciente({
                 salvarNovoRecibo
               }
             >
+              <MensagemAcao erro={erro} />
               <div className="recibos-form-grid">
                 <label>
                   <span>
@@ -1706,6 +1688,7 @@ function RecibosPaciente({
               </button>
             </header>
             <form onSubmit={confirmarVinculoPosterior}>
+              <MensagemAcao erro={erro} />
               <div className="recibos-form-grid">
                 <label className="recibos-form-grid__completo">
                   <span>Parcela paga</span>
@@ -1812,6 +1795,7 @@ function RecibosPaciente({
                 confirmarCancelamento
               }
             >
+              <MensagemAcao erro={erro} />
               <label className="recibos-cancelamento-campo">
                 <span>
                   Motivo do cancelamento

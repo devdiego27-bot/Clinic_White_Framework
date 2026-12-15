@@ -19,6 +19,9 @@ import {
   nomeClinicaExibicao,
 } from "../../../../services/tenant-contexto";
 import { montarRegistroProfissional } from "../../../../utils/identidade-clinica";
+import MensagemAcao, {
+  AvisoDivergenciaSaudeGeral,
+} from "../../../../components/MensagemAcao";
 
 import type {
   CertificadoWindows,
@@ -28,7 +31,6 @@ import type {
 import {
   type FormEvent,
   useEffect,
-  useRef,
   useState,
 } from "react";
 
@@ -596,15 +598,8 @@ function AnamneseOdontologicaPaciente({
         "RASCUNHO",
     );
 
-  // Feedback visível: as mensagens ficam no topo e o botão Finalizar
-  // no rodapé de um formulário longo; sem rolar até a mensagem, o
-  // clique parecia não fazer nada.
-  const feedbackRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (erro || sucesso) {
-      feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, [erro, sucesso]);
+  // Mensagem junto à ação (varredura 13): uma só, no rodapé de
+  // salvar/finalizar — antes duplicada no topo e no rodapé.
 
   async function carregarVersoesSelecionadas(
     anamneseId: string,
@@ -1577,27 +1572,9 @@ function AnamneseOdontologicaPaciente({
         </div>
       </header>
 
-      <div ref={feedbackRef}>
-        {erro ? (
-          <div
-            className="anamnese-odontologica__mensagem anamnese-odontologica__mensagem--erro"
-            role="alert"
-          >
-            <FiAlertCircle />
-            <span>{erro}</span>
-          </div>
-        ) : null}
-
-        {sucesso ? (
-          <div
-            className="anamnese-odontologica__mensagem anamnese-odontologica__mensagem--sucesso"
-            role="status"
-          >
-            <FiCheckCircle />
-            <span>{sucesso}</span>
-          </div>
-        ) : null}
-      </div>
+      <AvisoDivergenciaSaudeGeral
+        divergencias={anamneses[0]?.divergenciasSaudeGeral}
+      />
 
       <div className="anamnese-odontologica__layout">
         <aside className="anamnese-odontologica__historico">
@@ -2357,18 +2334,7 @@ function AnamneseOdontologicaPaciente({
                 </section>
               </fieldset>
 
-              {erro ? (
-                <div className="anamnese-odontologica__mensagem anamnese-odontologica__mensagem--erro" role="alert">
-                  <FiAlertCircle />
-                  <span>{erro}</span>
-                </div>
-              ) : null}
-              {sucesso ? (
-                <div className="anamnese-odontologica__mensagem anamnese-odontologica__mensagem--sucesso" role="status">
-                  <FiCheckCircle />
-                  <span>{sucesso}</span>
-                </div>
-              ) : null}
+              <MensagemAcao erro={erro} sucesso={sucesso} />
 
               <footer className="anamnese-odontologica__rodape">
                 {!somenteLeitura ? (

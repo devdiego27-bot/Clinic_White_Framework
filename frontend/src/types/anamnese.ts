@@ -1,3 +1,5 @@
+import type { DivergenciaSaudeGeral } from "../components/MensagemAcao";
+
 export type StatusAnamnese =
   | "RASCUNHO"
   | "FINALIZADA"
@@ -88,6 +90,8 @@ export interface Anamnese {
   assinaturaPadrao: string | null;
 
   fotos: AnamneseFoto[];
+  // Saúde geral compartilhada entre áreas (varredura 13).
+  divergenciasSaudeGeral?: DivergenciaSaudeGeral[];
 
   createdAt: string;
   updatedAt: string;

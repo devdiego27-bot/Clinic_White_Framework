@@ -8,6 +8,7 @@ import axios from "axios";
 import { useSearchParams } from "react-router-dom";
 import SeletorProcedimento from "../../../components/FluxoModulos/SeletorProcedimento";
 import AvisoSemProfissionais from "../../../components/AvisoSemProfissionais";
+import MensagemAcao from "../../../components/MensagemAcao";
 import MapaPontosEvolucao from "../../../components/FluxoModulos/MapaPontosEvolucao";
 import ProximoPasso from "../../../components/FluxoModulos/ProximoPasso";
 import {
@@ -27,7 +28,6 @@ import { identificadorPublicoPaciente } from "../../../utils/texto-legivel";
 import {
   FiAlertCircle,
   FiCalendar,
-  FiCheckCircle,
   FiClock,
   FiEdit2,
   FiFileText,
@@ -1353,46 +1353,8 @@ function ProntuarioPaciente({
         </button>
       </header>
 
-      {mensagem && (
-        <div role="status" className="evolucao-v2__aviso evolucao-v2__aviso--sucesso">
-          <FiCheckCircle />
-
-          <span>
-            {mensagem}
-          </span>
-
-          <button
-            type="button"
-            aria-label="Fechar mensagem"
-            onClick={() =>
-              setMensagem("")
-            }
-          >
-            <FiX />
-          </button>
-        </div>
-      )}
-
-      {erro && (
-        <div role="alert" className="evolucao-v2__aviso evolucao-v2__aviso--erro">
-          <FiAlertCircle />
-
-          <span>
-            {erro}
-          </span>
-
-          <button
-            type="button"
-            aria-label="Fechar erro"
-            onClick={() =>
-              setErro("")
-            }
-          >
-            <FiX />
-          </button>
-        </div>
-      )}
-
+      {/* Mensagem junto à ação (varredura 13): colada ao rodapé
+          de salvar/finalizar do formulário longo. */}
       <div className="evolucao-v2__layout">
         <section className="evolucao-v2__cartao">
           <div className="evolucao-v2__titulo-secao">
@@ -1705,6 +1667,7 @@ function ProntuarioPaciente({
               </span>
             </div>
 
+            <MensagemAcao erro={erro} sucesso={mensagem} />
             <div className="evolucao-v2__acoes-formulario">
               <button
                 type="button"

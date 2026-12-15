@@ -1,4 +1,3 @@
-import { montarRegistroProfissional } from "../utils/registro-profissional.js";
 import { registrarAuditoria } from "../utils/auditoria.js";
 import {
   createHash,
@@ -11,41 +10,32 @@ import {
   profissionalPodeSerPadrao,
 } from "../lib/profissionais-area.js";
 
-import {
-  identidadeClinicaDeContexto,
-  resolverIdentidadeClinica,
-} from "../utils/nome-sistema.js";
+import { identidadeClinicaDeContexto } from "../utils/nome-sistema.js";
 import {
   garantirModelosPadraoArea,
 } from "../services/seed-documentos-prescritor.js";
 import {
   escopoVisivelNaArea,
 } from "../lib/escopo-area.js";
+import {
+  construirValoresAutomaticosDocumento,
+  identidadeClinicaExibicaoDocumento,
+  normalizarCamposAdicionaisDocumento,
+  renderizarModeloDocumento,
+  rotuloVariavelDocumento,
+  tipoClinicoDoModeloDocumento,
+  validarConteudoModeloClinico,
+  variaveisNaoResolvidasDocumento,
+} from "../services/documentos-modelo-renderizacao.service.js";
+import { garantirCatalogoMedicamentos } from "../services/seed-catalogo-medicamentos.js";
+import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
 // Identidade real da clínica (varredura 8) nas variáveis automáticas
 // dos modelos (clinica.nome etc.): nome do tenant/painel do dono
 // vence nomeSistema genérico; endereço/telefone/CNPJ só quando
 // cadastrados — omitidos (vazio) em vez de cidade presumida.
 function configuracaoClinicaExibicao(identidade) {
-  const resolvida =
-    identidade && typeof identidade === "object"
-      ? identidade
-      : resolverIdentidadeClinica({
-          configuracaoClinica: { nomeSistema: identidade },
-        });
-  return {
-    nome: resolvida.nome,
-    cnpj: resolvida.cnpj || "",
-    endereco:
-      resolvida.endereco ||
-      [resolvida.cidade, resolvida.estado].filter(Boolean).join(" - "),
-    telefone: resolvida.telefone || "",
-    cidade: resolvida.cidade || "",
-    estado: resolvida.estado || "",
-    subtituloArea: resolvida.subtituloArea || "",
-    linhaContato: resolvida.linhaContato || "",
-    enderecoCompleto: resolvida.enderecoCompleto || "",
-  };
+  return identidadeClinicaExibicaoDocumento(identidade);
 }
 
 function criarErro(
@@ -72,189 +62,12 @@ function texto(
   return resultado || padrao;
 }
 
-function escaparHtml(
-  valor,
-) {
-  return String(
-    valor ?? "",
-  )
-    .replace(
-      /&/g,
-      "&amp;",
-    )
-    .replace(
-      /</g,
-      "&lt;",
-    )
-    .replace(
-      />/g,
-      "&gt;",
-    )
-    .replace(
-      /"/g,
-      "&quot;",
-    )
-    .replace(
-      /'/g,
-      "&#039;",
-    )
-    .replace(
-      /\r?\n/g,
-      "<br>",
-    );
-}
 
-function sanitizarHtmlBasico(
-  html,
-) {
-  return String(
-    html ?? "",
-  )
-    .replace(
-      /<script[\s\S]*?>[\s\S]*?<\/script>/gi,
-      "",
-    )
-    .replace(
-      /<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi,
-      "",
-    )
-    .replace(
-      /<object[\s\S]*?>[\s\S]*?<\/object>/gi,
-      "",
-    )
-    .replace(
-      /<embed[\s\S]*?>/gi,
-      "",
-    )
-    .replace(
-      /\son[a-z]+\s*=\s*"[^"]*"/gi,
-      "",
-    )
-    .replace(
-      /\son[a-z]+\s*=\s*'[^']*'/gi,
-      "",
-    )
-    .replace(
-      /\son[a-z]+\s*=\s*[^\s>]+/gi,
-      "",
-    )
-    .replace(
-      /(href|src)\s*=\s*["']javascript:[^"']*["']/gi,
-      '$1="#"',
-    );
-}
 
-function formatarData(
-  data,
-) {
-  return new Intl.DateTimeFormat(
-    "pt-BR",
-    {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      timeZone: "America/Sao_Paulo",
-    },
-  ).format(
-    data,
-  );
-}
 
-function formatarDataExtenso(
-  data,
-  cidade = null,
-) {
-  const dataFormatada =
-    new Intl.DateTimeFormat(
-      "pt-BR",
-      {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        timeZone: "America/Sao_Paulo",
-      },
-    ).format(
-      data,
-    );
 
-  // Cidade só quando cadastrada de verdade (nunca presumida).
-  return cidade ? `${cidade}, ${dataFormatada}` : dataFormatada;
-}
 
-function calcularIdade(
-  dataNascimento,
-) {
-  if (!dataNascimento) {
-    return "Não informado";
-  }
 
-  const nascimento = new Date(
-    dataNascimento,
-  );
-
-  if (
-    Number.isNaN(
-      nascimento.getTime(),
-    )
-  ) {
-    return "Não informado";
-  }
-
-  const hoje = new Date();
-
-  let idade =
-    hoje.getFullYear() -
-    nascimento.getFullYear();
-
-  const aniversarioPendente =
-    hoje.getMonth() <
-      nascimento.getMonth() ||
-    (
-      hoje.getMonth() ===
-        nascimento.getMonth() &&
-      hoje.getDate() <
-        nascimento.getDate()
-    );
-
-  if (aniversarioPendente) {
-    idade -= 1;
-  }
-
-  return `${Math.max(idade, 0)} anos`;
-}
-
-function obterPrimeiroNome(
-  nome,
-) {
-  return texto(
-    nome,
-  ).split(
-    /\s+/,
-  )[0];
-}
-
-function montarEndereco(
-  paciente,
-) {
-  const ruaNumero = [
-    paciente.rua,
-    paciente.numero,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-  return [
-    ruaNumero,
-    paciente.bairro,
-    paciente.cidade,
-    paciente.estado,
-    paciente.cep,
-    paciente.complemento,
-  ]
-    .filter(Boolean)
-    .join(" - ") ||
-    "Não informado";
-}
 
 function gerarCodigoDocumento() {
   const agora = new Date();
@@ -268,200 +81,7 @@ function gerarCodigoDocumento() {
   ].join("-");
 }
 
-function normalizarCamposAdicionais(
-  entrada,
-) {
-  if (
-    !entrada ||
-    typeof entrada !== "object" ||
-    Array.isArray(entrada)
-  ) {
-    return {};
-  }
 
-  return Object.fromEntries(
-    Object.entries(
-      entrada,
-    ).map(
-      ([
-        chave,
-        valor,
-      ]) => [
-        String(chave).trim(),
-        String(valor ?? "").trim(),
-      ],
-    ),
-  );
-}
-
-
-function construirValoresAutomaticos({
-  paciente,
-  profissional,
-  codigo,
-  data,
-  nomeClinica,
-  identidadeClinica = null,
-}) {
-  const clinica = configuracaoClinicaExibicao(
-    identidadeClinica || nomeClinica,
-  );
-  return {
-    "paciente.nome":
-      texto(paciente.nome),
-
-    "paciente.primeiro_nome":
-      obterPrimeiroNome(
-        paciente.nome,
-      ),
-
-    "paciente.cpf":
-      texto(paciente.cpf),
-
-    "paciente.rg":
-      texto(paciente.rg),
-
-    "paciente.data_nascimento":
-      paciente.dataNascimento
-        ? formatarData(
-            paciente.dataNascimento,
-          )
-        : "Não informado",
-
-    "paciente.idade":
-      calcularIdade(
-        paciente.dataNascimento,
-      ),
-
-    "paciente.telefone":
-      texto(paciente.telefone),
-
-    "paciente.whatsapp":
-      texto(paciente.whatsapp),
-
-    "paciente.email":
-      texto(paciente.email),
-
-    "paciente.endereco":
-      montarEndereco(paciente),
-
-    "paciente.cidade":
-      texto(paciente.cidade),
-
-    "paciente.estado":
-      texto(paciente.estado),
-
-    "profissional.nome":
-      texto(profissional?.nome),
-
-    "profissional.email":
-      texto(profissional?.email),
-
-    "profissional.conselho":
-      texto(
-        profissional
-          ?.conselhoProfissional,
-        "",
-      ),
-
-    "profissional.numero_registro":
-      texto(
-        profissional
-          ?.numeroRegistroProfissional,
-        "",
-      ),
-
-    "profissional.uf_registro":
-      texto(
-        profissional
-          ?.ufRegistroProfissional,
-        "",
-      ),
-
-    "profissional.especialidade":
-      texto(
-        profissional
-          ?.especialidadeProfissional,
-        "",
-      ),
-
-    "profissional.registro":
-      montarRegistroProfissional(
-        profissional,
-      ),
-
-    "profissional.cro":
-      montarRegistroProfissional(
-        profissional,
-      ),
-
-    "clinica.nome": clinica.nome,
-
-    "clinica.cnpj": clinica.cnpj,
-
-    "clinica.endereco": clinica.endereco,
-
-    "clinica.telefone": clinica.telefone,
-
-    "clinica.cidade": clinica.cidade,
-
-    "clinica.estado": clinica.estado,
-
-    "clinica.subtitulo": clinica.subtituloArea,
-
-    "clinica.linha_contato": clinica.linhaContato,
-
-    "clinica.endereco_completo": clinica.enderecoCompleto,
-
-    "documento.data":
-      formatarData(data),
-
-    "documento.data_extenso":
-      formatarDataExtenso(data, clinica.cidade || null),
-
-    "documento.codigo":
-      codigo,
-
-    "assinatura.paciente":
-      "________________________________________",
-
-    "assinatura.profissional":
-      "________________________________________",
-  };
-}
-
-function preencherConteudo(
-  conteudoHtml,
-  valores,
-) {
-  const conteudoSanitizado =
-    sanitizarHtmlBasico(
-      conteudoHtml,
-    );
-
-  return conteudoSanitizado.replace(
-    /\{\{([a-zA-Z0-9_.-]+)\}\}/g,
-    (
-      marcador,
-      chave,
-    ) => {
-      if (
-        !Object.prototype
-          .hasOwnProperty
-          .call(
-            valores,
-            chave,
-          )
-      ) {
-        return marcador;
-      }
-
-      return escaparHtml(
-        valores[chave],
-      );
-    },
-  );
-}
 
 async function buscarPaciente(
   pacienteId,
@@ -606,7 +226,7 @@ async function resolverProfissionalDocumento(request, paciente, modelo) {
   if (documentoExigePrescritor(modelo)) {
     if (!resolvido) {
       const erro = criarErro(
-        "Selecione o profissional prescritor antes de emitir receita/atestado.",
+        "Selecione o profissional prescritor antes de emitir receita, atestado ou solicitação de exames.",
         422,
       );
       erro.codigo = "PRESCRITOR_OBRIGATORIO";
@@ -614,7 +234,7 @@ async function resolverProfissionalDocumento(request, paciente, modelo) {
     }
     if (!profissionalTemRegistroPrescritor(resolvido)) {
       const erro = criarErro(
-        "O profissional prescritor precisa de conselho e número de registro completos para emitir receita/atestado. Complete o cadastro em Usuários ou escolha outro profissional.",
+        "O profissional prescritor precisa de conselho e número de registro completos para emitir receita, atestado ou solicitação de exames. Complete o cadastro em Usuários ou escolha outro profissional.",
         422,
       );
       erro.codigo = "PRESCRITOR_SEM_REGISTRO";
@@ -637,8 +257,10 @@ export function documentoExigePrescritor(modelo) {
     codigo.startsWith("RECEITUARIO") ||
     codigo.startsWith("ATESTADO") ||
     codigo.startsWith("FORMULA") ||
+    codigo.startsWith("SOLICITACAO_EXAMES") ||
     categoria === "receita" ||
-    categoria === "atestado"
+    categoria === "atestado" ||
+    categoria === "exame"
   );
 }
 
@@ -712,6 +334,10 @@ function responderErro(
       erro:
         error?.message ||
         "Não foi possível concluir a operação.",
+      ...(error?.codigo ? { codigo: error.codigo } : {}),
+      ...(Array.isArray(error?.variaveisFaltantes)
+        ? { variaveisFaltantes: error.variaveisFaltantes }
+        : {}),
     });
 }
 
@@ -792,13 +418,14 @@ export async function listarDocumentosPaciente(
   }
 }
 
-// Prévia = conteudoHtml do modelo SELECIONADO com parâmetros
-// substituídos (varredura 12). Nunca declaração genérica no lugar do
-// atestado: o HTML devolvido é o do modelo pedido, e modeloNome/
-// tipoDocumento acompanham para a tela provar o que está mostrando.
-// Campo livre ainda não preenchido fica como {{campo}} visível na
-// prévia e listado em camposFaltantes; a emissão continua exigindo
-// todos preenchidos.
+// Prévia = conteudoHtml do modelo SELECIONADO renderizado pelo
+// mesmo serviço da emissão (varredura 13): prévia, conteúdo
+// emitido e PDF são o mesmo texto. Modelo clínico antigo sem o
+// campo estruturado (ex.: receituário com declaração genérica) é
+// erro claro aqui e na emissão — nunca texto de outro documento.
+// Campo ainda não preenchido fica como {{campo}} visível e listado
+// em camposFaltantes; variável essencial sem valor (clínica,
+// profissional, registro) entra em variaveisFaltantes.
 export function montarPreviaDocumento({
   modelo,
   paciente,
@@ -808,7 +435,8 @@ export function montarPreviaDocumento({
   data = new Date(),
   codigo = "PRÉVIA",
 }) {
-  const valoresAutomaticos = construirValoresAutomaticos({
+  validarConteudoModeloClinico(modelo);
+  const valoresAutomaticos = construirValoresAutomaticosDocumento({
     paciente,
     profissional,
     codigo,
@@ -816,26 +444,29 @@ export function montarPreviaDocumento({
     nomeClinica: identidadeClinica?.nome,
     identidadeClinica,
   });
-  const adicionais = normalizarCamposAdicionais(camposAdicionais);
+  const adicionais = normalizarCamposAdicionaisDocumento(camposAdicionais);
   const parametros = Array.isArray(modelo.parametros)
     ? modelo.parametros
     : [];
-  const camposFaltantes = parametros.filter(
-    (chave) =>
-      !Object.prototype.hasOwnProperty.call(valoresAutomaticos, chave) &&
-      !String(adicionais[chave] ?? "").trim(),
-  );
-  const conteudoHtml = preencherConteudo(modelo.conteudoHtml, {
-    ...adicionais,
-    ...valoresAutomaticos,
+  const variaveisFaltantes = variaveisNaoResolvidasDocumento({
+    modelo,
+    valoresAutomaticos,
+    camposAdicionais: adicionais,
+  });
+  const conteudoHtml = renderizarModeloDocumento({
+    modelo,
+    valoresAutomaticos,
+    camposAdicionais: adicionais,
   });
   return {
     modeloId: modelo.id,
     modeloNome: modelo.nome,
     modeloVersao: modelo.versaoAtual,
     tipoDocumento: modelo.tipoDocumento || null,
+    tipoClinico: tipoClinicoDoModeloDocumento(modelo),
     parametros,
-    camposFaltantes,
+    camposFaltantes: variaveisFaltantes,
+    variaveisFaltantes,
     conteudoHtml,
   };
 }
@@ -891,7 +522,7 @@ export async function emitirDocumentoPaciente(
     const profissional = await resolverProfissionalDocumento(request, paciente, modelo);
 
     const camposAdicionais =
-      normalizarCamposAdicionais(
+      normalizarCamposAdicionaisDocumento(
         request.body?.camposAdicionais,
       );
 
@@ -902,7 +533,7 @@ export async function emitirDocumentoPaciente(
     const nomeClinica = identidadeClinica.nome;
 
     const valoresAutomaticos =
-      construirValoresAutomaticos({
+      construirValoresAutomaticosDocumento({
         paciente,
         profissional,
         codigo,
@@ -918,52 +549,38 @@ export async function emitirDocumentoPaciente(
         ? modelo.parametros
         : [];
 
-    const camposFaltantes =
-      parametros.filter(
-        (chave) => {
-          const automatico =
-            Object.prototype
-              .hasOwnProperty
-              .call(
-                valoresAutomaticos,
-                chave,
-              );
-
-          const adicional =
-            String(
-              camposAdicionais[chave] ??
-              "",
-            ).trim();
-
-          return (
-            !automatico &&
-            !adicional
-          );
-        },
-      );
-
-    if (
-      camposFaltantes.length > 0
-    ) {
-      throw criarErro(
-        `Preencha os campos: ${camposFaltantes.join(", ")}.`,
+    // Modelo clínico sem o campo estruturado não emite texto
+    // genérico; variável essencial sem valor bloqueia nomeando o
+    // que falta (varredura 13). Marcadores do conteúdo contam,
+    // não só a lista de parâmetros gravada (legado incompleto).
+    validarConteudoModeloClinico(modelo);
+    const variaveisFaltantes = variaveisNaoResolvidasDocumento({
+      modelo,
+      valoresAutomaticos,
+      camposAdicionais,
+    });
+    if (variaveisFaltantes.length > 0) {
+      const erro = criarErro(
+        `Não foi possível emitir: falta ${variaveisFaltantes
+          .map(rotuloVariavelDocumento)
+          .join(", ")}.`,
         422,
       );
+      erro.codigo = "VARIAVEIS_DOCUMENTO_FALTANTES";
+      erro.variaveisFaltantes = variaveisFaltantes;
+      throw erro;
     }
 
-    // Varredura 9: campo adicional NUNCA sobrescreve valor automático
-    // (o preview mandava profissional.registro="Não informado" e
-    // apagava o CRO/CRBM real do profissional escolhido).
     const valoresUtilizados = {
       ...camposAdicionais,
       ...valoresAutomaticos,
     };
 
-    const conteudoHtml =
-      preencherConteudo(
-        modelo.conteudoHtml,
-        valoresUtilizados,
-      );
+    const conteudoHtml = renderizarModeloDocumento({
+      modelo,
+      valoresAutomaticos,
+      camposAdicionais,
+    });
 
     const titulo = texto(
       request.body?.titulo,
@@ -1085,6 +702,52 @@ export async function emitirDocumentoPaciente(
       error,
       response,
     );
+  }
+}
+
+// Busca no catálogo de medicamentos em Documentos nas DUAS áreas
+// (varredura 13): seed idempotente sob demanda (clínica existente
+// inclusive) e busca sem acento. Texto livre continua aceito na
+// receita — o catálogo só preenche a identificação.
+export async function buscarMedicamentosDocumentos(request, response) {
+  try {
+    await buscarPaciente(request.params.pacienteId);
+    const areaSistema = obterAreaAtivaContexto();
+    await garantirCatalogoMedicamentos(prisma, areaSistema);
+    const termo = texto(request.query?.busca, "");
+    const limite = Math.min(
+      Math.max(Number(request.query?.limite) || 20, 1),
+      50,
+    );
+    const medicamentos = await prisma.medicamentoCatalogo.findMany({
+      where: { areaSistema, ativo: true },
+      orderBy: [{ nome: "asc" }, { concentracao: "asc" }],
+      ...(termo ? {} : { take: limite }),
+      select: {
+        id: true,
+        nome: true,
+        nomeComercial: true,
+        principioAtivo: true,
+        apresentacao: true,
+        concentracao: true,
+        formaFarmaceutica: true,
+        fabricante: true,
+        viaAdministracaoPadrao: true,
+        registroSanitario: true,
+        fonte: true,
+        codigoFonte: true,
+      },
+    });
+    const filtrados = filtrarPorBuscaSemAcento(medicamentos, termo, [
+      "nome",
+      "nomeComercial",
+      "principioAtivo",
+      "concentracao",
+      "fabricante",
+    ]).slice(0, limite);
+    return response.json({ medicamentos: filtrados, total: filtrados.length });
+  } catch (error) {
+    return responderErro(error, response);
   }
 }
 

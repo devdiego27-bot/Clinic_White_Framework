@@ -236,9 +236,11 @@
   letter-spacing: 0.02em;
 }
 
-.users-filters input,
+/* Checkbox/radio fora da regra de campo (varredura 13): era ela
+   que fazia o "sem acesso ao sistema" nascer gigante. */
+.users-filters input:not([type="checkbox"]):not([type="radio"]),
 .users-filters select,
-.users-modal-form input,
+.users-modal-form input:not([type="checkbox"]):not([type="radio"]),
 .users-modal-form select {
   width: 100%;
   min-height: 43px;
@@ -254,9 +256,9 @@
     box-shadow 0.18s ease;
 }
 
-.users-filters input:focus,
+.users-filters input:not([type="checkbox"]):not([type="radio"]):focus,
 .users-filters select:focus,
-.users-modal-form input:focus,
+.users-modal-form input:not([type="checkbox"]):not([type="radio"]):focus,
 .users-modal-form select:focus {
   border-color: #baa062;
   box-shadow:

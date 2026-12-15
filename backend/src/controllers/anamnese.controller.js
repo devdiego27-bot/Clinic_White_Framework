@@ -1,6 +1,10 @@
 import crypto from "node:crypto";
 
 import prisma from "../lib/prisma-multiarea.js";
+import {
+  anexarDivergenciasSaudeGeral,
+  sincronizarSaudeGeralEntreAreas,
+} from "../services/anamnese-saude-geral.service.js";
 
 const CAMPOS_BOOLEANOS = [
   "diabetes",
@@ -392,7 +396,10 @@ export async function listarAnamneses(
         });
 
     return response.json(
-      anamneses,
+      await anexarDivergenciasSaudeGeral(anamneses, {
+        pacienteId: request.params.pacienteId,
+        areaAtual: "HARMONIZACAO",
+      }),
     );
   }
   catch (error) {
@@ -494,11 +501,19 @@ export async function criarAnamnese(
           },
         });
 
+    const saudeGeral = await sincronizarSaudeGeralEntreAreas({
+      pacienteId: request.params.pacienteId,
+      areaOrigem: "HARMONIZACAO",
+      registroAnterior: null,
+      registroAtual: anamnese,
+    });
+
     return response
       .status(201)
-      .json(
-        anamnese,
-      );
+      .json({
+        ...anamnese,
+        saudeGeral,
+      });
   }
   catch (error) {
     return tratarErro(
@@ -522,13 +537,9 @@ export async function atualizarAnamnese(
               request.params.id,
           },
 
-          select: {
-            id:
-              true,
-
-            status:
-              true,
-          },
+          // Registro inteiro: a saúde geral compartilhada compara
+          // com o valor anterior para sincronizar só o que mudou
+          // (varredura 13).
         });
 
     if (
@@ -574,9 +585,17 @@ export async function atualizarAnamnese(
           },
         });
 
-    return response.json(
-      anamnese,
-    );
+    const saudeGeral = await sincronizarSaudeGeralEntreAreas({
+      pacienteId: existente.pacienteId,
+      areaOrigem: "HARMONIZACAO",
+      registroAnterior: existente,
+      registroAtual: anamnese,
+    });
+
+    return response.json({
+      ...anamnese,
+      saudeGeral,
+    });
   }
   catch (error) {
     return tratarErro(
@@ -808,9 +827,17 @@ export async function finalizarAnamnese(
           },
         });
 
-    return response.json(
-      anamnese,
-    );
+    const saudeGeral = await sincronizarSaudeGeralEntreAreas({
+      pacienteId: existente.pacienteId,
+      areaOrigem: "HARMONIZACAO",
+      registroAnterior: existente,
+      registroAtual: anamnese,
+    });
+
+    return response.json({
+      ...anamnese,
+      saudeGeral,
+    });
   }
   catch (error) {
     return tratarErro(

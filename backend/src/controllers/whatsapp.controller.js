@@ -34,6 +34,7 @@ import {
   confirmacaoSemMensagem,
   obterStatusConfirmacao,
   resumirConfirmacoes,
+  inicioDiaSaoPaulo,
   prepararEnvioMensagem,
 } from "../services/whatsapp.service.js";
 
@@ -677,15 +678,16 @@ export async function listarHistoricoPaciente(request, response) {
 // (pendente, confirmado, enviado, falhou, cancelado).
 export async function listarConfirmacoesWhatsApp(request, response) {
   try {
-    const hoje = new Date();
-
-    hoje.setHours(0, 0, 0, 0);
+    const hoje = inicioDiaSaoPaulo();
 
     const inicio = normalizarData(request.query.inicio, "inicio") || hoje;
 
+    // Mesmo período da Central de Confirmações e da Agenda
+    // (varredura 13): hoje e amanhã. Antes o padrão era 7 dias e
+    // os contadores do WhatsApp divergiam dos da Central.
     const fimPadrao = new Date(inicio);
 
-    fimPadrao.setDate(fimPadrao.getDate() + 7);
+    fimPadrao.setDate(fimPadrao.getDate() + 2);
 
     const fim = normalizarData(request.query.fim, "fim") || fimPadrao;
 
@@ -703,8 +705,11 @@ export async function listarConfirmacoesWhatsApp(request, response) {
         },
         profissional: { select: { id: true, nome: true } },
         mensagensWhatsApp: {
+          // Só confirmação/lembrete contam para o status combinado;
+          // as últimas 5 bastam para saber se já houve envio.
+          where: { tipo: { in: ["CONFIRMACAO", "LEMBRETE"] } },
           orderBy: { createdAt: "desc" },
-          take: 1,
+          take: 5,
           select: { id: true, status: true, tipo: true, createdAt: true },
         },
       },
@@ -737,7 +742,14 @@ export async function listarConfirmacoesWhatsApp(request, response) {
 
     return response.json({
       confirmacoes,
-      resumo: resumirConfirmacoes(todasConfirmacoes),
+      // Fonte única de contagem (varredura 13): Central, WhatsApp
+      // e Agenda exibem este resumo, sem recontar no navegador.
+      resumo: resumirConfirmacoes(todasConfirmacoes, { inicio, fim }),
+      periodo: {
+        inicio: inicio.toISOString(),
+        fim: fim.toISOString(),
+        rotulo: "Hoje e amanhã",
+      },
     });
   } catch (error) {
     return tratarErro(error, response);

@@ -8,7 +8,6 @@ import {
 } from "react";
 
 import {
-  FiAlertCircle,
   FiCheckCircle,
   FiClipboard,
   FiDownload,
@@ -59,6 +58,7 @@ import {
 } from "./gerar-pdf-plano-tratamento-odontologico";
 
 import AceitePlanoTratamentoOdontologico from "./AceitePlanoTratamentoOdontologico";
+import MensagemAcao from "../../../components/MensagemAcao";
 import AssinaturaPlanoTratamentoOdontologico from "./AssinaturaPlanoTratamentoOdontologico";
 
 import FechamentoProcedimentosFinanceiro from "../FinanceiroPaciente/FechamentoProcedimentos";
@@ -2160,20 +2160,8 @@ function PlanoTratamentoOdontologicoView({
         </div>
       </header>
 
-      {erro && (
-        <div role="alert" className="plano-tratamento-mensagem plano-tratamento-mensagem--erro">
-          <FiAlertCircle />
-          {erro}
-        </div>
-      )}
-
-      {sucesso && (
-        <div role="status" className="plano-tratamento-mensagem plano-tratamento-mensagem--sucesso">
-          <FiCheckCircle />
-          {sucesso}
-        </div>
-      )}
-
+      {/* Mensagem junto à ação (varredura 13): erro/sucesso mora
+          colado ao rodapé de salvar do formulário longo. */}
       <div className="plano-tratamento-layout">
         <aside className="plano-tratamento-lista">
           <div className="plano-tratamento-lista-cabecalho">
@@ -2236,7 +2224,7 @@ function PlanoTratamentoOdontologicoView({
                         )
                       }
                     >
-                      <strong>
+                      <strong title={plano.titulo || "Plano sem título"}>
                         {plano.titulo ||
                           "Plano sem título"}
                       </strong>
@@ -2796,6 +2784,7 @@ function PlanoTratamentoOdontologicoView({
               </label>
             </div>
 
+            <MensagemAcao erro={erro} sucesso={sucesso} />
             <footer className="plano-tratamento-formulario-acoes">
               {modoNovoPlano &&
                 planos.length >

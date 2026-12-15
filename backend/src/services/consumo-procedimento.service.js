@@ -49,6 +49,50 @@ const CODIGOS_SEM_SALDO = [
   "lote_nao_encontrado",
 ];
 
+// Itens de estoque com nome+quantidade para auditoria/tela
+// (varredura 13): baixa, devolução e entrada nomeiam o produto,
+// nunca "produto × 2" genérico. A movimentação criada já traz
+// produtoNome do handler; o nome é resolvido pelo produtoId só
+// como reserva (movimentação antiga/legada sem o campo).
+export async function itensEstoqueComNome(cliente, movimentacoes) {
+  const lista = movimentacoes || [];
+  const ids = [...new Set(lista.map((m) => m?.produtoId || m?.produto?.id).filter(Boolean))];
+  let nomes = new Map();
+  const semNome = lista.some((m) => !(m?.produto?.nome || m?.produtoNome));
+  if (semNome && ids.length && cliente?.produto?.findMany) {
+    const produtos = await cliente.produto.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, nome: true },
+    }).catch(() => []);
+    nomes = new Map((produtos || []).map((produto) => [produto.id, produto.nome]));
+  }
+  return lista.map((movimentacao) => {
+    const produtoId = movimentacao?.produtoId || movimentacao?.produto?.id || null;
+    return {
+      produtoId,
+      produtoNome:
+        movimentacao?.produto?.nome ||
+        movimentacao?.produtoNome ||
+        (produtoId ? nomes.get(produtoId) || null : null),
+      quantidade:
+        movimentacao?.quantidade === undefined || movimentacao?.quantidade === null
+          ? null
+          : String(movimentacao.quantidade),
+    };
+  });
+}
+
+// Resumo da baixa para a resposta da ação (auditoria lê daqui):
+// itens baixados com produto/quantidade + pendências com faltante.
+export async function resumirBaixaEstoqueConsumo(cliente, resultado) {
+  return {
+    itens: await itensEstoqueComNome(cliente, resultado?.movimentacoes || []),
+    transferencias: resultado?.transferencias || [],
+    pendencias: resultado?.pendencias || [],
+    idempotente: Boolean(resultado?.idempotente),
+  };
+}
+
 export async function consumirEstoqueDoProcedimento({
   cliente,
   areaSistema,

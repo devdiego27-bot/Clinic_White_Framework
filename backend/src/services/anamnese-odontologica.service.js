@@ -4,6 +4,10 @@ import prisma from "../lib/prisma-multiarea.js";
 import {
   obterAreaAtivaContexto,
 } from "../lib/contexto-area-requisicao.js";
+import {
+  anexarDivergenciasSaudeGeral,
+  sincronizarSaudeGeralEntreAreas,
+} from "./anamnese-saude-geral.service.js";
 
 const AREA_ODONTOLOGIA = "ODONTOLOGIA";
 const STATUS_RASCUNHO = "RASCUNHO";
@@ -330,7 +334,7 @@ export async function listarAnamnesesOdontologicas({
 
   await garantirPaciente(cliente, pacienteIdSeguro);
 
-  return cliente.anamneseOdontologica.findMany({
+  const registros = await cliente.anamneseOdontologica.findMany({
     where: {
       pacienteId: pacienteIdSeguro,
       areaSistema: AREA_ODONTOLOGIA,
@@ -344,6 +348,11 @@ export async function listarAnamnesesOdontologicas({
         createdAt: "desc",
       },
     ],
+  });
+  return anexarDivergenciasSaudeGeral(registros, {
+    cliente,
+    pacienteId: pacienteIdSeguro,
+    areaAtual: AREA_ODONTOLOGIA,
   });
 }
 
@@ -394,7 +403,7 @@ export async function criarAnamneseOdontologica({
     );
   }
 
-  return cliente.anamneseOdontologica.create({
+  const criada = await cliente.anamneseOdontologica.create({
     data: {
       pacienteId: pacienteIdSeguro,
       areaSistema: AREA_ODONTOLOGIA,
@@ -404,6 +413,14 @@ export async function criarAnamneseOdontologica({
     },
     include: INCLUSAO_ANAMNESE,
   });
+  const saudeGeral = await sincronizarSaudeGeralEntreAreas({
+    cliente,
+    pacienteId: pacienteIdSeguro,
+    areaOrigem: AREA_ODONTOLOGIA,
+    registroAnterior: null,
+    registroAtual: criada,
+  });
+  return { ...criada, saudeGeral };
 }
 
 export async function atualizarAnamneseOdontologica({
@@ -431,7 +448,7 @@ export async function atualizarAnamneseOdontologica({
     );
   }
 
-  return cliente.anamneseOdontologica.update({
+  const atualizada = await cliente.anamneseOdontologica.update({
     where: {
       id: anamnese.id,
     },
@@ -441,6 +458,14 @@ export async function atualizarAnamneseOdontologica({
     },
     include: INCLUSAO_ANAMNESE,
   });
+  const saudeGeral = await sincronizarSaudeGeralEntreAreas({
+    cliente,
+    pacienteId: anamnese.pacienteId,
+    areaOrigem: AREA_ODONTOLOGIA,
+    registroAnterior: anamnese,
+    registroAtual: atualizada,
+  });
+  return { ...atualizada, saudeGeral };
 }
 
 export async function finalizarAnamneseOdontologica({
@@ -463,6 +488,7 @@ export async function finalizarAnamneseOdontologica({
   }
 
   garantirRascunho(anamnese);
+  const registroAnterior = anamnese;
 
   // Salvar + finalizar numa chamada só: os campos atuais da tela são
   // gravados antes de fechar, para não finalizar uma versão antiga do
@@ -498,7 +524,7 @@ export async function finalizarAnamneseOdontologica({
     .update(JSON.stringify(snapshot))
     .digest("hex");
 
-  return cliente.anamneseOdontologica.update({
+  const finalizada = await cliente.anamneseOdontologica.update({
     where: {
       id: anamnese.id,
     },
@@ -511,6 +537,14 @@ export async function finalizarAnamneseOdontologica({
     },
     include: INCLUSAO_ANAMNESE,
   });
+  const saudeGeral = await sincronizarSaudeGeralEntreAreas({
+    cliente,
+    pacienteId: registroAnterior.pacienteId,
+    areaOrigem: AREA_ODONTOLOGIA,
+    registroAnterior,
+    registroAtual: finalizada,
+  });
+  return { ...finalizada, saudeGeral };
 }
 
 export async function listarVersoesAnamneseOdontologica({

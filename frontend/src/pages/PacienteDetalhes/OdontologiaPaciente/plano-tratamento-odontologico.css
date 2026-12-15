@@ -1472,3 +1472,29 @@
   color: #15803d;
   border: 1px solid #bbf7d0;
 }
+
+/* Varredura 13: histórico do plano com título/nome sobrepostos.
+   Título longo (nome do paciente/procedimento) quebra dentro do
+   cartão sem invadir data, status ou valor; coluna de status pode
+   encolher e o rodapé quebra em vez de sobrepor. */
+.plano-tratamento-cartao-abrir > strong {
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.plano-tratamento-cartao-abrir small,
+.plano-tratamento-cartao-abrir footer {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plano-tratamento-cartao-abrir footer {
+  flex-wrap: wrap;
+}
+.plano-tratamento-cartao-status-acoes {
+  min-width: 0;
+}
+.plano-tratamento-cabecalho h2,
+.plano-tratamento-cabecalho p {
+  overflow-wrap: anywhere;
+}

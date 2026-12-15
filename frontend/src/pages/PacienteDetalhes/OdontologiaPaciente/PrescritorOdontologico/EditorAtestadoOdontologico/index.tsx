@@ -48,6 +48,11 @@ interface EditorAtestadoOdontologicoProps {
   aoCancelarEdicao?:
     () => void;
 
+  // Reporta o payload a cada alteração: a prévia de Documentos
+  // mostra o conteúdo real e a emissão direta usa o mesmo payload
+  // (varredura 13, sem desvio pelo rascunho).
+  aoAlterar?: (dados: CriarPrescricaoOdontologicaInput) => void;
+
   aoSalvar?:
     (
       prescricao:
@@ -108,6 +113,7 @@ export default function EditorAtestadoOdontologico({
   prescricaoInicial =
     null,
   aoCancelarEdicao,
+  aoAlterar,
   aoSalvar,
 }: EditorAtestadoOdontologicoProps) {
   const [
@@ -250,6 +256,31 @@ export default function EditorAtestadoOdontologico({
     ],
   );
 
+  function montarDados(): CriarPrescricaoOdontologicaInput {
+    return {
+      tipo: "ATESTADO",
+      profissionalId:
+        profissionalPrescritorId || prescricaoInicial?.profissionalId || null,
+      titulo: titulo.trim() || "Atestado odontológico",
+      conteudoLivre: textoAtestado.trim(),
+      observacoes: observacoes.trim() || null,
+      itens: [
+        {
+          tipo: "ATESTADO",
+          ordem: 0,
+          nome: finalidade.trim(),
+          instrucoes: periodo.trim() || null,
+          observacoes: observacoes.trim() || null,
+        },
+      ],
+    };
+  }
+
+  useEffect(() => {
+    aoAlterar?.(montarDados());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [titulo, finalidade, periodo, textoAtestado, observacoes, profissionalPrescritorId]);
+
   async function salvarAtestado() {
     const profissionalId =
       profissionalPrescritorId || prescricaoInicial?.profissionalId || "";
@@ -279,51 +310,7 @@ export default function EditorAtestadoOdontologico({
       return;
     }
 
-    const dados:
-      CriarPrescricaoOdontologicaInput =
-      {
-        tipo:
-          "ATESTADO",
-
-        profissionalId,
-
-        titulo:
-          titulo.trim() ||
-          "Atestado odontológico",
-
-        conteudoLivre:
-          textoAtestado
-            .trim(),
-
-        observacoes:
-          observacoes
-            .trim() ||
-          null,
-
-        itens: [
-          {
-            tipo:
-              "ATESTADO",
-
-            ordem:
-              0,
-
-            nome:
-              finalidade
-                .trim(),
-
-            instrucoes:
-              periodo
-                .trim() ||
-              null,
-
-            observacoes:
-              observacoes
-                .trim() ||
-              null,
-          },
-        ],
-      };
+    const dados = montarDados();
 
     try {
       setSalvando(

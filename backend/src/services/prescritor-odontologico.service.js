@@ -1,5 +1,7 @@
 import prisma from "../lib/prisma-multiarea.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
+import { garantirCatalogoMedicamentos } from "./seed-catalogo-medicamentos.js";
+import { normalizarCamposAdicionaisDocumento } from "./documentos-modelo-renderizacao.service.js";
 
 import {
   obterAreaAtivaContexto,
@@ -581,6 +583,33 @@ export function limparTituloSemPrescritor(titulo, profissional) {
     .replace(/^[-–—:·\s]+|[-–—:·\s]+$/g, "")
     .trim();
   return limpo || null;
+}
+
+// Modelo selecionado + campos extras do modelo viajam no snapshot
+// do rascunho (varredura 13): reabrir restaura o mesmo modelo e a
+// emissão renderiza ESSE modelo — não um padrão qualquer. Payload
+// sem modeloId preserva o gravado; modeloId vazio explícito limpa.
+export function snapshotModeloDocumento(dados, snapshotAnterior = {}) {
+  const anterior =
+    snapshotAnterior && typeof snapshotAnterior === "object"
+      ? snapshotAnterior
+      : {};
+  const informouModelo = Object.prototype.hasOwnProperty.call(
+    dados || {},
+    "modeloId",
+  );
+  const informouCampos = Object.prototype.hasOwnProperty.call(
+    dados || {},
+    "camposAdicionais",
+  );
+  return {
+    modeloId: informouModelo
+      ? textoOpcional(dados?.modeloId, 120)
+      : anterior.modeloId || null,
+    camposAdicionais: informouCampos
+      ? normalizarCamposAdicionaisDocumento(dados?.camposAdicionais)
+      : normalizarCamposAdicionaisDocumento(anterior.camposAdicionais),
+  };
 }
 
 function normalizarDadosPrescricao(
@@ -1893,7 +1922,11 @@ export async function buscarMedicamentosPrescritor({
       50,
     );
 
+  // Catálogo padrão sob demanda (varredura 13): clínica existente
+  // sem a carga manual não abre a busca vazia.
+  await garantirCatalogoMedicamentos(prisma, AREA_ODONTOLOGIA);
   const where = {
+    areaSistema: AREA_ODONTOLOGIA,
     ativo:
       true,
   };
@@ -2145,9 +2178,10 @@ export async function criarRascunhoPrescricaoOdontologica({
           contexto
             .alertasClinicos,
 
-        dadosSnapshot:
-          contexto
-            .dadosSnapshot,
+        dadosSnapshot: {
+          ...contexto.dadosSnapshot,
+          ...snapshotModeloDocumento(dados),
+        },
 
         itens: {
           create:
@@ -2206,6 +2240,7 @@ export async function atualizarRascunhoPrescricaoOdontologica({
       : atual.profissional || null;
   const dadosSnapshotEfetivo = {
     ...contexto.dadosSnapshot,
+    ...snapshotModeloDocumento(dados, atual.dadosSnapshot),
     profissional: profissionalEfetivo
       ? {
           id: profissionalEfetivo.id,

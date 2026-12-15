@@ -26,6 +26,33 @@ export async function listarDocumentosPaciente(
   return resposta.data.itens;
 }
 
+export interface MedicamentoCatalogoDocumento {
+  id: string;
+  nome: string;
+  nomeComercial?: string | null;
+  principioAtivo?: string | null;
+  apresentacao?: string | null;
+  concentracao?: string | null;
+  formaFarmaceutica?: string | null;
+  fabricante?: string | null;
+  viaAdministracaoPadrao?: string | null;
+}
+
+// Catálogo de medicamentos em Documentos nas duas áreas
+// (varredura 13): backend semeia o padrão sob demanda.
+export async function buscarMedicamentosDocumentos(
+  pacienteId: string,
+  busca: string,
+) {
+  const resposta = await api.get<{
+    medicamentos: MedicamentoCatalogoDocumento[];
+    total: number;
+  }>(`/documentos-pacientes/paciente/${pacienteId}/medicamentos`, {
+    params: { busca, limite: 20 },
+  });
+  return resposta.data.medicamentos;
+}
+
 export async function emitirDocumentoPaciente(
   pacienteId: string,
   dados: DadosEmissaoDocumento,

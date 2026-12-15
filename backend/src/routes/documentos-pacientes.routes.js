@@ -10,6 +10,7 @@ import {
 } from "../middlewares/autenticacao.middleware.js";
 
 import {
+  buscarMedicamentosDocumentos,
   cancelarDocumentoPaciente,
   emitirDocumentoPaciente,
   listarDocumentosPaciente,
@@ -377,6 +378,18 @@ router.post(
     "PROFISSIONAL",
   ),
   emitirDocumentoPaciente,
+);
+
+// Catálogo de medicamentos em Documentos nas duas áreas
+// (seed idempotente sob demanda; varredura 13).
+router.get(
+  "/paciente/:pacienteId/medicamentos",
+  autorizarPerfis(
+    "ADMIN",
+    "RECEPCAO",
+    "PROFISSIONAL",
+  ),
+  buscarMedicamentosDocumentos,
 );
 
 // Prévia do modelo selecionado (HTML real do modelo, sem emitir).

@@ -14,6 +14,8 @@ export type TipoClinicoDocumento =
   | "ATESTADO";
 
 export interface ModeloClassificavel {
+  nome?: string | null;
+  conteudoHtml?: string | null;
   parametros?: string[] | null;
   tipoDocumento?: {
     codigo?: string | null;
@@ -58,7 +60,102 @@ export function tipoClinicoDoModelo(
   for (const [parametro, tipo] of PARAMETRO_TIPO_CLINICO) {
     if (parametros.has(parametro)) return tipo;
   }
+  // Categoria clínica sem marcador (modelo antigo com texto
+  // genérico): continua clínica para a tela apontar o erro, em vez
+  // de emitir declaração no lugar da receita/atestado/exames.
+  const categoria = String(modelo.tipoDocumento?.categoriaDocumento || "")
+    .trim()
+    .toLowerCase();
+  if (categoria === "receita") return "RECEITA";
+  if (categoria === "atestado") return "ATESTADO";
+  if (categoria === "exame") return "EXAME_CIRURGIA";
   return null;
+}
+
+export const MARCADOR_POR_TIPO_CLINICO: Record<TipoClinicoDocumento, string> = {
+  RECEITA: "receituario.prescricao",
+  FORMULA: "formula.composicao",
+  EXAME_CIRURGIA: "solicitacao.itens",
+  ATESTADO: "atestado.texto",
+};
+
+// Erro claro do modelo clínico antigo sem o campo estruturado:
+// conteúdo real do modelo ou este erro — nunca prévia genérica de
+// outro documento (varredura 13). Espelha a validação do backend.
+export function erroModeloClinicoSemCampo(
+  modelo: ModeloClassificavel | null | undefined,
+): string | null {
+  const tipo = tipoClinicoDoModelo(modelo);
+  if (!tipo || !modelo) return null;
+  const conteudo = String(modelo.conteudoHtml || "");
+  if (!conteudo.trim()) {
+    return `O modelo "${modelo.nome || "selecionado"}" está sem conteúdo. Edite o modelo em Modelos de Documentos antes de emitir.`;
+  }
+  const marcador = MARCADOR_POR_TIPO_CLINICO[tipo];
+  const aceitos =
+    tipo === "RECEITA" ? [marcador, MARCADOR_POR_TIPO_CLINICO.FORMULA] : [marcador];
+  if (aceitos.some((item) => conteudo.includes(`{{${item}}}`))) return null;
+  return `O modelo "${modelo.nome || "selecionado"}" é de ${ROTULOS_TIPO_CLINICO[tipo].toLowerCase()}, mas o conteúdo dele não tem o campo {{${marcador}}} onde o texto do editor entra. Edite o modelo em Modelos de Documentos e insira {{${marcador}}} no corpo, ou selecione o modelo padrão. Nada será emitido com texto de outro documento.`;
+}
+
+export function extrairMarcadoresModelo(conteudoHtml: string | null | undefined): string[] {
+  const encontrados = String(conteudoHtml || "").match(/\{\{([a-zA-Z0-9_.-]+)\}\}/g);
+  if (!encontrados) return [];
+  return [...new Set(encontrados.map((marcador) => marcador.slice(2, -2)))].sort();
+}
+
+const ROTULOS_VARIAVEL: Record<string, string> = {
+  "clinica.nome": "nome da clínica (cadastre no painel do dono)",
+  "profissional.nome": "profissional responsável",
+  "profissional.registro": "conselho e número de registro do profissional",
+  "profissional.cro": "conselho e número de registro do profissional",
+  "paciente.nome": "nome do paciente",
+};
+
+export function rotuloVariavelDocumento(chave: string): string {
+  return ROTULOS_VARIAVEL[chave] || chave;
+}
+
+// Variáveis do modelo que não resolvem (espelha o backend):
+// marcador sem valor nem campo, ou essencial vazia/genérica.
+// Período do atestado é opcional; linha de contato/subtítulo/
+// especialidade vazios são omissão de propósito.
+export function variaveisNaoResolvidasDocumento({
+  modelo,
+  valoresAutomaticos,
+  camposAdicionais = {},
+}: {
+  modelo: ModeloClassificavel | null | undefined;
+  valoresAutomaticos: Record<string, string>;
+  camposAdicionais?: Record<string, string>;
+}): string[] {
+  if (!modelo) return [];
+  const marcadores = extrairMarcadoresModelo(modelo.conteudoHtml);
+  const exigidas = [...new Set([...marcadores, ...(modelo.parametros || [])])];
+  const faltantes: string[] = [];
+  for (const chave of exigidas) {
+    if (!Object.prototype.hasOwnProperty.call(valoresAutomaticos, chave)) {
+      if (chave === "atestado.periodo") continue;
+      if (!String(camposAdicionais[chave] ?? "").trim()) faltantes.push(chave);
+      continue;
+    }
+    if (!marcadores.includes(chave)) continue;
+    const valor = String(valoresAutomaticos[chave] ?? "").trim();
+    if (chave === "clinica.nome") {
+      if (!valor || valor.toLowerCase() === "sistema da clínica") faltantes.push(chave);
+    } else if (
+      (chave === "profissional.nome" || chave === "paciente.nome") &&
+      (!valor || valor === "Não informado" || valor.startsWith("Selecione o profissional"))
+    ) {
+      faltantes.push(chave);
+    } else if (
+      (chave === "profissional.registro" || chave === "profissional.cro") &&
+      !valor
+    ) {
+      faltantes.push(chave);
+    }
+  }
+  return faltantes;
 }
 
 export const ROTULOS_TIPO_CLINICO: Record<TipoClinicoDocumento, string> = {
@@ -221,34 +318,217 @@ export interface ItemReceitaEstruturado {
   nome: string;
   posologia: string;
   quantidade?: string;
-}
-
-export function comporTextoReceita(itens: ItemReceitaEstruturado[]): string {
-  return itens
-    .filter((item) => item.nome.trim() || item.posologia.trim())
-    .map((item, indice) => {
-      const linhas = [`${indice + 1}. ${item.nome.trim()}`];
-      if (item.quantidade?.trim()) linhas.push(`Quantidade: ${item.quantidade.trim()}`);
-      if (item.posologia.trim()) linhas.push(item.posologia.trim());
-      return linhas.join("\n");
-    })
-    .join("\n\n");
+  medicamentoCatalogoId?: string | null;
+  nomeComercial?: string;
+  principioAtivo?: string;
+  apresentacao?: string;
+  concentracao?: string;
+  formaFarmaceutica?: string;
+  fabricante?: string;
+  viaAdministracao?: string;
+  frequencia?: string;
+  duracao?: string;
+  unidade?: string;
+  instrucoes?: string;
+  observacoes?: string;
 }
 
 export interface ItemExameEstruturado {
   nome: string;
   instrucoes?: string;
+  tipo?: string;
+  observacoes?: string;
 }
 
-export function comporTextoExames(itens: ItemExameEstruturado[]): string {
-  return itens
-    .filter((item) => item.nome.trim())
-    .map((item, indice) =>
-      item.instrucoes?.trim()
-        ? `${indice + 1}. ${item.nome.trim()} — ${item.instrucoes.trim()}`
-        : `${indice + 1}. ${item.nome.trim()}`,
-    )
-    .join("\n");
+function textoCampo(valor: unknown): string {
+  return String(valor ?? "").trim();
+}
+
+// Composição canônica (varredura 13): MESMO texto no backend
+// (documentos-modelo-renderizacao.service.js). A prévia mostra
+// exatamente o que a emissão grava no modelo — nas duas áreas.
+export function comporTextoReceita(
+  itens: ItemReceitaEstruturado[],
+  observacoesGerais?: string | null,
+): string {
+  const blocos = itens
+    .filter((item) => textoCampo(item.nome) || textoCampo(item.posologia))
+    .map((item, indice) => {
+      const linhas = [`${indice + 1}. ${textoCampo(item.nome)}`];
+      const detalhes = [
+        textoCampo(item.nomeComercial) ? `Nome comercial: ${textoCampo(item.nomeComercial)}` : "",
+        textoCampo(item.principioAtivo) ? `Princípio ativo: ${textoCampo(item.principioAtivo)}` : "",
+        textoCampo(item.concentracao) ? `Concentração: ${textoCampo(item.concentracao)}` : "",
+        textoCampo(item.formaFarmaceutica) ? `Forma: ${textoCampo(item.formaFarmaceutica)}` : "",
+        textoCampo(item.apresentacao) ? `Apresentação: ${textoCampo(item.apresentacao)}` : "",
+        textoCampo(item.fabricante) ? `Fabricante: ${textoCampo(item.fabricante)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" • ");
+      if (detalhes) linhas.push(detalhes);
+      const quantidade = [textoCampo(item.quantidade), textoCampo(item.unidade)]
+        .filter(Boolean)
+        .join(" ");
+      const tratamento = [
+        textoCampo(item.viaAdministracao) ? `Via: ${textoCampo(item.viaAdministracao)}` : "",
+        textoCampo(item.frequencia) ? `Frequência: ${textoCampo(item.frequencia)}` : "",
+        textoCampo(item.duracao) ? `Duração: ${textoCampo(item.duracao)}` : "",
+        quantidade ? `Quantidade: ${quantidade}` : "",
+      ]
+        .filter(Boolean)
+        .join(" • ");
+      if (tratamento) linhas.push(tratamento);
+      if (textoCampo(item.posologia)) linhas.push(textoCampo(item.posologia));
+      if (textoCampo(item.instrucoes)) linhas.push(`Orientações: ${textoCampo(item.instrucoes)}`);
+      if (textoCampo(item.observacoes)) linhas.push(`Observações: ${textoCampo(item.observacoes)}`);
+      return linhas.join("\n");
+    });
+  if (textoCampo(observacoesGerais)) {
+    blocos.push(`Observações gerais: ${textoCampo(observacoesGerais)}`);
+  }
+  return blocos.join("\n\n");
+}
+
+export function comporTextoExames(
+  itens: ItemExameEstruturado[],
+  orientacoes?: string | null,
+  observacoes?: string | null,
+): string {
+  const linhas = itens
+    .filter((item) => textoCampo(item.nome))
+    .map((item, indice) => {
+      const tipo = item.tipo === "CIRURGIA" ? "Procedimento cirúrgico" : "Exame";
+      const partes = [`${indice + 1}. ${tipo}: ${textoCampo(item.nome)}`];
+      if (textoCampo(item.instrucoes)) partes.push(`Instruções: ${textoCampo(item.instrucoes)}`);
+      if (textoCampo(item.observacoes)) partes.push(`Observações: ${textoCampo(item.observacoes)}`);
+      return partes.join(" — ");
+    });
+  if (textoCampo(orientacoes)) linhas.push(`Orientações gerais: ${textoCampo(orientacoes)}`);
+  if (textoCampo(observacoes)) linhas.push(`Observações gerais: ${textoCampo(observacoes)}`);
+  return linhas.join("\n");
+}
+
+export function comporTextoFormula({
+  nome,
+  composicao,
+  modoUso,
+  observacoes,
+}: {
+  nome?: string | null;
+  composicao?: string | null;
+  modoUso?: string | null;
+  observacoes?: string | null;
+}): string {
+  const linhas: string[] = [];
+  if (textoCampo(nome)) linhas.push(textoCampo(nome));
+  if (textoCampo(composicao)) linhas.push(textoCampo(composicao));
+  if (textoCampo(modoUso)) linhas.push(`Modo de usar: ${textoCampo(modoUso)}`);
+  if (textoCampo(observacoes)) linhas.push(`Observações: ${textoCampo(observacoes)}`);
+  return linhas.join("\n\n");
+}
+
+// Payload estruturado reportado pelos editores da Odontologia:
+// a prévia compõe os campos do modelo a partir dele, e a emissão
+// direta salva/emite o mesmo payload no motor de prescrição.
+export interface PayloadEstruturadoDocumento {
+  tipo: TipoClinicoDocumento;
+  titulo?: string | null;
+  conteudoLivre?: string | null;
+  observacoes?: string | null;
+  itens?: Array<Record<string, any>>;
+}
+
+export function comporCamposEstruturados(
+  payload: PayloadEstruturadoDocumento | null | undefined,
+): Record<string, string> {
+  if (!payload) return {};
+  const itens = (payload.itens || []) as Array<Record<string, any>>;
+  if (payload.tipo === "RECEITA") {
+    return {
+      "receituario.prescricao": comporTextoReceita(
+        itens as ItemReceitaEstruturado[],
+        payload.observacoes,
+      ),
+    };
+  }
+  if (payload.tipo === "FORMULA") {
+    const item = itens.find((atual) => atual.tipo === "FORMULA") ?? itens[0];
+    return {
+      "formula.composicao": comporTextoFormula({
+        nome: item?.nome,
+        composicao: payload.conteudoLivre,
+        modoUso: item?.instrucoes,
+        observacoes: payload.observacoes || item?.observacoes,
+      }),
+    };
+  }
+  if (payload.tipo === "EXAME_CIRURGIA") {
+    return {
+      "solicitacao.itens": comporTextoExames(
+        itens as ItemExameEstruturado[],
+        payload.conteudoLivre,
+        payload.observacoes,
+      ),
+    };
+  }
+  const item = itens.find((atual) => atual.tipo === "ATESTADO") ?? itens[0];
+  const observacoes = textoCampo(payload.observacoes) || textoCampo(item?.observacoes);
+  return {
+    "atestado.finalidade": textoCampo(item?.nome),
+    "atestado.periodo": textoCampo(item?.instrucoes),
+    "atestado.texto": [
+      textoCampo(payload.conteudoLivre),
+      observacoes ? `Observações: ${observacoes}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  };
+}
+
+// Rascunho local antigo (Harmonização) só tinha o texto composto:
+// reconstruir os itens estruturados dele para reabrir com os
+// campos preenchidos, sem perder o texto ao editar.
+export function itensReceitaDoTextoComposto(texto: string): ItemReceitaEstruturado[] {
+  const blocos = String(texto || "")
+    .split(/\n\s*\n/)
+    .map((bloco) => bloco.trim())
+    .filter((bloco) => bloco && !/^Observações gerais:/i.test(bloco));
+  const itens = blocos.map((bloco) => {
+    const linhas = bloco.split("\n").map((linha) => linha.trim()).filter(Boolean);
+    const nome = (linhas[0] || "").replace(/^\d+\.\s*/, "");
+    let quantidade = "";
+    const posologiaLinhas: string[] = [];
+    for (const linha of linhas.slice(1)) {
+      const qtd = linha.match(/^Quantidade:\s*(.+)$/i);
+      if (qtd) quantidade = qtd[1].trim();
+      else posologiaLinhas.push(linha);
+    }
+    return { nome, quantidade, posologia: posologiaLinhas.join("\n") };
+  });
+  return itens.length ? itens : [{ nome: "", posologia: "", quantidade: "" }];
+}
+
+export function itensExameDoTextoComposto(texto: string): ItemExameEstruturado[] {
+  const linhas = String(texto || "")
+    .split("\n")
+    .map((linha) => linha.trim())
+    .filter(
+      (linha) =>
+        linha &&
+        !/^Orientações gerais:/i.test(linha) &&
+        !/^Observações gerais:/i.test(linha),
+    );
+  const itens = linhas.map((linha) => {
+    const semNumero = linha.replace(/^\d+\.\s*/, "");
+    const [cabecalho, ...resto] = semNumero.split(" — ");
+    const nome = cabecalho.replace(/^(Exame|Procedimento cirúrgico):\s*/i, "").trim();
+    const instrucoes = resto
+      .join(" — ")
+      .replace(/^Instruções:\s*/i, "")
+      .trim();
+    return { nome, instrucoes };
+  });
+  return itens.length ? itens : [{ nome: "", instrucoes: "" }];
 }
 
 // Paginação sem teto silencioso: há próxima página enquanto o total

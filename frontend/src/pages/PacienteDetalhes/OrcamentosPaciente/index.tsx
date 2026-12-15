@@ -37,6 +37,7 @@ import MapaFacial from "./MapaFacial";
 import { useSearchParams } from "react-router-dom";
 import SeletorProcedimento from "../../../components/FluxoModulos/SeletorProcedimento";
 import AvisoSemProfissionais from "../../../components/AvisoSemProfissionais";
+import MensagemAcao from "../../../components/MensagemAcao";
 import AprovacaoOrcamentoModal, {
   type OrcamentoParaAprovar,
 } from "../../../components/FluxoModulos/AprovacaoOrcamentoModal";
@@ -488,7 +489,6 @@ function OrcamentosPaciente({
     orcamento: Orcamento;
     mensagem: string;
   } | null>(null);
-  const feedbackRef = useRef<HTMLDivElement | null>(null);
 
   const [
     carregando,
@@ -733,14 +733,9 @@ function OrcamentosPaciente({
     void carregarOrcamentos();
   }, [paciente.id]);
 
-  useEffect(() => {
-    if (mensagem || erro || progressoPdf || erroPdf) {
-      feedbackRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    }
-  }, [mensagem, erro, progressoPdf, erroPdf]);
+  // Mensagem junto à ação (varredura 13): MensagemAcao colada ao
+  // rodapé de salvar do formulário longo (aprovar/cancelar na lista
+  // abaixo se traz para a vista se estiver fora dela).
 
   function limparAvisos() {
     setMensagem("");
@@ -1647,36 +1642,6 @@ function OrcamentosPaciente({
 
   return (
     <>
-      <div ref={feedbackRef}>
-        {mensagem && (
-          <div className="profile-alert success" role="status">
-            {mensagem}
-          </div>
-        )}
-
-        {progressoPdf && (
-          <div className="profile-alert" role="status" aria-live="polite">
-            {progressoPdf}
-          </div>
-        )}
-
-        {erro && (
-          <div className="profile-alert error" role="alert">
-            <span>{erro}</span>
-            {erroPdf && (
-              <button
-                type="button"
-                className="profile-button secondary"
-                disabled={gerandoPdfId === erroPdf.orcamento.id}
-                onClick={() => void gerarPdf(erroPdf.orcamento)}
-              >
-                Tentar gerar o PDF novamente
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
       <div
         ref={formularioRef}
         className="budget-editor-card profile-card"
@@ -2659,6 +2624,17 @@ function OrcamentosPaciente({
             </label>
           </section>
 
+          <MensagemAcao erro={erro} sucesso={mensagem} aviso={progressoPdf} />
+          {erroPdf && (
+            <button
+              type="button"
+              className="profile-button secondary"
+              disabled={gerandoPdfId === erroPdf.orcamento.id}
+              onClick={() => void gerarPdf(erroPdf.orcamento)}
+            >
+              Tentar gerar o PDF novamente
+            </button>
+          )}
           <div className="profile-form-actions">
             <button
               type="button"

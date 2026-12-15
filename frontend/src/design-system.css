@@ -1069,3 +1069,40 @@ main .producao-repasse-tabela {
     max-width: none !important;
   }
 }
+
+/* ---------- Varredura 13: mensagem junto à ação, checkbox, select ---------- */
+
+/* MensagemAcao: mesmo alerta do sistema (raio/cores semânticas das
+   regras de alerta acima), colada ao bloco de ações da tela longa.
+   scroll-margin evita nascer escondida sob o cabeçalho ao se trazer
+   para a vista. */
+main .mensagem-acao {
+  margin: 14px 0;
+  scroll-margin-block: 96px;
+  overflow-wrap: break-word;
+}
+
+/* Checkbox/radio em tamanho único do sistema. Antes, regra local
+   de formulário (ex.: .users-modal-form input { width: 100% })
+   atingia o checkbox "sem acesso ao sistema" e ele nascia gigante,
+   ocupando a largura do campo. */
+main input[type="checkbox"],
+main input[type="radio"] {
+  width: 18px !important;
+  height: 18px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  flex: 0 0 auto;
+}
+
+/* Combobox nunca cortado pelo modal/grade: o select encolhe até a
+   coluna (min-width da regra de dropdown não pode empurrar a caixa
+   para fora) e o rótulo em grade/flex pode encolher junto. */
+main select {
+  max-width: 100%;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+}
+main label {
+  min-width: 0;
+}

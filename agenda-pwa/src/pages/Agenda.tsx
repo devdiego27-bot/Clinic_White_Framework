@@ -209,7 +209,10 @@ export default function Agenda() {
           </span>
 
           <small>
-            {agendamentos.length}
+            {agendamentos.filter(
+              (item) => !["CANCELADO", "FALTOU"].includes(item.status),
+            ).length}{" "}
+            atendimento(s) sem cancelados/faltas
           </small>
         </div>
 

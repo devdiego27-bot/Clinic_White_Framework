@@ -99,6 +99,59 @@ function serializarAcumulador(acumulador) {
   };
 }
 
+// Totais do relatório sem canceladas (varredura 13): total geral,
+// por profissional e por procedimento somam só produções válidas;
+// canceladas ficam separadas em porStatus.CANCELADO e no resumo.
+// Antes o relatório incluía o repasse cancelado nos totais, igual
+// à tela de Produção/Repasse — os dois agora usam a mesma regra.
+export function agregarProducoesRelatorio(producoes = []) {
+  const total = novoAcumulador();
+  const porStatus = Object.fromEntries(
+    STATUS_PRODUCAO.map((status) => [status, novoAcumulador()]),
+  );
+  const porProfissional = new Map();
+  const porProcedimento = new Map();
+  for (const producao of producoes) {
+    if (porStatus[producao.statusRepasse]) {
+      acumular(porStatus[producao.statusRepasse], producao);
+    }
+    let profissional = porProfissional.get(producao.profissionalId);
+    if (!profissional) {
+      profissional = {
+        profissionalId: producao.profissionalId,
+        profissionalNome: producao.profissionalNome,
+        ...novoAcumulador(),
+        cancelados: novoAcumulador(),
+        status: Object.fromEntries(STATUS_PRODUCAO.map((status) => [status, 0])),
+      };
+      porProfissional.set(producao.profissionalId, profissional);
+    }
+    if (Object.prototype.hasOwnProperty.call(profissional.status, producao.statusRepasse)) {
+      profissional.status[producao.statusRepasse] += 1;
+    }
+    const chaveProcedimento = producao.procedimentoId || producao.procedimentoNome || "SEM_PROCEDIMENTO";
+    let procedimentoItem = porProcedimento.get(chaveProcedimento);
+    if (!procedimentoItem) {
+      procedimentoItem = {
+        procedimentoId: producao.procedimentoId,
+        procedimentoNome: producao.procedimentoNome || "Procedimento nao informado",
+        ...novoAcumulador(),
+        cancelados: novoAcumulador(),
+      };
+      porProcedimento.set(chaveProcedimento, procedimentoItem);
+    }
+    if (producao.statusRepasse === "CANCELADO") {
+      acumular(profissional.cancelados, producao);
+      acumular(procedimentoItem.cancelados, producao);
+    } else {
+      acumular(total, producao);
+      acumular(profissional, producao);
+      acumular(procedimentoItem, producao);
+    }
+  }
+  return { total, porStatus, porProfissional, porProcedimento };
+}
+
 function serializarProducao(producao) {
   return {
     id:
@@ -421,127 +474,12 @@ export async function obterRelatorioProducaoRepasses({
       }),
     ]);
 
-  const total =
-    novoAcumulador();
-
-  const porStatus =
-    Object.fromEntries(
-      STATUS_PRODUCAO.map(
-        (status) => [
-          status,
-          novoAcumulador(),
-        ],
-      ),
-    );
-
-  const porProfissional =
-    new Map();
-
-  const porProcedimento =
-    new Map();
-
-  for (
-    const producao of
-    producoes
-  ) {
-    acumular(
-      total,
-      producao,
-    );
-
-    if (
-      porStatus[
-        producao.statusRepasse
-      ]
-    ) {
-      acumular(
-        porStatus[
-          producao.statusRepasse
-        ],
-        producao,
-      );
-    }
-
-    let profissional =
-      porProfissional.get(
-        producao.profissionalId,
-      );
-
-    if (!profissional) {
-      profissional = {
-        profissionalId:
-          producao.profissionalId,
-
-        profissionalNome:
-          producao.profissionalNome,
-
-        ...novoAcumulador(),
-
-        status: Object.fromEntries(
-          STATUS_PRODUCAO.map(
-            (status) => [
-              status,
-              0,
-            ],
-          ),
-        ),
-      };
-
-      porProfissional.set(
-        producao.profissionalId,
-        profissional,
-      );
-    }
-
-    acumular(
-      profissional,
-      producao,
-    );
-
-    if (
-      Object.prototype.hasOwnProperty.call(
-        profissional.status,
-        producao.statusRepasse,
-      )
-    ) {
-      profissional.status[
-        producao.statusRepasse
-      ] += 1;
-    }
-
-    const chaveProcedimento =
-      producao.procedimentoId ||
-      producao.procedimentoNome ||
-      "SEM_PROCEDIMENTO";
-
-    let procedimentoItem =
-      porProcedimento.get(
-        chaveProcedimento,
-      );
-
-    if (!procedimentoItem) {
-      procedimentoItem = {
-        procedimentoId:
-          producao.procedimentoId,
-
-        procedimentoNome:
-          producao.procedimentoNome ||
-          "Procedimento nao informado",
-
-        ...novoAcumulador(),
-      };
-
-      porProcedimento.set(
-        chaveProcedimento,
-        procedimentoItem,
-      );
-    }
-
-    acumular(
-      procedimentoItem,
-      producao,
-    );
-  }
+  const {
+    total,
+    porStatus,
+    porProfissional,
+    porProcedimento,
+  } = agregarProducoesRelatorio(producoes);
 
   const statusSerializados =
     Object.fromEntries(
@@ -572,6 +510,8 @@ export async function obterRelatorioProducaoRepasses({
           item,
         ),
 
+        cancelados: serializarAcumulador(item.cancelados),
+
         status:
           item.status,
       }),
@@ -591,6 +531,8 @@ export async function obterRelatorioProducaoRepasses({
         ...serializarAcumulador(
           item,
         ),
+
+        cancelados: serializarAcumulador(item.cancelados),
       }),
     );
 
@@ -632,6 +574,13 @@ export async function obterRelatorioProducaoRepasses({
 
     resumo: {
       ...totalSerializado,
+
+      quantidadeRegistros: producoes.length,
+
+      cancelados: statusSerializados.CANCELADO,
+
+      definicaoTotais:
+        "Totais líquidos excluem produções canceladas; canceladas aparecem separadas em Cancelados (fora dos totais).",
 
       valorPago,
 

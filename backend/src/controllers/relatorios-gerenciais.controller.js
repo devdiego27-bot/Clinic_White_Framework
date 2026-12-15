@@ -1458,6 +1458,20 @@ export async function obterRelatoriosGerenciais(
           },
 
           include: {
+            // Saldo operacional da área ativa (varredura 13): o
+            // relatório lia o estoqueAtual legado do produto, que
+            // não acompanha movimentações, e divergia de Produtos/
+            // Estoque por Área/Dashboard.
+            construtorIaProdutoEstoqueProdutoId: {
+              where: {
+                deletedAt: null,
+                ...(obterAreaAtivaContexto()
+                  ? { areaSistema: obterAreaAtivaContexto() }
+                  : {}),
+              },
+              select: { areaSistema: true, saldoAtual: true, estoqueMinimo: true },
+            },
+
             categoriaCadastro: {
               select: {
                 id:
@@ -2176,9 +2190,11 @@ export async function obterRelatoriosGerenciais(
         (
           produto,
         ) => {
+          const saldoArea =
+            produto.construtorIaProdutoEstoqueProdutoId?.[0];
           const estoqueAtual =
             Number(
-              produto.estoqueAtual,
+              saldoArea?.saldoAtual ?? 0,
             );
 
           const estoqueMinimo =
@@ -2204,7 +2220,10 @@ export async function obterRelatoriosGerenciais(
                 100,
             );
 
+          // Critério único (varredura 13): mínimo > 0 e saldo da
+          // área <= mínimo — igual ao alerta do Dashboard.
           const abaixoMinimo =
+            estoqueMinimo > 0 &&
             estoqueAtual <=
             estoqueMinimo;
 
@@ -3168,10 +3187,10 @@ export async function obterRelatoriosGerenciais(
           limite,
 
         possuiHistoricoMovimentacoes:
-          false,
+          true,
 
         observacao:
-          "O modelo atual possui saldo de estoque, mas ainda não possui uma tabela de histórico de movimentações.",
+          "Saldo e estoque baixo são da área ativa: mínimo definido em Produtos (> 0) e saldo da área menor ou igual ao mínimo, mesmo critério do Dashboard e de Estoque por Área.",
       },
 
       // Reconciliação com dashboard/financeiro/DRE: mesmo corte

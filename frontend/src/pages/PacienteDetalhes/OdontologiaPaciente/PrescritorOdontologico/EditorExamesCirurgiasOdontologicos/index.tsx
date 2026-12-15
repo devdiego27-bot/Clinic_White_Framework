@@ -52,6 +52,10 @@ interface EditorExamesCirurgiasOdontologicosProps {
   pacienteId:
     string;
 
+  profissionalPrescritorId?: string;
+
+  aoAlterar?: (dados: CriarPrescricaoOdontologicaInput) => void;
+
   prescricaoInicial?:
     PrescricaoOdontologica |
     null;
@@ -152,9 +156,11 @@ function obterMensagemErro(
 
 export default function EditorExamesCirurgiasOdontologicos({
   pacienteId,
+  profissionalPrescritorId = "",
   prescricaoInicial =
     null,
   aoCancelarEdicao,
+  aoAlterar,
   aoSalvar,
 }: EditorExamesCirurgiasOdontologicosProps) {
   const [
@@ -389,6 +395,37 @@ export default function EditorExamesCirurgiasOdontologicos({
     );
   }
 
+  function montarDados(): CriarPrescricaoOdontologicaInput {
+    const possuiExame = itens.some((item) => item.tipo === "EXAME");
+    const possuiCirurgia = itens.some((item) => item.tipo === "CIRURGIA");
+    const tituloPadrao =
+      possuiExame && possuiCirurgia
+        ? "Solicitação de exames e cirurgias"
+        : possuiCirurgia
+          ? "Solicitação de procedimento cirúrgico"
+          : "Solicitação de exames";
+    return {
+      tipo: "EXAME_CIRURGIA",
+      profissionalId:
+        profissionalPrescritorId || prescricaoInicial?.profissionalId || null,
+      titulo: titulo.trim() || tituloPadrao,
+      conteudoLivre: orientacoesGerais.trim() || null,
+      observacoes: observacoesGerais.trim() || null,
+      itens: itens.map((item, indice) => ({
+        tipo: item.tipo,
+        ordem: indice,
+        nome: item.nome.trim(),
+        instrucoes: item.instrucoes.trim() || null,
+        observacoes: item.observacoes.trim() || null,
+      })),
+    };
+  }
+
+  useEffect(() => {
+    aoAlterar?.(montarDados());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [titulo, orientacoesGerais, observacoesGerais, itens, profissionalPrescritorId]);
+
   async function salvarSolicitacao() {
     if (
       itens.length ===
@@ -424,80 +461,9 @@ export default function EditorExamesCirurgiasOdontologicos({
       return;
     }
 
-    const possuiExame =
-      itens.some(
-        (
-          item,
-        ) =>
-          item.tipo ===
-          "EXAME",
-      );
 
-    const possuiCirurgia =
-      itens.some(
-        (
-          item,
-        ) =>
-          item.tipo ===
-          "CIRURGIA",
-      );
-
-    const tituloPadrao =
-      possuiExame &&
-      possuiCirurgia
-        ? "Solicitação de exames e cirurgias"
-        : possuiCirurgia
-          ? "Solicitação de procedimento cirúrgico"
-          : "Solicitação de exames";
-
-    const dados:
-      CriarPrescricaoOdontologicaInput =
-      {
-        tipo:
-          "EXAME_CIRURGIA",
-
-        titulo:
-          titulo.trim() ||
-          tituloPadrao,
-
-        conteudoLivre:
-          orientacoesGerais
-            .trim() ||
-          null,
-
-        observacoes:
-          observacoesGerais
-            .trim() ||
-          null,
-
-        itens:
-          itens.map(
-            (
-              item,
-              indice,
-            ) => ({
-              tipo:
-                item.tipo,
-
-              ordem:
-                indice,
-
-              nome:
-                item.nome
-                  .trim(),
-
-              instrucoes:
-                item.instrucoes
-                  .trim() ||
-                null,
-
-              observacoes:
-                item.observacoes
-                  .trim() ||
-                null,
-            }),
-          ),
-      };
+    
+    const dados = montarDados();
 
     try {
       setSalvando(

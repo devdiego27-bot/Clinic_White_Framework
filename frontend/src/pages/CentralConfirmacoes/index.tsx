@@ -41,6 +41,8 @@ import type {
 } from "../../types/whatsapp-agenda";
 
 import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
+import { obterResumoConfirmacoes } from "../../services/whatsapp";
+import type { ResumoConfirmacoes } from "../../types/whatsapp";
 import "./central-confirmacoes.css";
 
 type FiltroDia =
@@ -404,7 +406,21 @@ function CentralConfirmacoes() {
       null,
     );
 
+  const [resumoConfirmacoes, setResumoConfirmacoes] =
+    useState<ResumoConfirmacoes | null>(null);
+
   const sequenciaCargaRef = useRef(0);
+
+  // Fonte única de contagem (varredura 13): os cartões leem o resumo
+  // do backend, o mesmo do WhatsApp e da Agenda — sem recontar aqui.
+  async function carregarResumo() {
+    try {
+      setResumoConfirmacoes(await obterResumoConfirmacoes());
+    } catch {
+      // Sem resumo, os cartões ficam zerados em vez de divergirem
+      // com uma conta local diferente.
+    }
+  }
   async function carregarConfirmacoes(exibirCarregamento = true) {
     const sequencia = ++sequenciaCargaRef.current;
     try {
@@ -440,6 +456,7 @@ function CentralConfirmacoes() {
         );
 
       if (sequencia !== sequenciaCargaRef.current) return;
+      void carregarResumo();
       setAgendamentos(
         response.data
           .agendamentos
@@ -599,6 +616,7 @@ function CentralConfirmacoes() {
       tipo,
       dataEnvio,
     );
+    void carregarResumo();
   }
 
   async function abrirWhatsApp(
@@ -813,8 +831,9 @@ function CentralConfirmacoes() {
       atualizarAgendamentoLocal(
         atualizado?.id ? atualizado : { ...agendamento, status: "CONFIRMADO" },
       );
-      // Sem recarga imediata: contadores derivam do estado local e
-      // uma resposta antiga não desfaz a confirmação na tela.
+      // Contadores vêm da fonte única: recarrega o resumo para o
+      // confirmado refletir igual aqui, no WhatsApp e na Agenda.
+      void carregarResumo();
 
       setAviso({
         tipo:
@@ -847,85 +866,13 @@ function CentralConfirmacoes() {
     }
   }
 
-  const estatisticas =
-    useMemo(
-      () => {
-        const chaveHoje =
-          obterChaveHoje();
-
-        const chaveAmanha =
-          obterChaveAmanha();
-
-        const ativos =
-          agendamentos.filter(
-            (
-              agendamento,
-            ) =>
-              ![
-                "CANCELADO",
-                "FALTOU",
-              ].includes(
-                agendamento.status,
-              ),
-          );
-
-        return {
-          hoje:
-            ativos.filter(
-              (
-                agendamento,
-              ) =>
-                obterChaveData(
-                  agendamento.inicio,
-                ) ===
-                chaveHoje,
-            ).length,
-
-          amanha:
-            ativos.filter(
-              (
-                agendamento,
-              ) =>
-                obterChaveData(
-                  agendamento.inicio,
-                ) ===
-                chaveAmanha,
-            ).length,
-
-          aguardando:
-            ativos.filter(
-              (
-                agendamento,
-              ) =>
-                agendamento.status ===
-                "AGENDADO",
-            ).length,
-
-          semMensagem:
-            ativos.filter(
-              (
-                agendamento,
-              ) =>
-                agendamento.status ===
-                  "AGENDADO" &&
-                !agendamento
-                  .confirmacaoEnviadaEm,
-            ).length,
-
-          confirmados:
-            ativos.filter(
-              (
-                agendamento,
-              ) =>
-                agendamento.status ===
-                "CONFIRMADO",
-            ).length,
-        };
-      },
-      [
-        agendamentos,
-      ],
-    );
+  const estatisticas = {
+    hoje: resumoConfirmacoes?.hoje ?? 0,
+    amanha: resumoConfirmacoes?.amanha ?? 0,
+    aguardando: resumoConfirmacoes?.aguardando ?? 0,
+    semMensagem: resumoConfirmacoes?.semMensagem ?? 0,
+    confirmados: resumoConfirmacoes?.confirmados ?? 0,
+  };
 
   const agendamentosFiltrados =
     useMemo(
@@ -1494,10 +1441,9 @@ function CentralConfirmacoes() {
           </strong>
 
           <small>
-            Conta só agendamentos de hoje/amanhã ainda “Agendado” e sem
-            registro de mensagem de confirmação enviada. Lembrete enviado
-            não tira da conta; confirmado, cancelado e falta também não
-            entram.
+            Mesma conta do WhatsApp e da Agenda (hoje e amanhã):
+            agendamentos ainda “Agendado” e sem confirmação/lembrete
+            enviado. Confirmado, cancelado e falta não entram.
           </small>
         </article>
 

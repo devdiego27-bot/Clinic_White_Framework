@@ -190,6 +190,21 @@ export default function RelatorioProducaoRepasses({
 
           <div>
             <span>
+              Canceladas (fora dos totais)
+            </span>
+            <strong>
+              {moeda(
+                dados.resumo.cancelados?.valorRepasseLiquido || 0,
+              )}
+            </strong>
+            <small>
+              {numero(dados.resumo.cancelados?.quantidade || 0)} produção(ões)
+              cancelada(s), repasse líquido fora dos totais acima
+            </small>
+          </div>
+
+          <div>
+            <span>
               Saldo após repasse líquido
             </span>
             <strong>
@@ -199,6 +214,12 @@ export default function RelatorioProducaoRepasses({
             </strong>
           </div>
         </div>
+
+        <p>
+          Totais líquidos excluem produções canceladas; canceladas
+          aparecem separadas (cartão Canceladas e linha Cancelado por
+          status), fora de Produção cobrada e do repasse.
+        </p>
       </article>
 
       <article className="management-report-card">

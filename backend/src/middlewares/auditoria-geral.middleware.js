@@ -245,23 +245,67 @@ function formatarQuantidadeAuditoria(valor) {
   return numero.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 }
 
-// Baixa/devolução de estoque da evolução na auditoria (varredura 12):
-// produto e quantidade pelo nome, nunca só "finalizou evolução".
-export function resumirEstoqueEvolucaoAuditoria(corpoResposta) {
+// Estoque na auditoria (varreduras 12 e 13): TODA ação que mexe no
+// estoque nomeia produto+quantidade no detalhe — baixa/devolução da
+// evolução e do plano, entrada/saída/ajuste/estorno manual e
+// recebimento/estorno de compra. Nunca só "movimentação de estoque"
+// genérica nem "produto × 2" sem dizer qual produto.
+const ROTULOS_MOVIMENTACAO_ESTOQUE = {
+  ENTRADA: "Entrada de estoque",
+  SAIDA: "Saída de estoque",
+  CONSUMO: "Baixa de estoque",
+  AJUSTE_POSITIVO: "Ajuste de inventário (entrada)",
+  AJUSTE_NEGATIVO: "Ajuste de inventário (saída)",
+  SALDO_INICIAL: "Saldo inicial de estoque",
+  ESTORNO: "Estorno de movimentação de estoque",
+  TRANSFERENCIA_ENTRADA: "Transferência de estoque (entrada)",
+  TRANSFERENCIA_SAIDA: "Transferência de estoque (saída)",
+};
+
+function formatarItemEstoqueAuditoria(item) {
+  const nome = item?.produtoNome || item?.produto?.nome || null;
+  const quantidade = formatarQuantidadeAuditoria(item?.quantidade);
+  const saldo = item?.saldoAnterior !== undefined && item?.saldoAnterior !== null
+    && item?.saldoPosterior !== undefined && item?.saldoPosterior !== null
+    ? ` (saldo ${formatarQuantidadeAuditoria(item.saldoAnterior)} → ${formatarQuantidadeAuditoria(item.saldoPosterior)})`
+    : "";
+  // Sem nome resolvido não se inventa "produto": registra a
+  // quantidade e que o nome não veio, para a falha ser visível.
+  return nome
+    ? `${nome} × ${quantidade}${saldo}`
+    : `item sem nome resolvido × ${quantidade}${saldo}`;
+}
+
+export function resumirEstoqueAuditoria(corpoResposta, { acao = null } = {}) {
   const baixa = corpoResposta?.baixaEstoque;
   const cancelamento = corpoResposta?.cancelamento;
   const itensBaixa = Array.isArray(baixa?.itens) ? baixa.itens : [];
   const pendencias = Array.isArray(baixa?.pendencias) ? baixa.pendencias : [];
+  const transferencias = Array.isArray(baixa?.transferencias) ? baixa.transferencias : [];
   const itensDevolvidos = Array.isArray(cancelamento?.itensDevolvidos)
     ? cancelamento.itensDevolvidos
     : [];
+  // Compra: itens que entraram (recebimento) ou saíram (estorno).
+  const itensCompra = Array.isArray(corpoResposta?.itensEstoque)
+    ? corpoResposta.itensEstoque
+    : [];
+  // Movimentação manual: resultado.movimentacao nomeada pelo handler.
+  const movimentacaoManual = corpoResposta?.resultado?.movimentacao || null;
+  const itemManual = movimentacaoManual
+    ? [{
+      ...movimentacaoManual,
+      produtoNome: movimentacaoManual.produtoNome
+        || corpoResposta?.resultado?.produtoNome
+        || null,
+    }]
+    : [];
   const partes = [];
+  const dados = {};
   if (itensBaixa.length) {
     partes.push(
-      `Baixa de estoque: ${itensBaixa
-        .map((item) => `${item.produtoNome || "produto"} × ${formatarQuantidadeAuditoria(item.quantidade)}`)
-        .join("; ")}.`,
+      `Baixa de estoque: ${itensBaixa.map(formatarItemEstoqueAuditoria).join("; ")}.`,
     );
+    dados.baixaEstoqueItens = itensBaixa;
   }
   const pendenciasReais = pendencias.filter(
     (item) => Number(item.quantidadeFaltante) > 0,
@@ -269,29 +313,48 @@ export function resumirEstoqueEvolucaoAuditoria(corpoResposta) {
   if (pendenciasReais.length) {
     partes.push(
       `Pendência de estoque: ${pendenciasReais
-        .map((item) => `${item.produtoNome || "produto"} (baixou ${formatarQuantidadeAuditoria(item.quantidadeBaixada)}, faltou ${formatarQuantidadeAuditoria(item.quantidadeFaltante)})`)
+        .map((item) => `${item.produtoNome || "item sem nome resolvido"} (baixou ${formatarQuantidadeAuditoria(item.quantidadeBaixada)}, faltou ${formatarQuantidadeAuditoria(item.quantidadeFaltante)})`)
         .join("; ")}.`,
     );
+    dados.pendenciasEstoque = pendenciasReais;
+  }
+  if (transferencias.length) {
+    partes.push(
+      `Transferência entre áreas: ${transferencias.map(formatarItemEstoqueAuditoria).join("; ")}.`,
+    );
+    dados.transferenciasEstoque = transferencias;
   }
   if (itensDevolvidos.length) {
     partes.push(
-      `Devolução ao estoque: ${itensDevolvidos
-        .map((item) => `${item.produtoNome || "produto"} × ${formatarQuantidadeAuditoria(item.quantidade)}`)
-        .join("; ")}.`,
+      `Devolução ao estoque: ${itensDevolvidos.map(formatarItemEstoqueAuditoria).join("; ")}.`,
     );
+    dados.devolucaoEstoqueItens = itensDevolvidos;
   } else if (cancelamento?.estoqueEstornado) {
-    partes.push("Estoque devolvido.");
+    partes.push("Estoque devolvido (itens não detalhados na resposta).");
   }
-  return {
-    detalhe: partes.join(" ") || null,
-    dados: {
-      ...(itensBaixa.length ? { baixaEstoqueItens: itensBaixa } : {}),
-      ...(pendenciasReais.length ? { pendenciasEstoque: pendenciasReais } : {}),
-      ...(itensDevolvidos.length
-        ? { devolucaoEstoqueItens: itensDevolvidos }
-        : {}),
-    },
-  };
+  if (itensCompra.length) {
+    const rotulo = acao === "ESTORNAR_RECEBIMENTO"
+      ? "Saída de estoque por estorno do recebimento"
+      : "Entrada de estoque do recebimento";
+    partes.push(
+      `${rotulo}: ${itensCompra.map(formatarItemEstoqueAuditoria).join("; ")}.`,
+    );
+    dados.itensEstoqueCompra = itensCompra;
+  }
+  if (itemManual.length) {
+    const rotulo = ROTULOS_MOVIMENTACAO_ESTOQUE[itemManual[0].tipoMovimentacao]
+      || "Movimentação de estoque";
+    partes.push(
+      `${rotulo}: ${itemManual.map(formatarItemEstoqueAuditoria).join("; ")}.`,
+    );
+    dados.movimentacaoEstoque = itemManual[0];
+  }
+  return { detalhe: partes.join(" ") || null, dados };
+}
+
+// Nome anterior mantido: testes e chamadores da varredura 12.
+export function resumirEstoqueEvolucaoAuditoria(corpoResposta) {
+  return resumirEstoqueAuditoria(corpoResposta);
 }
 
 export function montarDescricaoAuditoriaGeral({
@@ -353,8 +416,11 @@ export function montarDescricaoAuditoriaGeral({
       semPrescritor: !prescricao.profissionalId,
     };
   }
-  if (rota.modulo === "EVOLUCOES") {
-    const estoque = resumirEstoqueEvolucaoAuditoria(corpoResposta);
+  // Detalhe de estoque em toda ação que mexe no saldo (varredura
+  // 13): evolução, plano, movimentação manual e compra — uma
+  // entrada de auditoria por ação, com produto+quantidade.
+  if (["EVOLUCOES", "PLANOS_TRATAMENTO", "MOVIMENTACOES_ESTOQUE", "COMPRAS"].includes(rota.modulo)) {
+    const estoque = resumirEstoqueAuditoria(corpoResposta, { acao });
     if (estoque.detalhe) descricao = `${descricao} ${estoque.detalhe}`;
     dadosResumo = { ...dadosResumo, ...estoque.dados };
   }

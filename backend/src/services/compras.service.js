@@ -204,8 +204,26 @@ export async function alterarStatusPedido({ id, areaSistema, usuario, acao }) {
 }
 
 export async function sugerirReposicao({ areaSistema }) {
-  const saldos = await prisma.produtoEstoque.findMany({ where: { areaSistema, deletedAt: null }, include: { produto: { select: { id: true, nome: true, fornecedorId: true, custoUnitario: true } } }, orderBy: { produto: { nome: "asc" } } });
-  return saldos.filter((s) => s.saldoAtual.lte(s.estoqueMinimo)).map((s) => ({ produtoId: s.produtoId, produtoNome: s.produto.nome, fornecedorId: s.produto.fornecedorId, saldoAtual: s.saldoAtual, estoqueMinimo: s.estoqueMinimo, quantidadeSugerida: Prisma.Decimal.max(D(0), s.estoqueMinimo.minus(s.saldoAtual).plus(D("0.001"))).toDecimalPlaces(3), valorUnitario: s.custoMedio.gt(0) ? s.custoMedio : s.produto.custoUnitario }));
+  // Mesmo critério/fonte do alerta de estoque baixo (varredura 13):
+  // mínimo de Produtos (> 0) e saldo da área <= mínimo, incluindo
+  // produto ativo ainda sem saldo operacional (saldo zero).
+  const [saldos, produtos] = await Promise.all([
+    prisma.produtoEstoque.findMany({ where: { areaSistema, deletedAt: null }, include: { produto: { select: { id: true, nome: true, fornecedorId: true, custoUnitario: true, estoqueMinimo: true, ativo: true, deletedAt: true } } }, orderBy: { produto: { nome: "asc" } } }),
+    prisma.produto.findMany({ where: { ativo: true, deletedAt: null, OR: [{ areaSistema: null }, { areaSistema }] }, select: { id: true, nome: true, fornecedorId: true, custoUnitario: true, estoqueMinimo: true }, orderBy: { nome: "asc" } }),
+  ]);
+  const idsComSaldo = new Set(saldos.map((s) => s.produtoId));
+  const linhas = [
+    ...saldos
+      .filter((s) => s.produto?.ativo !== false && !s.produto?.deletedAt)
+      .map((s) => ({ produtoId: s.produtoId, produtoNome: s.produto.nome, fornecedorId: s.produto.fornecedorId, saldoAtual: s.saldoAtual, estoqueMinimo: s.produto.estoqueMinimo ?? s.estoqueMinimo, custoMedio: s.custoMedio, custoUnitario: s.produto.custoUnitario })),
+    ...produtos
+      .filter((produto) => !idsComSaldo.has(produto.id))
+      .map((produto) => ({ produtoId: produto.id, produtoNome: produto.nome, fornecedorId: produto.fornecedorId, saldoAtual: D(0), estoqueMinimo: produto.estoqueMinimo, custoMedio: D(0), custoUnitario: produto.custoUnitario })),
+  ];
+  return linhas
+    .filter((s) => D(s.estoqueMinimo).gt(0) && D(s.saldoAtual).lte(s.estoqueMinimo))
+    .sort((a, b) => String(a.produtoNome).localeCompare(String(b.produtoNome), "pt-BR"))
+    .map((s) => ({ produtoId: s.produtoId, produtoNome: s.produtoNome, fornecedorId: s.fornecedorId, saldoAtual: s.saldoAtual, estoqueMinimo: s.estoqueMinimo, quantidadeSugerida: Prisma.Decimal.max(D(0), D(s.estoqueMinimo).minus(s.saldoAtual).plus(D("0.001"))).toDecimalPlaces(3), valorUnitario: D(s.custoMedio).gt(0) ? s.custoMedio : s.custoUnitario }));
 }
 
 export async function receberPedidoCompra({ id, areaSistema, usuario, chaveIdempotencia, itens }) {
@@ -219,6 +237,10 @@ export async function receberPedidoCompra({ id, areaSistema, usuario, chaveIdemp
     if (!pedido) throw erro("pedido_nao_encontrado", "Pedido de compra nao encontrado.", 404);
     if (!["APROVADO", "PARCIALMENTE_RECEBIDO"].includes(pedido.status)) throw erro("pedido_nao_recebivel", "Pedido nao esta aprovado para recebimento.", 409);
     const recebimento = await tx.recebimentoCompra.create({ data: { pedidoCompraId: id, chaveIdempotencia, areaSistema, criadoPorId: usuario.id } });
+    // Entrada nomeada (varredura 13): produto+quantidade que entrou
+    // no estoque, para a auditoria do recebimento nunca ficar
+    // genérica ("registrou o recebimento de pedido de compra").
+    const itensEstoque = [];
     for (const entrada of itens) {
       const item = pedido.itens.find((i) => i.id === entrada.pedidoCompraItemId);
       if (!item) throw erro("item_invalido", "Item nao pertence ao pedido.");
@@ -230,6 +252,7 @@ export async function receberPedidoCompra({ id, areaSistema, usuario, chaveIdemp
         const quantidade = positivo(lote.quantidade, "quantidade", 3);
         const resultado = await registrarEntradaEstoqueComMetadados({ prisma: tx, areaSistema, usuario, entrada: { produtoId: item.produtoId, quantidade, custoUnitario: item.valorUnitario, numeroLote: lote.numeroLote, dataValidade: lote.dataValidade, confirmarValidadeVencida: lote.confirmarValidadeVencida === true || entrada.confirmarValidadeVencida === true, observacao: "Recebimento de pedido de compra." } }, { origem: "COMPRA", observacaoPrefixo: "Recebimento de compra" });
         await tx.recebimentoCompraItem.create({ data: { recebimentoCompraId: recebimento.id, pedidoCompraItemId: item.id, quantidade, valorUnitario: item.valorUnitario, numeroLote: lote.numeroLote || null, dataValidade: dataPura(lote.dataValidade, "data_validade"), movimentacaoEstoqueId: resultado.movimentacao.id } });
+        itensEstoque.push({ produtoId: item.produtoId, produtoNome: resultado.produtoNome || item.produto?.nome || null, quantidade: quantidade.toString() });
       }
       await tx.pedidoCompraItem.update({ where: { id: item.id }, data: { quantidadeRecebida: { increment: total } } });
     }
@@ -237,7 +260,7 @@ export async function receberPedidoCompra({ id, areaSistema, usuario, chaveIdemp
     const completo = restantes.every((i) => D(i.quantidadeRecebida).gte(i.quantidade));
     await gerarContaPagarRecebimento(tx, { pedido, recebimentoId: recebimento.id, completo });
     await tx.pedidoCompra.update({ where: { id }, data: { status: completo ? "RECEBIDO" : "PARCIALMENTE_RECEBIDO", recebidoEm: completo ? new Date() : null } });
-    return { recebimento: await tx.recebimentoCompra.findUnique({ where: { id: recebimento.id }, include: { itens: true, contaPagar: { include: { parcelas: true } } } }), pedidoId: id, pedidoNumero: pedido.numero, idempotente: false };
+    return { recebimento: await tx.recebimentoCompra.findUnique({ where: { id: recebimento.id }, include: { itens: true, contaPagar: { include: { parcelas: true } } } }), pedidoId: id, pedidoNumero: pedido.numero, idempotente: false, itensEstoque };
   }, { timeout: 30000 });
 }
 
@@ -248,7 +271,7 @@ export async function estornarRecebimentoCompra({ pedidoId, recebimentoId, areaS
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`recebimento-compra:${recebimentoId}`}, 0))`;
     const recebimento = await tx.recebimentoCompra.findFirst({
       where: { id: recebimentoId, pedidoCompraId: pedidoId, areaSistema },
-      include: { contaPagar: { include: { pagamentos: { where: { estornado: false } } } }, itens: { include: { pedidoCompraItem: true, movimentacaoEstoque: { include: { construtorIaMovimentacaoEstoqueLoteMovimentacaoEstoqueId: true } } } } },
+      include: { contaPagar: { include: { pagamentos: { where: { estornado: false } } } }, itens: { include: { pedidoCompraItem: { include: { produto: { select: { nome: true } } } }, movimentacaoEstoque: { include: { construtorIaMovimentacaoEstoqueLoteMovimentacaoEstoqueId: true } } } } },
     });
     if (!recebimento) throw erro("recebimento_nao_encontrado", "Recebimento nao encontrado na area ativa.", 404);
     if (recebimento.estornadoEm) throw erro("recebimento_ja_estornado", "Este recebimento ja foi estornado.", 409);
@@ -272,11 +295,13 @@ export async function estornarRecebimentoCompra({ pedidoId, recebimentoId, areaS
     }
 
     const estornos = [];
+    const itensEstoque = [];
     for (const item of [...recebimento.itens].reverse()) {
       const resultado = await estornarEntradaCompraEstoque({ prisma: tx, areaSistema, usuario, entrada: { movimentacaoId: item.movimentacaoEstoqueId, observacao: `Estorno de recebimento de compra: ${motivoNormalizado}` } });
       await tx.recebimentoCompraItem.update({ where: { id: item.id }, data: { movimentacaoEstornoId: resultado.movimentacao.id } });
       await tx.pedidoCompraItem.update({ where: { id: item.pedidoCompraItemId }, data: { quantidadeRecebida: { decrement: item.quantidade } } });
       estornos.push(resultado.movimentacao);
+      itensEstoque.push({ produtoId: item.pedidoCompraItem.produtoId, produtoNome: resultado.produtoNome || item.pedidoCompraItem.produto?.nome || null, quantidade: String(item.quantidade) });
     }
     const agora = new Date();
     if (recebimento.contaPagar) {
@@ -289,6 +314,6 @@ export async function estornarRecebimentoCompra({ pedidoId, recebimentoId, areaS
     const completo = itensPedido.every((item) => D(item.quantidadeRecebida).gte(item.quantidade));
     const status = completo ? "RECEBIDO" : recebidoTotal ? "PARCIALMENTE_RECEBIDO" : "APROVADO";
     await tx.pedidoCompra.update({ where: { id: pedidoId }, data: { status, recebidoEm: completo ? new Date() : null } });
-    return { recebimentoId, estornadoEm: agora, status, estornos };
+    return { recebimentoId, estornadoEm: agora, status, estornos, itensEstoque };
   }, { timeout: 30000 });
 }

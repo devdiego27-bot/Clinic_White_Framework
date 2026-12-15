@@ -180,6 +180,21 @@ function buscarSaldo(prisma, produtoId, areaSistema) {
   });
 }
 
+// Nome do produto junto da movimentação devolvida (varredura 13):
+// a auditoria e a tela nomeiam produto+quantidade sem nova consulta;
+// sem isto a entrada manual auditava "movimentação de estoque"
+// genérica, sem dizer qual produto nem quanto.
+function comProdutoNome(resultado, produtoNome) {
+  if (!produtoNome) return resultado;
+  return {
+    ...resultado,
+    produtoNome,
+    movimentacao: resultado.movimentacao
+      ? { ...resultado.movimentacao, produtoNome }
+      : resultado.movimentacao,
+  };
+}
+
 function criarMovimentacao(prisma, dados) {
   return prisma.movimentacaoEstoque.create({ data: dados });
 }
@@ -430,7 +445,7 @@ export async function registrarEntradaEstoqueComMetadados(
     })];
   }
 
-  return { estoque: estoqueAtualizado, movimentacao, detalhesLote };
+  return comProdutoNome({ estoque: estoqueAtualizado, movimentacao, detalhesLote }, produto.nome);
 }
 
 export function registrarEntradaEstoque(contexto) {
@@ -526,7 +541,7 @@ async function registrarSaidaEstoqueComMetadados(
       areaSistema,
     }));
   }
-  return { estoque: estoqueAtualizado, movimentacao, detalhesLote };
+  return comProdutoNome({ estoque: estoqueAtualizado, movimentacao, detalhesLote }, produto.nome);
 }
 
 export function registrarSaidaEstoque(contexto) {
@@ -698,7 +713,7 @@ export async function ajustarInventarioEstoque(contexto) {
       areaSistema,
     }));
   }
-  return { estoque: estoqueAtualizado, movimentacao, detalhesLote: detalhes };
+  return comProdutoNome({ estoque: estoqueAtualizado, movimentacao, detalhesLote: detalhes }, produto.nome);
 }
 
 function saldoAposEstorno(tipo, saldoAtual, quantidade) {
@@ -867,7 +882,16 @@ async function estornarMovimentacaoEstoqueComPolitica(
   if (detalhesLote.length > 0) {
     await prisma.movimentacaoEstoqueLote.createMany({ data: detalhesLote });
   }
-  return { estoque: estoqueAtualizado, movimentacao, detalhesLote };
+  const produtoEstorno = prisma.produto?.findFirst
+    ? await prisma.produto.findFirst({
+      where: { id: original.produtoId },
+      select: { nome: true },
+    }).catch(() => null)
+    : null;
+  return comProdutoNome(
+    { estoque: estoqueAtualizado, movimentacao, detalhesLote },
+    produtoEstorno?.nome || null,
+  );
 }
 
 export function estornarMovimentacaoEstoque(contexto) {

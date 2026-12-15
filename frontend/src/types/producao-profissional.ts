@@ -169,6 +169,12 @@ export interface ResumoStatusRepasse {
   quantidade:
     number;
 
+  valorTabela:
+    number;
+
+  valorCobrado:
+    number;
+
   valorRepasse:
     number;
 
@@ -180,8 +186,18 @@ export interface ResumoStatusRepasse {
 }
 
 export interface ResumoProducaoProfissional {
+  // Totais líquidos: só produções válidas (canceladas fora).
   quantidade:
     number;
+
+  quantidadeRegistros:
+    number;
+
+  cancelados:
+    ResumoStatusRepasse;
+
+  definicaoTotais:
+    string;
 
   valorTabela:
     number;

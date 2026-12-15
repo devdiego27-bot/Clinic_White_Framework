@@ -1151,18 +1151,7 @@ export default function ReciboDocumentoAcoes({
                 processando ===
                 "preparar"
               }
-              style={{
-                minHeight:
-                  "32px",
-                border:
-                  "1px solid #d8d2c6",
-                borderRadius:
-                  "8px",
-                padding:
-                  "0 8px",
-                background:
-                  "#fff",
-              }}
+              className="recibos-profissional-select"
             >
               <option value="">
                 Profissional

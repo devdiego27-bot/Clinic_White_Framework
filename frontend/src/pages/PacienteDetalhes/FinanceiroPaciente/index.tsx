@@ -75,6 +75,7 @@ import BaixaParcelaReceberModal, {
   type DadosBaixaParcela,
 } from "../../../components/FluxoModulos/BaixaParcelaReceberModal";
 import ReciboDocumentoAcoes from "../RecibosPaciente/ReciboDocumentoAcoes";
+import MensagemAcao from "../../../components/MensagemAcao";
 import "./financeiro-paciente.css";
 
 interface FinanceiroPacienteProps {
@@ -672,15 +673,9 @@ function FinanceiroPaciente({
     void carregarDados();
   }, [pacienteId]);
 
-  // Erro/sucesso (ex.: emitir recibo) rola para a vista: o alerta fica
-  // no topo da aba e o clique parecia não fazer nada.
-  useEffect(() => {
-    if (erro || mensagem) {
-      document
-        .querySelector(".finance-area-header")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [erro, mensagem]);
+  // Mensagem junto à ação (varredura 13): erro/sucesso mora no
+  // bloco de contas/parcelas (MensagemAcao), não mais só no topo
+  // com rolagem da aba inteira de volta ao cabeçalho.
 
   useEffect(
     () => {
@@ -1599,18 +1594,6 @@ function FinanceiroPaciente({
         <h2>Financeiro — {rotuloAreaFinanceiro}</h2>
       </header>
 
-      {mensagem && (
-        <div role="status" className="profile-alert success">
-          {mensagem}
-        </div>
-      )}
-
-      {erro && (
-        <div role="alert" className="profile-alert error">
-          {erro}
-        </div>
-      )}
-
       <ProximoPasso
         titulo="Receber na Gestão Financeira"
         descricao="Os mesmos dados desta aba estão na Gestão Financeira, aba Receber, com filtro por paciente, vencimento e status."
@@ -2132,6 +2115,7 @@ function FinanceiroPaciente({
       </div>
 
       <section className="profile-card finance-history">
+        <MensagemAcao erro={erro} sucesso={mensagem} />
         <div className="finance-history-header">
           <div>
             <span className="finance-section-label">
@@ -2483,14 +2467,9 @@ function FinanceiroPaciente({
                                       }
                                     </span>
 
-                                    {parcela.status === "PAGA" && !modoProfissional && (() => {
-                                      const pagamento = [...parcela.pagamentos].filter((pg) => !pg.estornado).at(-1);
-                                      return pagamento ? (
-                                        <button type="button" className="finance-receipt-button" disabled={processandoAcaoReciboPagamento(pagamento.id)} onClick={() => executarAcaoReciboPagamento(pagamento, conta.descricao)}>
-                                          {rotuloAcaoReciboPagamento(pagamento.id)}
-                                        </button>
-                                      ) : null;
-                                    })()}
+                                    {/* Um botão de recibo por pagamento, no histórico
+                                        abaixo (varredura 13): a parcela paga tinha um
+                                        segundo "Gerar recibo" para o mesmo pagamento. */}
                                     {podeReceber && (
                                       <button
                                         type="button"

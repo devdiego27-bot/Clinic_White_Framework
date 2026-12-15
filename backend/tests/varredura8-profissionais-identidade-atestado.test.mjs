@@ -160,6 +160,7 @@ function clienteFakeDocumentos(tiposIniciais = []) {
   const tipos = [...tiposIniciais];
   const modelos = [];
   const versoes = [];
+  const medicamentos = [];
   let sequencia = 0;
   const cliente = {
     tipoDocumento: {
@@ -215,9 +216,27 @@ function clienteFakeDocumentos(tiposIniciais = []) {
         return data;
       },
     },
+    medicamentoCatalogo: {
+      findMany: async ({ where } = {}) =>
+        medicamentos.filter(
+          (item) =>
+            (where.areaSistema === undefined ||
+              item.areaSistema === where.areaSistema) &&
+            (where.fonte === undefined || item.fonte === where.fonte),
+        ),
+      upsert: async ({ where, update, create }) => {
+        const existente = medicamentos.find(
+          (item) => item.chaveNormalizada === where.chaveNormalizada,
+        );
+        if (existente) return Object.assign(existente, update);
+        const criado = { id: `med-${++sequencia}`, ...create };
+        medicamentos.push(criado);
+        return criado;
+      },
+    },
     $transaction: async (fn) => fn(cliente),
   };
-  return { cliente, tipos, modelos, versoes };
+  return { cliente, tipos, modelos, versoes, medicamentos };
 }
 
 test("clínica nova/migrada sem tipos: seed cria atestado das duas áreas e demais", async () => {

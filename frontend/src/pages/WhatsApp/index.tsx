@@ -62,6 +62,7 @@ import type {
   ConfirmacaoWhatsApp,
   MensagemWhatsAppHistorico,
   ModeloMensagemWhatsApp,
+  ResumoConfirmacoes,
   StatusConfirmacaoWhatsApp,
   StatusMensagemWhatsApp,
   TipoMensagemWhatsApp,
@@ -119,6 +120,7 @@ const ROTULOS_STATUS_CONFIRMACAO: Record<StatusConfirmacaoWhatsApp, string> = {
   enviado: "Enviado",
   falhou: "Falhou",
   cancelado: "Cancelado",
+  encerrado: "Encerrado",
 };
 
 const VARIAVEIS_MODELO = [
@@ -167,7 +169,9 @@ function obterInicioHoje() {
   return data;
 }
 
-function obterFimPeriodo(dias = 7) {
+// Mesmo período da Central de Confirmações (varredura 13): hoje e
+// amanhã — antes eram 7 dias e os contadores divergiam.
+function obterFimPeriodo(dias = 2) {
   const data = obterInicioHoje();
 
   data.setDate(data.getDate() + dias);
@@ -231,6 +235,8 @@ function PaginaWhatsApp() {
   const enderecoClinica = identidadeClinica.enderecoCompleto;
   const [aba, setAba] = useState<AbaWhatsApp>("confirmacoes");
   const [confirmacoes, setConfirmacoes] = useState<ConfirmacaoWhatsApp[]>([]);
+  const [resumoConfirmacoes, setResumoConfirmacoes] =
+    useState<ResumoConfirmacoes | null>(null);
   const [modelos, setModelos] = useState<ModeloMensagemWhatsApp[]>([]);
   const [historico, setHistorico] = useState<MensagemWhatsAppHistorico[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -274,7 +280,8 @@ function PaginaWhatsApp() {
           listarHistoricoWhatsApp({ limite: 100 }),
         ]);
 
-      setConfirmacoes(listaConfirmacoes);
+      setConfirmacoes(listaConfirmacoes.confirmacoes);
+      setResumoConfirmacoes(listaConfirmacoes.resumo);
       setModelos(listaModelos);
       setHistorico(listaHistorico);
     } catch (error) {
@@ -306,34 +313,26 @@ function PaginaWhatsApp() {
         listarHistoricoWhatsApp({ limite: 100 }),
       ]);
 
-      setConfirmacoes(listaConfirmacoes);
+      setConfirmacoes(listaConfirmacoes.confirmacoes);
+      setResumoConfirmacoes(listaConfirmacoes.resumo);
       setHistorico(listaHistorico);
     } catch (error) {
       console.error(error);
     }
   }
 
-  const estatisticas = useMemo(() => {
-    const ativos = confirmacoes.filter(
-      (item) => item.statusConfirmacao !== "cancelado",
-    );
-
-    return {
-      pendentes: ativos.filter(
-        (item) => item.statusConfirmacao === "pendente",
-      ).length,
-      confirmados: ativos.filter(
-        (item) => item.statusConfirmacao === "confirmado",
-      ).length,
-      enviados: ativos.filter(
-        (item) => item.statusConfirmacao === "enviado",
-      ).length,
-      falharam: confirmacoes.filter(
-        (item) => item.statusConfirmacao === "falhou",
-      ).length,
-      naFila: historico.filter((item) => item.status === "PENDENTE").length,
-    };
-  }, [confirmacoes, historico]);
+  // Contadores da fonte única do backend (varredura 13), mesmos da
+  // Central e da Agenda — nada de recontar aqui com outro critério.
+  const estatisticas = {
+    aguardando: resumoConfirmacoes?.aguardando ?? 0,
+    semMensagem: resumoConfirmacoes?.semMensagem ?? 0,
+    confirmados: resumoConfirmacoes?.confirmados ?? 0,
+    enviados: resumoConfirmacoes?.enviadosAguardandoResposta ?? 0,
+    falharam: resumoConfirmacoes?.falhou ?? 0,
+    // Fila é do histórico inteiro (mensagens pendentes de envio),
+    // não só de hoje/amanhã — rotulado no cartão.
+    naFila: historico.filter((item) => item.status === "PENDENTE").length,
+  };
 
   const confirmacoesFiltradas = useMemo(() => {
     const termo = normalizarPesquisa(pesquisa);
@@ -1019,15 +1018,16 @@ function PaginaWhatsApp() {
           <div>
             <FiUsers />
           </div>
-          <span>Aguardando confirmação</span>
-          <strong>{estatisticas.pendentes}</strong>
+          <span>Aguardando confirmação (hoje e amanhã)</span>
+          <strong>{estatisticas.aguardando}</strong>
+          <small>{estatisticas.semMensagem} sem mensagem enviada</small>
         </article>
 
         <article className="whatsapp-summary-card confirmed">
           <div>
             <FiCheckCircle />
           </div>
-          <span>Confirmados</span>
+          <span>Confirmados (hoje e amanhã)</span>
           <strong>{estatisticas.confirmados}</strong>
         </article>
 
@@ -1035,7 +1035,7 @@ function PaginaWhatsApp() {
           <div>
             <FiSend />
           </div>
-          <span>Mensagens enviadas</span>
+          <span>Enviadas, aguardando resposta (hoje e amanhã)</span>
           <strong>{estatisticas.enviados}</strong>
         </article>
 
@@ -1043,7 +1043,7 @@ function PaginaWhatsApp() {
           <div>
             <FiAlertTriangle />
           </div>
-          <span>Falharam</span>
+          <span>Falharam (hoje e amanhã)</span>
           <strong>{estatisticas.falharam}</strong>
         </article>
 
@@ -1051,7 +1051,7 @@ function PaginaWhatsApp() {
           <div>
             <FiClock />
           </div>
-          <span>Na fila (pendentes)</span>
+          <span>Na fila do histórico (pendentes de envio)</span>
           <strong>{estatisticas.naFila}</strong>
         </article>
       </section>

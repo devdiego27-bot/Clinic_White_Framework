@@ -18,7 +18,29 @@ export type StatusConfirmacaoWhatsApp =
   | "confirmado"
   | "enviado"
   | "falhou"
-  | "cancelado";
+  | "cancelado"
+  | "encerrado";
+
+// Fonte única de contagem de confirmações (varredura 13): Central,
+// WhatsApp e Agenda exibem este resumo do backend, sem recontar.
+export interface ResumoConfirmacoes {
+  total: number;
+  totalAtivos: number;
+  hoje: number;
+  amanha: number;
+  aguardando: number;
+  semMensagem: number;
+  pendente: number;
+  enviado: number;
+  enviadosAguardandoResposta: number;
+  confirmado: number;
+  confirmados: number;
+  falhou: number;
+  cancelado: number;
+  encerrado: number;
+  periodo: { inicio: string | null; fim: string | null; rotulo: string };
+  definicoes: Record<string, string>;
+}
 
 export interface ConfiguracaoWhatsApp {
   conectado: boolean;

@@ -19,6 +19,12 @@
 // não altera conteúdo de modelo existente.
 
 import { garantirEstruturaRecibo } from "./seed-documentos-recibo.js";
+import { garantirCatalogoMedicamentos } from "./seed-catalogo-medicamentos.js";
+import {
+  extrairMarcadoresModelo,
+  tipoClinicoDoModeloDocumento,
+  MARCADOR_POR_TIPO_CLINICO,
+} from "./documentos-modelo-renderizacao.service.js";
 
 export const CODIGO_TIPO_RECEITUARIO = "RECEITUARIO_ODONTOLOGICO";
 export const NOME_MODELO_RECEITUARIO = "Receituário Odontológico Padrão";
@@ -372,9 +378,38 @@ async function garantirModelo(clientePrisma, definicao, tipo) {
       reparos.ativo = true;
       reparos.deletedAt = null;
     }
+    // Padrão antigo nunca editado (versão 1) sem cabeçalho completo
+    // ou sem o marcador estruturado do tipo (ex.: receituário com
+    // texto genérico de declaração) é reparado para o texto padrão
+    // atual. Padrão editado pela clínica (versão > 1) NUNCA é
+    // sobrescrito: se faltar o marcador, a emissão aponta o erro
+    // claro em vez de emitir texto de outro documento (varredura 13).
+    const tipoClinicoDefinicao = tipoClinicoDoModeloDocumento({
+      conteudoHtml: definicao.conteudoHtml,
+      parametros: definicao.parametros,
+      tipoDocumento: { codigo: definicao.codigo },
+    });
+    const marcadorDefinicao = tipoClinicoDefinicao
+      ? MARCADOR_POR_TIPO_CLINICO[tipoClinicoDefinicao]
+      : null;
+    const conteudoAtual = String(modelo.conteudoHtml || "");
     const ehPadraoAntigoNaoEditado =
       (modelo.versaoAtual || 1) <= 1 &&
-      !String(modelo.conteudoHtml || "").includes("{{clinica.subtitulo}}");
+      (!conteudoAtual.includes("{{clinica.subtitulo}}") ||
+        (marcadorDefinicao &&
+          !conteudoAtual.includes(`{{${marcadorDefinicao}}}`)));
+    // Parâmetros são derivados do conteúdo: lista velha/incompleta é
+    // reparada sem tocar no conteúdo (editado ou não).
+    const marcadoresConteudo = extrairMarcadoresModelo(conteudoAtual);
+    const parametrosAtuais = Array.isArray(modelo.parametros)
+      ? [...modelo.parametros].sort()
+      : [];
+    if (
+      !ehPadraoAntigoNaoEditado &&
+      JSON.stringify(parametrosAtuais) !== JSON.stringify(marcadoresConteudo)
+    ) {
+      reparos.parametros = marcadoresConteudo;
+    }
     if (!ehPadraoAntigoNaoEditado && Object.keys(reparos).length === 0) {
       return modelo;
     }
@@ -504,6 +539,12 @@ async function garantirModelosPadraoAreaInterno(clientePrisma, area) {
     );
   }
   resultado.RECIBO = await garantirEstruturaRecibo(clientePrisma, [area]);
+  // Catálogo de medicamentos da área (varredura 13): clínica
+  // existente recebe o padrão sob demanda, sem duplicar.
+  resultado.CATALOGO_MEDICAMENTOS = await garantirCatalogoMedicamentos(
+    clientePrisma,
+    area,
+  );
   return resultado;
 }
 
@@ -518,6 +559,17 @@ export async function garantirEstruturasDocumentosClinica(clientePrisma) {
     );
   }
   resultado.RECIBO = await garantirEstruturaRecibo(clientePrisma);
+  // Catálogo nas duas áreas no provisionamento (clínica nova).
+  resultado.CATALOGO_MEDICAMENTOS = {
+    ODONTOLOGIA: await garantirCatalogoMedicamentos(
+      clientePrisma,
+      "ODONTOLOGIA",
+    ),
+    HARMONIZACAO: await garantirCatalogoMedicamentos(
+      clientePrisma,
+      "HARMONIZACAO",
+    ),
+  };
   return resultado;
 }
 

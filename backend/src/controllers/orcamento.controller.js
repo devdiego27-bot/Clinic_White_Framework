@@ -1267,6 +1267,8 @@ export async function atualizarStatusOrcamento(request, response) {
 
 function serializarContaAprovacao(aprovacao) {
   const conta = aprovacao.conta;
+  // Cortesia (desconto de 100%): aprovado sem conta a receber.
+  if (!conta) return null;
   return {
     id: conta.id,
     descricao: conta.descricao,

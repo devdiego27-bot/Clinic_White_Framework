@@ -1,3 +1,5 @@
+import type { DivergenciaSaudeGeral } from "../components/MensagemAcao";
+
 export type StatusAnamneseOdontologica =
   | "RASCUNHO"
   | "FINALIZADA"
@@ -118,6 +120,9 @@ export interface AnamneseOdontologica
   certificadoEmissor: string | null;
   certificadoThumbprint: string | null;
   assinaturaPadrao: string | null;
+
+  // Saúde geral compartilhada entre áreas (varredura 13).
+  divergenciasSaudeGeral?: DivergenciaSaudeGeral[];
 
   createdAt: string;
   updatedAt: string;

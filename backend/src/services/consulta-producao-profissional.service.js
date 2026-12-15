@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { ehProfissionalDemo, whereProfissionaisDaArea } from "../lib/profissionais-area.js";
+import { deCentavos, paraCentavos } from "../utils/dinheiro.js";
 
 const STATUS_REPASSE_PERMITIDOS =
   new Set([
@@ -26,6 +27,49 @@ export function origensProducaoDaArea(areaSistema) {
   return areaSistema === "ODONTOLOGIA"
     ? ["ODONTOLOGIA_EVOLUCAO", "ODONTOLOGIA_PLANO_ITEM", "MANUAL"]
     : ["HARMONIZACAO_EVOLUCAO", "MANUAL"];
+}
+
+// Totais líquidos de produção/repasse (varredura 13): produção
+// CANCELADA nunca entra nos totais (quantidade, valor produzido,
+// repasse bruto/custos/líquido) — ela é exibida separada e
+// rotulada em `cancelados`. Antes o resumo somava tudo: 12
+// produções/R$ 6.200 com R$ 960 de repasse cancelado dentro.
+// Soma em centavos exatos, conferível à mão.
+const CAMPOS_TOTAIS_PRODUCAO = [
+  "valorTabela",
+  "valorCobrado",
+  "valorRepasse",
+  "valorCustosProfissionais",
+  "valorRepasseLiquido",
+];
+
+export function somarProducoesCentavos(producoes = []) {
+  const totais = { quantidade: producoes.length };
+  for (const campo of CAMPOS_TOTAIS_PRODUCAO) {
+    totais[campo] = deCentavos(
+      producoes.reduce(
+        (soma, item) => soma + (paraCentavos(item?.[campo]) ?? 0),
+        0,
+      ),
+    );
+  }
+  return totais;
+}
+
+export function resumirTotaisProducao(producoes = []) {
+  const validas = producoes.filter(
+    (item) => item?.statusRepasse !== "CANCELADO",
+  );
+  const canceladas = producoes.filter(
+    (item) => item?.statusRepasse === "CANCELADO",
+  );
+  return {
+    ...somarProducoesCentavos(validas),
+    quantidadeRegistros: producoes.length,
+    cancelados: somarProducoesCentavos(canceladas),
+    definicaoTotais:
+      "Totais líquidos excluem produções canceladas; canceladas aparecem separadas em Cancelados (fora dos totais).",
+  };
 }
 
 const AREAS_PERMITIDAS =
@@ -844,29 +888,25 @@ export async function listarProducoesProfissionais({
     ]);
     total = filtradas.length;
     producoes = filtradas.slice(skip, skip + limite);
-    const somar = (campo) => filtradas.reduce(
-      (soma, item) => soma + Number(item[campo] || 0), 0,
-    );
-    totais = {
-      _sum: {
-        valorTabela: somar("valorTabela"),
-        valorCobrado: somar("valorCobrado"),
-        valorRepasse: somar("valorRepasse"),
-        valorCustosProfissionais: somar("valorCustosProfissionais"),
-        valorRepasseLiquido: somar("valorRepasseLiquido"),
-      },
-    };
+    // Totais líquidos sem canceladas (varredura 13), centavos exatos.
+    const resumoBusca = resumirTotaisProducao(filtradas);
+    totais = { _sum: resumoBusca };
     const grupos = new Map();
     for (const item of filtradas) {
       const grupo = grupos.get(item.statusRepasse) || {
         statusRepasse: item.statusRepasse,
         _count: { _all: 0 },
-        _sum: { valorRepasse: 0, valorCustosProfissionais: 0, valorRepasseLiquido: 0 },
+        _sum: {
+          valorTabela: 0, valorCobrado: 0, valorRepasse: 0,
+          valorCustosProfissionais: 0, valorRepasseLiquido: 0,
+        },
       };
       grupo._count._all += 1;
-      grupo._sum.valorRepasse += Number(item.valorRepasse || 0);
-      grupo._sum.valorCustosProfissionais += Number(item.valorCustosProfissionais || 0);
-      grupo._sum.valorRepasseLiquido += Number(item.valorRepasseLiquido || 0);
+      for (const campo of CAMPOS_TOTAIS_PRODUCAO) {
+        grupo._sum[campo] = deCentavos(
+          (paraCentavos(grupo._sum[campo]) ?? 0) + (paraCentavos(item[campo]) ?? 0),
+        );
+      }
       grupos.set(item.statusRepasse, grupo);
     }
     totaisPorStatus = [...grupos.values()];
@@ -912,7 +952,10 @@ export async function listarProducoesProfissionais({
       }),
 
       prisma.producaoProfissional.aggregate({
-        where,
+        // Totais líquidos excluem CANCELADO (varredura 13); a lista
+        // e a paginação continuam mostrando todos os registros do
+        // filtro, e canceladas vêm separadas no groupBy abaixo.
+        where: { ...where, statusRepasse: { not: "CANCELADO" } },
 
         _sum: {
           valorTabela:
@@ -945,6 +988,12 @@ export async function listarProducoesProfissionais({
         },
 
         _sum: {
+          valorTabela:
+            true,
+
+          valorCobrado:
+            true,
+
           valorRepasse:
             true,
 
@@ -958,135 +1007,32 @@ export async function listarProducoesProfissionais({
     ]);
   }
 
-  const porStatus = {
-    PREVISTO: {
-      quantidade:
-        0,
-
-      valorRepasse:
-        0,
-
-      valorCustosProfissionais:
-        0,
-
-      valorRepasseLiquido:
-        0,
-    },
-
-    LIBERADO: {
-      quantidade:
-        0,
-
-      valorRepasse:
-        0,
-
-      valorCustosProfissionais:
-        0,
-
-      valorRepasseLiquido:
-        0,
-    },
-
-    EM_FECHAMENTO: {
-      quantidade:
-        0,
-
-      valorRepasse:
-        0,
-
-      valorCustosProfissionais:
-        0,
-
-      valorRepasseLiquido:
-        0,
-    },
-
-    COMPENSADO: {
-      quantidade:
-        0,
-
-      valorRepasse:
-        0,
-
-      valorCustosProfissionais:
-        0,
-
-      valorRepasseLiquido:
-        0,
-    },
-
-    PAGO: {
-      quantidade:
-        0,
-
-      valorRepasse:
-        0,
-
-      valorCustosProfissionais:
-        0,
-
-      valorRepasseLiquido:
-        0,
-    },
-
-    CANCELADO: {
-      quantidade:
-        0,
-
-      valorRepasse:
-        0,
-
-      valorCustosProfissionais:
-        0,
-
-      valorRepasseLiquido:
-        0,
-    },
-  };
-
-  for (
-    const grupo of
-    totaisPorStatus
-  ) {
-    if (
-      porStatus[
-        grupo.statusRepasse
-      ]
-    ) {
-      porStatus[
-        grupo.statusRepasse
-      ] = {
-        quantidade:
-          grupo
-            ._count
-            ._all,
-
-        valorRepasse:
-          Number(
-            grupo
-              ._sum
-              .valorRepasse ||
-            0,
-          ),
-
-        valorCustosProfissionais:
-          Number(
-            grupo
-              ._sum
-              .valorCustosProfissionais ||
-            0,
-          ),
-
-        valorRepasseLiquido:
-          Number(
-            grupo
-              ._sum
-              .valorRepasseLiquido ||
-            0,
-          ),
-      };
-    }
+  const porStatus = Object.fromEntries(
+    [...STATUS_REPASSE_PERMITIDOS].map((statusRepasse) => [
+      statusRepasse,
+      {
+        quantidade: 0,
+        valorTabela: 0,
+        valorCobrado: 0,
+        valorRepasse: 0,
+        valorCustosProfissionais: 0,
+        valorRepasseLiquido: 0,
+      },
+    ]),
+  );
+  for (const grupo of totaisPorStatus) {
+    if (!porStatus[grupo.statusRepasse]) continue;
+    porStatus[grupo.statusRepasse] = {
+      quantidade: grupo._count._all,
+      ...Object.fromEntries(
+        CAMPOS_TOTAIS_PRODUCAO.map((campo) => [
+          campo,
+          deCentavos(paraCentavos(grupo._sum[campo]) ?? 0),
+        ]),
+      ),
+    };
   }
+  const cancelados = porStatus.CANCELADO;
 
   return {
     filtrosAplicados: {
@@ -1118,8 +1064,18 @@ export async function listarProducoesProfissionais({
     },
 
     resumo: {
+      // Quantidade e valores líquidos: só produções válidas
+      // (canceladas fora, separadas abaixo) — varredura 13.
       quantidade:
+        total - cancelados.quantidade,
+
+      quantidadeRegistros:
         total,
+
+      cancelados,
+
+      definicaoTotais:
+        "Totais líquidos excluem produções canceladas; canceladas aparecem separadas em Cancelados (fora dos totais).",
 
       valorTabela:
         Number(
