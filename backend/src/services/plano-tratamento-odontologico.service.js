@@ -5,8 +5,10 @@ import {
 } from "../lib/contexto-area-requisicao.js";
 
 import {
+  cancelarFinanceiroEProducaoItemPlano,
   registrarProducaoOdontologiaPlanoItem,
 } from "./producao-profissional.service.js";
+import { avaliarRecebimentoConta } from "./cobranca-unica.service.js";
 
 import {
   consumirEstoqueDoProcedimento,
@@ -2738,6 +2740,45 @@ export async function atualizarPlanoTratamentoOdontologico({
     }
 
     if (
+      ["CANCELADO", "RECUSADO"].includes(status)
+      && !["CANCELADO", "RECUSADO"].includes(atual.status)
+      && cliente.contaReceber?.findMany
+    ) {
+      const contasPlano = await cliente.contaReceber.findMany({
+        where: {
+          OR: [
+            { planoTratamentoOdontologicoId: atual.id },
+            {
+              planoTratamentoOdontologicoItemId: {
+                in: (atual.itens || []).map((item) => item.id),
+              },
+            },
+          ],
+          status: { not: "CANCELADA" },
+        },
+        include: { parcelas: true, pagamentos: true },
+      }).catch(() => []);
+      const comRecebimento = (contasPlano || []).filter(
+        (conta) => avaliarRecebimentoConta(conta).temRecebimento,
+      );
+      if (comRecebimento.length) {
+        const erro = criarErro(
+          "Este plano já possui valor recebido e não pode ser cancelado/recusado. Estorne o pagamento no Financeiro antes.",
+          409,
+          "PLANO_COM_RECEBIMENTO_NAO_CANCELAVEL",
+        );
+        erro.contasComRecebimento = comRecebimento.map((conta) => ({
+          id: conta.id,
+          descricao: conta.descricao,
+          valorTotal: Number(conta.valorTotal),
+          recebido: avaliarRecebimentoConta(conta).recebido,
+          status: conta.status,
+        }));
+        throw erro;
+      }
+    }
+
+    if (
       status ===
         "CONCLUIDO" &&
       atual.itens.some(
@@ -2915,6 +2956,17 @@ export async function atualizarItemPlanoTratamentoOdontologico({
       dados,
       atual,
     });
+
+  // Item concluído não é descancelado/cancelado por PATCH
+  // (varredura 11): o caminho é cancelar-conclusao, que bloqueia
+  // com recebimento e reverte estoque/produção/conta.
+  if (atual.status === "CONCLUIDO" && dadosItem.status !== "CONCLUIDO") {
+    throw criarErro(
+      "Procedimento concluído só pode ser cancelado pela ação de cancelar a conclusão, com estorno de estoque e financeiro.",
+      409,
+      "ITEM_CONCLUIDO_USAR_CANCELAR_CONCLUSAO",
+    );
+  }
 
   if (
     plano.aceitePacienteEm
@@ -3279,15 +3331,32 @@ export async function cancelarConclusaoItemPlanoTratamentoOdontologico({
 }) {
   garantirAreaOdontologia();
   const item = await buscarItemInterno({ cliente, pacienteId, planoId, itemId });
-  if (item.status !== "CONCLUIDO") {
-    throw criarErro("Somente procedimentos concluidos podem ser cancelados com estorno.", 409, "ITEM_NAO_CONCLUIDO");
-  }
   const observacao = String(motivo || "").trim();
   if (observacao.length < 5) {
     throw criarErro("Informe o motivo do cancelamento com pelo menos 5 caracteres.", 422, "MOTIVO_CANCELAMENTO_INVALIDO");
   }
+  if (item.status === "CANCELADO") {
+    // Idempotente: cancelar de novo não estorna segunda vez.
+    const atual = await buscarItemInterno({ cliente, pacienteId, planoId, itemId });
+    return { ...atual, jaCancelado: true, idempotente: true };
+  }
+  if (item.status !== "CONCLUIDO") {
+    throw criarErro("Somente procedimentos concluidos podem ser cancelados com estorno.", 409, "ITEM_NAO_CONCLUIDO");
+  }
 
-  await estornarEstoqueDoProcedimento({
+  // Financeiro primeiro (varredura 11): qualquer recebimento na
+  // conta do item/plano bloqueia 409 orientando estornar; sem
+  // recebimento cancela produção e conta do item (a conta do
+  // plano aprovado é preservada). Antes só o estoque voltava e
+  // produção/conta ficavam vivas com o item cancelado.
+  const financeiro = await cancelarFinanceiroEProducaoItemPlano({
+    cliente,
+    itemId: item.id,
+    planoId,
+    motivo: observacao,
+  });
+
+  const estorno = await estornarEstoqueDoProcedimento({
     cliente,
     areaSistema: AREA_ODONTOLOGIA,
     usuario,
@@ -3300,7 +3369,19 @@ export async function cancelarConclusaoItemPlanoTratamentoOdontologico({
     where: { id: item.id },
     data: { status: "CANCELADO", canceladoEm: new Date(), observacoes: observacao },
   });
-  return buscarItemInterno({ cliente, pacienteId, planoId, itemId });
+  const atual = await buscarItemInterno({ cliente, pacienteId, planoId, itemId });
+  return {
+    ...atual,
+    jaCancelado: false,
+    idempotente: false,
+    cancelamento: {
+      estoqueEstornado: !estorno.idempotente,
+      pendenciasLimpas: estorno.pendenciasLimpas || 0,
+      contasCanceladas: financeiro.contasCanceladas,
+      contasPreservadas: financeiro.contasPreservadas,
+      producaoCancelada: financeiro.producao?.statusRepasse === "CANCELADO",
+    },
+  };
 }
 export async function removerItemPlanoTratamentoOdontologico({
   pacienteId,

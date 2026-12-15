@@ -195,7 +195,7 @@ export default function PedidosCompra() {
       return;
     }
     try {
-      await criarPedidoCompra({
+      const criado = await criarPedidoCompra({
         fornecedorId,
         itens: itens.map((item) => ({
           ...item,
@@ -222,7 +222,29 @@ export default function PedidosCompra() {
       setIntervaloParcelasDias(30);
       setBuscaProduto("");
       setAviso("Pedido de compra criado em rascunho.");
-      await carregar();
+      // Aparece na lista na hora (varredura 11), sem depender da
+      // recarga: insere a resposta do POST e só reconcilia depois;
+      // recarga que ainda não traz o novo não apaga o recém-criado.
+      if (criado?.id) {
+        setPedidos((atuais) => [
+          criado,
+          ...atuais.filter((pedido) => pedido.id !== criado.id),
+        ]);
+      }
+      const pedidosRecarregados = await listarPedidosCompra().catch(
+        () => null,
+      );
+      if (pedidosRecarregados) {
+        setPedidos((atuais) => {
+          const idsRecarregados = new Set(
+            pedidosRecarregados.map((pedido) => pedido.id),
+          );
+          const recemCriados = atuais.filter(
+            (pedido) => !idsRecarregados.has(pedido.id),
+          );
+          return [...recemCriados, ...pedidosRecarregados];
+        });
+      }
     } catch (e: any) {
       await erroPt("Pedido não criado", e.response?.data?.erro || e.message);
     }

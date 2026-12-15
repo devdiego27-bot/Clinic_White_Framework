@@ -1888,16 +1888,31 @@ function DocumentosPaciente({
           return "";
         }
 
-        return sanitizarHtml(
-          preencherConteudo(
-            modeloSelecionado
-              .conteudoHtml,
-            {
-              ...valoresAutomaticos,
-              ...camposAdicionais,
-            },
-          ),
+        const preenchido = preencherConteudo(
+          modeloSelecionado.conteudoHtml,
+          {
+            ...valoresAutomaticos,
+            ...camposAdicionais,
+          },
         );
+        // Texto digitado que o modelo não traz como marcador
+        // (varredura 11: prescrição digitada não aparecia na
+        // prévia) entra ao final, identificado — a prévia mostra
+        // tudo o que será emitido, sem esconder campo preenchido.
+        const naoExibidos = Object.entries(camposAdicionais).filter(
+          ([chave, valor]) =>
+            valor.trim() &&
+            !modeloSelecionado.conteudoHtml.includes(`{{${chave}}}`),
+        );
+        const complemento = naoExibidos.length
+          ? `<hr><p><strong>Texto informado:</strong></p>${naoExibidos
+              .map(
+                ([chave, valor]) =>
+                  `<p><strong>${escaparHtml(rotuloParametro(chave))}:</strong> ${escaparHtml(valor)}</p>`,
+              )
+              .join("")}`
+          : "";
+        return sanitizarHtml(preenchido + complemento);
       },
       [
         modeloSelecionado,

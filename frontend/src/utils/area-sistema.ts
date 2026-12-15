@@ -131,3 +131,52 @@ export const exemplosPorArea = {
         ? "Ex.: Sala de procedimentos 01"
         : "Ex.: Sala 01",
 } as const;
+
+/**
+ * Placeholders do registro profissional por profissão/área
+ * (varredura 11): Harmonizador/Biomédico não veem CRO/12345/GO/
+ * "Cirurgiã-dentista" (exemplo de Odontologia vazando na
+ * Harmonização). Sem profissão/área conhecida, exemplo neutro —
+ * nunca o conselho da outra área, e nenhum número/UF presumidos.
+ */
+export function placeholdersRegistroProfissional(
+  profissao: string | null | undefined,
+  areaAtiva?: string | null,
+): {
+  conselho: string;
+  numeroRegistro: string;
+  ufRegistro: string;
+  especialidade: string;
+} {
+  const prof = String(profissao ?? "").toUpperCase();
+  if (prof === "DENTISTA" || (prof === "" && ehOdontologia(areaAtiva))) {
+    return {
+      conselho: "Ex.: CRO",
+      numeroRegistro: "Ex.: número do CRO",
+      ufRegistro: "UF",
+      especialidade: "Ex.: Cirurgiã-dentista",
+    };
+  }
+  if (prof === "BIOMEDICO") {
+    return {
+      conselho: "Ex.: CRBM",
+      numeroRegistro: "Ex.: número do CRBM",
+      ufRegistro: "UF",
+      especialidade: "Ex.: Biomedicina estética",
+    };
+  }
+  if (prof === "HARMONIZADOR" || areaAtiva === "HARMONIZACAO") {
+    return {
+      conselho: "Ex.: conselho da sua profissão",
+      numeroRegistro: "Ex.: número do registro",
+      ufRegistro: "UF",
+      especialidade: "Ex.: Harmonização facial",
+    };
+  }
+  return {
+    conselho: "Ex.: conselho profissional",
+    numeroRegistro: "Ex.: número do registro",
+    ufRegistro: "UF",
+    especialidade: "Ex.: especialidade",
+  };
+}

@@ -191,3 +191,25 @@ export function erroDataAbsurda(
   }
   return null;
 }
+
+/**
+ * Filtro de seletor buscável (varredura 11): a lista exibida é
+ * SEMPRE filtrada pelo termo atual, de forma síncrona. Antes, o
+ * seletor de paciente do orçamento mostrava a lista da busca
+ * anterior (resposta antiga sobrescrevendo a nova / API devolvendo
+ * ordenado por relevância sem filtrar), parecendo que digitar só
+ * reordenava. Quem busca na API deve, além disso, descartar
+ * respostas fora de ordem e filtrar a exibição com esta função.
+ */
+export function filtrarOpcoesSeletor<T>(
+  opcoes: readonly T[],
+  busca: string,
+  textoDaOpcao: (opcao: T) => string,
+  limite = 30,
+): T[] {
+  const termo = String(busca ?? "").trim();
+  const filtradas = termo
+    ? opcoes.filter((opcao) => textoCorrespondeBusca(textoDaOpcao(opcao), termo))
+    : [...opcoes];
+  return filtradas.slice(0, Math.max(1, limite));
+}

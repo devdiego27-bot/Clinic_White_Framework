@@ -16,6 +16,7 @@ import {
   excluirEvolucao,
   finalizarEvolucao,
   listarEvolucoes,
+  preverCancelamentoEvolucaoHandler,
 } from "../controllers/evolucao.controller.js";
 
 /*
@@ -154,6 +155,11 @@ evolucaoRoutes.post(
 evolucaoRoutes.post(
   "/evolucoes/:id/cancelar",
   cancelarEvolucao,
+);
+
+evolucaoRoutes.get(
+  "/evolucoes/:id/cancelamento-preview",
+  preverCancelamentoEvolucaoHandler,
 );
 
 evolucaoRoutes.get(

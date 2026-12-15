@@ -438,11 +438,18 @@ function AppLayout() {
           className="guia-tela-slot"
         />
 
-        <Outlet
-          key={
-            areaEfetiva
-          }
-        />
+        {/* Varredura 11: o conteúdo da tela vive num <main> único.
+            Sem ele, telas cuja raiz é <div> (ficha do paciente,
+            Marketing) escapavam das regras `main ...` do design
+            system (campo, tabela, cartão, sticky) e despadronizavam
+            das vizinhas. */}
+        <main className="app-layout-main">
+          <Outlet
+            key={
+              areaEfetiva
+            }
+          />
+        </main>
 
         <GuiaTela />
       </div>

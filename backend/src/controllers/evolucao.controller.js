@@ -9,6 +9,8 @@ import {
 } from "../services/consumo-procedimento.service.js";
 import {
   cancelarFinanceiroEProducaoEvolucao,
+  normalizarVinculoCobranca,
+  preverCancelamentoEvolucao,
   registrarFinanceiroEProducaoEvolucao,
 } from "../services/producao-profissional.service.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
@@ -87,6 +89,24 @@ function responderErro(
       codigo:
         erro?.codigo ||
         "ERRO_INTERNO_EVOLUCAO",
+
+      // Conflito de cobrança vinculável / cancelamento bloqueado:
+      // a tela precisa dos itens e valores reais, não só da frase.
+      ...(erro?.vinculosDisponiveis
+        ? { vinculosDisponiveis: erro.vinculosDisponiveis }
+        : {}),
+      ...(erro?.contasExistentes
+        ? { contasExistentes: erro.contasExistentes }
+        : {}),
+      ...(erro?.contasComRecebimento
+        ? { contasComRecebimento: erro.contasComRecebimento }
+        : {}),
+      ...(erro?.detalhesCancelamento
+        ? { detalhesCancelamento: erro.detalhesCancelamento }
+        : {}),
+      ...(erro?.instrucaoVinculo
+        ? { instrucaoVinculo: erro.instrucaoVinculo }
+        : {}),
     });
 }
 
@@ -200,6 +220,42 @@ async function resolverProfissionalEvolucao(
   return profissional
     ? { id: profissional.id, nome: profissional.nome, perfil: profissional.perfil || null }
     : null;
+}
+
+// Contrato de vínculo de cobrança (varredura 11), aceito em
+// criar/atualizar/finalizar evolução:
+//   vinculoCobranca: { orcamentoItemId } | { planoItemId }
+//                    | { orcamentoId } | { planoId }
+//   confirmarCobrancaDistinta: true (avulsa, sem consumir item)
+// Campos soltos orcamentoItemId/planoItemId também são aceitos.
+export function opcoesCobrancaEvolucao(body) {
+  const corpo = body && typeof body === "object" ? body : {};
+  const vinculo = normalizarVinculoCobranca(
+    corpo.vinculoCobranca && typeof corpo.vinculoCobranca === "object"
+      ? corpo.vinculoCobranca
+      : {
+        orcamentoId: corpo.orcamentoId,
+        orcamentoItemId: corpo.orcamentoItemId,
+        planoId: corpo.planoId,
+        planoItemId: corpo.planoItemId
+          ?? corpo.planoTratamentoItemId
+          ?? corpo.planoTratamentoOdontologicoItemId,
+      },
+  );
+  return {
+    vinculoCobranca: vinculo,
+    confirmarCobrancaDistinta: corpo.confirmarCobrancaDistinta === true
+      || corpo.confirmarEvolucaoAvulsa === true,
+  };
+}
+
+function dadosVinculoEvolucao(body) {
+  const { vinculoCobranca } = opcoesCobrancaEvolucao(body);
+  if (!vinculoCobranca) return {};
+  return {
+    orcamentoItemId: vinculoCobranca.orcamentoItemId || null,
+    planoTratamentoOdontologicoItemId: vinculoCobranca.planoItemId || null,
+  };
 }
 
 function prepararDados(
@@ -624,7 +680,32 @@ export async function listarEvolucoes(request, response) {
 export async function buscarEvolucao(request, response) {
   try {
     const evolucao = await buscarObrigatoria(request.params.id, { include: includeEvolucaoCompleta });
-    return response.json(serializarEvolucao(evolucao));
+    const serializada = serializarEvolucao(evolucao);
+    // Prévia real do cancelamento no detalhe (varredura 11): o
+    // diálogo mostra estoque/conta/produção/repasse/recebido reais.
+    if (["FINALIZADA", "ASSINADA"].includes(evolucao.status)
+      && evolucao.tipo === "PROCEDIMENTO") {
+      serializada.cancelamentoPreview = await preverCancelamentoEvolucao({
+        cliente: prisma,
+        evolucao,
+        areaSistema: evolucao.areaSistema,
+      }).catch(() => null);
+    }
+    return response.json(serializada);
+  } catch (erro) {
+    return responderErro(erro, response);
+  }
+}
+
+export async function preverCancelamentoEvolucaoHandler(request, response) {
+  try {
+    const evolucao = await buscarObrigatoria(request.params.id, { include: includeEvolucaoCompleta });
+    const preview = await preverCancelamentoEvolucao({
+      cliente: prisma,
+      evolucao,
+      areaSistema: evolucao.areaSistema,
+    });
+    return response.json(preview);
   } catch (erro) {
     return responderErro(erro, response);
   }
@@ -651,6 +732,7 @@ export async function criarEvolucao(request, response) {
           pacienteId,
           ...dados,
           status: "RASCUNHO",
+          ...dadosVinculoEvolucao(request.body),
           profissionalId: profissional?.id || null,
           profissionalNome: profissional?.nome || null,
         },
@@ -697,6 +779,7 @@ export async function atualizarEvolucao(request, response) {
       if (possuiPropriedade(dados, "procedimentoId")) {
         await validarProcedimentoEvolucao(cliente, dados.procedimentoId, atual.areaSistema);
       }
+      Object.assign(dados, dadosVinculoEvolucao(request.body));
       if (possuiPropriedade(request.body, "profissionalId") && textoOpcional(request.body.profissionalId)) {
         const profissional = await resolverProfissionalEvolucao(cliente, request, request.body.profissionalId, atual.areaSistema, { pacienteId: atual.pacienteId });
         dados.profissionalId = profissional.id;
@@ -795,8 +878,13 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
       },
       select: { id: true, pendenciasEstoque: true },
     }).catch(() => null);
+    // Repetição sem efeito não é ação nova na auditoria.
+    if (request && typeof request === "object") {
+      request.auditoriaSuprimida = true;
+    }
     return {
       ...serializarEvolucao(evolucao),
+      idempotente: true,
       baixaEstoque: {
         movimentacoes: 0,
         transferencias: [],
@@ -826,6 +914,7 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
       dados.profissionalId = profissional.id;
       dados.profissionalNome = profissional.nome;
     }
+    Object.assign(dados, dadosVinculoEvolucao(dadosSalvar));
     if (Object.keys(dados).length) {
       await cliente.evolucaoClinica.updateMany({
         where: { id: evolucao.id, status: "RASCUNHO" },
@@ -924,22 +1013,37 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
     {
       // Produção/repasse consistentes nas duas áreas (varredura 7),
       // reutilizando conta de orçamento/manual da própria área.
+      const opcoesCobranca = opcoesCobrancaEvolucao(
+        dadosSalvar && Object.keys(dadosSalvar).length
+          ? dadosSalvar
+          : request.body,
+      );
       const producao = await registrarFinanceiroEProducaoEvolucao({
         cliente,
         evolucao,
         profissional,
         areaSistema: evolucao.areaSistema,
+        ...opcoesCobranca,
       });
       financeiro = {
         contaReceberId: producao?.contaReceberId || producao?.contaReceber?.id || null,
         orcamentoId: producao?.orcamentoVinculadoId || null,
+        planoId: producao?.planoVinculadoId || null,
+        vinculoCobranca: producao?.vinculoCobranca || null,
+        valorCobrado: producao?.valorCobrado ?? null,
+        valorRepasse: producao?.valorRepasse ?? null,
         contaReutilizada: Boolean(producao?.contaReutilizada),
         origemContaReutilizada: producao?.origemContaReutilizada || null,
+        avisoCobrancaUnica: producao?.avisoCobrancaUnica || null,
         mensagem: producao?.contaReutilizada
           ? producao?.origemContaReutilizada === "MANUAL"
             ? "Evolução vinculada à conta manual já lançada: nenhuma cobrança duplicada foi gerada."
-            : "Evolução vinculada ao orçamento aprovado: nenhuma conta nova foi gerada."
-          : "Conta a receber gerada para esta evolução.",
+            : producao?.origemContaReutilizada === "PLANO_TRATAMENTO"
+              ? "Evolução vinculada ao item do plano de tratamento: nenhuma conta nova foi gerada."
+              : "Evolução vinculada ao orçamento aprovado: nenhuma conta nova foi gerada."
+          : producao?.vinculoCobranca
+            ? "Evolução vinculada ao item orçado/planejado: a conta gerada é a única cobrança deste item."
+            : "Conta a receber gerada para esta evolução.",
       };
     }
     const consumosDetalhados = [];
@@ -1037,11 +1141,12 @@ export async function finalizarEvolucao(request, response) {
   }
 }
 
-// Cancelamento completo (varredura 10), nas duas áreas, único
+// Cancelamento completo (varreduras 10/11), nas duas áreas, único
 // caminho de cancelamento de evolução:
-// - financeiro/produção primeiro: conta própria com valor recebido
-//   bloqueia com 409 claro (dinheiro recebido nunca some em
-//   silêncio; estornar no Financeiro antes);
+// - financeiro/produção primeiro: QUALQUER valor recebido em conta
+//   vinculada (própria, orçamento, plano ou manual) bloqueia com
+//   409 claro (dinheiro recebido nunca some em silêncio; estornar
+//   no Financeiro antes);
 // - estoque devolve exatamente o que saiu (baixa parcial devolve só
 //   a parte baixada, transferência entre áreas desfaz as duas
 //   pernas) e a pendência de reposição é limpa;
@@ -1063,6 +1168,9 @@ export async function cancelarEvolucao(request, response) {
       const evolucao = await buscarObrigatoria(request.params.id, {}, cliente);
 
       if (evolucao.status === "CANCELADA") {
+        if (request && typeof request === "object") {
+          request.auditoriaSuprimida = true;
+        }
         const atual = await buscarObrigatoria(
           evolucao.id, { include: includeEvolucaoCompleta }, cliente,
         );
@@ -1090,14 +1198,23 @@ export async function cancelarEvolucao(request, response) {
       let financeiroCancelado = false;
       let estoqueEstornado = false;
       let pendenciasLimpas = 0;
+      let cancelamentoPreview = null;
+      let cancelamentoFinanceiro = null;
       if (evolucao.tipo === "PROCEDIMENTO") {
+        cancelamentoPreview = await preverCancelamentoEvolucao({
+          cliente,
+          evolucao,
+          areaSistema: evolucao.areaSistema,
+        }).catch(() => null);
         const producao = await cancelarFinanceiroEProducaoEvolucao({
           cliente,
           evolucaoId: evolucao.id,
+          evolucao,
           motivo,
           areaSistema: evolucao.areaSistema,
         });
         financeiroCancelado = Boolean(producao);
+        cancelamentoFinanceiro = producao?.cancelamentoFinanceiro || null;
         const estorno = await estornarEstoqueDoProcedimento({
           cliente,
           areaSistema: evolucao.areaSistema,
@@ -1140,6 +1257,9 @@ export async function cancelarEvolucao(request, response) {
           estoqueEstornado,
           pendenciasLimpas,
           financeiroCancelado,
+          contasCanceladas: cancelamentoFinanceiro?.contasCanceladas || [],
+          contasPreservadas: cancelamentoFinanceiro?.contasPreservadas || [],
+          preview: cancelamentoPreview,
           mensagem: "Evolução cancelada: estoque devolvido, pendência limpa e financeiro/produção revertidos.",
         },
       };

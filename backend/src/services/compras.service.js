@@ -213,8 +213,8 @@ export async function receberPedidoCompra({ id, areaSistema, usuario, chaveIdemp
   if (!Array.isArray(itens) || !itens.length) throw erro("recebimento_vazio", "Informe os itens recebidos.");
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`pedido-compra:${id}`}, 0))`;
-    const repetido = await tx.recebimentoCompra.findUnique({ where: { pedidoCompraId_chaveIdempotencia: { pedidoCompraId: id, chaveIdempotencia } }, include: { itens: true } });
-    if (repetido) return { recebimento: repetido, idempotente: true };
+    const repetido = await tx.recebimentoCompra.findUnique({ where: { pedidoCompraId_chaveIdempotencia: { pedidoCompraId: id, chaveIdempotencia } }, include: { itens: true, pedidoCompra: { select: { numero: true } } } });
+    if (repetido) return { recebimento: repetido, pedidoId: id, pedidoNumero: repetido.pedidoCompra?.numero || null, idempotente: true };
     const pedido = await tx.pedidoCompra.findFirst({ where: { id, areaSistema }, include: { itens: { include: { produto: { include: { categoriaCadastro: true } } } } } });
     if (!pedido) throw erro("pedido_nao_encontrado", "Pedido de compra nao encontrado.", 404);
     if (!["APROVADO", "PARCIALMENTE_RECEBIDO"].includes(pedido.status)) throw erro("pedido_nao_recebivel", "Pedido nao esta aprovado para recebimento.", 409);
@@ -237,7 +237,7 @@ export async function receberPedidoCompra({ id, areaSistema, usuario, chaveIdemp
     const completo = restantes.every((i) => D(i.quantidadeRecebida).gte(i.quantidade));
     await gerarContaPagarRecebimento(tx, { pedido, recebimentoId: recebimento.id, completo });
     await tx.pedidoCompra.update({ where: { id }, data: { status: completo ? "RECEBIDO" : "PARCIALMENTE_RECEBIDO", recebidoEm: completo ? new Date() : null } });
-    return { recebimento: await tx.recebimentoCompra.findUnique({ where: { id: recebimento.id }, include: { itens: true, contaPagar: { include: { parcelas: true } } } }), idempotente: false };
+    return { recebimento: await tx.recebimentoCompra.findUnique({ where: { id: recebimento.id }, include: { itens: true, contaPagar: { include: { parcelas: true } } } }), pedidoId: id, pedidoNumero: pedido.numero, idempotente: false };
   }, { timeout: 30000 });
 }
 

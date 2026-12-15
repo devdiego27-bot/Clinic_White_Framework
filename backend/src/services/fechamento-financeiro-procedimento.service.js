@@ -14,7 +14,10 @@ import {
   deCentavos,
   multiplicarCentavos,
   paraCentavos,
+  percentualCentavos,
 } from "../utils/dinheiro.js";
+import { valorEfetivoItemPlanoCentavos } from "./producao-profissional.service.js";
+import { valorEfetivoItemCentavos } from "./cobranca-unica.service.js";
 
 const AREA_ODONTOLOGIA =
   "ODONTOLOGIA";
@@ -612,7 +615,7 @@ function normalizarCustos({
 // procedimento cadastrado (30% configurado depois da conclusão do
 // item não pode continuar "Sem repasse"); produção já liberada
 // preserva o snapshot da liberação.
-function calcularRepasseFechamento({
+export function calcularRepasseFechamento({
   producao,
   procedimento,
   valorCobrado,
@@ -620,22 +623,35 @@ function calcularRepasseFechamento({
   valorTabela,
 }) {
   if (producao && producao.statusRepasse !== "PREVISTO") {
-    const base =
-      producao.baseCalculoRepasseAplicada === "VALOR_TABELA"
-        ? Number(producao.valorTabela)
-        : valorCobrado;
+    // Com desconto, base é o cobrado mesmo no snapshot (varredura
+    // 11), e o percentual fecha em centavos exatos, sem float.
+    const temDesconto = (paraCentavos(valorCobrado) ?? 0)
+      < (paraCentavos(producao.valorTabela) ?? 0);
+    const baseCalculo = temDesconto
+      ? "VALOR_COBRADO"
+      : producao.baseCalculoRepasseAplicada;
+    const base = baseCalculo === "VALOR_TABELA"
+      ? Number(producao.valorTabela)
+      : valorCobrado;
     let valorRepasse = 0;
     if (producao.tipoRepasseAplicado === "PERCENTUAL") {
-      valorRepasse = base * (Number(producao.percentualRepasseAplicado) / 100);
+      valorRepasse = deCentavos(
+        percentualCentavos(
+          paraCentavos(base) ?? 0,
+          producao.percentualRepasseAplicado,
+        ) ?? 0,
+      );
     }
     if (producao.tipoRepasseAplicado === "VALOR_FIXO") {
-      valorRepasse = Number(producao.valorFixoRepasseAplicado) * quantidade;
+      valorRepasse = deCentavos(
+        multiplicarCentavos(quantidade, producao.valorFixoRepasseAplicado) ?? 0,
+      );
     }
     return {
       tipoRepasseAplicado: producao.tipoRepasseAplicado,
       percentualRepasseAplicado: producao.percentualRepasseAplicado,
       valorFixoRepasseAplicado: producao.valorFixoRepasseAplicado,
-      baseCalculoRepasseAplicada: producao.baseCalculoRepasseAplicada,
+      baseCalculoRepasseAplicada: baseCalculo,
       valorBaseRepasse: arredondarMoeda(base),
       valorRepasse: arredondarMoeda(valorRepasse),
     };
@@ -1657,12 +1673,51 @@ export async function fecharFinanceiroProcedimento({
       // conta/cobrança, mas nenhuma produção/repasse (nem liberado
       // por conta paga); ao concluir, registrarProducaoOdontologia-
       // PlanoItem cria a produção uma única vez com os custos.
+      // Varredura 11: produção/repasse sobre o valor efetivamente
+      // cobrado com desconto — fatia do item na conta do plano/
+      // orçamento aprovado (450), nunca o valorFinal bruto (500)
+      // quando o desconto é do plano/orçamento.
+      let fatiaEfetivaCentavos = null;
+      if (contaReceber?.orcamentoId && cliente.orcamento?.findFirst) {
+        const orcamentoConta = await cliente.orcamento.findFirst({
+          where: { id: contaReceber.orcamentoId },
+          include: { itens: true },
+        }).catch(() => null);
+        const itemOrcamento = (orcamentoConta?.itens || []).find(
+          (item) => (itemInicial.procedimentoId
+            && item.procedimentoId === itemInicial.procedimentoId)
+            || String(item.procedimento || "").trim().toLowerCase()
+              === String(itemAtual.procedimentoNome || "").trim().toLowerCase(),
+        );
+        if (itemOrcamento) {
+          fatiaEfetivaCentavos = valorEfetivoItemCentavos({
+            itens: orcamentoConta.itens,
+            itemId: itemOrcamento.id,
+            totalCentavos: paraCentavos(contaReceber.valorTotal) ?? 0,
+          });
+        }
+      }
+      if (fatiaEfetivaCentavos === null) {
+        fatiaEfetivaCentavos = await valorEfetivoItemPlanoCentavos(cliente, {
+          planoId: itemInicial.plano.id,
+          itemId,
+          contaPlano: origemContaReutilizada === "PLANO_TRATAMENTO"
+            ? contaReceber
+            : null,
+        }).catch(() => null);
+      }
+      const valorFinalCentavos = paraCentavos(valorFinal) ?? 0;
+      const valorCobradoEfetivo = fatiaEfetivaCentavos !== null
+        && fatiaEfetivaCentavos < valorFinalCentavos
+        ? deCentavos(fatiaEfetivaCentavos)
+        : valorFinal;
+
       const itemConcluido = itemAtual.status === "CONCLUIDO";
       if (!producao && itemConcluido) {
         const repasseNovo = calcularRepasseFechamento({
           producao: null,
           procedimento: procedimentoCadastro,
-          valorCobrado: valorFinal,
+          valorCobrado: valorCobradoEfetivo,
           quantidade: quantidadeItem,
           valorTabela,
         });
@@ -1679,7 +1734,7 @@ export async function fecharFinanceiroProcedimento({
             origemRegistroId: itemId,
             contaReceberId: contaReceber?.id ?? null,
             valorTabela,
-            valorCobrado: valorFinal,
+            valorCobrado: valorCobradoEfetivo,
             ...repasseNovo,
             valorCustosProfissionais: totalCustos,
             valorRepasseLiquido: arredondarMoeda(
@@ -1698,7 +1753,7 @@ export async function fecharFinanceiroProcedimento({
               procedimentoNome: itemAtual.procedimentoNome,
               quantidade: quantidadeItem,
               valorTabela,
-              valorCobrado: valorFinal,
+              valorCobrado: valorCobradoEfetivo,
               tipoRepasse: repasseNovo.tipoRepasseAplicado,
               percentualRepasse: repasseNovo.percentualRepasseAplicado,
               valorRepasse: repasseNovo.valorRepasse,
@@ -1721,7 +1776,7 @@ export async function fecharFinanceiroProcedimento({
             producao,
             procedimento: procedimentoCadastro,
             valorCobrado:
-              valorFinal,
+              valorCobradoEfetivo,
 
             quantidade:
               quantidadeItem,
@@ -1758,7 +1813,7 @@ export async function fecharFinanceiroProcedimento({
                     .contaReceberId,
 
                 valorCobrado:
-                  valorFinal,
+                  valorCobradoEfetivo,
 
                 procedimentoId:
                   producao.procedimentoId ?? procedimentoCadastro?.id ?? null,

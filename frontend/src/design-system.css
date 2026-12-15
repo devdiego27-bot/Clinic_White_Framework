@@ -885,3 +885,187 @@ main section[id] {
     overflow-y: auto !important;
   }
 }
+
+/* =====================================================================
+   Varredura 11 — padronização visual (mesmo padrão, sem variante)
+   ===================================================================== */
+
+/* ---------- KPI: valor nunca cortado ----------
+   Causa (medida em 1257px): a grade auto-fit da varredura 10
+   punha 4 cartões de 232px na largura útil (973px com a sidebar);
+   ícone 52 + respiros deixavam 126px para o valor, que em 25px
+   nowrap precisa de ~152px ("R$ 21.628,00") e cortava com o
+   overflow hidden do cartão. Correção no padrão: grades de KPI
+   com valor em dinheiro vão a 2 colunas até 1400px (1 no
+   celular) — o mesmo desenho que as páginas já declaravam — e o
+   valor ancora sem encolher abaixo do texto. Contadores/resumos
+   seguem na grade auto-fit da varredura 10. */
+@media (max-width: 1400px) {
+  main :is(
+    .dashboard-kpi-grid, .marketing-kpi-grid,
+    .management-report-kpi-grid, .patients-dashboard-kpis
+  ) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+@media (max-width: 560px) {
+  main :is(
+    .dashboard-kpi-grid, .marketing-kpi-grid,
+    .management-report-kpi-grid, .patients-dashboard-kpis
+  ) {
+    grid-template-columns: 1fr !important;
+  }
+}
+main :is(.dashboard-kpi, .marketing-kpi, .management-report-kpi) {
+  min-width: 0 !important;
+}
+main :is(.dashboard-kpi, .marketing-kpi, .management-report-kpi)
+  > div:last-child {
+  min-width: 0 !important;
+  flex: 1 1 auto;
+}
+main :is(.dashboard-kpi, .marketing-kpi, .management-report-kpi)
+  strong {
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Tabelas: ação fixa compacta, conteúdo alcançável ----
+   A ação continua fixa à direita (varredura 10), mas mais estreita
+   para cobrir menos conteúdo ao rolar: respiro e botões compactos
+   no mesmo padrão em todas as tabelas, sombra de separação clara
+   e célula com teto menor (240px) para a tabela rolar menos
+   (Produção media 2128px de tabela em 969px úteis).
+   Tabela sem coluna de ação (histórico imutável, ex.:
+   Movimentações/Estoque — ações ficam no topo da tela) mantém
+   todas as colunas alcançáveis pela rolagem interna com barra
+   visível; nenhuma coluna some fora do contêiner. */
+main table:not(.fc table):not(.budget-document table) td {
+  max-width: 240px !important;
+}
+main table:not(.fc table):not(.budget-document table)
+  :is(th, td):last-child:has(> :is(button, a), > * > :is(button, a)) {
+  padding-inline: 10px !important;
+  box-shadow: -14px 0 16px -12px rgba(42, 36, 24, 0.35) !important;
+}
+main table :is(
+  .modulo-crud-actions, [class*="-actions"], [class*="__acoes"]
+) {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+}
+main table :is(button, a) {
+  padding: 7px 10px !important;
+}
+main :is(
+  [class*="table-wrapper"], [class*="table-wrap"],
+  [class*="table-container"], [class*="tabela-wrapper"],
+  [class*="tabela-wrap"], [class*="tabela-container"]
+) {
+  overscroll-behavior-x: contain;
+}
+
+/* ---------- Sticky nunca sob o topo fixo ----------
+   Cartões laterais fixos declaravam top:20px, mas o cabeçalho do
+   sistema é sticky com 70px (65px no celular): ao rolar, o título
+   do cartão (histórico da ficha, evolução, documentos, agenda)
+   entrava sob o topo e cortava. Um padrão só: sticky de página
+   ancora abaixo do cabeçalho + 16px, com altura máxima da janela
+   restante. Âncoras/destaque do guia seguem a mesma régua. */
+main :is(
+  .history-card, .timeline-card, .odontologia-historico,
+  .anamnese-odontologica__historico, .anamnese-v2__historico,
+  .finance-next-card, .photo-summary-card, .plano-tratamento-lista,
+  .agenda-upcoming-card, .painel-dono-preview
+) {
+  top: 86px !important;
+  max-height: calc(100dvh - 102px) !important;
+}
+main :is(h1, h2, h3, section[id], label, .guia-tela-destaque) {
+  scroll-margin-top: 86px;
+}
+@media (max-width: 900px) {
+  main :is(
+    .history-card, .timeline-card, .odontologia-historico,
+    .anamnese-odontologica__historico, .anamnese-v2__historico,
+    .finance-next-card, .photo-summary-card, .plano-tratamento-lista,
+    .agenda-upcoming-card, .painel-dono-preview
+  ) {
+    top: 81px !important;
+    max-height: calc(100dvh - 97px) !important;
+  }
+  main :is(h1, h2, h3, section[id], label, .guia-tela-destaque) {
+    scroll-margin-top: 81px;
+  }
+}
+
+/* ---------- Campo: altura única, nunca caixa alta ----------
+   Input/select têm a altura do padrão (44px) mesmo quando a
+   coluna vizinha é mais alta (ex.: data da evolução ao lado do
+   seletor de procedimento com ajuda): o rótulo ancora no topo e
+   o campo não estica na grade. Textarea mantém altura própria. */
+main label {
+  align-content: start;
+}
+main :is(input, select):not([type="checkbox"]):not(
+  [type="radio"]
+):not([type="color"]):not([type="file"]):not([type="range"]):not(
+  [type="hidden"]
+) {
+  height: var(--control-height) !important;
+  align-self: start;
+}
+
+/* ---------- Dropdown: sem rolagem horizontal, preço inteiro ----
+   Vale para o seletor buscável e para a lista de procedimento:
+   nome quebra entre palavras, preço/detalhe nunca encolhe nem
+   corta, lista sem rolagem de lado e dentro da tela. */
+.seletor-buscavel-lista,
+.fluxo-seletor-lista {
+  overflow-x: hidden !important;
+  max-width: calc(100vw - 32px) !important;
+  box-sizing: border-box !important;
+}
+.seletor-buscavel-lista > button,
+.fluxo-seletor-item {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.fluxo-seletor-item > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.fluxo-seletor-item > small {
+  flex: none;
+  white-space: nowrap !important;
+}
+.seletor-buscavel-lista > button > small {
+  white-space: normal !important;
+  overflow-wrap: break-word !important;
+}
+
+main .producao-repasse-tabela {
+  min-width: 0 !important;
+}
+
+/* Auditoria no celular é cartão (não tabela rolável): sem ação
+   fixa e sem largura do conteúdo estourando a tela. */
+@media (max-width: 900px) {
+  html body main table.auditoria-table:not(.fc table):not(.budget-document table) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  html body main table.auditoria-table:not(.fc table):not(
+      .budget-document table
+    )
+    :is(th, td):last-child:has(> :is(button, a), > * > :is(button, a)) {
+    position: static !important;
+    box-shadow: none !important;
+  }
+  html body main table.auditoria-table td {
+    max-width: none !important;
+  }
+}

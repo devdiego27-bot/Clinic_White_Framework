@@ -82,10 +82,36 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
   // dispara o evento e as listas são recarregadas na hora.
   useEffect(() => {
     const aoAtualizar = () => recarregarListas();
+    // Cadastro rápido (varredura 11) dispara outro evento: sem
+    // ouvir, produto/procedimento recém-cadastrado não aparecia no
+    // seletor da ficha até recarregar a página. Insere o registro
+    // do evento na hora e reconcilia com a recarga.
+    const aoCadastroRapido = (evento: Event) => {
+      const detalhe = (evento as CustomEvent).detail as
+        | { tipo?: string; registro?: Opcao }
+        | undefined;
+      const registro = detalhe?.registro;
+      if (registro?.id && registro.nome) {
+        const inserir = (lista: Opcao[]) =>
+          [...lista.filter((item) => item.id !== registro.id), registro].sort(
+            (a, b) => a.nome.localeCompare(b.nome, "pt-BR"),
+          );
+        if (/produto/i.test(detalhe?.tipo ?? "")) setProdutos(inserir);
+        if (/procedimento/i.test(detalhe?.tipo ?? "")) {
+          setProcedimentos(inserir);
+        }
+      }
+      recarregarListas();
+    };
     window.addEventListener("modulo-crud-atualizado", aoAtualizar);
+    window.addEventListener("clinica:cadastro-rapido-criado", aoCadastroRapido);
     window.addEventListener("focus", aoAtualizar);
     return () => {
       window.removeEventListener("modulo-crud-atualizado", aoAtualizar);
+      window.removeEventListener(
+        "clinica:cadastro-rapido-criado",
+        aoCadastroRapido,
+      );
       window.removeEventListener("focus", aoAtualizar);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

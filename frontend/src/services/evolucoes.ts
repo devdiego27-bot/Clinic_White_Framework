@@ -4,6 +4,7 @@ import type {
   EvolucaoClinica,
   EvolucaoFormData,
 } from "../types/evolucao";
+import { payloadVinculoEvolucao } from "../utils/evolucao-vinculo-cancelamento";
 import type {
   CertificadoWindows,
   MetodoAssinaturaWindows,
@@ -22,9 +23,30 @@ function prepararFormulario(
   formulario: EvolucaoFormData,
   opcoes: { finalizar?: boolean; ajustesBaixa?: AjusteBaixaEvolucao[] } = {},
 ) {
-  const { pontosAplicacao, ...resto } = formulario;
+  const { pontosAplicacao, vinculoItemChave, confirmarEvolucaoAvulsa, ...resto } =
+    formulario;
   return {
     ...resto,
+    // Vínculo explícito (varredura 11), contrato do backend:
+    // vinculoCobranca { orcamentoItemId | planoItemId } e
+    // confirmarCobrancaDistinta só após confirmação explícita.
+    // Aliases soltos mantidos por compatibilidade.
+    ...(formulario.tipo === "PROCEDIMENTO"
+      ? (() => {
+          const vinculo = payloadVinculoEvolucao(vinculoItemChave || "");
+          const vinculoCobranca = vinculo.orcamentoItemId
+            ? { orcamentoItemId: vinculo.orcamentoItemId }
+            : vinculo.planoTratamentoItemId
+              ? { planoItemId: vinculo.planoTratamentoItemId }
+              : null;
+          return vinculoCobranca
+            ? { vinculoCobranca, ...vinculo }
+            : {};
+        })()
+      : {}),
+    ...(confirmarEvolucaoAvulsa
+      ? { confirmarCobrancaDistinta: true, confirmarEvolucaoAvulsa: true }
+      : {}),
 
     // Data de calendário AAAA-MM-DD (sem -1 dia, contrato do backend).
     data: formulario.data || undefined,
@@ -136,6 +158,15 @@ export async function finalizarEvolucaoPaciente(
       ajustesBaixa.length ? { ajustesBaixa } : {},
     );
 
+  return resposta.data;
+}
+
+export async function buscarPreviaCancelamentoEvolucao(
+  evolucaoId: string,
+) {
+  const resposta = await api.get(
+    `/evolucoes/${evolucaoId}/cancelamento-preview`,
+  );
   return resposta.data;
 }
 

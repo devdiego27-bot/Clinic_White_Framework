@@ -63,7 +63,12 @@ import {
 import {
   centavosOuZero,
   centavosParaNumero,
+  formatarCentavos,
   paraCentavos,
+  previaParcelasCentavos,
+  rotuloParcelamento,
+  saldoParcelaCentavos,
+  textoInputSaldo,
 } from "../../../utils/moeda-centavos";
 import "./financeiro-paciente.css";
 
@@ -189,19 +194,9 @@ function criarFormularioConta():
 function criarFormularioPagamento(
   parcela?: ParcelaReceber,
 ): FormularioPagamento {
-  const saldo =
-    parcela
-      ? Math.max(
-          0,
-          parcela.saldo,
-        )
-      : 0;
-
   return {
-    valor:
-      saldo > 0
-        ? saldo.toFixed(2)
-        : "",
+    // Centavos (varredura 11): float da API nunca exposto no campo.
+    valor: parcela ? textoInputSaldo(parcela.saldo) : "",
 
     formaPagamento: "",
 
@@ -321,14 +316,9 @@ function calcularPercentualPago(
 function obterSaldoParcela(
   parcela: ParcelaReceber,
 ) {
-  return Math.max(
-    0,
-    Number(
-      parcela.saldo ??
-        parcela.valor -
-          parcela.valorPago,
-    ),
-  );
+  // Em centavos e de volta: saldo exibido/comparado é o exato,
+  // sem drift de float antes/depois do recebimento.
+  return centavosParaNumero(saldoParcelaCentavos(parcela));
 }
 
 function FinanceiroPaciente({
@@ -374,6 +364,9 @@ function FinanceiroPaciente({
       OrcamentoFinanceiro[]
     >([]);
 
+  // Erro do recebimento DENTRO do modal (varredura 11): o aviso da
+  // página ficava atrás do modal e parecia que nada aconteceu.
+  const [erroPagamento, setErroPagamento] = useState("");
   const [
     formularioConta,
     setFormularioConta,
@@ -809,10 +802,7 @@ function FinanceiroPaciente({
           orcamento.titulo ||
           "Tratamento odontológico ou estético",
 
-        valorTotal:
-          Number(
-            orcamento.total,
-          ).toFixed(2),
+        valorTotal: textoInputSaldo(orcamento.total),
 
         numeroParcelas:
           String(
@@ -1035,6 +1025,7 @@ function FinanceiroPaciente({
       ),
     });
 
+    setErroPagamento("");
     limparAvisos();
   }
 
@@ -1084,7 +1075,7 @@ function FinanceiroPaciente({
 
     alterarCampoPagamento(
       "valor",
-      saldo.toFixed(2),
+      textoInputSaldo(saldo),
     );
   }
 
@@ -1100,7 +1091,7 @@ function FinanceiroPaciente({
     }
 
     if (!formularioPagamento.formaPagamento) {
-      setErro(opcoesFormaPagamento.length ? "Selecione a forma de pagamento cadastrada." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de receber.");
+      setErroPagamento(opcoesFormaPagamento.length ? "Selecione a forma de pagamento cadastrada." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de receber.");
       return;
     }
     try {
@@ -1126,7 +1117,7 @@ function FinanceiroPaciente({
         ) ||
         valor <= 0
       ) {
-        setErro(
+        setErroPagamento(
           "Informe um valor de pagamento maior que zero.",
         );
 
@@ -1136,7 +1127,7 @@ function FinanceiroPaciente({
       if (
         (paraCentavos(valor) ?? 0) > (paraCentavos(saldo) ?? 0)
       ) {
-        setErro(
+        setErroPagamento(
           `O valor não pode ser maior que o saldo de ${formatarMoeda(
             saldo,
           )}.`,
@@ -1172,18 +1163,32 @@ function FinanceiroPaciente({
       // (antes só depois da recarga; atrasada/falha = "parcela paga"
       // continuava pendente na lista). A recarga abaixo reconcilia
       // com o servidor, inclusive o pagamento no histórico.
-      const saldoRestante = Math.max(0, saldo - valor);
-      const quitada = saldoRestante <= 0.005;
+      const saldoRestanteCentavos = Math.max(
+        0,
+        (paraCentavos(saldo) ?? 0) - (paraCentavos(valor) ?? 0),
+      );
+      const saldoRestante = centavosParaNumero(saldoRestanteCentavos);
+      const quitada = saldoRestanteCentavos === 0;
       setContas((atuais) =>
         atuais.map((conta) =>
           conta.id !== contaIdPaga
             ? conta
             : {
                 ...conta,
-                valorPago: Number(conta.valorPago || 0) + valor,
-                saldo: Math.max(0, Number(conta.saldo || 0) - valor),
+                valorPago: centavosParaNumero(
+                  centavosOuZero(conta.valorPago) + (paraCentavos(valor) ?? 0),
+                ),
+                saldo: centavosParaNumero(
+                  Math.max(
+                    0,
+                    centavosOuZero(conta.saldo) - (paraCentavos(valor) ?? 0),
+                  ),
+                ),
                 status:
-                  Math.max(0, Number(conta.saldo || 0) - valor) <= 0.005
+                  Math.max(
+                    0,
+                    centavosOuZero(conta.saldo) - (paraCentavos(valor) ?? 0),
+                  ) === 0
                     ? "PAGA"
                     : conta.status === "PENDENTE"
                       ? "PARCIAL"
@@ -1193,7 +1198,10 @@ function FinanceiroPaciente({
                     ? parcela
                     : {
                         ...parcela,
-                        valorPago: Number(parcela.valorPago || 0) + valor,
+                        valorPago: centavosParaNumero(
+                          centavosOuZero(parcela.valorPago) +
+                            (paraCentavos(valor) ?? 0),
+                        ),
                         saldo: saldoRestante,
                         status: quitada ? "PAGA" : parcela.status === "PENDENTE" ? "PARCIAL" : parcela.status,
                       },
@@ -1205,14 +1213,25 @@ function FinanceiroPaciente({
         atual
           ? {
               ...atual,
-              totalPago: Number(atual.totalPago || 0) + valor,
-              totalPendente: Math.max(
-                0,
-                Number(atual.totalPendente || 0) - valor,
+              totalPago: centavosParaNumero(
+                centavosOuZero(atual.totalPago) + (paraCentavos(valor) ?? 0),
+              ),
+              totalPendente: centavosParaNumero(
+                Math.max(
+                  0,
+                  centavosOuZero(atual.totalPendente) -
+                    (paraCentavos(valor) ?? 0),
+                ),
               ),
               totalAtrasado:
                 parcelaPaga.status === "ATRASADA"
-                  ? Math.max(0, Number(atual.totalAtrasado || 0) - valor)
+                  ? centavosParaNumero(
+                      Math.max(
+                        0,
+                        centavosOuZero(atual.totalAtrasado) -
+                          (paraCentavos(valor) ?? 0),
+                      ),
+                    )
                   : atual.totalAtrasado,
               parcelasVencidas:
                 quitada && parcelaPaga.status === "ATRASADA"
@@ -1230,6 +1249,7 @@ function FinanceiroPaciente({
         criarFormularioPagamento(),
       );
 
+      setErroPagamento("");
       setMensagem(
         "Pagamento registrado com sucesso.",
       );
@@ -1242,7 +1262,7 @@ function FinanceiroPaciente({
         error,
       );
 
-      setErro(
+      setErroPagamento(
         extrairMensagemErro(
           error,
           "Não foi possível registrar o pagamento.",
@@ -2078,6 +2098,31 @@ function FinanceiroPaciente({
               </label>
             </div>
 
+            {centavosOuZero(formularioConta.valorTotal) > 0 && (
+              <p role="status">
+                Prévia das parcelas:{" "}
+                <strong>
+                  {rotuloParcelamento(
+                    centavosOuZero(formularioConta.valorTotal),
+                    Math.max(
+                      1,
+                      Math.trunc(Number(formularioConta.numeroParcelas) || 1),
+                    ),
+                  )}
+                </strong>{" "}
+                — soma{" "}
+                {formatarCentavos(
+                  previaParcelasCentavos(
+                    centavosOuZero(formularioConta.valorTotal),
+                    Math.max(
+                      1,
+                      Math.trunc(Number(formularioConta.numeroParcelas) || 1),
+                    ),
+                  ).reduce((soma, valor) => soma + valor, 0),
+                )}
+                .
+              </p>
+            )}
             <div className="profile-form-actions">
               <button
                 type="button"
@@ -3059,7 +3104,13 @@ function FinanceiroPaciente({
               </div>
             </div>
 
+            {erroPagamento && (
+              <div role="alert" className="finance-modal-erro" style={{ margin: "0 0 12px", padding: "10px 12px", borderRadius: 10, background: "rgba(185,28,28,.10)", color: "#991b1b", fontWeight: 600 }}>
+                {erroPagamento}
+              </div>
+            )}
             <form
+              noValidate
               onSubmit={
                 salvarPagamento
               }

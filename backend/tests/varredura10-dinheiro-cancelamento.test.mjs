@@ -293,9 +293,14 @@ test("pagamento já estornado não bloqueia; conta e produção cancelam", async
   assert.equal(estado.parcelasCanceladas, 1);
 });
 
-test("conta compartilhada do orçamento não é cancelada pela evolução", async () => {
+// Varredura 11: este teste codificava o defeito — conta
+// compartilhada do orçamento COM pagamento ativo cancelava a
+// evolução sem bloquear. A regra certa: sem recebimento a conta
+// compartilhada é preservada; com recebimento bloqueia 409.
+test("conta compartilhada do orçamento sem recebimento é preservada", async () => {
   const { estado, cliente } = cenarioFinanceiro({
-    pagamentos: [{ id: "pag1", valor: 450, estornado: false }],
+    pagamentos: [],
+    parcelas: [{ id: "par1", status: "PENDENTE", valorPago: 0 }],
     contaDoOrcamento: true,
   });
   const producao = await cancelarFinanceiroEProducaoEvolucao({
@@ -303,6 +308,23 @@ test("conta compartilhada do orçamento não é cancelada pela evolução", asyn
     areaSistema: "HARMONIZACAO",
   });
   assert.equal(producao.statusRepasse, "CANCELADO");
+  assert.equal(estado.contasCanceladas.length, 0);
+});
+
+test("conta compartilhada do orçamento com recebimento bloqueia (varredura 11)", async () => {
+  const { estado, cliente } = cenarioFinanceiro({
+    pagamentos: [{ id: "pag1", valor: 450, estornado: false }],
+    contaDoOrcamento: true,
+  });
+  await assert.rejects(
+    cancelarFinanceiroEProducaoEvolucao({
+      cliente, evolucaoId: "evo1", motivo: "erro de lançamento",
+      areaSistema: "HARMONIZACAO",
+    }),
+    (erro) => erro.codigo === "FINANCEIRO_EVOLUCAO_NAO_CANCELAVEL"
+      && /Estorne o pagamento/.test(erro.message),
+  );
+  assert.equal(estado.producao.statusRepasse, "PREVISTO");
   assert.equal(estado.contasCanceladas.length, 0);
 });
 

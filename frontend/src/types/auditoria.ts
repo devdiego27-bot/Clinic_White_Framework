@@ -37,6 +37,7 @@ export interface AuditoriaRegistro {
   userAgent: string | null;
 
   createdAt: string;
+  areaSistema?: string | null;
 }
 
 export interface PaginacaoAuditoria {

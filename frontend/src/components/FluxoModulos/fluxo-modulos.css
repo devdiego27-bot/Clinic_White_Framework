@@ -70,3 +70,13 @@
 .fluxo-status--atrasada { background: var(--danger-bg); color: var(--danger); }
 .fluxo-status--paga { background: var(--success-bg); color: var(--success); }
 .fluxo-status--parcial { background: var(--warning-bg); color: var(--warning); }
+
+/* Varredura 11 — dropdown de procedimento sem rolagem horizontal
+   e com preço inteiro: nome quebra entre palavras na coluna
+   flexível, preço/duração nunca encolhe, lista sem rolar de lado. */
+.fluxo-seletor-lista { overflow-x: hidden; box-sizing: border-box; max-width: 100%; }
+.fluxo-seletor-item { min-width: 0; box-sizing: border-box; }
+.fluxo-seletor-item > span { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.fluxo-seletor-item > small { flex: none; white-space: nowrap; }
+.fluxo-seletor-selecionado { min-width: 0; }
+.fluxo-seletor-selecionado > span { min-width: 0; overflow-wrap: break-word; }

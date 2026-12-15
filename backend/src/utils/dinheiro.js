@@ -118,3 +118,85 @@ export function parcelasCentavos(totalCentavos, numeroParcelas) {
   return Array.from({ length: parcelas }, (_, indice) =>
     base + (indice < resto ? 1 : 0));
 }
+
+// Prévia de parcelas para a tela (varredura 11): a lista completa,
+// não só "valorParcela" — 500/3 prévia é [166,67, 166,67, 166,66]
+// somando 500,00; multiplicar a primeira parcela por 3 perdia/
+// criava centavo na prévia. Cada valor sai em centavos exatos.
+export function previsaoParcelas(totalCentavos, numeroParcelas) {
+  return parcelasCentavos(totalCentavos, numeroParcelas).map(
+    (centavos, indice) => ({
+      numero: indice + 1,
+      valor: deCentavos(centavos),
+      valorCentavos: centavos,
+    }),
+  );
+}
+
+// Valor monetário qualquer (Decimal, string brasileira, float
+// sujo) -> número JSON com 2 casas exatas. 111.11000061035156
+// vira 111.11; null/ausente continua null.
+export function numeroMonetario(valor) {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const centavos = paraCentavos(valor);
+  return centavos === null ? null : deCentavos(centavos);
+}
+
+// Rede de segurança da serialização JSON (varredura 11): nenhum
+// valor monetário sai com float binário exposto, venha ele de
+// Decimal, de soma em float ou de snapshot antigo. Só chaves de
+// dinheiro são tocadas (valor*, saldo*, desconto, total...);
+// percentual, quantidade, número e contadores ficam intactos.
+const CHAVE_MONETARIA = /^(valor|saldo|desconto|acrescimo|subtotal|total|preco|custo|receita|despesa|lucro|faturamento|comissao|repasse|recebido|pago|aberto|pendente)/i;
+const CHAVE_NAO_MONETARIA = /(percentual|taxa|quantidade|numero|percent|contagem|quantidade)/i;
+
+export function ehChaveMonetaria(chave) {
+  const nome = String(chave || "");
+  if (!nome || CHAVE_NAO_MONETARIA.test(nome)) return false;
+  // *Centavos já é inteiro exato: nunca dividir por 100 de novo.
+  if (/Centavos$/i.test(nome)) return false;
+  // "totalPaginas"/"totalItens" são contadores, não dinheiro.
+  if (/^total(Paginas|Itens|Registros|Producoes|Parcelas|Clientes|Pacientes)$/i.test(nome)) {
+    return false;
+  }
+  return CHAVE_MONETARIA.test(nome);
+}
+
+export function serializarValoresMonetarios(valor, chave = null) {
+  if (Array.isArray(valor)) {
+    return valor.map((item) => serializarValoresMonetarios(item));
+  }
+  if (valor instanceof Date) return valor;
+  if (valor && typeof valor === "object") {
+    if (valor instanceof Prisma.Decimal) {
+      return ehChaveMonetaria(chave) ? numeroMonetario(valor) : valor;
+    }
+    const saida = {};
+    for (const [campo, conteudo] of Object.entries(valor)) {
+      saida[campo] = serializarValoresMonetarios(conteudo, campo);
+    }
+    return saida;
+  }
+  if (typeof valor === "number" && ehChaveMonetaria(chave)) {
+    return numeroMonetario(valor);
+  }
+  if (
+    typeof valor === "string" && ehChaveMonetaria(chave)
+    && /^-?\d+\.\d{3,}$/.test(valor.trim())
+  ) {
+    // Decimal serializado como texto com casas além do centavo.
+    return numeroMonetario(valor);
+  }
+  return valor;
+}
+
+// Middleware: aplica a serialização monetária em toda resposta
+// JSON de sucesso/erro, sem tocar em PDF/stream (só response.json).
+export function serializarRespostasMonetarias(request, response, next) {
+  const jsonOriginal = response.json?.bind(response);
+  if (jsonOriginal) {
+    response.json = (corpo) =>
+      jsonOriginal(serializarValoresMonetarios(corpo));
+  }
+  return next();
+}

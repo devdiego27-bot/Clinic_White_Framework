@@ -127,6 +127,12 @@ export interface EvolucaoClinica {
     quantidadeTotal: number;
   }>;
   baixaEstoque?: BaixaEstoqueEvolucao;
+  // Varredura 11 (contrato defensivo com a frente A): prévia de
+  // cancelamento e vínculo, quando o backend expuser.
+  previaCancelamento?: Record<string, unknown> | null;
+  contaReceber?: Record<string, unknown> | null;
+  planoTratamentoItemId?: string | null;
+  orcamentoItemId?: string | null;
   financeiro?: {
     contaReceberId: string | null;
     orcamentoId: string | null;
@@ -154,4 +160,9 @@ export interface EvolucaoFormData {
   profissionalId?: string;
 
   pontosAplicacao?: PontoAplicacaoFormData[];
+
+  // Vínculo explícito a item aberto (varredura 11): chave do
+  // seletor "plano:<id>"/"orcamento:<id>", "" = avulso.
+  vinculoItemChave?: string;
+  confirmarEvolucaoAvulsa?: boolean;
 }

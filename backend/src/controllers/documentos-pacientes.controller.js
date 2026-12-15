@@ -609,6 +609,19 @@ async function resolverProfissionalDocumento(request, paciente, modelo) {
   return valido ? profissional : null;
 }
 
+function entidadeDocumentoAuditoria(documento, modelo) {
+  const texto = [
+    documento?.tipoDocumento?.nome,
+    documento?.tipoDocumento?.categoriaDocumento,
+    modelo?.tipoDocumento?.nome,
+    modelo?.tipoDocumento?.categoriaDocumento,
+    documento?.titulo,
+  ].filter(Boolean).join(" ").toLowerCase();
+  if (texto.includes("atestado")) return "atestado";
+  if (texto.includes("receita")) return "receita";
+  return "documento do paciente";
+}
+
 const includeDocumento = {
   modelo: {
     select: {
@@ -898,7 +911,7 @@ export async function emitirDocumentoPaciente(
       request,
       acao: "EMITIR",
       modulo: "DOCUMENTOS_PACIENTE",
-      entidade: "DocumentoEmitido",
+      entidade: entidadeDocumentoAuditoria(documento, modelo),
       entidadeId: documento.id,
       descricao: `${modelo.tipoDocumento?.nome || titulo} emitido para ${paciente.nome}.`,
       dadosNovos: {
@@ -991,9 +1004,9 @@ export async function cancelarDocumentoPaciente(
       request,
       acao: "CANCELAR",
       modulo: "DOCUMENTOS_PACIENTE",
-      entidade: "DocumentoEmitido",
+      entidade: entidadeDocumentoAuditoria(documento),
       entidadeId: documento.id,
-      descricao: `${documento.titulo || "Documento"} cancelado.`,
+      descricao: `${documento.tipoDocumento?.nome || documento.titulo || "Documento"} cancelado.`,
       dadosNovos: { documentoId: documento.id, status: documento.status },
     });
 

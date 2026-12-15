@@ -531,6 +531,16 @@ model EvolucaoClinica {
   certificadoThumbprint String?
   assinaturaPadrao      String?
 
+  // Vínculo explícito de cobrança (varredura 11): evolução que
+  // consome item de orçamento/plano aponta para o item — sem gerar
+  // conta/produção duplicada. Null = evolução avulsa ou legada
+  // (legado pode ter o vínculo só no snapshot da produção).
+  orcamentoItemId String?
+  orcamentoItem   OrcamentoItem? @relation("EvolucaoOrcamentoItem", fields: [orcamentoItemId], references: [id], onDelete: SetNull)
+
+  planoTratamentoOdontologicoItemId String?
+  planoTratamentoOdontologicoItem   PlanoTratamentoOdontologicoItem? @relation("EvolucaoItemPlanoOdontologico", fields: [planoTratamentoOdontologicoItemId], references: [id], onDelete: SetNull)
+
   pontosAplicacao EvolucaoPontoAplicacao[]
   contaReceber    ContaReceber? @relation("ContaReceberEvolucaoClinica")
 
@@ -544,6 +554,8 @@ model EvolucaoClinica {
   @@index([areaSistema])
   @@index([areaSistema, pacienteId, data])
   @@index([procedimentoId])
+  @@index([orcamentoItemId])
+  @@index([planoTratamentoOdontologicoItemId])
 }
 
 model FotoPaciente {
@@ -636,6 +648,8 @@ model OrcamentoItem {
 
   quantidade    Decimal @default(1) @db.Decimal(10, 2)
   valorUnitario Decimal @db.Decimal(10, 2)
+
+  evolucoes EvolucaoClinica[] @relation("EvolucaoOrcamentoItem")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2476,6 +2490,8 @@ model PlanoTratamentoOdontologicoItem {
   observacoesFechamentoFinanceiro String? @db.Text
 
   contaReceber ContaReceber? @relation("ContaReceberItemPlanoOdontologico")
+
+  evolucoes EvolucaoClinica[] @relation("EvolucaoItemPlanoOdontologico")
 
   custosProfissionais CustoProfissionalProcedimento[]
   createdAt           DateTime                        @default(now())

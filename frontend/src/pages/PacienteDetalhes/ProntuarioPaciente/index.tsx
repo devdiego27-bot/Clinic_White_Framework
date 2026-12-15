@@ -42,6 +42,7 @@ import {
 
 import {
   atualizarEvolucaoPaciente,
+  buscarPreviaCancelamentoEvolucao,
   cancelarEvolucaoPaciente,
   criarEvolucaoPaciente,
   excluirRascunhoEvolucao,
@@ -77,6 +78,17 @@ import {
   profissionalVisivelNaArea,
 } from "../../../utils/profissional-padrao";
 import { formatarRotuloClinica } from "../../../utils/rotulos-clinica";
+import api from "../../../services/api";
+import { listarPlanosTratamentoPaciente } from "../../../services/plano-tratamento-odontologico";
+import {
+  detalhesCancelamentoEvolucao,
+  ehConflitoVinculoEvolucao,
+  itensVinculaveisCompativeis,
+  itensVinculaveisDeOrcamentos,
+  itensVinculaveisDePlanos,
+  mensagemCancelamentoComRecebido,
+  type ItemVinculavelEvolucao,
+} from "../../../utils/evolucao-vinculo-cancelamento";
 import "./prontuario-paciente.css";
 
 interface ProntuarioPacienteProps {
@@ -363,6 +375,39 @@ function ProntuarioPaciente({
     useState<string | null>(null);
   const [resultadoBaixa, setResultadoBaixa] =
     useState<BaixaEstoqueEvolucao | null>(null);
+  // Itens abertos de plano/orçamento do paciente (varredura 11):
+  // evolução de procedimento já planejado/orçado oferece vínculo
+  // em vez de lançar avulso e duplicar cobrança/produção.
+  const [itensVinculaveis, setItensVinculaveis] = useState<
+    ItemVinculavelEvolucao[]
+  >([]);
+  const carregarItensVinculaveis = async () => {
+    const [planos, orcamentos] = await Promise.allSettled([
+      ehHarmonizacao
+        ? Promise.resolve([])
+        : listarPlanosTratamentoPaciente(paciente.id),
+      api
+        .get(`/pacientes/${paciente.id}/orcamentos`)
+        .then((resposta) => resposta.data),
+    ]);
+    setItensVinculaveis([
+      ...(planos.status === "fulfilled"
+        ? itensVinculaveisDePlanos(planos.value)
+        : []),
+      ...(orcamentos.status === "fulfilled"
+        ? itensVinculaveisDeOrcamentos(orcamentos.value)
+        : []),
+    ]);
+  };
+  useEffect(() => {
+    void carregarItensVinculaveis();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paciente.id, areaAtiva]);
+  const itensCompativeis = itensVinculaveisCompativeis(
+    itensVinculaveis,
+    formulario.procedimentoId,
+    procedimentoSelecionado?.nome,
+  );
   const [proximoPasso, setProximoPasso] = useState<{
     procedimentoId?: string;
     procedimentoNome?: string;
@@ -707,7 +752,44 @@ function ProntuarioPaciente({
       console.error(
         erroSalvamento,
       );
-
+      // Conflito de vínculo do backend (varredura 11): oferece
+      // vincular ao item aberto ou confirmar avulso, sem perder o
+      // formulário nem duplicar cobrança em silêncio.
+      const dadosErro = axios.isAxiosError(erroSalvamento)
+        ? erroSalvamento.response?.data
+        : null;
+      if (
+        ehConflitoVinculoEvolucao(dadosErro) &&
+        !formulario.vinculoItemChave &&
+        !formulario.confirmarEvolucaoAvulsa
+      ) {
+        await carregarItensVinculaveis();
+        const vincular = await confirmarInterno({
+          titulo: "Este procedimento já está em plano/orçamento aberto",
+          texto:
+            `${extrairMensagemErro(erroSalvamento, "Já existe item aberto compatível para este paciente.")} ` +
+            "Vincular a evolução a esse item evita cobrança/produção duplicadas. " +
+            "Escolha o item no campo “Vincular a item de plano/orçamento” e salve de novo; " +
+            "ou confirme abaixo que é um lançamento avulso, distinto do planejado/orçado.",
+          confirmar: "É avulso: salvar sem vincular",
+          cancelar: "Voltar e vincular",
+          perigo: true,
+        });
+        if (vincular) {
+          setFormulario((atual) => ({
+            ...atual,
+            confirmarEvolucaoAvulsa: true,
+          }));
+          setErro(
+            "Confirme o salvamento novamente para lançar como avulso (sem vínculo), ou escolha o item de plano/orçamento para vincular.",
+          );
+        } else {
+          setErro(
+            "Selecione o item aberto no campo “Vincular a item de plano/orçamento” e salve novamente.",
+          );
+        }
+        return;
+      }
       setErro(
         extrairMensagemErro(
           erroSalvamento,
@@ -1103,12 +1185,16 @@ function ProntuarioPaciente({
       console.error(
         erroFinalizacao,
       );
-
+      const dadosErro = axios.isAxiosError(erroFinalizacao)
+        ? erroFinalizacao.response?.data
+        : null;
       setErro(
-        extrairMensagemErro(
-          erroFinalizacao,
-          "Não foi possível finalizar a evolução.",
-        ),
+        ehConflitoVinculoEvolucao(dadosErro)
+          ? `${extrairMensagemErro(erroFinalizacao, "Já existe item aberto compatível.")} Edite o rascunho e vincule ao item de plano/orçamento, ou confirme o lançamento avulso ao salvar, para não duplicar a cobrança.`
+          : extrairMensagemErro(
+              erroFinalizacao,
+              "Não foi possível finalizar a evolução.",
+            ),
       );
     }
     finally {
@@ -1144,13 +1230,26 @@ function ProntuarioPaciente({
       return;
     }
 
+    // Prévia real do backend (varredura 11): valores que serão
+    // revertidos; se a prévia falhar, o diálogo usa os dados da
+    // própria evolução e diz o que não veio detalhado.
+    const previaCancelamento = await buscarPreviaCancelamentoEvolucao(
+      evolucao.id,
+    ).catch(() => null);
+    const evolucaoComPrevia = previaCancelamento
+      ? { ...evolucao, cancelamentoPreview: previaCancelamento }
+      : evolucao;
+
     const motivo = await pedirMotivoInterno({
       titulo: "Cancelar esta evolução?",
+      // Valores reais (varredura 11), não texto genérico: produtos/
+      // quantidades, conta, produção, repasse e recebido a partir
+      // da evolução e da prévia do backend quando houver.
       detalhes: [
         `Registro: ${evolucao.titulo || nomesTipo[evolucao.tipo]} (${nomesStatus[evolucao.status].toLowerCase()}).`,
-        "A baixa de estoque desta evolução será devolvida ao saldo/lote de origem.",
-        "Conta a receber e produção/repasse gerados por esta evolução serão estornados pelo sistema; se já houver recebimento, o sistema recusará e explicará o caminho.",
-        "O registro clínico permanece preservado no histórico como cancelado, com o motivo.",
+        ...detalhesCancelamentoEvolucao(evolucaoComPrevia).filter(
+          (linha) => !linha.startsWith("Registro:"),
+        ),
       ],
       rotuloMotivo: "Motivo do cancelamento",
       confirmar: "Cancelar evolução e reverter",
@@ -1181,17 +1280,30 @@ function ProntuarioPaciente({
             : item,
         ),
       );
+      // Painel de pendência/resultado de baixa não fica órfão após
+      // cancelar (varredura 11): limpa e recarrega lista + itens
+      // vinculáveis (o item volta a ficar aberto, se for o caso).
+      setResultadoBaixa(null);
+      setConferenciaBaixa(null);
       setMensagem(
         "Evolução cancelada: estoque devolvido e vínculos financeiros/produção estornados conforme o registro. O histórico foi preservado.",
       );
       await carregarEvolucoes(false);
+      await carregarItensVinculaveis();
     } catch (erroCancelamento) {
       console.error(erroCancelamento);
+      const statusHttp = axios.isAxiosError(erroCancelamento)
+        ? erroCancelamento.response?.status
+        : undefined;
+      const dadosErro = axios.isAxiosError(erroCancelamento)
+        ? erroCancelamento.response?.data
+        : null;
       setErro(
-        extrairMensagemErro(
-          erroCancelamento,
-          "Não foi possível cancelar a evolução. Nada foi revertido; tente novamente.",
-        ),
+        mensagemCancelamentoComRecebido(statusHttp, dadosErro) ||
+          extrairMensagemErro(
+            erroCancelamento,
+            "Não foi possível cancelar a evolução. Nada foi revertido; tente novamente.",
+          ),
       );
     } finally {
       setProcessandoId(null);
@@ -1352,6 +1464,34 @@ function ProntuarioPaciente({
                   <span>Quantidade realizada *</span>
                   <input type="number" required min="0.001" step="0.001" value={formulario.quantidadeRealizada} onChange={(evento) => alterarCampo("quantidadeRealizada", evento.target.value)} />
                 </label>
+                {itensCompativeis.length > 0 && (
+                  <label>
+                    <span>Vincular a item de plano/orçamento</span>
+                    <select
+                      value={formulario.vinculoItemChave || ""}
+                      onChange={(evento) =>
+                        setFormulario((atual) => ({
+                          ...atual,
+                          vinculoItemChave: evento.target.value,
+                          confirmarEvolucaoAvulsa: false,
+                        }))
+                      }
+                    >
+                      <option value="">
+                        Não vincular (lançamento avulso)
+                      </option>
+                      {itensCompativeis.map((item) => (
+                        <option key={item.chave} value={item.chave}>
+                          {item.rotulo}
+                        </option>
+                      ))}
+                    </select>
+                    <small>
+                      Há item aberto deste procedimento para o paciente.
+                      Vincular evita cobrança e produção duplicadas.
+                    </small>
+                  </label>
+                )}
               </>}
 
               <label>

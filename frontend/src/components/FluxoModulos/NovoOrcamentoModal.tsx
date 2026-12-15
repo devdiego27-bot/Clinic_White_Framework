@@ -16,11 +16,13 @@ import type { Orcamento } from "../../types/orcamento";
 import { profissionalVisivelNaArea } from "../../utils/profissional-padrao";
 import { rotuloFormaComArea } from "../../services/area-e-forma-pagamento";
 import { exemplosPorArea } from "../../utils/area-sistema";
-import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
+import { filtrarOpcoesSeletor } from "../../utils/busca-e-datas";
 import {
   centavosOuZero,
   centavosParaNumero,
   formatarCentavos,
+  previaParcelasCentavos,
+  rotuloParcelamento,
   totalItemCentavos,
 } from "../../utils/moeda-centavos";
 import {
@@ -94,6 +96,7 @@ function NovoOrcamentoModal({
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const temporizador = useRef<number | null>(null);
+  const sequenciaBuscaPaciente = useRef(0);
   const { areaAtiva } = useAuth();
 
   useEffect(() => {
@@ -155,34 +158,35 @@ function NovoOrcamentoModal({
 
   function buscarPacientes(texto: string) {
     if (temporizador.current) window.clearTimeout(temporizador.current);
+    const sequencia = ++sequenciaBuscaPaciente.current;
     temporizador.current = window.setTimeout(() => {
       api
         .get<PacienteOpcao[] | { pacientes?: PacienteOpcao[] }>("/pacientes", {
           params: texto.trim() ? { pesquisa: texto.trim() } : {},
         })
         .then((resposta) => {
+          // Resposta fora de ordem não sobrescreve a busca atual
+          // (varredura 11: parecia que digitar só reordenava).
+          if (sequencia !== sequenciaBuscaPaciente.current) return;
           const lista = Array.isArray(resposta.data)
             ? resposta.data
             : resposta.data.pacientes ?? [];
-          // Busca sem acento também no cliente: o digitado manda.
-          setPacientes(
-            lista
-              .filter((opcao) =>
-                textoCorrespondeBusca(
-                  `${opcao.nome ?? ""} ${opcao.telefone ?? ""}`,
-                  texto,
-                ),
-              )
-              .slice(0, 30),
-          );
+          setPacientes(lista);
           setListaPacientesAberta(true);
         })
         .catch(() => {
+          if (sequencia !== sequenciaBuscaPaciente.current) return;
           setPacientes([]);
           setListaPacientesAberta(true);
         });
     }, 250);
   }
+  // Lista exibida filtrada de forma síncrona pelo termo atual.
+  const pacientesVisiveis = filtrarOpcoesSeletor(
+    pacientes,
+    paciente ? "" : buscaPaciente,
+    (opcao) => `${opcao.nome ?? ""} ${opcao.telefone ?? ""}`,
+  );
 
   async function salvar() {
     if (!paciente) {
@@ -310,7 +314,9 @@ function NovoOrcamentoModal({
               value={buscaPaciente}
               placeholder="Digite para buscar o paciente"
               aria-label="Paciente"
-              onFocus={() => buscarPacientes(paciente ? "" : buscaPaciente)}
+              onFocus={() => {
+                if (!paciente) buscarPacientes(buscaPaciente);
+              }}
               onChange={(evento) => {
                 const texto = evento.target.value;
                 setBuscaPaciente(texto);
@@ -339,12 +345,12 @@ function NovoOrcamentoModal({
             )}
             {listaPacientesAberta && (
               <div className="fluxo-seletor-lista" role="listbox">
-                {pacientes.length === 0 ? (
+                {pacientesVisiveis.length === 0 ? (
                   <div className="fluxo-seletor-vazio">
                     Nenhum paciente encontrado.
                   </div>
                 ) : (
-                  pacientes.map((opcao) => (
+                  pacientesVisiveis.map((opcao) => (
                     <button
                       key={opcao.id}
                       type="button"
@@ -536,6 +542,25 @@ function NovoOrcamentoModal({
 
         <p>
           Total: <strong>{formatarCentavos(totalCentavos)}</strong>
+          {totalCentavos > 0 && (
+            <>
+              {" — "}
+              <strong>
+                {rotuloParcelamento(
+                  totalCentavos,
+                  Math.max(1, Math.trunc(Number(parcelas) || 1)),
+                )}
+              </strong>{" "}
+              (
+              {previaParcelasCentavos(
+                totalCentavos,
+                Math.max(1, Math.trunc(Number(parcelas) || 1)),
+              )
+                .map((valor) => formatarCentavos(valor))
+                .join(" + ")}
+              )
+            </>
+          )}
         </p>
         <div className="fluxo-modal-acoes">
           <button

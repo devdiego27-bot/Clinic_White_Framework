@@ -31,7 +31,6 @@ import { confirmarInterno } from "../../utils/dialogo-interno";
 import { rotuloOpcaoArea } from "../../utils/area-sistema";
 import {
   erroDataNascimento,
-  hojeISOlocal,
   normalizarTextoBusca,
 } from "../../utils/busca-e-datas";
 import {
@@ -434,6 +433,10 @@ function Pacientes() {
   ) {
     event.preventDefault();
 
+    if (!formulario.nome.trim()) {
+      setErro("Informe o nome completo do paciente.");
+      return;
+    }
     const erroNascimento = erroDataNascimento(formulario.dataNascimento);
     if (erroNascimento) {
       setErro(erroNascimento);
@@ -986,6 +989,7 @@ dataUltimoContato:
         )}
 
         <form
+          noValidate
           onSubmit={
             salvarPaciente
           }
@@ -1035,8 +1039,6 @@ dataUltimoContato:
                   <span>Data de nascimento</span>
                   <input
                     type="date"
-                    min="1900-01-01"
-                    max={hojeISOlocal()}
                     value={formulario.dataNascimento}
                     onChange={(event) =>
                       alterarCampo("dataNascimento", event.target.value)
@@ -1126,8 +1128,6 @@ dataUltimoContato:
 
                 <input
                   type="date"
-                  min="1900-01-01"
-                  max={hojeISOlocal()}
                   value={
                     formulario.dataNascimento
                   }

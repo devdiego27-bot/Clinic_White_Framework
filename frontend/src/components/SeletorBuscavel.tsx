@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { textoCorrespondeBusca } from "../utils/busca-e-datas";
+import { filtrarOpcoesSeletor } from "../utils/busca-e-datas";
 import { rotuloAreaSistema } from "../utils/area-sistema";
 
 // Seletor com busca digitável (2026-12-12; varredura 5): substitui o
@@ -69,18 +69,16 @@ export default function SeletorBuscavel({
     });
   }, [opcoes]);
 
-  const filtradas = useMemo(() => {
-    const termo = (busca ?? "").trim();
-    const lista = termo
-      ? opcoesUnicas.filter((opcao) =>
-          textoCorrespondeBusca(
-            `${opcao.rotulo} ${opcao.detalhe ?? ""} ${rotuloAreaSistema(opcao.areaSistema) ?? ""}`,
-            termo,
-          ),
-        )
-      : opcoesUnicas;
-    return lista.slice(0, 30);
-  }, [busca, opcoesUnicas]);
+  const filtradas = useMemo(
+    () =>
+      filtrarOpcoesSeletor(
+        opcoesUnicas,
+        busca ?? "",
+        (opcao) =>
+          `${opcao.rotulo} ${opcao.detalhe ?? ""} ${rotuloAreaSistema(opcao.areaSistema) ?? ""}`,
+      ),
+    [busca, opcoesUnicas],
+  );
 
   useEffect(() => {
     function fechar(evento: MouseEvent) {

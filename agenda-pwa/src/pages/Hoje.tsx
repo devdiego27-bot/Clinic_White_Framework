@@ -504,7 +504,7 @@ export default function Hoje() {
               </span>
 
               <small>
-                {restante.length}
+                {ativosHoje.length}
               </small>
             </div>
 
@@ -516,12 +516,15 @@ export default function Hoje() {
                 </div>
 
                 <strong>
-                  Tudo certo
+                  {proximo
+                    ? "Só o próximo paciente"
+                    : "Tudo certo"}
                 </strong>
 
                 <p>
-                  Não há outros
-                  atendimentos para hoje.
+                  {proximo
+                    ? "É o único atendimento de hoje — ele está em destaque acima."
+                    : "Não há atendimentos para hoje."}
                 </p>
               </div>
             ) : (

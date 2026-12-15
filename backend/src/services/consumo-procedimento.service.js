@@ -379,6 +379,67 @@ export async function consumirEstoqueDoProcedimento({
   return { consumo: consumoFinal, idempotente: false, movimentacoes, transferencias, pendencias };
 }
 
+// Prévia real do estorno (varredura 11): o que volta ao estoque
+// se cancelar — produto, quantidade exata baixada (parcial devolve
+// só a parte baixada), área de cada perna (transferência entre
+// áreas desfaz as duas) e pendências que serão limpas.
+export async function preverEstornoEstoqueDoProcedimento({
+  cliente,
+  areaSistema,
+  origemTipo,
+  origemRegistroId,
+}) {
+  if (!cliente?.consumoEstoqueProcedimento?.findFirst) {
+    return { itens: [], pendencias: [], jaEstornado: false };
+  }
+  const consumo = await cliente.consumoEstoqueProcedimento.findFirst({
+    where: { areaSistema, origemTipo, origemRegistroId },
+    include: {
+      construtorIaConsumoEstoqueProcedimentoMovimentacaoConsumoEstoqueProcedimentoId: {
+        include: {
+          movimentacaoEstoque: {
+            select: {
+              id: true,
+              produtoId: true,
+              tipoMovimentacao: true,
+              areaSistema: true,
+              quantidade: true,
+              produto: { select: { nome: true, unidadeMedida: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!consumo) return { itens: [], pendencias: [], jaEstornado: false };
+  const vinculos = consumo
+    .construtorIaConsumoEstoqueProcedimentoMovimentacaoConsumoEstoqueProcedimentoId
+    || [];
+  return {
+    jaEstornado: Boolean(consumo.estornadoEm),
+    itens: vinculos.map((vinculo) => {
+      const movimentacao = vinculo.movimentacaoEstoque || {};
+      return {
+        produtoId: movimentacao.produtoId ?? null,
+        produtoNome: movimentacao.produto?.nome
+          || movimentacao.produtoNome
+          || null,
+        unidade: movimentacao.produto?.unidadeMedida || null,
+        quantidade: movimentacao.quantidade === undefined
+          || movimentacao.quantidade === null
+          ? null
+          : Number(new Prisma.Decimal(movimentacao.quantidade).toDecimalPlaces(3)),
+        areaSistema: movimentacao.areaSistema || vinculo.areaSistema || areaSistema,
+        tipoMovimentacao: movimentacao.tipoMovimentacao ?? null,
+        seraDevolvido: !consumo.estornadoEm,
+      };
+    }),
+    pendencias: Array.isArray(consumo.pendenciasEstoque)
+      ? consumo.pendenciasEstoque
+      : [],
+  };
+}
+
 export async function estornarEstoqueDoProcedimento({
   cliente,
   areaSistema,

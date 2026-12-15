@@ -7,8 +7,19 @@ import { sanitizarDescricaoAuditoria } from "../utils/auditoria.js";
 // não aparecem na Harmonização. O filtro usa a coluna areaSistema
 // (varredura 5), o módulo exclusivo e o legado em dadosNovos.
 export const MODULOS_EXCLUSIVOS_AREA = {
-  ODONTOLOGIA: ["LABORATORIO_PROTESE", "ORTODONTIA"],
+  // Exclusivos da Odontologia (varredura 11): prontuário/odontograma,
+  // plano de tratamento e prescrição odontológica não aparecem na
+  // Harmonização. Documento do paciente NÃO é exclusivo (atestado
+  // da Harmonização precisa aparecer).
+  ODONTOLOGIA: [
+    "LABORATORIO_PROTESE", "ORTODONTIA", "PRONTUARIOS",
+    "PLANOS_TRATAMENTO", "PRESCRICOES",
+  ],
   HARMONIZACAO: [],
+};
+export const ROTULOS_AREA_AUDITORIA = {
+  ODONTOLOGIA: "Odontologia",
+  HARMONIZACAO: "Harmonização",
 };
 export const MODULOS_AUDITORIA = [
   "AGENDA", "PACIENTES", "CLINICA", "FINANCEIRO", "ORCAMENTOS",
@@ -23,6 +34,11 @@ export const MODULOS_AUDITORIA = [
   "CATEGORIAS_PRODUTOS", "MARCAS_PRODUTOS", "UNIDADES_MEDIDA",
   "ORIGENS_PACIENTES", "SALAS_ATENDIMENTO", "EQUIPAMENTOS",
   "TIPOS_DOCUMENTOS", "MODELOS_DOCUMENTOS", "FORMAS_PAGAMENTO",
+  // Gravados pelo middleware/controllers e ausentes do filtro
+  // (varredura 11): filtrar por eles retornava vazio e a auditoria
+  // "sumia" da tela.
+  "PLANOS_TRATAMENTO", "PRESCRICOES", "DOCUMENTOS_PACIENTE",
+  "PRONTUARIOS", "FICHA_INSUMOS",
 ];
 export const MODULOS_PAI_AUDITORIA = {
   FINANCEIRO: [
@@ -37,7 +53,7 @@ export const MODULOS_PAI_AUDITORIA = {
     "CADASTROS", "PROCEDIMENTOS", "CONVENIOS", "CATEGORIAS_PRODUTOS",
     "MARCAS_PRODUTOS", "UNIDADES_MEDIDA", "ORIGENS_PACIENTES",
     "SALAS_ATENDIMENTO", "EQUIPAMENTOS", "TIPOS_DOCUMENTOS",
-    "MODELOS_DOCUMENTOS", "FORMAS_PAGAMENTO",
+    "MODELOS_DOCUMENTOS", "FORMAS_PAGAMENTO", "FICHA_INSUMOS",
   ],
 };
 export function modulosFiltroAuditoria(modulo) {
@@ -199,12 +215,11 @@ export function extrairNomeRegistroAuditoria(registro) {
   const dados = registro?.dadosNovos;
   const candidatos = [
     dados?.nomeRegistro,
+    dados?.titulo,
+    dados?.procedimentoNome,
+    dados?.referenteA,
     dados?.nome,
     dados?.pacienteNome,
-    dados?.profissionalNome,
-    dados?.procedimentoNome,
-    dados?.titulo,
-    dados?.referenteA,
   ];
   for (const candidato of candidatos) {
     if (typeof candidato === "string" && candidato.trim()) {
@@ -215,7 +230,8 @@ export function extrairNomeRegistroAuditoria(registro) {
   return entreAspas ? entreAspas[1].trim() : null;
 }
 
-function enriquecerAuditoria(registro) {
+function enriquecerAuditoria(registro, areaSistemaAtiva = null) {
+  const areaRegistro = registro.areaSistema ?? registro.dadosNovos?.areaSistema ?? null;
   const { entidadeId, ...resto } = registro;
   return {
     ...resto,
@@ -224,12 +240,51 @@ function enriquecerAuditoria(registro) {
     descricao: sanitizarDescricaoAuditoria(registro.descricao, entidadeId),
     dadosAnteriores: sanitizarDadosAuditoria(registro.dadosAnteriores),
     dadosNovos: sanitizarDadosAuditoria(registro.dadosNovos),
-    areaSistema: registro.areaSistema ?? registro.dadosNovos?.areaSistema ?? null,
+    areaSistema: areaRegistro,
+    areaSistemaRotulo: ROTULOS_AREA_AUDITORIA[areaRegistro] || null,
+    pertenceAreaAtiva: areaSistemaAtiva
+      ? auditoriaVisivelNaArea(registro, areaSistemaAtiva)
+      : null,
     nomeRegistro: extrairNomeRegistroAuditoria(registro),
     // Nome completo gravado na auditoria (nunca só o primeiro nome
     // quando o cadastro tem o nome completo).
     usuarioNomeCompleto: registro.usuarioNome || null,
   };
+}
+
+export function montarFiltroAreaAuditoria(areaSistema) {
+  const ambas = areaSistema === "AMBAS";
+  const exclusivosOutraArea = ambas ? [] : Object.entries(MODULOS_EXCLUSIVOS_AREA)
+    .filter(([area]) => area !== areaSistema)
+    .flatMap(([, modulos]) => modulos);
+  return {
+    areaSistema: areaSistema || null,
+    rotulo: ambas ? "Ambas as áreas" : ROTULOS_AREA_AUDITORIA[areaSistema] || null,
+    aplicado: Boolean(areaSistema),
+    incluiLegadoSemArea: true,
+    modulosExclusivosOutraArea: areaSistema && !ambas ? exclusivosOutraArea : [],
+    mensagem: ambas
+      ? "Mostrando auditoria de ambas as áreas."
+      : areaSistema
+        ? `Mostrando auditoria de ${ROTULOS_AREA_AUDITORIA[areaSistema]} (inclui registros antigos sem área).`
+        : "Mostrando auditoria de todas as áreas.",
+  };
+}
+
+// Filtro de área pedido na tela (varredura 11): honrado somente
+// dentro das áreas permitidas do usuário (lista vazia = ambas);
+// fora disso vale a área ativa do contexto, sem vazar outra área.
+export function areaAuditoriaSolicitada(request) {
+  const pedida = String(
+    request?.query?.areaSistema ?? request?.query?.area ?? "",
+  ).trim().toUpperCase();
+  if (!["ODONTOLOGIA", "HARMONIZACAO", "AMBAS"].includes(pedida)) return null;
+  const permitidas = request?.usuario?.areasPermitidas;
+  const temAmbas = !Array.isArray(permitidas) || permitidas.length === 0
+    || (permitidas.includes("ODONTOLOGIA") && permitidas.includes("HARMONIZACAO"));
+  if (pedida === "AMBAS") return temAmbas ? "AMBAS" : null;
+  if (Array.isArray(permitidas) && permitidas.length && !permitidas.includes(pedida)) return null;
+  return pedida;
 }
 
 export async function listarAuditorias(
@@ -317,7 +372,10 @@ export async function listarAuditorias(
       );
     }
 
-    const areaSistema = obterAreaAtivaContexto();
+    const areaPedida = areaAuditoriaSolicitada(request);
+    const areaSistema = areaPedida === "AMBAS"
+      ? null
+      : areaPedida || obterAreaAtivaContexto();
     const where = {};
     const modulosPermitidos = modulosAuditoriaDaArea(areaSistema);
     if (areaSistema) {
@@ -343,6 +401,7 @@ export async function listarAuditorias(
           auditorias: [],
           modulosDisponiveis: modulosPermitidos,
           areaSistema,
+          filtroArea: montarFiltroAreaAuditoria(areaPedida || areaSistema),
           paginacao: { pagina, limite, total: 0, totalPaginas: 1 },
         });
       }
@@ -376,37 +435,32 @@ export async function listarAuditorias(
       }
     }
 
-    // Busca sem acento em memória (varredura 10), abaixo.
-    let auditorias;
-    let total;
+    // Busca sem acento e legado com área só em dadosNovos são
+    // filtrados em memória ANTES de paginar (varredura 11): antes
+    // a página vinha curta e o total contava registro de outra
+    // área que depois sumia da lista.
+    const encontradas = await prisma.auditoria.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+    });
+    let filtradas = encontradas.filter(
+      (registro) => auditoriaVisivelNaArea(registro, areaSistema),
+    );
     if (busca) {
-      const encontradas = await prisma.auditoria.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-      });
-      const filtradas = filtrarPorBuscaSemAcento(encontradas, busca, [
+      filtradas = filtrarPorBuscaSemAcento(filtradas, busca, [
         "usuarioNome", "usuarioEmail", "descricao", "modulo", "acao", "entidade",
-      ]).filter((registro) => auditoriaVisivelNaArea(registro, areaSistema));
-      total = filtradas.length;
-      auditorias = filtradas.slice((pagina - 1) * limite, pagina * limite);
-    } else {
-      [auditorias, total] = await prisma.$transaction([
-        prisma.auditoria.findMany({
-          where,
-          orderBy: { createdAt: "desc" },
-          skip: (pagina - 1) * limite,
-          take: limite,
-        }),
-        prisma.auditoria.count({ where }),
       ]);
     }
+    const total = filtradas.length;
+    const auditorias = filtradas.slice((pagina - 1) * limite, pagina * limite);
 
     return response.json({
-      auditorias: auditorias
-        .filter((registro) => auditoriaVisivelNaArea(registro, areaSistema))
-        .map(enriquecerAuditoria),
+      auditorias: auditorias.map(
+        (registro) => enriquecerAuditoria(registro, areaSistema),
+      ),
       modulosDisponiveis: modulosPermitidos,
       areaSistema,
+      filtroArea: montarFiltroAreaAuditoria(areaPedida || areaSistema),
 
       paginacao: {
         pagina,
@@ -451,9 +505,10 @@ export async function buscarAuditoria(
       );
     }
 
-    return response.json(
-      enriquecerAuditoria(auditoria),
-    );
+    return response.json({
+      ...enriquecerAuditoria(auditoria, obterAreaAtivaContexto()),
+      filtroArea: montarFiltroAreaAuditoria(obterAreaAtivaContexto()),
+    });
   } catch (error) {
     return tratarErro(
       error,

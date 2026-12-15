@@ -23,9 +23,11 @@ import {
 import { normalizarAreaSistema, rotuloAreaSistema } from "../lib/escopo-area.js";
 import {
   deCentavos,
+  numeroMonetario,
   multiplicarCentavos,
   paraCentavos,
   parcelasCentavos,
+  previsaoParcelas,
 } from "../utils/dinheiro.js";
 
 /*
@@ -704,7 +706,7 @@ export function mapearPlanoLegado(plano) {
     procedimento: item.procedimentoNome,
     descricao: item.descricao,
     quantidade: numeroSeguro(item.quantidade) || 1,
-    valorUnitario: numeroSeguro(item.valorUnitario),
+    valorUnitario: numeroMonetario(item.valorUnitario) ?? 0,
     duracaoMinutos: item.procedimento?.duracaoMinutos ?? null,
     status: item.status,
   }));
@@ -745,6 +747,7 @@ export function mapearPlanoLegado(plano) {
     subtotal,
     total,
     valorParcela: deCentavos(parcelasCentavos(totalCentavos, parcelas)[0] ?? 0),
+    previsaoParcelas: previsaoParcelas(totalCentavos, parcelas),
     formaPagamento: plano.formaPagamento ?? null,
     formaPagamentoCombinada: plano.formaPagamento ?? null,
     parcelas,

@@ -128,16 +128,97 @@ export function dividirEmParcelasCentavos(
   );
 }
 
-/** Rótulo do parcelamento: "3x de R$ 33,34" ou faixa quando varia. */
+/**
+ * Rótulo do parcelamento com os valores EXATOS de cada parcela
+ * (varredura 11): o resumo antigo "maior na 1ª, menor nas demais"
+ * perdia centavo quando o resto era > 1 — R$ 500,00 em 3x virava
+ * 166,67 + 166,66 + 166,66 = 499,99 na leitura da tela, embora a
+ * divisão real seja 166,67 + 166,67 + 166,66 = 500,00. Agrupa por
+ * valor contando quantas parcelas têm cada um, na ordem.
+ */
 export function rotuloParcelamento(
   totalCentavos: number,
   parcelas: number,
 ): string {
   const valores = dividirEmParcelasCentavos(totalCentavos, parcelas);
-  const maior = Math.max(...valores);
-  const menor = Math.min(...valores);
-  if (maior === menor) {
-    return `${valores.length}x de ${formatarCentavos(maior)}`;
+  const grupos: Array<{ valor: number; quantidade: number }> = [];
+  for (const valor of valores) {
+    const ultimo = grupos[grupos.length - 1];
+    if (ultimo && ultimo.valor === valor) ultimo.quantidade += 1;
+    else grupos.push({ valor, quantidade: 1 });
   }
-  return `${valores.length}x (${formatarCentavos(maior)} na 1ª, ${formatarCentavos(menor)} nas demais)`;
+  if (grupos.length === 1) {
+    return `${valores.length}x de ${formatarCentavos(grupos[0].valor)}`;
+  }
+  const partes = grupos.map(
+    (grupo) => `${grupo.quantidade}x de ${formatarCentavos(grupo.valor)}`,
+  );
+  return `${valores.length}x (${partes.join(" e ")})`;
+}
+
+/** Prévia das parcelas em centavos: soma sempre igual ao total. */
+export function previaParcelasCentavos(
+  totalCentavos: number,
+  parcelas: number,
+): number[] {
+  return dividirEmParcelasCentavos(totalCentavos, parcelas);
+}
+
+/**
+ * Saldo restante em centavos a partir de valores da API/formulário
+ * (varredura 11): float da API (111.11000061035156) nunca vai para
+ * a tela nem para o campo de recebimento — entra em centavos uma
+ * única vez e sai formatado/com 2 casas.
+ */
+export function saldoRestanteCentavos(
+  valorTotal: unknown,
+  valorPago: unknown,
+): number {
+  return Math.max(
+    0,
+    (paraCentavos(valorTotal) ?? 0) - (paraCentavos(valorPago) ?? 0),
+  );
+}
+
+/** Saldo da parcela em centavos, preferindo o saldo da API. */
+export function saldoParcelaCentavos(parcela: {
+  saldo?: unknown;
+  valor?: unknown;
+  valorPago?: unknown;
+}): number {
+  const saldo = paraCentavos(parcela.saldo);
+  if (saldo !== null) return Math.max(0, saldo);
+  return saldoRestanteCentavos(parcela.valor, parcela.valorPago);
+}
+
+/** Texto de input (2 casas) do saldo, sem float exposto. */
+export function textoInputSaldo(valor: unknown): string {
+  const centavos = Math.max(0, paraCentavos(valor) ?? 0);
+  return centavos > 0 ? centavosParaTextoInput(centavos) : "";
+}
+
+/**
+ * Total com desconto/acréscimo em centavos SEM clamp silencioso
+ * (varredura 11): desconto maior que subtotal+acréscimo devolve o
+ * erro claro já na prévia, em vez de exibir total R$ 0,00 como se
+ * estivesse certo e só recusar no salvar.
+ */
+export function totalComDescontoCentavos(
+  subtotalCentavos: number,
+  descontoCentavos: number,
+  acrescimoCentavos = 0,
+): { totalCentavos: number; erroDesconto: string | null } {
+  const subtotal = Math.round(subtotalCentavos);
+  const desconto = Math.max(0, Math.round(descontoCentavos));
+  const acrescimo = Math.max(0, Math.round(acrescimoCentavos));
+  if (desconto > subtotal + acrescimo) {
+    return {
+      totalCentavos: 0,
+      erroDesconto: `O desconto de ${formatarCentavos(desconto)} é maior que o subtotal (${formatarCentavos(subtotal)}${acrescimo ? ` + acréscimo de ${formatarCentavos(acrescimo)}` : ""}). Reduza o desconto.`,
+    };
+  }
+  return {
+    totalCentavos: subtotal - desconto + acrescimo,
+    erroDesconto: null,
+  };
 }

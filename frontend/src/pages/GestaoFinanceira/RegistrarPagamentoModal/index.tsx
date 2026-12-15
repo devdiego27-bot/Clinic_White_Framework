@@ -42,6 +42,14 @@ import type {
   ParcelaPagar,
 } from "../../../types/gestao-financeira";
 
+import {
+  centavosOuZero,
+  centavosParaNumero,
+  formatarCentavos,
+  paraCentavos,
+  saldoRestanteCentavos,
+  textoInputSaldo,
+} from "../../../utils/moeda-centavos";
 import "./registrar-pagamento-modal.css";
 
 interface RegistrarPagamentoModalProps {
@@ -128,52 +136,11 @@ function formatarData(
   );
 }
 
-function converterValor(
-  valor: string,
-) {
-  let texto =
-    valor
-      .trim()
-      .replace(
-        /R\$/gi,
-        "",
-      )
-      .replace(
-        /\s/g,
-        "",
-      );
-
-  if (
-    texto.includes(",")
-  ) {
-    texto =
-      texto
-        .replace(
-          /\./g,
-          "",
-        )
-        .replace(
-          ",",
-          ".",
-        );
-  }
-
-  return Number(
-    texto,
-  );
-}
-
 function formatarValorCampo(
   valor: number,
 ) {
-  return valor
-    .toFixed(
-      2,
-    )
-    .replace(
-      ".",
-      ",",
-    );
+  // Via centavos: float da API nunca exposto no campo.
+  return textoInputSaldo(valor).replace(".", ",");
 }
 
 function obterMensagemErro(
@@ -235,6 +202,9 @@ function RegistrarPagamentoModal({
     useState(
       false,
     );
+  // Erro dentro do modal (varredura 11): diálogo externo podia
+  // abrir atrás do modal (z-index) e parecer que nada aconteceu.
+  const [erroModal, setErroModal] = useState("");
 
   const [
     opcoesFormaPagamento,
@@ -246,28 +216,15 @@ function RegistrarPagamentoModal({
       [],
     );
 
-  const saldoParcela =
-    useMemo(
-      () => {
-        if (!parcela) {
-          return 0;
-        }
-
-        return Math.max(
-          Number(
-            parcela.valor,
-          ) -
-            Number(
-              parcela.valorPago,
-            ),
-
-          0,
-        );
-      },
-      [
-        parcela,
-      ],
-    );
+  const saldoParcela = useMemo(
+    () =>
+      parcela
+        ? centavosParaNumero(
+            saldoRestanteCentavos(parcela.valor, parcela.valorPago),
+          )
+        : 0,
+    [parcela],
+  );
 
   useEffect(
     () => {
@@ -328,23 +285,12 @@ function RegistrarPagamentoModal({
         return;
       }
 
-      const saldoAtual =
-        Math.max(
-          Number(
-            parcela.valor,
-          ) -
-            Number(
-              parcela.valorPago,
-            ),
-
-          0,
-        );
-
       setFormulario({
-        valor:
-          formatarValorCampo(
-            saldoAtual,
+        valor: formatarValorCampo(
+          centavosParaNumero(
+            saldoRestanteCentavos(parcela.valor, parcela.valorPago),
           ),
+        ),
 
         formaPagamento: "",
 
@@ -483,10 +429,10 @@ function RegistrarPagamentoModal({
   ) {
     event.preventDefault();
 
-    const valor =
-      converterValor(
-        formulario.valor,
-      );
+    setErroModal("");
+    const valor = centavosParaNumero(
+      centavosOuZero(formulario.valor),
+    );
 
     if (
       !Number.isFinite(
@@ -494,64 +440,29 @@ function RegistrarPagamentoModal({
       ) ||
       valor <= 0
     ) {
-      await Swal.fire({
-        icon:
-          "warning",
-
-        title:
-          "Valor inválido",
-
-        text:
-          "Informe um valor de pagamento maior que zero.",
-
-        confirmButtonColor:
-          "#946d32",
-      });
+      setErroModal("Informe um valor de pagamento maior que zero.");
 
       return;
     }
 
     if (
-      valor >
-      saldoParcela
+      (paraCentavos(valor) ?? 0) > (paraCentavos(saldoParcela) ?? 0)
     ) {
-      await Swal.fire({
-        icon:
-          "warning",
-
-        title:
-          "Valor acima do saldo",
-
-        text:
-          `O saldo atual da parcela é ${formatarMoeda(
-            saldoParcela,
-          )}.`,
-
-        confirmButtonColor:
-          "#946d32",
-      });
-
+      setErroModal(
+        `Valor acima do saldo: o saldo atual da parcela é ${formatarCentavos(paraCentavos(saldoParcela) ?? 0)}.`,
+      );
       return;
     }
 
     if (!formulario.formaPagamento) {
-      await Swal.fire({ icon: "warning", title: "Selecione a forma de pagamento", text: opcoesFormaPagamento.length ? "Escolha uma forma cadastrada para registrar o pagamento." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de registrar.", confirmButtonColor: "#946d32" });
+      setErroModal(opcoesFormaPagamento.length ? "Selecione a forma de pagamento: escolha uma forma cadastrada para registrar o pagamento." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de registrar.");
       return;
     }
     if (
       !formulario
         .dataPagamento
     ) {
-      await Swal.fire({
-        icon:
-          "warning",
-
-        title:
-          "Informe a data do pagamento",
-
-        confirmButtonColor:
-          "#946d32",
-      });
+      setErroModal("Informe a data do pagamento.");
 
       return;
     }
@@ -613,21 +524,9 @@ function RegistrarPagamentoModal({
           "#946d32",
       });
     } catch (error) {
-      await Swal.fire({
-        icon:
-          "error",
-
-        title:
-          "Não foi possível registrar",
-
-        text:
-          obterMensagemErro(
-            error,
-          ),
-
-        confirmButtonColor:
-          "#946d32",
-      });
+      setErroModal(
+        `Não foi possível registrar: ${obterMensagemErro(error)}`,
+      );
     } finally {
       setSalvando(
         false,
@@ -769,7 +668,13 @@ function RegistrarPagamentoModal({
           </div>
         </div>
 
+        {erroModal && (
+          <div role="alert" style={{ margin: "0 0 12px", padding: "10px 12px", borderRadius: 10, background: "rgba(185,28,28,.10)", color: "#991b1b", fontWeight: 600 }}>
+            {erroModal}
+          </div>
+        )}
         <form
+          noValidate
           onSubmit={
             salvarPagamento
           }

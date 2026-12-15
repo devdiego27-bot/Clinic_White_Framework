@@ -1566,3 +1566,29 @@
 
 /* Varredura 4: cabeçalho não fica sob o topo fixo */
 .patient-profile-page,.patient-profile-page h1,.patient-profile-page section{scroll-margin-top:84px}
+
+/* Varredura 11 — cabeçalho da ficha sem título espremido/sobreposto:
+   o truque de margem negativa das ações só cabia em conteúdo largo;
+   em 1257px (973px úteis com a sidebar) o nome quebrava palavra a
+   palavra e os botões pousavam sobre ele. Até 1400px as ações
+   voltam ao fluxo (mesma regra que já valia até 1180px de janela,
+   agora pela largura útil real) e o título tem largura mínima
+   legível, com o cabeçalho quebrando em linhas sem sobrepor. */
+.patient-profile-header {
+  flex-wrap: wrap;
+}
+.patient-profile-title {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.patient-profile-title h1 {
+  overflow-wrap: break-word;
+}
+@media (max-width: 1400px) {
+  .patient-profile-page-premium .patient-profile-header {
+    padding-bottom: 20px;
+  }
+  .patient-profile-page-premium .harm-profile-actions {
+    margin: 10px 0 12px;
+  }
+}

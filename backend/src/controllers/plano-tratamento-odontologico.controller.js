@@ -91,6 +91,13 @@ function tratarErro(
       codigo:
         error?.codigo ||
         "ERRO_PLANO_TRATAMENTO_ODONTOLOGICO",
+
+      ...(error?.contasComRecebimento
+        ? { contasComRecebimento: error.contasComRecebimento }
+        : {}),
+      ...(error?.contasExistentes
+        ? { contasExistentes: error.contasExistentes }
+        : {}),
     });
 }
 

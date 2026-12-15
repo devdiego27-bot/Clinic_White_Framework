@@ -1331,3 +1331,20 @@
   .auditoria-date-cell, .auditoria-user-cell, .auditoria-description-cell { min-width: 0; }
   .auditoria-description-cell { overflow-wrap: anywhere; }
 }
+
+/* Varredura 11 — cartão de auditoria no celular dentro da tela:
+   a regra global de tabela (largura do conteúdo) estourava o
+   layout em cartão e jogava o botão Detalhes para fora da
+   viewport em 390px (40 ações fora na matriz). */
+@media (max-width: 900px) {
+  .auditoria-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  .auditoria-table td {
+    max-width: none !important;
+    position: static !important;
+    box-shadow: none !important;
+  }
+}

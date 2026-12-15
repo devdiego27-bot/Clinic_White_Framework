@@ -517,3 +517,44 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Varredura 11 — cabeçalho da ficha sem título espremido: o corte
+   de 1180px era de janela, mas em 1257px a largura útil é 973px
+   (sidebar) e as ações (flex-shrink:0, 5 botões) espremiam o nome
+   a ~230px, quebrando palavra a palavra e sobrepondo o título.
+   Até 1400px o cabeçalho empilha: nome inteiro, ações abaixo. */
+@media (max-width: 1400px) {
+  .odonto-profile-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .odonto-profile-main {
+    width: 100%;
+  }
+  .odonto-profile-copy {
+    flex: 1 1 auto;
+    min-width: min(320px, 100%);
+  }
+  .odonto-profile-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* Varredura 11 (matriz 390px): no celular o título encolhe de
+   verdade — sem largura mínima que estoure a tela nem nome
+   cortado na borda direita. */
+@media (max-width: 700px) {
+  .odonto-profile-copy {
+    min-width: 0;
+  }
+  .odonto-profile-title-line h1 {
+    min-width: 0;
+    font-size: 24px;
+    overflow-wrap: break-word;
+  }
+  .odonto-profile-main {
+    gap: 12px;
+  }
+}

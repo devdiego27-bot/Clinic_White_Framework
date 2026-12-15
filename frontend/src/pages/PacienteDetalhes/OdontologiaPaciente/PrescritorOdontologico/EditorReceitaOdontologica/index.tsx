@@ -1776,6 +1776,53 @@ function EditorReceitaOdontologica({
         </label>
       </section>
 
+      <section
+        className="editor-receita-observacoes"
+        aria-label="Prévia da receita"
+      >
+        <strong>Prévia da prescrição (antes de salvar/emitir)</strong>
+        {itens.filter((item) => item.nome.trim()).length === 0 ? (
+          <p>
+            Nenhum medicamento preenchido ainda — o texto da prescrição
+            aparecerá aqui conforme você digitar.
+          </p>
+        ) : (
+          <ol>
+            {itens
+              .filter((item) => item.nome.trim())
+              .map((item) => (
+                <li key={item.chave}>
+                  <strong>
+                    {[item.nome, item.concentracao, item.apresentacao]
+                      .filter((parte) => parte.trim())
+                      .join(" — ")}
+                  </strong>
+                  {item.quantidade.trim() && (
+                    <> — {item.quantidade} {item.unidade}</>
+                  )}
+                  {item.posologia.trim() && <div>{item.posologia}</div>}
+                  {[item.viaAdministracao, item.frequencia, item.duracao]
+                    .filter((parte) => parte.trim())
+                    .join(" · ") && (
+                    <div>
+                      {[item.viaAdministracao, item.frequencia, item.duracao]
+                        .filter((parte) => parte.trim())
+                        .join(" · ")}
+                    </div>
+                  )}
+                  {item.instrucoes.trim() && <div>{item.instrucoes}</div>}
+                  {item.observacoes.trim() && <div>{item.observacoes}</div>}
+                </li>
+              ))}
+          </ol>
+        )}
+        {observacoesGerais.trim() && (
+          <p>
+            <strong>Observações gerais:</strong> {observacoesGerais}
+          </p>
+        )}
+      </section>
+
       <footer className="editor-receita-rodape">
         <div>
           <strong>

@@ -48,7 +48,9 @@ import {
   centavosOuZero,
   centavosParaNumero,
   formatarCentavos,
+  previaParcelasCentavos,
   rotuloParcelamento,
+  totalComDescontoCentavos,
   totalItemCentavos,
 } from "../../../utils/moeda-centavos";
 import {
@@ -636,9 +638,12 @@ function OrcamentosPaciente({
   const acrescimoCentavos = Math.max(0, centavosOuZero(formulario.acrescimo));
   const acrescimo = centavosParaNumero(acrescimoCentavos);
 
-  const totalCentavos = Math.max(
-    0,
-    subtotalCentavos - descontoCentavos + acrescimoCentavos,
+  // Sem clamp silencioso (varredura 11): desconto > total é erro
+  // visível já na prévia, não total R$ 0,00 aparentemente certo.
+  const { totalCentavos, erroDesconto } = totalComDescontoCentavos(
+    subtotalCentavos,
+    descontoCentavos,
+    acrescimoCentavos,
   );
   const total = centavosParaNumero(totalCentavos);
 
@@ -1171,8 +1176,8 @@ function OrcamentosPaciente({
       erroDataAbsurda(formulario.validade, "A validade do orçamento") ||
       erroDataAbsurda(formulario.primeiroVencimento, "O primeiro vencimento");
     if (erroData) return erroData;
-    if (descontoCentavos > subtotalCentavos + acrescimoCentavos) {
-      return `O desconto de ${formatarCentavos(descontoCentavos)} é maior que o subtotal (${formatarCentavos(subtotalCentavos)}). Reduza o desconto para salvar.`;
+    if (erroDesconto) {
+      return `${erroDesconto} Reduza o desconto para salvar.`;
     }
     const itensValidos =
       formulario.itens.filter(
@@ -2228,10 +2233,17 @@ function OrcamentosPaciente({
                 </span>
 
                 <strong>
-                  {rotuloParcelamento(totalCentavos, parcelas)}
+                  {erroDesconto
+                    ? "—"
+                    : `${rotuloParcelamento(totalCentavos, parcelas)} (soma ${formatarCentavos(previaParcelasCentavos(totalCentavos, parcelas).reduce((soma, valor) => soma + valor, 0))})`}
                 </strong>
               </div>
             </div>
+            {erroDesconto && (
+              <div role="alert" style={{ marginTop: 10, padding: "10px 12px", borderRadius: 10, background: "rgba(185,28,28,.10)", color: "#991b1b", fontWeight: 600 }}>
+                {erroDesconto}
+              </div>
+            )}
           </section>
 
           {mostrarMapaAplicacao && (

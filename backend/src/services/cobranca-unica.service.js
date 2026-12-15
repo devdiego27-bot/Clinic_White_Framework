@@ -18,6 +18,12 @@
 // não junta nada (cobranças legítimas distintas ficam distintas).
 
 import { normalizarTextoComparacao } from "../utils/normalizacao-texto.js";
+import {
+  deCentavos,
+  multiplicarCentavos,
+  paraCentavos,
+  ratearCentavos,
+} from "../utils/dinheiro.js";
 
 export const JANELA_COBRANCA_MANUAL_DIAS = 90;
 
@@ -304,4 +310,122 @@ export function avaliarAdocaoContaOrcamento(candidatas, { valorTotalCentavos, or
     return { adotavel: adotaveis[0], conflito: null };
   }
   return { adotavel: null, conflito: lista };
+}
+
+// ---------------------------------------------------------------------
+// Varredura 11 — regra única do dinheiro.
+//
+// Quem gera conta/produção e quando nasce/morre:
+// - Orçamento aprovado / plano aprovado: a aprovação gera (ou adota)
+//   UMA conta do total já com desconto. Item consumido por evolução
+//   vinculada NÃO gera segunda conta nem segunda produção: a
+//   produção da evolução nasce vinculada a essa conta, com
+//   valorCobrado = fatia do item no total com desconto.
+// - Item de plano concluído: produção nasce na conclusão, vinculada
+//   à conta do fechamento do item ou à conta do plano aprovado.
+// - Evolução avulsa (sem orçamento/plano aberto do procedimento, ou
+//   com confirmarCobrancaDistinta): gera a conta própria dela.
+// - Conta manual compatível única: reutilizada, sem duplicar.
+// - Cancelar evolução/item: com QUALQUER recebimento na conta
+//   vinculada (própria, orçamento, plano ou manual) bloqueia 409
+//   orientando estornar no Financeiro; sem recebimento, cancela a
+//   produção e só a conta gerada pela própria evolução/item — a
+//   conta do orçamento/plano sobrevive (o item volta a consumível).
+// ---------------------------------------------------------------------
+
+// Recebimento real de uma conta, em centavos exatos. Pagamento ativo
+// e valorPago da parcela representam o MESMO dinheiro (não somar os
+// dois): vale o maior dos dois lados, e status PAGA/PARCIAL com
+// valor zerado/inconsistente também conta como recebimento —
+// cancelar nunca apaga dinheiro em silêncio.
+export function avaliarRecebimentoConta(conta) {
+  if (!conta) {
+    return {
+      temRecebimento: false,
+      recebidoCentavos: 0,
+      recebido: 0,
+      pagamentosAtivos: 0,
+      parcelasComRecebimento: 0,
+    };
+  }
+  const pagamentosAtivos = (Array.isArray(conta.pagamentos) ? conta.pagamentos : [])
+    .filter((pagamento) => !pagamento.estornado);
+  const recebidoPagamentos = pagamentosAtivos.reduce(
+    (total, pagamento) => total + Math.max(0, paraCentavos(pagamento.valor) ?? 0),
+    0,
+  );
+  const parcelas = Array.isArray(conta.parcelas) ? conta.parcelas : [];
+  const parcelasComRecebimento = parcelas.filter(
+    (parcela) => parcela.status !== "CANCELADA"
+      && (["PAGA", "PARCIAL"].includes(parcela.status)
+        || (paraCentavos(parcela.valorPago) ?? 0) > 0),
+  );
+  const recebidoParcelas = parcelas
+    .filter((parcela) => parcela.status !== "CANCELADA")
+    .reduce(
+      (total, parcela) => total + Math.max(0, paraCentavos(parcela.valorPago) ?? 0),
+      0,
+    );
+  const recebidoCentavos = Math.max(recebidoPagamentos, recebidoParcelas);
+  const statusIndicaRecebimento = ["PAGA", "PARCIAL"].includes(conta.status)
+    || parcelasComRecebimento.length > 0;
+  return {
+    temRecebimento: recebidoCentavos > 0 || statusIndicaRecebimento,
+    recebidoCentavos,
+    recebido: deCentavos(recebidoCentavos),
+    pagamentosAtivos: pagamentosAtivos.length,
+    parcelasComRecebimento: parcelasComRecebimento.length,
+  };
+}
+
+// Saldo restante exato da conta (total - recebido), nunca negativo
+// nem float: conta 450 com 150 recebido => saldo 300,00.
+export function saldoContaCentavos(conta) {
+  const total = paraCentavos(conta?.valorTotal) ?? 0;
+  const { recebidoCentavos } = avaliarRecebimentoConta(conta);
+  return Math.max(0, total - recebidoCentavos);
+}
+
+// Fatia de um item no total efetivamente cobrado (com desconto/
+// acréscimo global rateado proporcionalmente ao valor do item, em
+// centavos que somam exatamente o total). Orçamento/plano de item
+// único 500 - 50 = 450: a fatia é 450, nunca os 500 de tabela.
+// itens: [{ id, valorTotal? | quantidade+valorUnitario, desconto?, acrescimo? }]
+export function valorEfetivoItemCentavos({ itens = [], itemId, totalCentavos }) {
+  const lista = (itens || []).filter(
+    (item) => item && item.status !== "CANCELADO",
+  );
+  const indice = lista.findIndex((item) => item.id === itemId);
+  if (indice < 0) return null;
+  const pesos = lista.map((item) => {
+    const gravado = paraCentavos(item.valorTotal);
+    if (gravado !== null && item.quantidade === undefined) return Math.max(0, gravado);
+    if (gravado !== null && item.valorUnitario === undefined) return Math.max(0, gravado);
+    const bruto = multiplicarCentavos(item.quantidade ?? 1, item.valorUnitario ?? 0) ?? 0;
+    return Math.max(
+      0,
+      bruto - (paraCentavos(item.desconto) ?? 0) + (paraCentavos(item.acrescimo) ?? 0),
+    );
+  });
+  const total = Math.trunc(Number(totalCentavos) || 0);
+  if (lista.length === 1) return total;
+  return ratearCentavos(total, pesos)[indice] ?? 0;
+}
+
+// Valor efetivo por quantidade consumida do item: item de
+// quantidade 2 com fatia 300 consumido 1 vez => 150 por evolução.
+export function valorEfetivoConsumoCentavos({
+  fatiaItemCentavos,
+  quantidadeItem = 1,
+  quantidadeConsumida = 1,
+}) {
+  const qtdItem = Number(quantidadeItem) > 0 ? Number(quantidadeItem) : 1;
+  const qtdConsumida = Number(quantidadeConsumida) > 0
+    ? Number(quantidadeConsumida)
+    : 1;
+  if (qtdConsumida >= qtdItem) return Math.trunc(Number(fatiaItemCentavos) || 0);
+  return multiplicarCentavos(
+    qtdConsumida / qtdItem,
+    deCentavos(fatiaItemCentavos),
+  ) ?? 0;
 }

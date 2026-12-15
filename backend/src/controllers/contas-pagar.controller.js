@@ -2,6 +2,7 @@ import {
   randomUUID,
 } from "node:crypto";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
+import { paraCentavos } from "../utils/dinheiro.js";
 
 import prisma from "../lib/prisma-multiarea.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
@@ -319,9 +320,24 @@ function valorParaCentavos(
 }
 
 function valorNaoNegativoParaCentavos(valor, nomeCampo) {
-  const numero = converterValorNumerico(valor ?? 0);
-  if (!Number.isFinite(numero) || numero < 0) throw criarErro(`${nomeCampo} deve ser maior ou igual a zero.`);
-  return Math.round(numero * 100);
+  const centavos = paraCentavos(valor ?? 0);
+  if (centavos === null || centavos < 0) throw criarErro(`${nomeCampo} deve ser maior ou igual a zero.`);
+  return centavos;
+}
+
+// Desconto do pagamento maior que o saldo da parcela é erro claro
+// (varredura 11), nunca clamp silencioso.
+export function validarDescontoPagamentoPagar({ desconto, saldoCentavos }) {
+  const descontoCentavos = valorNaoNegativoParaCentavos(desconto, "O desconto");
+  if (descontoCentavos > saldoCentavos) {
+    const erro = criarErro(
+      "O desconto é maior que o saldo da parcela. Ajuste o desconto.",
+      422,
+    );
+    erro.codigo = "DESCONTO_MAIOR_QUE_TOTAL";
+    throw erro;
+  }
+  return descontoCentavos;
 }
 
 function centavosParaDecimal(
@@ -335,13 +351,7 @@ function centavosParaDecimal(
 function decimalParaCentavos(
   valor,
 ) {
-  return Math.round(
-    Number(
-      valor?.toString?.() ||
-      valor ||
-      0,
-    ) * 100,
-  );
+  return paraCentavos(valor ?? 0) ?? 0;
 }
 
 function converterData(
@@ -2397,6 +2407,11 @@ export async function registrarPagamentoParcela(
           .observacoes,
       );
 
+    const descontoCentavos = validarDescontoPagamentoPagar({
+      desconto: request.body.desconto,
+      saldoCentavos,
+    });
+
     const resultado =
       await prisma.$transaction(
         async (
@@ -2422,7 +2437,7 @@ export async function registrarPagamentoParcela(
                     valorCentavos,
                   ),
 
-                desconto: centavosParaDecimal(valorNaoNegativoParaCentavos(request.body.desconto, "O desconto")),
+                desconto: centavosParaDecimal(descontoCentavos),
                 juros: centavosParaDecimal(valorNaoNegativoParaCentavos(request.body.juros, "Os juros")),
                 multa: centavosParaDecimal(valorNaoNegativoParaCentavos(request.body.multa, "A multa")),
                 chaveIdempotencia,

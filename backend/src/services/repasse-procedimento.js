@@ -43,8 +43,16 @@ export function calcularRepasseProcedimento({
       ? null
       : Number(procedimento.valorFixoRepasseProfissional);
   const qtd = Number(quantidade) > 0 ? Number(quantidade) : 1;
+  // Varredura 11: havendo desconto (cobrado menor que a tabela),
+  // produção/repasse são sobre o valor efetivamente cobrado —
+  // nunca sobre a tabela. Conta 450 => repasse de 40% é 180,
+  // não 200 sobre os 500 de tabela, mesmo com base configurada
+  // como VALOR_TABELA. Sem desconto, vale a base configurada.
+  const temDesconto = (paraCentavos(valorCobrado) ?? 0)
+    < (paraCentavos(valorTabela) ?? 0);
+  const baseEfetiva = temDesconto ? "VALOR_COBRADO" : baseCalculo;
   const valorBase =
-    baseCalculo === "VALOR_TABELA" ? Number(valorTabela) : Number(valorCobrado);
+    baseEfetiva === "VALOR_TABELA" ? Number(valorTabela) : Number(valorCobrado);
 
   // Centavos exatos (varredura 10): percentual e valor fixo sem
   // float (33,33% de R$ 450,00 fecha no centavo).
@@ -62,7 +70,7 @@ export function calcularRepasseProcedimento({
     tipo,
     percentual: tipo === "PERCENTUAL" ? percentual : null,
     valorFixo: tipo === "VALOR_FIXO" ? valorFixo : null,
-    baseCalculo,
+    baseCalculo: baseEfetiva,
     valorBase: arredondarMoedaRepasse(valorBase),
     valorRepasse: arredondarMoedaRepasse(valorRepasse),
   };
@@ -71,7 +79,7 @@ export function calcularRepasseProcedimento({
 // Dados para atualizar uma produção PREVISTA com a regra atual do
 // procedimento. Retorna null quando a produção já saiu do previsto
 // (liberada/paga/cancelada) ou não há procedimento cadastrado.
-export function dadosRepasseProducaoPrevista(producao, procedimento) {
+export function dadosRepasseProducaoPrevista(producao, procedimento, opcoes = {}) {
   if (!producao || producao.statusRepasse !== "PREVISTO") return null;
   if (!procedimento) return null;
 
@@ -79,14 +87,21 @@ export function dadosRepasseProducaoPrevista(producao, procedimento) {
     Number(producao.dadosSnapshot?.quantidade) > 0
       ? Number(producao.dadosSnapshot.quantidade)
       : 1;
+  // Valor cobrado efetivo (fatia do item com desconto) corrige a
+  // produção prevista legada que nasceu sobre a tabela.
+  const valorCobrado = opcoes.valorCobrado !== undefined
+    && opcoes.valorCobrado !== null
+    ? Number(opcoes.valorCobrado)
+    : Number(producao.valorCobrado ?? 0);
   const repasse = calcularRepasseProcedimento({
     procedimento,
     quantidade,
     valorTabela: Number(producao.valorTabela ?? 0),
-    valorCobrado: Number(producao.valorCobrado ?? 0),
+    valorCobrado,
   });
 
   return {
+    valorCobrado: arredondarMoedaRepasse(valorCobrado),
     tipoRepasseAplicado: repasse.tipo,
     percentualRepasseAplicado: repasse.percentual,
     valorFixoRepasseAplicado: repasse.valorFixo,

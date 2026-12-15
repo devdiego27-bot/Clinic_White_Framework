@@ -96,6 +96,12 @@ const VERBOS_ACAO: Record<string, string> = {
   LOGOUT: "saiu do sistema",
   PAGAR: "registrou pagamento de",
   REDEFINIR_SENHA: "redefiniu a senha",
+  RECEBIMENTO: "registrou o recebimento de",
+  ESTORNO: "estornou",
+  CANCELAMENTO: "cancelou",
+  CRIACAO_CONTA: "cadastrou",
+  BAIXA_ESTOQUE: "baixou do estoque",
+  DEVOLUCAO_ESTOQUE: "devolveu ao estoque",
 };
 
 export function traduzirEntidadeAuditoria(
@@ -134,7 +140,21 @@ export function traduzirDescricaoAuditoria(
   registro: RegistroAuditoriaTraduzivel,
 ): string {
   const descricao = String(registro.descricao ?? "").trim();
-  if (descricao && !descricaoTecnica(descricao)) {
+  // Descrição que contradiz a ação (varredura 11: cancelamento/
+  // estorno exibido como "cadastrou/criou", recibo duplicado com
+  // texto de criação) é reconstruída da ação+entidade — a ação
+  // gravada manda, não a frase errada.
+  const acaoDestrutiva = /^(CANCELAR|CANCELAMENTO|ESTORNAR|ESTORNO|EXCLUIR|DESATIVAR)$/.test(
+    String(registro.acao ?? "").toUpperCase(),
+  );
+  const descricaoDeCriacao =
+    /\b(criou|cadastrou|registrou|emitiu|gerou|lançou|lancou)\b/i.test(descricao) &&
+    !/\b(cancelou|estornou|excluiu|desativou)\b/i.test(descricao);
+  if (
+    descricao &&
+    !descricaoTecnica(descricao) &&
+    !(acaoDestrutiva && descricaoDeCriacao)
+  ) {
     return limparCodigosInternos(descricao);
   }
 

@@ -21,6 +21,7 @@ import {
   centavosParaNumero,
   formatarCentavos,
   paraCentavos,
+  previaParcelasCentavos,
   rotuloParcelamento,
 } from "../../utils/moeda-centavos";
 import "./fluxo-modulos.css";
@@ -293,6 +294,14 @@ function AprovacaoOrcamentoModal({
                   Math.max(1, Math.trunc(Number(parcelas) || 1)),
                 )}
               </strong>
+              {" — "}
+              {previaParcelasCentavos(
+                centavosOuZero(valorTotal),
+                Math.max(1, Math.trunc(Number(parcelas) || 1)),
+              )
+                .map((valor) => formatarCentavos(valor))
+                .join(" + ")}{" "}
+              = {formatarCentavos(centavosOuZero(valorTotal))}
             </p>
             {conflitoDuplicada ? (
               <div className="fluxo-modal-erro" role="alert">

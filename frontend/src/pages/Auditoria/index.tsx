@@ -57,6 +57,10 @@ import {
 import "./auditoria.css";
 
 interface FiltrosAuditoria {
+  // Área explícita na tela (varredura 11): antes a auditoria era
+  // filtrada pela área ativa sem dizer, e registro da outra área
+  // parecia "sumido"/descrição errada. "AMBAS" pede as duas.
+  area: string;
   busca: string;
   modulo: string;
   acao: string;
@@ -86,6 +90,7 @@ interface AvisoPagina {
 
 const filtrosIniciais:
   FiltrosAuditoria = {
+    area: "",
     busca: "",
     modulo: "TODOS",
     acao: "TODAS",
@@ -719,6 +724,11 @@ function Auditoria() {
           "/auditorias",
           {
             params: {
+              // Contrato defensivo: areaSistema e area com o mesmo
+              // valor; "AMBAS" = ver as duas áreas.
+              areaSistema:
+                filtrosInformados.area || areaAtiva || undefined,
+              area: filtrosInformados.area || areaAtiva || undefined,
               pagina:
                 paginaSolicitada,
 
@@ -772,10 +782,23 @@ function Auditoria() {
         );
 
       if (sequencia !== sequenciaAuditoriaRef.current) return;
+      const areaPedida = filtrosInformados.area || areaAtiva || "";
       setAuditorias(
-        [...response.data.auditorias].sort(
-          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-        ),
+        [...response.data.auditorias]
+          .filter((registro) => {
+            // Se a API devolver a área de cada registro e ignorar o
+            // filtro, a tela filtra; sem área no registro, mantém
+            // (não esconde registro por falta de campo).
+            const areaRegistro = (registro as { areaSistema?: string | null })
+              .areaSistema;
+            if (!areaRegistro || !areaPedida || areaPedida === "AMBAS") {
+              return true;
+            }
+            return areaRegistro === areaPedida || areaRegistro === "AMBAS";
+          })
+          .sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+          ),
       );
 
       setPaginacao(
@@ -1197,6 +1220,31 @@ function Auditoria() {
                 placeholder="Usuário ou descrição do que aconteceu"
               />
             </div>
+          </label>
+
+          <label>
+            <span>
+              Área
+            </span>
+
+            <select
+              aria-label="Área da auditoria"
+              value={filtros.area || areaAtiva || "AMBAS"}
+              onChange={(event) => alterarFiltro("area", event.target.value)}
+            >
+              <option value="ODONTOLOGIA">Somente Odontologia</option>
+              <option value="HARMONIZACAO">Somente Harmonização</option>
+              <option value="AMBAS">Ambas as áreas</option>
+            </select>
+            <small>
+              Mostrando:{" "}
+              {(filtros.area || areaAtiva) === "ODONTOLOGIA"
+                ? "somente Odontologia"
+                : (filtros.area || areaAtiva) === "HARMONIZACAO"
+                  ? "somente Harmonização"
+                  : "ambas as áreas"}
+              . Registros da outra área não aparecem neste filtro.
+            </small>
           </label>
 
           <label>

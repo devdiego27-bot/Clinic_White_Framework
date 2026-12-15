@@ -1257,3 +1257,38 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Varredura 11 — modal sem branco gigante e no padrão único:
+   a reserva fixa de 264px para o dropdown (varredura 9) virava
+   branco quando a lista era curta ou abria para cima, e empurrava
+   o modal para a altura máxima da janela. Como nos demais
+   modais do sistema, a lista sobrepõe temporariamente os campos
+   seguintes (camada de dropdown) e fecha ao selecionar/Escape;
+   sem reserva, a altura do modal é só a do formulário. Grade e
+   respiros compactos no mesmo padrão de campo/rótulo. */
+.agenda-modal .agenda-field:has([role="listbox"]) {
+  margin-bottom: 0;
+}
+.agenda-modal-header {
+  padding-block: 16px;
+}
+.agenda-modal form {
+  padding-block: 16px 20px;
+}
+.agenda-form-grid {
+  gap: 12px 14px;
+}
+.agenda-field {
+  gap: 5px;
+}
+.agenda-field > span {
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .agenda-modal-header {
+    padding-block: 14px;
+  }
+  .agenda-modal form {
+    padding-block: 14px 16px;
+  }
+}

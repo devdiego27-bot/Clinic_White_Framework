@@ -23,6 +23,17 @@ import {
   liberarProducoesDaContaQuitada,
   reverterLiberacaoProducoesDaConta,
 } from "../services/gestao-repasse-profissional.service.js";
+import {
+  deCentavos,
+  numeroMonetario,
+  paraCentavos,
+  previsaoParcelas,
+} from "../utils/dinheiro.js";
+import {
+  avaliarRecebimentoConta,
+  saldoContaCentavos,
+} from "../services/cobranca-unica.service.js";
+import { totalOrcamentoCentavos } from "../services/orcamento-unificado.service.js";
 
 const formasPagamentoPermitidas =
   new Set([
@@ -263,33 +274,25 @@ function valorParaCentavos(
     minimo = 0,
   } = {},
 ) {
-  const numero =
-    converterNumero(
-      valor,
-      nomeCampo,
-      {
-        valorPadrao,
-        minimo,
-      },
-    );
-
-  if (
-    numero === null
-  ) {
-    return null;
+  if (valor === undefined || valor === null || valor === "") {
+    return valorPadrao === null ? null : paraCentavos(valorPadrao);
   }
-
-  return Math.round(
-    numero * 100,
-  );
+  const centavos = paraCentavos(valor);
+  if (centavos === null) {
+    throw criarErroValidacao(`${nomeCampo} deve ser um número válido.`);
+  }
+  if (minimo !== null && centavos < (paraCentavos(minimo) ?? 0)) {
+    throw criarErroValidacao(
+      `${nomeCampo} deve ser igual ou maior que ${minimo}.`,
+    );
+  }
+  return centavos;
 }
 
 function decimalParaCentavos(
   valor,
 ) {
-  return Math.round(
-    Number(valor) * 100,
-  );
+  return paraCentavos(valor) ?? 0;
 }
 
 function centavosParaDecimal(
@@ -306,12 +309,7 @@ function centavosParaDecimal(
 function centavosParaNumero(
   centavos,
 ) {
-  return Number(
-    (
-      centavos /
-      100
-    ).toFixed(2),
-  );
+  return deCentavos(centavos);
 }
 
 function normalizarFormaPagamento(
@@ -408,46 +406,17 @@ function adicionarMeses(
   return data;
 }
 
-function calcularTotalOrcamento(
+export function calcularTotalOrcamento(
   orcamento,
 ) {
-  const subtotal =
-    orcamento.itens.reduce(
-      (
-        total,
-        item,
-      ) =>
-        total +
-        decimalParaCentavos(
-          item.quantidade,
-        ) *
-          Number(
-            item.valorUnitario,
-          ),
-      0,
-    );
-
-  const subtotalCentavos =
-    Math.round(
-      subtotal,
-    );
-
-  const desconto =
-    decimalParaCentavos(
-      orcamento.desconto,
-    );
-
-  const acrescimo =
-    decimalParaCentavos(
-      orcamento.acrescimo,
-    );
-
-  return Math.max(
-    0,
-    subtotalCentavos -
-      desconto +
-      acrescimo,
-  );
+  // Centavos exatos e desconto maior que o total é erro claro
+  // (varredura 11): antes quantidade em centavos x valor em float
+  // com clamp para zero escondia desconto errado e centavo torto.
+  return totalOrcamentoCentavos({
+    itens: orcamento.itens || [],
+    desconto: orcamento.desconto,
+    acrescimo: orcamento.acrescimo,
+  });
 }
 
 function prepararParcelas(
@@ -666,32 +635,24 @@ function prepararParcelas(
   );
 }
 
-function serializarPagamento(
+export function serializarPagamento(
   pagamento,
 ) {
   return {
     ...pagamento,
 
-    valor:
-      Number(
-        pagamento.valor,
-      ),
+    valor: numeroMonetario(pagamento.valor),
   };
 }
 
-function serializarParcela(
+export function serializarParcela(
   parcela,
   formaPagamentoCombinada = null,
 ) {
-  const valor =
-    Number(
-      parcela.valor,
-    );
-
-  const valorPago =
-    Number(
-      parcela.valorPago,
-    );
+  const valorCentavos = paraCentavos(parcela.valor) ?? 0;
+  const valorPagoCentavos = paraCentavos(parcela.valorPago) ?? 0;
+  const valor = deCentavos(valorCentavos);
+  const valorPago = deCentavos(valorPagoCentavos);
 
   return {
     ...parcela,
@@ -704,14 +665,8 @@ function serializarParcela(
     valor,
     valorPago,
 
-    saldo:
-      Number(
-        Math.max(
-          0,
-          valor -
-            valorPago,
-        ).toFixed(2),
-      ),
+    saldo: deCentavos(Math.max(0, valorCentavos - valorPagoCentavos)),
+    saldoCentavos: Math.max(0, valorCentavos - valorPagoCentavos),
 
     pagamentos:
       (
@@ -723,14 +678,12 @@ function serializarParcela(
   };
 }
 
-function serializarConta(
+export function serializarConta(
   conta,
   duplicadasDaConta = null,
 ) {
-  const valorTotal =
-    Number(
-      conta.valorTotal,
-    );
+  const valorTotalCentavos = paraCentavos(conta.valorTotal) ?? 0;
+  const valorTotal = deCentavos(valorTotalCentavos);
 
   const pagamentos =
     (
@@ -740,23 +693,11 @@ function serializarConta(
       serializarPagamento,
     );
 
-  const valorPago =
-    pagamentos
-      .filter(
-        (
-          pagamento,
-        ) =>
-          !pagamento.estornado,
-      )
-      .reduce(
-        (
-          total,
-          pagamento,
-        ) =>
-          total +
-          pagamento.valor,
-        0,
-      );
+  // Recebido/saldo em centavos (pagamento ativo e valorPago da
+  // parcela são o mesmo dinheiro: vale o maior lado, sem somar).
+  const recebimento = avaliarRecebimentoConta(conta);
+  const valorPagoCentavos = recebimento.recebidoCentavos;
+  const valorPago = deCentavos(valorPagoCentavos);
 
   const { origem, vinculos } = origemContaReceber(conta);
   const possiveisDuplicadas = duplicadasDaConta || [];
@@ -782,21 +723,16 @@ function serializarConta(
 
     valorTotal,
 
-    valorPago:
-      Number(
-        valorPago.toFixed(
-          2,
-        ),
-      ),
+    valorPago,
+    recebido: valorPago,
+    recebidoCentavos: valorPagoCentavos,
 
-    saldo:
-      Number(
-        Math.max(
-          0,
-          valorTotal -
-            valorPago,
-        ).toFixed(2),
-      ),
+    saldo: deCentavos(saldoContaCentavos(conta)),
+    saldoCentavos: saldoContaCentavos(conta),
+    previsaoParcelas: previsaoParcelas(
+      valorTotalCentavos,
+      conta.numeroParcelas || (conta.parcelas || []).length || 1,
+    ),
 
     formaPagamentoCombinada: conta.formaPagamento || null,
 

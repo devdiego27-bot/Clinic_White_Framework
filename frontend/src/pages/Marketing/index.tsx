@@ -1750,7 +1750,7 @@ function Marketing() {
           </span>
 
           <h1>
-            Dashboard Gerencial
+            Marketing
           </h1>
 
           <p>

@@ -1783,6 +1783,7 @@ function PrescritorOdontologico({
             pacienteId={
               pacienteId
             }
+            profissionalPrescritorId={profissionalPrescritorId}
             prescricaoInicial={
               rascunhoEmEdicao
             }

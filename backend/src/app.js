@@ -7,6 +7,7 @@ import {
 import helmet from "helmet";
 import { registrarErroSeguro } from "./utils/log-seguro.js";
 import { sanitizarRespostasErro } from "./utils/erro-seguro.js";
+import { serializarRespostasMonetarias } from "./utils/dinheiro.js";
 
 import {
   autenticarUsuario,
@@ -113,6 +114,10 @@ app.use(
  * devolvem error.message direto. Mensagem de negócio passa intacta.
  */
 app.use(sanitizarRespostasErro);
+
+// Centavos exatos na saída (varredura 11): valor monetário nunca
+// sai em JSON com float binário exposto (111.11000061035156).
+app.use(serializarRespostasMonetarias);
 
 /*
  * Origens CORS.

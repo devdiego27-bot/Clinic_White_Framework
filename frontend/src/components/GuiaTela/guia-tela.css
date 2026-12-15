@@ -282,3 +282,51 @@
     margin: 10px 0 0 auto;
   }
 }
+
+/* Varredura 11 — guia compacto (mesmo cartão no fluxo, sem cobrir
+   nada): respiro menor, título e texto em linhas enxutas e ações
+   na mesma faixa do texto em telas largas. Antes: 158px em
+   1257px e 198px em 390px para um passo curto. */
+.guia-tela-cartao--fluxo {
+  padding: 10px 14px;
+}
+.guia-tela-cabecalho {
+  margin-bottom: 2px;
+}
+.guia-tela-tela {
+  font-size: 0.72rem;
+}
+.guia-tela-progresso {
+  font-size: 0.75rem;
+}
+.guia-tela-barra {
+  height: 4px;
+  margin: 2px 0 6px;
+}
+.guia-tela-titulo {
+  margin-bottom: 2px;
+  font-size: 0.92rem;
+  line-height: 1.25;
+}
+.guia-tela-texto {
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.guia-tela-acoes {
+  margin-top: 6px;
+}
+.guia-tela-pular,
+.guia-tela-voltar,
+.guia-tela-avancar {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 0.85rem;
+}
+@media (max-width: 560px) {
+  .guia-tela-cartao--fluxo {
+    padding: 10px 12px;
+  }
+  .guia-tela-acoes {
+    gap: 6px;
+  }
+}

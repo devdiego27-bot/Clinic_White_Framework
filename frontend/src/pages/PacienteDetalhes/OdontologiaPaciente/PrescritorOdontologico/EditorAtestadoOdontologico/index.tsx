@@ -37,6 +37,10 @@ interface EditorAtestadoOdontologicoProps {
   pacienteId:
     string;
 
+  // Prescritor selecionado na tela (varredura 11): sem ele o
+  // atestado não salva rascunho incompleto em silêncio.
+  profissionalPrescritorId?: string;
+
   prescricaoInicial?:
     PrescricaoOdontologica |
     null;
@@ -100,6 +104,7 @@ function obterMensagemErro(
 
 export default function EditorAtestadoOdontologico({
   pacienteId,
+  profissionalPrescritorId = "",
   prescricaoInicial =
     null,
   aoCancelarEdicao,
@@ -246,6 +251,14 @@ export default function EditorAtestadoOdontologico({
   );
 
   async function salvarAtestado() {
+    const profissionalId =
+      profissionalPrescritorId || prescricaoInicial?.profissionalId || "";
+    if (!profissionalId) {
+      setErro(
+        "Selecione o profissional prescritor responsável (no topo do prescritor) antes de salvar o atestado. Rascunho sem prescritor não é salvo, para não gerar documento incompleto.",
+      );
+      return;
+    }
     if (
       !finalidade.trim()
     ) {
@@ -271,6 +284,8 @@ export default function EditorAtestadoOdontologico({
       {
         tipo:
           "ATESTADO",
+
+        profissionalId,
 
         titulo:
           titulo.trim() ||
@@ -396,6 +411,13 @@ export default function EditorAtestadoOdontologico({
           </p>
         </div>
       </header>
+
+      {!profissionalPrescritorId && !prescricaoInicial?.profissionalId && (
+        <div role="alert" className="editor-atestado-mensagem editor-atestado-mensagem--erro">
+          Selecione o profissional prescritor responsável no topo do
+          prescritor para poder salvar este atestado.
+        </div>
+      )}
 
       {erro && (
         <div role="alert" className="editor-atestado-mensagem editor-atestado-mensagem--erro">

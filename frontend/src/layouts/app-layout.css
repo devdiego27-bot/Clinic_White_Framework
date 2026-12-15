@@ -230,3 +230,8 @@
     backdrop-filter: blur(2px);
   }
 }
+/* Varredura 11: <main> único do conteúdo (ver AppLayout.tsx). */
+.app-layout-main {
+  display: block;
+  min-width: 0;
+}

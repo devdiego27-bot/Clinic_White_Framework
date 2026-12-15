@@ -59,6 +59,12 @@ import type {
   UsuarioSistema,
 } from "../../types/usuarios";
 
+import { placeholdersRegistroProfissional } from "../../utils/area-sistema";
+import {
+  confirmarDescartarAlteracoes,
+  formularioAlterado,
+  useAlteracoesNaoSalvas,
+} from "../../utils/use-alteracoes-nao-salvas";
 import "./usuarios.css";
 
 type FiltroPerfil =
@@ -703,6 +709,17 @@ function Usuarios() {
     >(
       criarFormularioInicial(),
     );
+  // Base p/ alterações não salvas (varredura 11): Cancelar/fechar
+  // com formulário alterado avisa, igual às outras telas.
+  const [formularioBase, setFormularioBase] =
+    useState<FormularioUsuario>(criarFormularioInicial());
+  const formularioSujo =
+    modalAberto && !salvando && formularioAlterado(formulario, formularioBase);
+  useAlteracoesNaoSalvas(formularioSujo);
+  const placeholdersRegistro = placeholdersRegistroProfissional(
+    formulario.profissao,
+    areaAtiva,
+  );
 
   const areasHabilitadas:
     AreaSistema[] = [
@@ -813,6 +830,7 @@ function Usuarios() {
     setFormulario(
       criarFormularioInicial(),
     );
+    setFormularioBase(criarFormularioInicial());
 
     setModalAberto(
       true,
@@ -912,30 +930,41 @@ function Usuarios() {
       semAcesso:
         usuario.acessoSistema === false,
     });
+    setFormularioBase({
+      nome: usuario.nome,
+      email: emailInternoSemLogin(usuario.email) ? "" : usuario.email,
+      senha: "",
+      confirmarSenha: "",
+      perfil: usuario.perfil,
+      profissao: usuario.profissao,
+      conselhoProfissional: usuario.conselhoProfissional || "",
+      numeroRegistroProfissional: usuario.numeroRegistroProfissional || "",
+      ufRegistroProfissional: usuario.ufRegistroProfissional || "",
+      especialidadeProfissional: usuario.especialidadeProfissional || "",
+      areaInicial,
+      areasPermitidas: areas,
+      modulosPermitidos,
+      ativo: usuario.ativo,
+      semAcesso: usuario.acessoSistema === false,
+    });
 
     setModalAberto(
       true,
     );
   }
 
-  function fecharModal() {
+  async function fecharModal(confirmarDescarte = true) {
+    if (salvando) return;
     if (
-      salvando
+      confirmarDescarte &&
+      !(await confirmarDescartarAlteracoes("cancelar este cadastro"))
     ) {
       return;
     }
-
-    setModalAberto(
-      false,
-    );
-
-    setUsuarioEmEdicao(
-      null,
-    );
-
-    setFormulario(
-      criarFormularioInicial(),
-    );
+    setModalAberto(false);
+    setUsuarioEmEdicao(null);
+    setFormulario(criarFormularioInicial());
+    setFormularioBase(criarFormularioInicial());
   }
 
   function alterarPerfil(
@@ -1533,7 +1562,7 @@ function Usuarios() {
       // Varredura 9: lista/contadores recarregam ANTES do sucesso —
       // antes o diálogo abria sobre a lista velha (usuário
       // desativado/criado só aparecia depois de fechar o aviso).
-      fecharModal();
+      await fecharModal(false);
 
       await carregarUsuarios();
 
@@ -2544,9 +2573,7 @@ function Usuarios() {
 
               <button
                 type="button"
-                onClick={
-                  fecharModal
-                }
+                onClick={() => void fecharModal()}
                 disabled={
                   salvando
                 }
@@ -2850,7 +2877,7 @@ function Usuarios() {
                             }),
                           )
                         }
-                        placeholder="CRO"
+                        placeholder={placeholdersRegistro.conselho}
                         maxLength={30}
                         className="users-uppercase-field"
                       />
@@ -2884,7 +2911,7 @@ function Usuarios() {
                             }),
                           )
                         }
-                        placeholder="12345"
+                        placeholder={placeholdersRegistro.numeroRegistro}
                         maxLength={50}
                         className="users-uppercase-field"
                       />
@@ -2926,7 +2953,7 @@ function Usuarios() {
                             }),
                           )
                         }
-                        placeholder="GO"
+                        placeholder={placeholdersRegistro.ufRegistro}
                         maxLength={2}
                         className="users-uppercase-field"
                       />
@@ -2959,7 +2986,7 @@ function Usuarios() {
                             }),
                           )
                         }
-                        placeholder="Cirurgiã-dentista"
+                        placeholder={placeholdersRegistro.especialidade}
                         maxLength={120}
                       />
                     </label>
@@ -3234,9 +3261,7 @@ function Usuarios() {
                 <button
                   type="button"
                   className="users-secondary-button"
-                  onClick={
-                    fecharModal
-                  }
+                  onClick={() => void fecharModal()}
                   disabled={
                     salvando
                   }

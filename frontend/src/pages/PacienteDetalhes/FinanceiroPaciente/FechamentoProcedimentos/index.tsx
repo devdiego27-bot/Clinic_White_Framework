@@ -27,6 +27,14 @@ import { confirmarInterno } from "../../../../utils/dialogo-interno";
 import { listarFormasPagamento } from "../../../../services/formas-pagamento";
 import { obterFormaPagamentoPadrao } from "../../../../utils/formas-pagamento-opcoes";
 import { montarOpcoesFormaPagamentoDaArea, rotuloFormaPagamento, type OpcaoFormaPagamentoArea } from "../../../../services/area-e-forma-pagamento";
+import {
+  centavosOuZero,
+  centavosParaNumero,
+  previaParcelasCentavos,
+  rotuloParcelamento,
+  totalComDescontoCentavos,
+  totalItemCentavos,
+} from "../../../../utils/moeda-centavos";
 import "./fechamento-procedimentos.css";
 
 interface Props {
@@ -628,37 +636,26 @@ function FechamentoProcedimentosFinanceiro({
     ],
   );
 
-  const subtotal =
-    itemSelecionado
-      ? numero(
-          itemSelecionado
-            .quantidade,
-        ) *
-        numero(
-          itemSelecionado
-            .valorUnitario,
-        )
-      : 0;
-
-  const desconto =
-    numero(
-      formulario
-        ?.desconto,
+  // Centavos (varredura 11): prévia exata e desconto maior que o
+  // total aparece como erro na prévia, sem clamp silencioso p/ 0.
+  const subtotalCentavos = itemSelecionado
+    ? totalItemCentavos(
+        itemSelecionado.quantidade,
+        itemSelecionado.valorUnitario,
+      )
+    : 0;
+  const subtotal = centavosParaNumero(subtotalCentavos);
+  const descontoCentavos = centavosOuZero(formulario?.desconto);
+  const desconto = centavosParaNumero(descontoCentavos);
+  const acrescimoCentavos = centavosOuZero(formulario?.acrescimo);
+  const acrescimo = centavosParaNumero(acrescimoCentavos);
+  const { totalCentavos: valorFinalCentavos, erroDesconto } =
+    totalComDescontoCentavos(
+      subtotalCentavos,
+      descontoCentavos,
+      acrescimoCentavos,
     );
-
-  const acrescimo =
-    numero(
-      formulario
-        ?.acrescimo,
-    );
-
-  const valorFinal =
-    Math.max(
-      0,
-      subtotal -
-        desconto +
-        acrescimo,
-    );
+  const valorFinal = centavosParaNumero(valorFinalCentavos);
 
   const totalCustos =
     custos.reduce(
@@ -848,6 +845,10 @@ function FechamentoProcedimentosFinanceiro({
       return;
     }
 
+    if (erroDesconto) {
+      setErro(erroDesconto);
+      return;
+    }
     if (
       desconto >
         0 &&
@@ -1456,6 +1457,36 @@ function FechamentoProcedimentosFinanceiro({
                   </div>
                 </div>
 
+                {erroDesconto && (
+                  <div role="alert" style={{ margin: "10px 0", padding: "10px 12px", borderRadius: 10, background: "rgba(185,28,28,.10)", color: "#991b1b", fontWeight: 600 }}>
+                    {erroDesconto}
+                  </div>
+                )}
+                {!erroDesconto && valorFinalCentavos > 0 && (
+                  <p role="status">
+                    Prévia das parcelas:{" "}
+                    <strong>
+                      {rotuloParcelamento(
+                        valorFinalCentavos,
+                        Math.max(
+                          1,
+                          Math.trunc(Number(formulario.numeroParcelas) || 1),
+                        ),
+                      )}
+                    </strong>{" "}
+                    (
+                    {previaParcelasCentavos(
+                      valorFinalCentavos,
+                      Math.max(
+                        1,
+                        Math.trunc(Number(formulario.numeroParcelas) || 1),
+                      ),
+                    )
+                      .map((valor) => moeda(centavosParaNumero(valor)))
+                      .join(" + ")}
+                    )
+                  </p>
+                )}
                 <div className="finance-close-form-grid">
                   <label className="wide">
                     <span>

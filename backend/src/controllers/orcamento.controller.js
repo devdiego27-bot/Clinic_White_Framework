@@ -8,9 +8,15 @@ import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { converterDataCalendario } from "../utils/data-calendario.js";
 import {
   deCentavos,
+  numeroMonetario,
   paraCentavos,
   parcelasCentavos,
+  previsaoParcelas,
 } from "../utils/dinheiro.js";
+import {
+  avaliarRecebimentoConta,
+  saldoContaCentavos,
+} from "../services/cobranca-unica.service.js";
 import { subtotalOrcamentoCentavos } from "../services/orcamento-unificado.service.js";
 import {
   aprovarOrcamentoUnificado,
@@ -526,14 +532,17 @@ function prepararDados(body) {
   const descontoCentavos = paraCentavos(dados.desconto) ?? 0;
   const acrescimoCentavos = paraCentavos(dados.acrescimo) ?? 0;
   if (descontoCentavos > subtotalCentavos + acrescimoCentavos) {
-    throw criarErroValidacao(
+    const erro = criarErroValidacao(
       "O desconto é maior que o valor total do orçamento. Ajuste o desconto.",
     );
+    erro.statusCode = 422;
+    erro.codigo = "DESCONTO_MAIOR_QUE_TOTAL";
+    throw erro;
   }
   return dados;
 }
 
-function serializarOrcamento(
+export function serializarOrcamento(
   orcamento,
 ) {
   const itens =
@@ -546,10 +555,7 @@ function serializarOrcamento(
             ? Number(item.quantidade)
             : 0,
 
-        valorUnitario:
-          Number.isFinite(Number(item.valorUnitario))
-            ? Number(item.valorUnitario)
-            : 0,
+        valorUnitario: numeroMonetario(item.valorUnitario) ?? 0,
       }),
     );
 
@@ -608,7 +614,9 @@ function serializarOrcamento(
     contaReceber: orcamento.contaReceber
       ? {
           ...orcamento.contaReceber,
-          valorTotal: Number(orcamento.contaReceber.valorTotal),
+          valorTotal: numeroMonetario(orcamento.contaReceber.valorTotal),
+          recebido: avaliarRecebimentoConta(orcamento.contaReceber).recebido,
+          saldo: deCentavos(saldoContaCentavos(orcamento.contaReceber)),
         }
       : null,
 
@@ -618,6 +626,9 @@ function serializarOrcamento(
     total,
     parcelas,
     valorParcela,
+    // Prévia completa e exata (500/3 = 166,67+166,67+166,66):
+    // a tela não deve multiplicar valorParcela pelo nº de parcelas.
+    previsaoParcelas: previsaoParcelas(totalCentavos, parcelas),
 
     itens,
     pontosAplicacao:
@@ -640,6 +651,7 @@ function tratarErro(
         erro: error.message,
         codigo: error.codigo || "ERRO_ORCAMENTO",
         ...(error.contasExistentes ? { contasExistentes: error.contasExistentes } : {}),
+        ...(error.contasComRecebimento ? { contasComRecebimento: error.contasComRecebimento } : {}),
       });
   }
 
@@ -694,6 +706,13 @@ const includeOrcamentoCompleto = {
     select: {
       id: true, descricao: true, valorTotal: true, numeroParcelas: true,
       status: true, formaPagamento: true, dataCompetencia: true,
+      parcelas: {
+        select: { id: true, numero: true, vencimento: true, valor: true, valorPago: true, status: true },
+        orderBy: { numero: "asc" },
+      },
+      pagamentos: {
+        select: { id: true, valor: true, estornado: true, dataPagamento: true },
+      },
     },
   },
   itens: { orderBy: [{ ordem: "asc" }, { createdAt: "asc" }] },
@@ -1079,6 +1098,12 @@ export async function atualizarOrcamento(request, response) {
       }
       const dados = await resolverDadosOrcamento(cliente, dadosBrutos, request, atual);
       const { itens, pontosAplicacao, ...dadosOrcamento } = dados;
+      if (["CANCELADO", "RECUSADO"].includes(dadosOrcamento.status)
+        && !["CANCELADO", "RECUSADO"].includes(atual.status)) {
+        await garantirSemRecebimentoParaEncerrar(
+          cliente, { orcamentoId: atual.id }, "Este orçamento",
+        );
+      }
       const orcamento = await cliente.orcamento.update({
         where: { id: request.params.id },
         data: {
@@ -1110,6 +1135,30 @@ export async function atualizarOrcamento(request, response) {
   } catch (error) {
     return tratarErro(error, response);
   }
+}
+
+async function garantirSemRecebimentoParaEncerrar(cliente, whereConta, rotulo) {
+  const conta = await cliente.contaReceber.findFirst({
+    where: { ...whereConta, status: { not: "CANCELADA" } },
+    include: { parcelas: true, pagamentos: true },
+  }).catch(() => null);
+  if (conta && avaliarRecebimentoConta(conta).temRecebimento) {
+    const erro = criarErroValidacao(
+      `${rotulo} já possui valor recebido e não pode ser cancelado/recusado. Estorne o pagamento no Financeiro antes.`,
+    );
+    erro.statusCode = 409;
+    erro.codigo = "ORCAMENTO_COM_RECEBIMENTO_NAO_CANCELAVEL";
+    erro.contasComRecebimento = [{
+      id: conta.id,
+      descricao: conta.descricao,
+      valorTotal: numeroMonetario(conta.valorTotal),
+      recebido: avaliarRecebimentoConta(conta).recebido,
+      saldo: deCentavos(saldoContaCentavos(conta)),
+      status: conta.status,
+    }];
+    throw erro;
+  }
+  return conta;
 }
 
 export async function atualizarStatusOrcamento(request, response) {
@@ -1160,6 +1209,14 @@ export async function atualizarStatusOrcamento(request, response) {
           codigo: "ORCAMENTO_NAO_ENCONTRADO",
         });
       }
+      if (["CANCELADO", "RECUSADO"].includes(status)
+        && !["CANCELADO", "RECUSADO"].includes(plano.status)) {
+        await garantirSemRecebimentoParaEncerrar(
+          prisma,
+          { planoTratamentoOdontologicoId: plano.id },
+          "Este plano de tratamento",
+        );
+      }
       const statusPlano = {
         RASCUNHO: "RASCUNHO",
         ENVIADO: "EM_ANALISE",
@@ -1182,9 +1239,20 @@ export async function atualizarStatusOrcamento(request, response) {
       });
       const mapeado = mapearPlanoLegado(atualizado);
       if (mapeado.contaReceber) {
-        mapeado.contaReceber = { ...mapeado.contaReceber, valorTotal: Number(mapeado.contaReceber.valorTotal) };
+        mapeado.contaReceber = { ...mapeado.contaReceber, valorTotal: numeroMonetario(mapeado.contaReceber.valorTotal) };
       }
       return response.json(mapeado);
+    }
+    if (["CANCELADO", "RECUSADO"].includes(status)) {
+      const atual = await prisma.orcamento.findUnique({
+        where: { id: request.params.id },
+        select: { status: true },
+      });
+      if (!["CANCELADO", "RECUSADO"].includes(atual?.status)) {
+        await garantirSemRecebimentoParaEncerrar(
+          prisma, { orcamentoId: request.params.id }, "Este orçamento",
+        );
+      }
     }
     const orcamento = await prisma.orcamento.update({
       where: { id: request.params.id },
@@ -1202,7 +1270,9 @@ function serializarContaAprovacao(aprovacao) {
   return {
     id: conta.id,
     descricao: conta.descricao,
-    valorTotal: Number(conta.valorTotal),
+    valorTotal: numeroMonetario(conta.valorTotal),
+    recebido: avaliarRecebimentoConta(conta).recebido,
+    saldo: deCentavos(saldoContaCentavos(conta)),
     numeroParcelas: conta.numeroParcelas,
     status: conta.status,
     formaPagamento: conta.formaPagamento,
@@ -1219,8 +1289,12 @@ function serializarContaAprovacao(aprovacao) {
       id: parcela.id,
       numero: parcela.numero,
       vencimento: parcela.vencimento,
-      valor: Number(parcela.valor),
-      valorPago: Number(parcela.valorPago),
+      valor: numeroMonetario(parcela.valor),
+      valorPago: numeroMonetario(parcela.valorPago),
+      saldo: deCentavos(Math.max(
+        0,
+        (paraCentavos(parcela.valor) ?? 0) - (paraCentavos(parcela.valorPago) ?? 0),
+      )),
       status: parcela.status,
     })),
   };
@@ -1326,7 +1400,7 @@ export async function listarOrcamentosUnificados(request, response) {
       ]).map((plano) => {
         const mapeado = mapearPlanoLegado(plano);
         if (mapeado.contaReceber) {
-          mapeado.contaReceber = { ...mapeado.contaReceber, valorTotal: Number(mapeado.contaReceber.valorTotal) };
+          mapeado.contaReceber = { ...mapeado.contaReceber, valorTotal: numeroMonetario(mapeado.contaReceber.valorTotal) };
         }
         return mapeado;
       });
@@ -1374,6 +1448,31 @@ export async function excluirOrcamento(
   response,
 ) {
   try {
+    // Excluir orçamento com conta ativa deixaria a cobrança órfã
+    // (vínculo SetNull) e duplicável: cancela a conta antes.
+    const contaAtiva = await prisma.contaReceber.findFirst({
+      where: { orcamentoId: request.params.id, status: { not: "CANCELADA" } },
+      include: { parcelas: true, pagamentos: true },
+    }).catch(() => null);
+    if (contaAtiva) {
+      const recebido = avaliarRecebimentoConta(contaAtiva);
+      const erro = criarErroValidacao(
+        recebido.temRecebimento
+          ? "Este orçamento já possui valor recebido e não pode ser excluído. Estorne o pagamento no Financeiro antes."
+          : "Este orçamento possui conta a receber ativa e não pode ser excluído. Cancele a conta no Financeiro antes.",
+      );
+      erro.statusCode = 409;
+      erro.codigo = "ORCAMENTO_COM_CONTA_ATIVA";
+      erro.contasComRecebimento = [{
+        id: contaAtiva.id,
+        descricao: contaAtiva.descricao,
+        valorTotal: numeroMonetario(contaAtiva.valorTotal),
+        recebido: recebido.recebido,
+        saldo: deCentavos(saldoContaCentavos(contaAtiva)),
+        status: contaAtiva.status,
+      }];
+      throw erro;
+    }
     await prisma.orcamento.delete({
       where: {
         id:
