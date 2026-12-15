@@ -2,6 +2,7 @@ import prisma from "../lib/prisma.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { sanitizarDescricaoAuditoria } from "../utils/auditoria.js";
+import { inferirAreaInequivocaPorTexto } from "../lib/escopo-area.js";
 
 // Módulos exclusivos de uma área (varredura 5): Laboratório/Ortodontia
 // não aparecem na Harmonização. O filtro usa a coluna areaSistema
@@ -72,8 +73,26 @@ export function auditoriaVisivelNaArea(registro, areaSistema) {
     .filter(([area]) => area !== areaSistema)
     .flatMap(([, modulos]) => modulos);
   if (exclusivosOutra.includes(String(registro?.modulo || "").toUpperCase())) return false;
-  const areaGravada = registro?.areaSistema || registro?.dadosNovos?.areaSistema;
+  const dados = registro?.dadosNovos && typeof registro.dadosNovos === "object"
+    ? registro.dadosNovos
+    : {};
+  const areaGravada = registro?.areaSistema || dados.areaSistema;
   if (areaGravada && areaGravada !== areaSistema && areaGravada !== "AMBAS") return false;
+  if (!areaGravada) {
+    // Legado sem área gravada (varredura 12): se a descrição/entidade/
+    // objeto prova inequivocamente a outra área (ex.: "Atestado
+    // Odontológico emitido" na Harmonização), não vaza. Genérico sem
+    // prova continua visível como legado Ambas.
+    const inferida = inferirAreaInequivocaPorTexto(
+      registro?.descricao,
+      registro?.entidade,
+      dados.tipoDocumento,
+      dados.modeloNome,
+      dados.nomeRegistro,
+      dados.titulo,
+    );
+    if (inferida && inferida !== areaSistema) return false;
+  }
   return true;
 }
 function sanitizarDadosAuditoria(dados) {
@@ -217,6 +236,9 @@ export function extrairNomeRegistroAuditoria(registro) {
     dados?.nomeRegistro,
     dados?.titulo,
     dados?.procedimentoNome,
+    dados?.produtoNome,
+    dados?.modeloNome,
+    dados?.tipoDocumento,
     dados?.referenteA,
     dados?.nome,
     dados?.pacienteNome,

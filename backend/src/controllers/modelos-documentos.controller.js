@@ -1,36 +1,18 @@
 import prisma from "../lib/prisma-multiarea.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
-import { garantirEstruturaDocumentoPrescritor } from "../services/seed-documentos-prescritor.js";
+import { garantirModelosPadraoArea } from "../services/seed-documentos-prescritor.js";
 import {
   comSeloEscopoArea,
   escopoVisivelNaArea,
-  inferirAreaInequivocaPorTexto,
-  normalizarAreaSistema,
-  registroLegadoDeOutraArea,
-  rotuloAreaSistema,
+  resolverEscopoArea,
 } from "../lib/escopo-area.js";
 
-// Modelo visível nesta área (varredura 9): a área do modelo é
-// estrita, mas legado nasceu com o default HARMONIZACAO mesmo sendo
-// de Odontologia — nome do modelo/tipo ou tipo com área definida
-// provam a outra área e tiram o modelo da listagem/uso daqui.
-// Ambas só existe no tipo (null = compartilhado/legado, com selo).
-function modeloDeOutraArea(modelo, areaAtiva) {
-  const ativa = normalizarAreaSistema(areaAtiva);
-  if (!ativa || !modelo) return false;
-  const areaModelo = normalizarAreaSistema(modelo.areaSistema);
-  if (areaModelo && areaModelo !== ativa) return true;
-  const tipo = modelo.tipoDocumento || null;
-  if (tipo) {
-    const areaTipo = normalizarAreaSistema(tipo.areaSistema);
-    if (areaTipo && areaTipo !== ativa) return true;
-    if (registroLegadoDeOutraArea(tipo, ativa)) return true;
-  }
-  // Nome inequívoco da outra área vence o default legado do modelo.
-  const inferida = inferirAreaInequivocaPorTexto(modelo.nome);
-  return Boolean(inferida && inferida !== ativa);
-}
+// Filtro de área ÚNICO (varredura 12): quem decide visibilidade é o
+// backend pelo escopo gravado — proxy multi-área lista modelo da área
+// ativa + Ambas (null). Inferência por nome NÃO esconde mais modelo:
+// "Atestado Odontológico" customizado gravado na Harmonização/Ambas
+// aparece onde foi gravado; nome é só texto, área é o campo.
 
 function comSeloModelo(modelo, areaAtiva) {
   if (!modelo) return modelo;
@@ -185,6 +167,16 @@ function prepararDados(entrada, atual = null) {
     nome,
     tipoDocumentoId,
     conteudoHtml,
+    // Área gravada explicitamente (varredura 12): payload "AMBAS" vira
+    // null (compartilhado), área válida é a ativa (travada), ausente
+    // nasce na área ativa e edição sem área mantém o escopo atual.
+    // Nunca depende de proxy/default silencioso.
+    areaSistema: resolverEscopoArea({
+      entrada,
+      areaAtiva: obterAreaAtivaContexto(),
+      escopoAtual: atual?.areaSistema ?? null,
+      criacao: !atual,
+    }),
     parametros: extrairParametros(conteudoHtml),
 
     descricao: possui(entrada, "descricao")
@@ -286,11 +278,10 @@ async function validarTipoDocumento(tipoDocumentoId) {
 
   if (
     tipoDocumento &&
-    (!escopoVisivelNaArea(
+    !escopoVisivelNaArea(
       tipoDocumento.areaSistema,
       obterAreaAtivaContexto(),
-    ) ||
-      registroLegadoDeOutraArea(tipoDocumento, obterAreaAtivaContexto()))
+    )
   ) {
     const erro = new Error(
       "O tipo de documento selecionado pertence à outra área.",
@@ -309,6 +300,42 @@ async function validarTipoDocumento(tipoDocumentoId) {
   }
 
   return tipoDocumento;
+}
+
+// Modelo Ambas precisa de tipo Ambas: com tipo de uma área só, o
+// modelo apareceria nas duas áreas mas só emitiria numa (o tipo
+// bloqueia a outra) — exatamente o "modelo some" da varredura 12.
+function validarCompatibilidadeAreaModeloTipo(dados, tipoDocumento) {
+  if (dados.areaSistema === null && tipoDocumento.areaSistema) {
+    const erro = new Error(
+      "Modelo para Ambas as áreas precisa de um tipo de documento também Ambas. Escolha um tipo compartilhado ou grave o modelo só na área ativa.",
+    );
+    erro.status = 422;
+    erro.codigo = "MODELO_AMBAS_TIPO_DE_AREA";
+    throw erro;
+  }
+}
+
+// Unicidade (nome, área) também para Ambas: no banco, null não
+// conflita com null, então a trava de duplicidade é aqui.
+async function validarNomeModeloUnico(dados, ignorarId = null) {
+  const existente = await prisma.modeloDocumento.findFirst({
+    where: {
+      nome: dados.nome,
+      areaSistema: dados.areaSistema,
+      deletedAt: null,
+      ...(ignorarId ? { id: { not: ignorarId } } : {}),
+    },
+    select: { id: true },
+  });
+  if (existente) {
+    const erro = new Error(
+      "Já existe um modelo de documento com este nome nesta área.",
+    );
+    erro.status = 409;
+    erro.codigo = "MODELO_DOCUMENTO_NOME_DUPLICADO";
+    throw erro;
+  }
 }
 
 function responderErro(error, response) {
@@ -352,6 +379,9 @@ export async function listarModelosDocumentos(
       1,
     );
 
+    // Sem teto silencioso de 100 (varredura 12): limite explícito até
+    // 1000 e total/totalPaginas sempre devolvidos para paginar tudo.
+    const LIMITE_MAXIMO_MODELOS = 1000;
     const limite = Math.min(
       Math.max(
         Number.parseInt(
@@ -360,7 +390,7 @@ export async function listarModelosDocumentos(
         ) || 20,
         1,
       ),
-      100,
+      LIMITE_MAXIMO_MODELOS,
     );
 
     const busca = textoOuNull(request.query.busca);
@@ -389,19 +419,11 @@ export async function listarModelosDocumentos(
       );
     }
 
-    // Atestado padrão da área ativa sempre listável p/ emissão
-    // (clínica nova/migrada sem seed — varredura 8).
-    const areaSeed = obterAreaAtivaContexto();
-    await Promise.all([
-      garantirEstruturaDocumentoPrescritor(
-        prisma,
-        areaSeed === "ODONTOLOGIA" ? "ATESTADO" : "ATESTADO_HARMONIZACAO",
-      ).catch(() => null),
-      garantirEstruturaDocumentoPrescritor(
-        prisma,
-        areaSeed === "ODONTOLOGIA" ? "RECEITA" : "RECEITA_HARMONIZACAO",
-      ).catch(() => null),
-    ]);
+    // Modelos padrão completos da área ativa sempre listáveis
+    // (varredura 12): atestado, receituário, exames, consentimento,
+    // declaração, recibo (+ fórmula na Odontologia), clínica existente
+    // inclusive. Falha de seed é erro visível, nunca lista vazia.
+    await garantirModelosPadraoArea(prisma, obterAreaAtivaContexto());
 
     const encontrados = await prisma.modeloDocumento.findMany({
       where,
@@ -410,7 +432,7 @@ export async function listarModelosDocumentos(
     });
     const areaAtiva = obterAreaAtivaContexto();
     const visiveis = filtrarPorBuscaSemAcento(
-      encontrados.filter((modelo) => !modeloDeOutraArea(modelo, areaAtiva)),
+      encontrados,
       busca,
       ["nome", "descricao", (modelo) => modelo.tipoDocumento?.nome],
     );
@@ -425,6 +447,7 @@ export async function listarModelosDocumentos(
       paginacao: {
         pagina,
         limite,
+        limiteMaximo: LIMITE_MAXIMO_MODELOS,
         total,
         totalPaginas: Math.max(
           Math.ceil(total / limite),
@@ -470,7 +493,7 @@ export async function buscarModeloDocumento(
         },
       });
 
-    if (!modelo || modeloDeOutraArea(modelo, obterAreaAtivaContexto())) {
+    if (!modelo) {
       return response.status(404).json({
         erro: "Modelo de documento não encontrado.",
       });
@@ -496,6 +519,9 @@ export async function criarModeloDocumento(
       await validarTipoDocumento(
         dados.tipoDocumentoId,
       );
+
+    validarCompatibilidadeAreaModeloTipo(dados, tipoDocumento);
+    await validarNomeModeloUnico(dados);
 
     if (
       !possui(
@@ -556,7 +582,7 @@ export async function criarModeloDocumento(
       mensagem:
         "Modelo de documento criado com sucesso.",
 
-      modelo,
+      modelo: comSeloModelo(modelo, obterAreaAtivaContexto()),
     });
   }
   catch (error) {
@@ -578,7 +604,7 @@ export async function atualizarModeloDocumento(
         include: includeModelo,
       });
 
-    if (!atual || modeloDeOutraArea(atual, obterAreaAtivaContexto())) {
+    if (!atual) {
       return response.status(404).json({
         erro: "Modelo de documento não encontrado.",
       });
@@ -589,9 +615,20 @@ export async function atualizarModeloDocumento(
       atual,
     );
 
-    await validarTipoDocumento(
+    const tipoDocumentoAtualizado = await validarTipoDocumento(
       dados.tipoDocumentoId,
     );
+
+    if (
+      possui(request.body, "areaSistema") ||
+      possui(request.body, "tipoDocumentoId")
+    ) {
+      validarCompatibilidadeAreaModeloTipo(
+        dados,
+        tipoDocumentoAtualizado,
+      );
+    }
+    await validarNomeModeloUnico(dados, atual.id);
 
     const usuarioId = request.usuario?.id || null;
     const proximaVersao = atual.versaoAtual + 1;
@@ -636,7 +673,7 @@ export async function atualizarModeloDocumento(
       mensagem:
         "Modelo atualizado e nova versão registrada.",
 
-      modelo,
+      modelo: comSeloModelo(modelo, obterAreaAtivaContexto()),
     });
   }
   catch (error) {
@@ -658,7 +695,7 @@ export async function alterarStatusModeloDocumento(
       where: { id: request.params.id, deletedAt: null },
       include: includeModelo,
     });
-    if (!atual || modeloDeOutraArea(atual, obterAreaAtivaContexto())) {
+    if (!atual) {
       return response.status(404).json({
         erro: "Modelo de documento não encontrado.",
       });
@@ -712,7 +749,7 @@ export async function excluirModeloDocumento(
         },
       });
 
-    if (!modelo || modeloDeOutraArea(modelo, obterAreaAtivaContexto())) {
+    if (!modelo) {
       return response.status(404).json({
         erro: "Modelo de documento não encontrado.",
       });
@@ -762,7 +799,7 @@ export async function listarVersoesModeloDocumento(
       where: { id: request.params.id, deletedAt: null },
       include: includeModelo,
     });
-    if (!modelo || modeloDeOutraArea(modelo, obterAreaAtivaContexto())) {
+    if (!modelo) {
       return response.status(404).json({
         erro: "Modelo de documento não encontrado.",
       });

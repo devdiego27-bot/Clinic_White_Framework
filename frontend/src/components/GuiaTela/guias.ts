@@ -658,7 +658,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
       {
         titulo: "O tipo define as regras",
         texto:
-          "Cada tipo de documento (termo, contrato, receita, atestado) define categoria e assinaturas. O modelo de texto que usa o tipo fica em Modelos de Documentos.",
+          "Cada tipo de documento (termo, contrato, receita, atestado) define categoria, área e assinaturas. O modelo de texto fica em Modelos de Documentos e a emissão acontece só em Documentos do paciente.",
         seletor: ".modulo-crud-counter, .modulo-crud-search",
       },
       {
@@ -694,7 +694,7 @@ export const GUIAS_POR_ROTA: Record<string, GuiaDaTela> = {
       {
         titulo: "Onde o modelo aparece",
         texto:
-          "Modelo ativo aparece na ficha do paciente para emissão, no ambiente (Odontologia ou Harmonização) em que foi criado.",
+          "Modelo ativo aparece em Documentos do paciente para emissão: modelo desta área só aqui, modelo Ambas nas duas áreas. Receita, atestado, fórmula e exames também saem só por Documentos do paciente.",
         seletor: ".modelos-documentos__listagem",
       },
     ],
@@ -815,6 +815,18 @@ export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
       texto:
         "Orçamentos, parcelas e recibos dele ficam na aba financeira da ficha, sem precisar procurar no meio das contas da clínica.",
     },
+    {
+      titulo: "Documentos: um lugar só",
+      texto:
+        "Receita, fórmula, exames, atestado, termos e contratos saem só da aba Documentos do paciente. Escolha o modelo e o prescritor: documento clínico abre o editor estruturado, com alertas da anamnese e rascunho para emitir depois.",
+      seletor: ".documentos-paciente__emissao",
+    },
+    {
+      titulo: "Histórico único",
+      texto:
+        "Emitidos, assinados, cancelados e rascunhos ficam no mesmo histórico, com busca e contadores. Assinar e cancelar também é aqui, num lugar só.",
+      seletor: ".documentos-paciente__historico",
+    },
   ],
   passosHarmonizacao: [
     {
@@ -837,6 +849,18 @@ export const GUIA_FICHA_PACIENTE: GuiaDaTela = {
       titulo: "Financeiro do paciente",
       texto:
         "Orçamentos, parcelas e recibos dele ficam na aba financeira da ficha, sem precisar procurar no meio das contas da clínica.",
+    },
+    {
+      titulo: "Documentos: um lugar só",
+      texto:
+        "Receita, fórmula, exames, atestado, termos e contratos saem só da aba Documentos do paciente. Escolha o modelo e o prescritor: documento clínico abre o editor estruturado, com alertas da anamnese e rascunho para emitir depois.",
+      seletor: ".documentos-paciente__emissao",
+    },
+    {
+      titulo: "Histórico único",
+      texto:
+        "Emitidos, assinados, cancelados e rascunhos ficam no mesmo histórico, com busca e contadores. Assinar e cancelar também é aqui, num lugar só.",
+      seletor: ".documentos-paciente__historico",
     },
   ],
 };

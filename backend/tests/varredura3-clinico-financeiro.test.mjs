@@ -192,12 +192,12 @@ test("contratos front: status e forma de pagamento sem contradição", async () 
   // combinada na conta — casando com o cadastro ou como opção própria
   // — em vez de abrir em branco; sem forma combinada, exige seleção.
   assert.match(contas, /const combinada = String\(conta\.formaPagamento/);
-  assert.match(contas, /setFormaBaixa\(cadastrada\?\.nome \|\| combinada\)/);
-  assert.doesNotMatch(contas, /setFormaBaixa\(""\)/);
-  assert.match(
-    contas,
-    /Esta conta não tem forma combinada: selecione a forma do recebimento\./,
+  assert.match(contas, /setFormaInicialBaixa\(cadastrada\?\.nome \|\| combinada\)/);
+  assert.doesNotMatch(contas, /setFormaInicialBaixa\(""\)/);
+  const baixaModal = await ler(
+    "../../frontend/src/components/FluxoModulos/BaixaParcelaReceberModal.tsx",
   );
+  assert.match(baixaModal, /Selecione a forma cadastrada/);
 
   const fluxo = await ler("../../frontend/src/services/fluxo-modulos.ts");
   assert.match(fluxo, /formasPagamentoPadrao/);

@@ -56,6 +56,17 @@ export default function SeletorBuscavel({
   // imediata pós-seleção; clicar de novo depois abre normalmente.
   const ignorarAberturaAteRef = useRef(0);
   const entradaRef = useRef<HTMLInputElement>(null);
+  // Valor vindo de fora (trocar de paciente/agendamento com o
+  // seletor montado): busca digitada da seleção anterior não pode
+  // filtrar/misturar com a nova (varredura 12).
+  const valorAnteriorRef = useRef(valor);
+  useEffect(() => {
+    if (valorAnteriorRef.current !== valor) {
+      valorAnteriorRef.current = valor;
+      setBusca(null);
+      setDestacado(0);
+    }
+  }, [valor]);
   const idBase = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const idLista = `${idBase}-lista`;
 
@@ -113,13 +124,20 @@ export default function SeletorBuscavel({
 
   function escolher(opcao: OpcaoSeletorBuscavel) {
     ignorarAberturaAteRef.current = Date.now() + 350;
+    valorAnteriorRef.current = opcao.valor;
     onChange(opcao.valor);
     setBusca(null);
     setAberto(false);
   }
 
   const textoExibido = busca ?? selecionada?.rotulo ?? "";
-  const opcaoDestacada = filtradas[destacado];
+  // Destaque sempre dentro da lista ATUAL: resultado da busca
+  // anterior nunca fica destacado/selecionável por Enter.
+  const indiceDestacado = Math.min(
+    destacado,
+    Math.max(filtradas.length - 1, 0),
+  );
+  const opcaoDestacada = filtradas[indiceDestacado];
 
   return (
     <div ref={caixaRef} style={{ position: "relative", width: "100%", minWidth: 0 }}>
@@ -132,7 +150,7 @@ export default function SeletorBuscavel({
         aria-controls={idLista}
         aria-activedescendant={
           aberto && opcaoDestacada
-            ? `${idBase}-opcao-${destacado}`
+            ? `${idBase}-opcao-${indiceDestacado}`
             : undefined
         }
         aria-autocomplete="list"
@@ -149,10 +167,18 @@ export default function SeletorBuscavel({
           if (busca === null) setDestacado(0);
         }}
         onChange={(evento) => {
-          setBusca(evento.target.value);
+          const texto = evento.target.value;
+          setBusca(texto);
           abrir();
           setDestacado(0);
-          if (!evento.target.value) onChange("");
+          // Digitar uma busca nova limpa a seleção anterior na hora
+          // (varredura 12): texto digitado sem escolher não pode
+          // salvar o paciente da busca anterior que continuava no
+          // valor escondido.
+          if (valor && texto !== (selecionada?.rotulo ?? "")) {
+            valorAnteriorRef.current = "";
+            onChange("");
+          }
         }}
         onBlur={() => {
           // Clique numa opção dispara mousedown antes do blur; o
@@ -244,7 +270,7 @@ export default function SeletorBuscavel({
                 type="button"
                 role="option"
                 aria-selected={opcao.valor === valor}
-                style={estiloOpcao(indice === destacado)}
+                style={estiloOpcao(indice === indiceDestacado)}
                 onMouseDown={(evento) => evento.preventDefault()}
                 onMouseEnter={() => setDestacado(indice)}
                 onClick={() => escolher(opcao)}

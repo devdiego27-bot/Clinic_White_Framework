@@ -260,50 +260,153 @@ export function detalhesCancelamentoEvolucao(evolucaoBruta: unknown): string[] {
       : "Estoque: nenhuma baixa de produto registrada nesta evolução (nada a devolver) ou sem detalhe nesta tela.",
   );
 
-  // Conta a receber / recebido.
-  const conta =
-    (Array.isArray(previa.contas) ? comoRegistro(previa.contas[0]) : null) ??
-    comoRegistro(previa.contaReceber) ??
-    comoRegistro(previa.conta) ??
-    comoRegistro(evolucao.contaReceber) ??
-    null;
+  // Conta a receber / recebido (varredura 12: texto fiel ao que o
+  // backend faz). A prévia lista cada conta com origem e
+  // seraCancelada: só a conta GERADA pela evolução é cancelada. A
+  // conta do orçamento/plano NÃO é cancelada — permanece pendente e
+  // o item volta a ficar aberto (reaberto). O diálogo diz isso
+  // explicitamente e nunca promete cancelar conta preservada.
+  const contasPrevia = (Array.isArray(previa.contas) ? previa.contas : [])
+    .map((bruta) => comoRegistro(bruta))
+    .filter((conta): conta is Registro => Boolean(conta));
   const financeiro = comoRegistro(evolucao.financeiro);
-  const valorConta = moeda(
-    conta?.valorTotal ?? conta?.valor ?? previa.valorConta ?? previa.contaValor,
+  const vinculo = comoRegistro(previa.vinculoCobranca);
+  const vinculadoOrcamento = Boolean(
+    texto(evolucao.orcamentoItemId) ||
+      texto(vinculo?.orcamentoItemId) ||
+      texto(vinculo?.orcamentoId),
   );
-  const recebido = moeda(
-    conta?.valorPago ??
-      conta?.valorRecebido ??
-      conta?.recebido ??
-      previa.valorRecebido ??
-      comoRegistro(previa.recebido)?.valor ??
-      previa.recebido,
+  const vinculadoPlano = Boolean(
+    texto(evolucao.planoTratamentoOdontologicoItemId) ||
+      texto(vinculo?.planoItemId) ||
+      texto(vinculo?.planoId),
   );
-  const saldoConta = moeda(conta?.saldo ?? previa.saldoConta);
-  if (valorConta || recebido || saldoConta) {
-    const partes = [
-      valorConta ? `valor ${valorConta}` : null,
-      recebido ? `já recebido ${recebido}` : null,
-      saldoConta ? `saldo ${saldoConta}` : null,
-    ].filter(Boolean);
-    linhas.push(
-      recebido && paraCentavos(recebido.replace(/[^\d,]/g, "")) !== 0
-        ? `Conta a receber desta evolução (${partes.join(", ")}): já há valor recebido, então o cancelamento será recusado até estornar o recebimento no Financeiro.`
-        : `Conta a receber desta evolução (${partes.join(", ")}) será estornada.`,
+  const rotuloOrigemConta = (origem: string) =>
+    origem === "ORCAMENTO"
+      ? "do orçamento"
+      : origem === "PLANO_TRATAMENTO"
+        ? "do plano de tratamento"
+        : origem === "MANUAL"
+          ? "manual"
+          : "desta evolução";
+  const linhaContaPreservada = (origem: string, partes: string[]) => {
+    const detalhe = partes.length ? ` (${partes.join(", ")})` : "";
+    if (origem === "ORCAMENTO") {
+      return (
+        `Conta do orçamento${detalhe} NÃO será cancelada: ela permanece ` +
+        "pendente no Financeiro e o item do orçamento volta a ficar " +
+        "aberto (reaberto) para ser realizado depois. Cancelar esta " +
+        "evolução não cancela essa conta."
+      );
+    }
+    if (origem === "PLANO_TRATAMENTO") {
+      return (
+        `Conta do plano de tratamento${detalhe} NÃO será cancelada: ela ` +
+        "permanece pendente no Financeiro e o item do plano volta a " +
+        "ficar aberto (reaberto). Cancelar esta evolução não cancela essa conta."
+      );
+    }
+    return (
+      `Conta ${rotuloOrigemConta(origem)}${detalhe} NÃO será cancelada: ` +
+      "ela permanece pendente no Financeiro. Cancelar esta evolução " +
+      "não cancela essa conta."
     );
-  } else if (financeiro?.contaReceberId) {
+  };
+
+  if (contasPrevia.length > 0) {
+    const recebidoTotal = contasPrevia.reduce(
+      (total, conta) =>
+        total +
+        Math.max(
+          0,
+          paraCentavos(
+            conta.recebido ?? conta.valorPago ?? conta.valorRecebido,
+          ) ?? 0,
+        ),
+      0,
+    );
+    if (recebidoTotal > 0) {
+      linhas.push(
+        `Já há ${formatarCentavos(recebidoTotal)} recebido em conta ` +
+          "vinculada a esta evolução: o cancelamento será recusado até " +
+          "estornar o recebimento no Financeiro. Nada será revertido " +
+          "enquanto houver recebimento.",
+      );
+    } else {
+      for (const conta of contasPrevia) {
+        const origem = texto(conta.origem).toUpperCase() || "EVOLUCAO";
+        const partes = [
+          moeda(conta.valorTotal ?? conta.valor)
+            ? `valor ${moeda(conta.valorTotal ?? conta.valor)}`
+            : null,
+          moeda(conta.saldo) ? `saldo ${moeda(conta.saldo)}` : null,
+        ].filter(Boolean) as string[];
+        if (conta.seraCancelada === true) {
+          linhas.push(
+            `Conta a receber ${rotuloOrigemConta(origem)}` +
+              `${partes.length ? ` (${partes.join(", ")})` : ""} será cancelada.`,
+          );
+        } else if (texto(conta.status).toUpperCase() !== "CANCELADA") {
+          linhas.push(linhaContaPreservada(origem, partes));
+        }
+      }
+    }
+  } else if (vinculadoOrcamento || vinculadoPlano) {
+    // Sem prévia detalhada, mas com vínculo conhecido: a conta da
+    // origem é preservada — dizer isso em vez de prometer estorno.
     linhas.push(
-      "Conta a receber vinculada a esta evolução será estornada (valor não detalhado nesta tela; confira no Financeiro do paciente). Se já houver recebimento, o cancelamento será recusado até o estorno.",
+      linhaContaPreservada(vinculadoOrcamento ? "ORCAMENTO" : "PLANO_TRATAMENTO", []),
+    );
+    linhas.push(
+      "Se já houver recebimento nessa conta, o cancelamento será " +
+        "recusado até estornar no Financeiro.",
     );
   } else {
-    const procedimento = comoRegistro(evolucao.procedimento);
-    const valorPadrao = paraCentavos(procedimento?.valorPadrao);
-    const quantidade = Number(evolucao.quantidadeRealizada) || 1;
-    linhas.push(
-      valorPadrao !== null
-        ? `Cobrança/produção geradas por este procedimento (${formatarCentavos(Math.round(valorPadrao * quantidade))} pelo valor do procedimento × ${quantidadeTexto(quantidade)}) serão estornadas; se já houver recebimento, o cancelamento será recusado até estornar no Financeiro.`
-        : "Conta a receber e produção/repasse gerados por esta evolução serão estornados; se já houver recebimento, o cancelamento será recusado até estornar no Financeiro.",
+    const conta =
+      comoRegistro(previa.contaReceber) ??
+      comoRegistro(previa.conta) ??
+      comoRegistro(evolucao.contaReceber) ??
+      null;
+    const valorConta = moeda(
+      conta?.valorTotal ?? conta?.valor ?? previa.valorConta ?? previa.contaValor,
     );
+    const recebido = moeda(
+      conta?.valorPago ??
+        conta?.valorRecebido ??
+        conta?.recebido ??
+        previa.valorRecebido ??
+        comoRegistro(previa.recebido)?.valor ??
+        previa.recebido,
+    );
+    const saldoConta = moeda(conta?.saldo ?? previa.saldoConta);
+    if (valorConta || recebido || saldoConta) {
+      const partes = [
+        valorConta ? `valor ${valorConta}` : null,
+        recebido ? `já recebido ${recebido}` : null,
+        saldoConta ? `saldo ${saldoConta}` : null,
+      ].filter(Boolean);
+      linhas.push(
+        recebido && paraCentavos(recebido.replace(/[^\d,]/g, "")) !== 0
+          ? `Conta a receber desta evolução (${partes.join(", ")}): já há valor recebido, então o cancelamento será recusado até estornar o recebimento no Financeiro.`
+          : `Conta a receber desta evolução (${partes.join(", ")}) será cancelada.`,
+      );
+    } else if (financeiro?.contaReceberId) {
+      linhas.push(
+        "Conta a receber gerada por esta evolução será cancelada " +
+          "(valor não detalhado nesta tela; confira no Financeiro do " +
+          "paciente). Se já houver recebimento, o cancelamento será " +
+          "recusado até o estorno.",
+      );
+    } else {
+      const procedimento = comoRegistro(evolucao.procedimento);
+      const valorPadrao = paraCentavos(procedimento?.valorPadrao);
+      const quantidade = Number(evolucao.quantidadeRealizada) || 1;
+      linhas.push(
+        valorPadrao !== null
+          ? `Cobrança/produção geradas por este procedimento (${formatarCentavos(Math.round(valorPadrao * quantidade))} pelo valor do procedimento × ${quantidadeTexto(quantidade)}) serão canceladas; se já houver recebimento, o cancelamento será recusado até estornar no Financeiro.`
+          : "Conta a receber e produção/repasse gerados por esta evolução serão cancelados; se já houver recebimento, o cancelamento será recusado até estornar no Financeiro.",
+      );
+    }
   }
 
   // Produção/repasse.

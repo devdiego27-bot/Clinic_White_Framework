@@ -41,7 +41,7 @@ import {
   atualizarModeloDocumento,
   criarModeloDocumento,
   excluirModeloDocumento,
-  listarModelosDocumentos,
+  listarTodosModelosDocumentos,
   listarTiposDocumentosParaModelo,
 } from "../../services/modelos-documentos";
 
@@ -53,11 +53,9 @@ import type {
 
 import { exemplosPorArea } from "../../utils/area-sistema";
 import {
-  escopoAreaRegistro,
-  registroDaArea,
-  registroLegadoDaOutraArea,
-  rotuloFormaComArea,
-} from "../../services/area-e-forma-pagamento";
+  rotuloModeloComArea,
+  seloAreaModelo,
+} from "../PacienteDetalhes/DocumentosPaciente/documentos-unificados";
 import "./modelos-documentos.css";
 
 interface ParametroDocumento {
@@ -71,6 +69,8 @@ interface FormularioModelo {
   nome: string;
   descricao: string;
   tipoDocumentoId: string;
+  // "AMBAS" grava areaSistema null; senão a área escolhida.
+  areaSistema: string;
   orientacao: string;
   exigeAssinaturaPaciente: boolean;
   exigeAssinaturaProfissional: boolean;
@@ -93,6 +93,7 @@ const formularioInicial: FormularioModelo = {
   nome: "",
   descricao: "",
   tipoDocumentoId: "",
+  areaSistema: "AMBAS",
   orientacao: "RETRATO",
   exigeAssinaturaPaciente: false,
   exigeAssinaturaProfissional: false,
@@ -458,9 +459,10 @@ function ModelosDocumentos() {
   ] = useState<TipoDocumentoModelo[]>([]);
 
   const [formulario, setFormulario] =
-    useState<FormularioModelo>(
-      formularioInicial,
-    );
+    useState<FormularioModelo>({
+      ...formularioInicial,
+      areaSistema: areaAtiva || "AMBAS",
+    });
 
   const [
     modeloEmEdicao,
@@ -469,23 +471,14 @@ function ModelosDocumentos() {
 
   const [busca, setBusca] = useState("");
   const [escopoFiltro, setEscopoFiltro] = useState<"" | "PROPRIA" | "AMBAS">("");
-  // Modelo da outra área (incl. legado com default errado) fora da
-  // lista; Ambas do tipo sempre rotulado (varredura 9).
+  // Backend já filtra por área (null = Ambas): frontend não esconde
+  // modelo por área/nome. O filtro abaixo é só o recorte que a
+  // própria pessoa escolheu no seletor de área da listagem.
   const modelosExibidos = modelos.filter((modelo) => {
-    const areaModelo = modelo.areaSistema || modelo.tipoDocumento?.areaSistema;
-    if (!registroDaArea(areaModelo, areaAtiva)) return false;
-    if (registroLegadoDaOutraArea(modelo, areaAtiva)) return false;
-    if (
-      modelo.tipoDocumento &&
-      registroLegadoDaOutraArea(modelo.tipoDocumento, areaAtiva)
-    ) {
-      return false;
-    }
     if (!escopoFiltro) return true;
-    const escopo = modelo.tipoDocumento?.areaSistema
-      ? escopoAreaRegistro(modelo.tipoDocumento.areaSistema, areaAtiva)
-      : escopoAreaRegistro(areaModelo, areaAtiva);
-    return escopo === escopoFiltro;
+    const selo = seloAreaModelo(modelo.areaSistema);
+    if (escopoFiltro === "AMBAS") return selo === "Ambas";
+    return selo !== "Ambas";
   });
   const [grupoParametro, setGrupoParametro] =
     useState("Paciente");
@@ -527,9 +520,7 @@ function ModelosDocumentos() {
         respostaModelos,
         respostaTipos,
       ] = await Promise.all([
-        listarModelosDocumentos({
-          pagina: 1,
-          limite: 100,
+        listarTodosModelosDocumentos({
           busca: busca.trim() || undefined,
         }),
 
@@ -559,6 +550,16 @@ function ModelosDocumentos() {
 
   useEffect(() => {
     void carregarDados();
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") void carregarDados();
+    };
+    window.addEventListener("focus", aoVoltar);
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => {
+      window.removeEventListener("focus", aoVoltar);
+      document.removeEventListener("visibilitychange", aoVoltar);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -648,7 +649,7 @@ function ModelosDocumentos() {
   }
 
   function limparFormulario() {
-    setFormulario(formularioInicial);
+    setFormulario({ ...formularioInicial, areaSistema: areaAtiva || "AMBAS" });
     setModeloEmEdicao(null);
     setErro("");
 
@@ -668,6 +669,7 @@ function ModelosDocumentos() {
       descricao: modelo.descricao || "",
       tipoDocumentoId:
         modelo.tipoDocumentoId,
+      areaSistema: modelo.areaSistema || "AMBAS",
       orientacao: modelo.orientacao,
       exigeAssinaturaPaciente:
         modelo.exigeAssinaturaPaciente,
@@ -775,6 +777,8 @@ function ModelosDocumentos() {
           .exigeAssinaturaProfissional,
 
       ativo: formulario.ativo,
+      areaSistema:
+        formulario.areaSistema,
     };
 
     try {
@@ -1093,21 +1097,15 @@ function ModelosDocumentos() {
                   Selecione
                 </option>
 
-                {tiposDocumentos
-                  .filter(
-                    (tipo) =>
-                      registroDaArea(tipo.areaSistema, areaAtiva) &&
-                      !registroLegadoDaOutraArea(tipo, areaAtiva),
-                  )
-                  .map((tipo) => (
-                    <option
-                      key={tipo.id}
-                      value={tipo.id}
-                      title={rotuloFormaComArea(tipo.nome, tipo.areaSistema)}
-                    >
-                      {rotuloFormaComArea(tipo.nome, tipo.areaSistema)}
-                    </option>
-                  ))}
+                {tiposDocumentos.map((tipo) => (
+                  <option
+                    key={tipo.id}
+                    value={tipo.id}
+                    title={rotuloModeloComArea(tipo.nome, tipo.areaSistema)}
+                  >
+                    {rotuloModeloComArea(tipo.nome, tipo.areaSistema)}
+                  </option>
+                ))}
               </select>
               {tiposDocumentos.length === 0 && (
                 <small>
@@ -1116,6 +1114,36 @@ function ModelosDocumentos() {
                   clique em Atualizar.
                 </small>
               )}
+            </label>
+
+            <label>
+              <span>Área do modelo *</span>
+              <select
+                value={formulario.areaSistema}
+                onChange={(evento) =>
+                  setFormulario((atual) => ({
+                    ...atual,
+                    areaSistema: evento.target.value,
+                  }))
+                }
+              >
+                <option value={areaAtiva || "AMBAS"}>
+                  {areaAtiva === "ODONTOLOGIA" ? "Odontologia" : "Harmonização"}{" "}
+                  (esta área)
+                </option>
+                <option value="AMBAS">Ambas as áreas</option>
+                {formulario.areaSistema !== "AMBAS" &&
+                  formulario.areaSistema !== areaAtiva && (
+                    <option value={formulario.areaSistema}>
+                      {seloAreaModelo(formulario.areaSistema)} (área atual do
+                      modelo)
+                    </option>
+                  )}
+              </select>
+              <small>
+                Modelo Ambas aparece para emitir nas duas áreas; modelo
+                desta área, só aqui.
+              </small>
             </label>
 
             <label>
@@ -1585,13 +1613,8 @@ function ModelosDocumentos() {
                     <dt>Tipo</dt>
 
                     <dd>
-                      {rotuloFormaComArea(
-                        modelo.tipoDocumento.nome,
-                        modelo.tipoDocumento.areaSistema ?? modelo.areaSistema,
-                      )}
-                      {!modelo.tipoDocumento.areaSistema
-                        ? " (compartilhado/legado)"
-                        : ""}
+                      {modelo.tipoDocumento.nome} ·{" "}
+                      {seloAreaModelo(modelo.areaSistema)}
                     </dd>
                   </div>
 

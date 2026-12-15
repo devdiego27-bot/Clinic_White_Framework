@@ -31,6 +31,7 @@ import type {
 import FotosPaciente from "./FotosPaciente";
 import OrcamentosPaciente from "./OrcamentosPaciente";
 import DocumentosPaciente from "./DocumentosPaciente";
+import { abaLegadaEhDocumentos } from "./DocumentosPaciente/documentos-unificados";
 import FinanceiroPaciente from "./FinanceiroPaciente";
 import RecibosPaciente from "./RecibosPaciente";
 import AnamnesePaciente from "./AnamnesePaciente";
@@ -48,7 +49,6 @@ type Aba =
   | "fotos"
   | "orcamentos"
   | "documentos"
-  | "receituario"
   | "financeiro"
   | "recibos"
   | "odontologia";
@@ -272,7 +272,10 @@ function PacienteDetalhes() {
     if (aba === "orcamentos") return "orcamentos";
     if (aba === "prontuario" || aba === "evolucao") return "prontuario";
     if (aba === "financeiro") return "financeiro";
-    if (aba === "receituario") return "receituario";
+    // ?aba=receituario/prescritor (legado) cai em Documentos; na
+    // Odontologia, Documentos mora dentro da aba Odontologia.
+    if (abaLegadaEhDocumentos(aba))
+      return areaAtiva === "ODONTOLOGIA" ? "odontologia" : "documentos";
     return "dados";
   })();
 
@@ -291,8 +294,9 @@ function PacienteDetalhes() {
     )
       setAbaAtiva("prontuario");
     else if (abaParamHarmonizacao === "financeiro") setAbaAtiva("financeiro");
-    else if (abaParamHarmonizacao === "receituario") setAbaAtiva("receituario");
-  }, [abaParamHarmonizacao]);
+    else if (abaLegadaEhDocumentos(abaParamHarmonizacao))
+      setAbaAtiva(areaAtiva === "ODONTOLOGIA" ? "odontologia" : "documentos");
+  }, [abaParamHarmonizacao, areaAtiva]);
 
   /*
    * Mantém somente abas compatíveis com a área clínica ativa.
@@ -841,27 +845,19 @@ function PacienteDetalhes() {
           </button>
         )}
 
-        <button
-          type="button"
-          className={
-            abaAtiva === "documentos"
-              ? "active"
-              : ""
-          }
-          onClick={() =>
-            setAbaAtiva("documentos")
-          }
-        >
-          Documentos
-        </button>
-
         {areaAtiva === "HARMONIZACAO" && (
           <button
             type="button"
-            className={abaAtiva === "receituario" ? "active" : ""}
-            onClick={() => setAbaAtiva("receituario")}
+            className={
+              abaAtiva === "documentos"
+                ? "active"
+                : ""
+            }
+            onClick={() =>
+              setAbaAtiva("documentos")
+            }
           >
-            Receituário
+            Documentos
           </button>
         )}
 
@@ -1474,6 +1470,7 @@ function PacienteDetalhes() {
         <FinanceiroPaciente
           pacienteId={paciente.id}
           area="HARMONIZACAO"
+          onAbrirRecibos={() => setAbaAtiva("recibos")}
         />
       )}
 
@@ -1486,16 +1483,9 @@ function PacienteDetalhes() {
         />
       )}
 
-      {abaAtiva === "documentos" && (
+      {areaAtiva === "HARMONIZACAO" && abaAtiva === "documentos" && (
         <DocumentosPaciente
           paciente={paciente}
-        />
-      )}
-
-      {areaAtiva === "HARMONIZACAO" && abaAtiva === "receituario" && (
-        <DocumentosPaciente
-          paciente={paciente}
-          foco="receituario"
           area="HARMONIZACAO"
         />
       )}

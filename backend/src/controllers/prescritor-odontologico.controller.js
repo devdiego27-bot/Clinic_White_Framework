@@ -127,8 +127,35 @@ function responderErro(
 export function anotarRascunhoSemPrescritor(prescricao) {
   if (!prescricao || typeof prescricao !== "object") return prescricao;
   const semPrescritor = !prescricao.profissionalId;
+  // Histórico sem "Modelo removido" (varredura 12): nome do modelo da
+  // relação ou do snapshot da emissão.
+  const documento = prescricao.documentoEmitido;
+  const snapshotDoc =
+    documento?.dadosSnapshot && typeof documento.dadosSnapshot === "object"
+      ? documento.dadosSnapshot
+      : {};
+  const modeloNome = documento
+    ? documento.modelo?.nome ||
+      snapshotDoc.modeloNome ||
+      snapshotDoc.modelo?.nome ||
+      snapshotDoc.emissaoPrescricaoOdontologica?.documento?.modeloNome ||
+      null
+    : null;
   return {
     ...prescricao,
+    ...(documento
+      ? {
+          documentoEmitido: {
+            ...documento,
+            modeloNome,
+            modelo: documento.modelo
+              ? documento.modelo
+              : modeloNome
+                ? { id: documento.modeloId || null, nome: modeloNome }
+                : null,
+          },
+        }
+      : {}),
     semPrescritor,
     rascunhoSemPrescritor: semPrescritor && prescricao.status === "RASCUNHO",
     avisoPrescritor: semPrescritor

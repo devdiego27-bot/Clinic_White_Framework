@@ -60,7 +60,8 @@ test("geradores frontend: default genérico só via constante, chamador passa no
   for (const arquivo of [
     "../pages/PacienteDetalhes/OdontologiaPaciente/AnamneseOdontologica/gerar-pdf-anamnese-odontologica.ts",
     "../pages/PacienteDetalhes/OdontologiaPaciente/gerar-pdf-plano-tratamento-odontologico.ts",
-    "../pages/PacienteDetalhes/OdontologiaPaciente/PrescritorOdontologico/gerar-pdf-receita-odontologica.ts",
+    // Gerador de PDF da receita do Prescritor removido na
+    // unificação em Documentos (2026-12-15).
     "../pages/PacienteDetalhes/AnamnesePaciente/gerar-pdf-anamnese.ts",
     "../pages/PacienteDetalhes/ProntuarioPaciente/gerar-pdf-evolucao.ts",
     "../pages/ProducaoRepasse/gerar-pdf-fechamentos-repasse.ts",

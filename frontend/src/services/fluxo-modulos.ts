@@ -294,6 +294,7 @@ export async function baixarParcelaReceber(
     valor: number;
     formaPagamento?: string;
     dataPagamento?: string;
+    numeroDocumento?: string;
     observacoes?: string;
   },
 ) {

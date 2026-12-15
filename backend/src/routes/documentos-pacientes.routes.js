@@ -13,6 +13,7 @@ import {
   cancelarDocumentoPaciente,
   emitirDocumentoPaciente,
   listarDocumentosPaciente,
+  previaDocumentoPaciente,
 } from "../controllers/documentos-pacientes.controller.js";
 
 import {
@@ -376,6 +377,17 @@ router.post(
     "PROFISSIONAL",
   ),
   emitirDocumentoPaciente,
+);
+
+// Prévia do modelo selecionado (HTML real do modelo, sem emitir).
+router.post(
+  "/paciente/:pacienteId/previa",
+  autorizarPerfis(
+    "ADMIN",
+    "RECEPCAO",
+    "PROFISSIONAL",
+  ),
+  previaDocumentoPaciente,
 );
 
 router.patch(

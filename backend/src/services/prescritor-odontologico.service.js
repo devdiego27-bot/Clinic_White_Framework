@@ -125,6 +125,22 @@ const incluirPrescricao = {
       assinadoProfissionalEm:
         true,
 
+      modeloId:
+        true,
+
+      modeloVersao:
+        true,
+
+      modelo: {
+        select: {
+          id: true,
+          nome: true,
+        },
+      },
+
+      dadosSnapshot:
+        true,
+
       emitidoEm:
         true,
 
@@ -551,6 +567,20 @@ function normalizarItens(
   return valor.map(
     normalizarItem,
   );
+}
+
+// Receita/atestado com prescritor selecionado nunca salva título
+// "SEM PRESCRITOR" (varredura 12): o marcador é estado da tela, não
+// nome do documento. Sem prescritor, o título informado é respeitado
+// (rascunho marcado sem prescritor continua legível como tal).
+export function limparTituloSemPrescritor(titulo, profissional) {
+  if (!titulo || !profissional) return titulo ?? null;
+  const limpo = String(titulo)
+    .replace(/\(?\s*sem\s+prescritor\s*\)?/gi, " ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[-–—:·\s]+|[-–—:·\s]+$/g, "")
+    .trim();
+  return limpo || null;
 }
 
 function normalizarDadosPrescricao(
@@ -2098,8 +2128,10 @@ export async function criarRascunhoPrescricaoOdontologica({
         status:
           "RASCUNHO",
 
-        titulo:
+        titulo: limparTituloSemPrescritor(
           normalizado.titulo,
+          contexto.profissional,
+        ),
 
         conteudoLivre:
           normalizado
@@ -2158,6 +2190,41 @@ export async function atualizarRascunhoPrescricaoOdontologica({
       dados?.profissionalId || null,
     );
 
+  // Prescritor efetivo do rascunho (varredura 12): informado agora,
+  // mantido do rascunho quando o payload não traz profissionalId, ou
+  // removido só quando o payload traz profissionalId vazio explícito.
+  // Antes, salvar sem profissionalId gravava snapshot com profissional
+  // null ("SEM PRESCRITOR") mesmo com prescritor selecionado.
+  const informouProfissional = Boolean(dados?.profissionalId);
+  const removeuProfissional =
+    Object.prototype.hasOwnProperty.call(dados || {}, "profissionalId") &&
+    !dados?.profissionalId;
+  const profissionalEfetivo = informouProfissional
+    ? contexto.profissional
+    : removeuProfissional
+      ? null
+      : atual.profissional || null;
+  const dadosSnapshotEfetivo = {
+    ...contexto.dadosSnapshot,
+    profissional: profissionalEfetivo
+      ? {
+          id: profissionalEfetivo.id,
+          nome: profissionalEfetivo.nome,
+          email: profissionalEfetivo.email ?? null,
+          perfil: profissionalEfetivo.perfil ?? null,
+          profissao: profissionalEfetivo.profissao ?? null,
+          conselhoProfissional:
+            profissionalEfetivo.conselhoProfissional ?? null,
+          numeroRegistroProfissional:
+            profissionalEfetivo.numeroRegistroProfissional ?? null,
+          ufRegistroProfissional:
+            profissionalEfetivo.ufRegistroProfissional ?? null,
+          especialidadeProfissional:
+            profissionalEfetivo.especialidadeProfissional ?? null,
+        }
+      : null,
+  };
+
   const dadosAtualizacao = {
     ...(normalizado.tipo
       ? {
@@ -2169,10 +2236,19 @@ export async function atualizarRascunhoPrescricaoOdontologica({
     ...(normalizado.titulo !==
     undefined
       ? {
-          titulo:
+          titulo: limparTituloSemPrescritor(
             normalizado.titulo,
+            profissionalEfetivo,
+          ),
         }
-      : {}),
+      : profissionalEfetivo && atual.titulo
+        ? {
+            titulo: limparTituloSemPrescritor(
+              atual.titulo,
+              profissionalEfetivo,
+            ),
+          }
+        : {}),
 
     ...(normalizado.conteudoLivre !==
     undefined
@@ -2192,17 +2268,15 @@ export async function atualizarRascunhoPrescricaoOdontologica({
         }
       : {}),
 
-    ...(dados?.profissionalId
-      ? { profissionalId: contexto.profissional?.id ?? null }
+    ...(informouProfissional || removeuProfissional
+      ? { profissionalId: profissionalEfetivo?.id ?? null }
       : {}),
 
     alertasClinicos:
       contexto
         .alertasClinicos,
 
-    dadosSnapshot:
-      contexto
-        .dadosSnapshot,
+    dadosSnapshot: dadosSnapshotEfetivo,
   };
 
   if (

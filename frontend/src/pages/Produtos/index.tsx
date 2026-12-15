@@ -1755,6 +1755,11 @@ function Produtos() {
               inputMode="decimal"
               placeholder="0"
             />
+            <small>
+              Fonte única do mínimo: vale para as áreas do produto e
+              alimenta o alerta de estoque baixo. Em Estoque por Área
+              ele só é exibido, não editado.
+            </small>
           </label>
 
           <label>

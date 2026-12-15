@@ -239,6 +239,61 @@ function entidadeDocumento(corpoResposta, corpoRequisicao, entidadePadrao) {
 // 11): uma função testável decide ação/módulo/entidade/nome a
 // partir de caminho+método+corpos, para contagem e descrição por
 // ação serem provadas sem depender de leitura de fonte.
+function formatarQuantidadeAuditoria(valor) {
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return String(valor ?? "").trim();
+  return numero.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+}
+
+// Baixa/devolução de estoque da evolução na auditoria (varredura 12):
+// produto e quantidade pelo nome, nunca só "finalizou evolução".
+export function resumirEstoqueEvolucaoAuditoria(corpoResposta) {
+  const baixa = corpoResposta?.baixaEstoque;
+  const cancelamento = corpoResposta?.cancelamento;
+  const itensBaixa = Array.isArray(baixa?.itens) ? baixa.itens : [];
+  const pendencias = Array.isArray(baixa?.pendencias) ? baixa.pendencias : [];
+  const itensDevolvidos = Array.isArray(cancelamento?.itensDevolvidos)
+    ? cancelamento.itensDevolvidos
+    : [];
+  const partes = [];
+  if (itensBaixa.length) {
+    partes.push(
+      `Baixa de estoque: ${itensBaixa
+        .map((item) => `${item.produtoNome || "produto"} × ${formatarQuantidadeAuditoria(item.quantidade)}`)
+        .join("; ")}.`,
+    );
+  }
+  const pendenciasReais = pendencias.filter(
+    (item) => Number(item.quantidadeFaltante) > 0,
+  );
+  if (pendenciasReais.length) {
+    partes.push(
+      `Pendência de estoque: ${pendenciasReais
+        .map((item) => `${item.produtoNome || "produto"} (baixou ${formatarQuantidadeAuditoria(item.quantidadeBaixada)}, faltou ${formatarQuantidadeAuditoria(item.quantidadeFaltante)})`)
+        .join("; ")}.`,
+    );
+  }
+  if (itensDevolvidos.length) {
+    partes.push(
+      `Devolução ao estoque: ${itensDevolvidos
+        .map((item) => `${item.produtoNome || "produto"} × ${formatarQuantidadeAuditoria(item.quantidade)}`)
+        .join("; ")}.`,
+    );
+  } else if (cancelamento?.estoqueEstornado) {
+    partes.push("Estoque devolvido.");
+  }
+  return {
+    detalhe: partes.join(" ") || null,
+    dados: {
+      ...(itensBaixa.length ? { baixaEstoqueItens: itensBaixa } : {}),
+      ...(pendenciasReais.length ? { pendenciasEstoque: pendenciasReais } : {}),
+      ...(itensDevolvidos.length
+        ? { devolucaoEstoqueItens: itensDevolvidos }
+        : {}),
+    },
+  };
+}
+
 export function montarDescricaoAuditoriaGeral({
   caminho, metodo, corpoResposta, corpoRequisicao, usuarioNome,
 } = {}) {
@@ -277,11 +332,32 @@ export function montarDescricaoAuditoriaGeral({
     corpoResposta, corpoRequisicao,
   });
   const quem = String(usuarioNome || "").trim() || "Alguém da equipe";
-  const descricao = verbo
+  let descricao = verbo
     ? `${quem} ${verbo} ${entidade}${nomeRegistro ? ` “${nomeRegistro}”` : ""}.`
     : descreverOperacaoAuditoria({
       usuarioNome: quem, acao, entidade, nomeRegistro,
     });
+  let dadosResumo = {};
+  // Rascunho de receita/atestado tem entrada própria e nomeada
+  // (varredura 12): quem salvou, o quê e para qual paciente.
+  const prescricao = corpoResposta?.prescricao;
+  if (rota.modulo === "PRESCRICOES" && prescricao?.status === "RASCUNHO") {
+    const pacienteNome = prescricao.paciente?.nome || null;
+    const verboRascunho = acao === "CRIAR" ? "salvou rascunho de" : "atualizou o rascunho de";
+    descricao = `${quem} ${verboRascunho} ${entidade}${pacienteNome ? ` para ${pacienteNome}` : ""}.`;
+    dadosResumo = {
+      statusPrescricao: "RASCUNHO",
+      tipoPrescricao: prescricao.tipo || null,
+      pacienteNome,
+      profissionalNome: prescricao.profissional?.nome || null,
+      semPrescritor: !prescricao.profissionalId,
+    };
+  }
+  if (rota.modulo === "EVOLUCOES") {
+    const estoque = resumirEstoqueEvolucaoAuditoria(corpoResposta);
+    if (estoque.detalhe) descricao = `${descricao} ${estoque.detalhe}`;
+    dadosResumo = { ...dadosResumo, ...estoque.dados };
+  }
   const idempotente = Boolean(
     corpoResposta?.idempotente
     || corpoResposta?.jaCancelado
@@ -292,6 +368,7 @@ export function montarDescricaoAuditoriaGeral({
   );
   return {
     acao, modulo: rota.modulo, entidade, nomeRegistro, descricao, idempotente,
+    dadosResumo,
   };
 }
 
@@ -411,6 +488,7 @@ export function auditarOperacoesGerais(request, response, next) {
           ? request.body
           : {}),
         ...(montada.nomeRegistro ? { nomeRegistro: montada.nomeRegistro } : {}),
+        ...(montada.dadosResumo || {}),
       },
     }).catch(() => {
       // Auditoria nunca derruba a operação já concluída.

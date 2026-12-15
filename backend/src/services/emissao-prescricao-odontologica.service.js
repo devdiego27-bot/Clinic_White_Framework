@@ -115,6 +115,19 @@ const incluirPrescricaoEmitida = {
       assinadoProfissionalEm:
         true,
 
+      modeloId:
+        true,
+
+      modeloVersao:
+        true,
+
+      modelo: {
+        select: { id: true, nome: true },
+      },
+
+      dadosSnapshot:
+        true,
+
       emitidoEm:
         true,
 
@@ -810,8 +823,11 @@ async function obterEstruturaDocumento() {
       .modeloDocumento
       .findFirst({
         where: {
-          areaSistema:
-            AREA_ODONTOLOGIA,
+          // Modelo da área ou Ambas (null) — varredura 12.
+          OR: [
+            { areaSistema: AREA_ODONTOLOGIA },
+            { areaSistema: null },
+          ],
 
           tipoDocumentoId:
             tipoDocumento.id,
@@ -969,8 +985,11 @@ async function obterEstruturaDocumentoPorTipo(
       .modeloDocumento
       .findFirst({
         where: {
-          areaSistema:
-            AREA_ODONTOLOGIA,
+          // Modelo da área ou Ambas (null) — varredura 12.
+          OR: [
+            { areaSistema: AREA_ODONTOLOGIA },
+            { areaSistema: null },
+          ],
 
           tipoDocumentoId:
             tipoDocumento.id,
@@ -1171,6 +1190,16 @@ export async function emitirPrescricaoOdontologica({
   const snapshotEmissao = {
     ...snapshotAnterior,
 
+    // Snapshot nunca fica "sem prescritor" com prescritor da emissão,
+    // e o nome do modelo fica gravado para o histórico (varredura 12).
+    profissional,
+    modeloNome: estrutura.modelo.nome,
+    modelo: {
+      id: estrutura.modelo.id,
+      nome: estrutura.modelo.nome,
+      versao: estrutura.modelo.versaoAtual,
+    },
+
     emissaoPrescricaoOdontologica: {
       versao:
         1,
@@ -1309,12 +1338,13 @@ export async function emitirPrescricaoOdontologica({
               profissionalId:
                 profissional.id,
 
-              titulo:
-                texto(
-                  rascunho.titulo,
-                  configuracao
-                    .tituloPadrao,
-                ),
+              titulo: texto(
+                String(rascunho.titulo || "")
+                  .replace(/\(?\s*sem\s+prescritor\s*\)?/gi, " ")
+                  .replace(/\s{2,}/g, " ")
+                  .trim(),
+                configuracao.tituloPadrao,
+              ),
 
               conteudoHtml,
 

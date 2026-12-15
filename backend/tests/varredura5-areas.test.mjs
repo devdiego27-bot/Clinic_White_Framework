@@ -29,8 +29,8 @@ import { garantirEstruturaReceituario } from "../src/services/seed-documentos-pr
 const ler = (caminho) => readFileSync(new URL(caminho, import.meta.url), "utf8");
 
 // 1) Fornecedor/cadastros: vazio não vira Ambas; Ambas é consciente.
-test("escopo: campo vazio/ausente nasce na área ativa, só AMBAS compartilha", () => {
-  for (const entrada of [{}, { areaSistema: "" }, { areaSistema: null }, { areaSistema: "  " }]) {
+test("escopo: vazio/ausente nasce na área ativa; AMBAS e null explícito compartilham", () => {
+  for (const entrada of [{}, { areaSistema: "" }, { areaSistema: "  " }]) {
     assert.equal(
       resolverEscopoArea({ entrada, areaAtiva: "ODONTOLOGIA", criacao: true }),
       "ODONTOLOGIA",
@@ -38,6 +38,12 @@ test("escopo: campo vazio/ausente nasce na área ativa, só AMBAS compartilha", 
   }
   assert.equal(
     resolverEscopoArea({ entrada: { areaSistema: "AMBAS" }, areaAtiva: "ODONTOLOGIA", criacao: true }),
+    null,
+  );
+  // Varredura 12: null explícito é Ambas (a tela de modelos enviava
+  // null e o modelo nascia só na área ativa).
+  assert.equal(
+    resolverEscopoArea({ entrada: { areaSistema: null }, areaAtiva: "ODONTOLOGIA", criacao: true }),
     null,
   );
   // Edição com vazio mantém o escopo atual (não vira Ambas).
@@ -107,7 +113,20 @@ test("seed receituário corrige escopo legado para Odontologia", async () => {
       async update(args) { atualizacoes.push(args); return { id: "tipo-1", areaSistema: "ODONTOLOGIA" }; },
     },
     modeloDocumento: {
-      async findFirst() { return { id: "modelo-1" }; },
+      // Varredura 12: padrão completo já existente (nome+tipo), sem reparo.
+      async findFirst() {
+        return {
+          id: "modelo-1",
+          nome: "Receituário Odontológico Padrão",
+          tipoDocumentoId: "tipo-1",
+          areaSistema: "ODONTOLOGIA",
+          ativo: true,
+          deletedAt: null,
+          versaoAtual: 2,
+          conteudoHtml: "<p>{{clinica.subtitulo}}</p>",
+        };
+      },
+      async update(args) { return { id: "modelo-1", ...args.data }; },
     },
   };
   await garantirEstruturaReceituario(cliente);

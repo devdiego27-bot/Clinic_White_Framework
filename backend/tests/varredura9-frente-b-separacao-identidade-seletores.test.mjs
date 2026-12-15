@@ -72,7 +72,10 @@ test("forma/modelo legado de outra área fora; Ambas genérico com selo", () => 
   const formas = ler("../src/services/formas-pagamento.service.js");
   assert.match(formas, /registroLegadoDeOutraArea\(item, obterAreaAtivaContexto\(\)\)/);
   const modelos = ler("../src/controllers/modelos-documentos.controller.js");
-  assert.match(modelos, /modeloDeOutraArea/);
+  // Varredura 12: inferência por nome não esconde mais modelo; filtro
+  // único é o escopo gravado (área ativa ou Ambas) no backend.
+  assert.doesNotMatch(modelos, /modeloDeOutraArea|inferirAreaInequivocaPorTexto/);
+  assert.match(modelos, /garantirModelosPadraoArea/);
   assert.match(modelos, /areaSistema: true/);
 });
 
@@ -271,7 +274,7 @@ test("fechamento de repasse sem pré-seleção e demo por último", () => {
 
 test("prescritor sem padrão do único/logado na tela e na emissão", () => {
   const tela = ler(
-    "../../frontend/src/pages/PacienteDetalhes/OdontologiaPaciente/PrescritorOdontologico/index.tsx",
+    "../../frontend/src/pages/PacienteDetalhes/DocumentosPaciente/index.tsx",
   );
   assert.doesNotMatch(tela, /comRegistro\.length === 1/);
   assert.match(tela, /Selecione o profissional prescritor antes de emitir/);

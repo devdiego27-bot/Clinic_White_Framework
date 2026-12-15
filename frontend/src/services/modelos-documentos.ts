@@ -1,4 +1,8 @@
 import api from "./api";
+import {
+  mesclarPorId,
+  temProximaPagina,
+} from "../pages/PacienteDetalhes/DocumentosPaciente/documentos-unificados";
 
 import type {
   DadosModeloDocumento,
@@ -36,6 +40,39 @@ export async function listarModelosDocumentos(
     );
 
   return resposta.data;
+}
+
+// Todas as páginas, sem teto silencioso (clínica com mais de 100
+// modelos perdia o excedente na emissão — inventário 2.4).
+export async function listarTodosModelosDocumentos(
+  filtros: FiltrosModelosDocumentos = {},
+) {
+  const limite = filtros.limite ?? 100;
+  let pagina = 1;
+  let itens: ModeloDocumento[] = [];
+  let total = 0;
+  for (;;) {
+    const resposta = await listarModelosDocumentos({
+      ...filtros,
+      pagina,
+      limite,
+    });
+    itens = mesclarPorId(itens, resposta.itens);
+    total = resposta.paginacao?.total ?? itens.length;
+    if (
+      resposta.itens.length === 0 ||
+      !temProximaPagina(
+        pagina,
+        resposta.paginacao?.totalPaginas,
+        itens.length,
+        total,
+      )
+    ) {
+      break;
+    }
+    pagina += 1;
+  }
+  return { itens, total };
 }
 
 export async function buscarModeloDocumento(
@@ -121,25 +158,30 @@ export async function listarVersoesModeloDocumento(
 }
 
 export async function listarTiposDocumentosParaModelo() {
-  const resposta =
-    await api.get<{
+  // Backend filtra por área/ativo; frontend exibe o que veio, em
+  // todas as páginas (sem teto silencioso nem refiltro por área).
+  let pagina = 1;
+  let itens: TipoDocumentoModelo[] = [];
+  for (;;) {
+    const resposta = await api.get<{
       itens: TipoDocumentoModelo[];
-
-      paginacao: {
-        total: number;
-      };
-    }>(
-      "/tipos-documentos",
-      {
-        params: {
-          pagina: 1,
-          limite: 100,
-          ativo: true,
-        },
-      },
-    );
-
-  return resposta.data.itens.filter(
-    (tipo) => tipo.ativo,
-  );
+      paginacao: { total: number; totalPaginas?: number };
+    }>("/tipos-documentos", {
+      params: { pagina, limite: 100, ativo: true },
+    });
+    itens = mesclarPorId(itens, resposta.data.itens);
+    if (
+      resposta.data.itens.length === 0 ||
+      !temProximaPagina(
+        pagina,
+        resposta.data.paginacao?.totalPaginas,
+        itens.length,
+        resposta.data.paginacao?.total,
+      )
+    ) {
+      break;
+    }
+    pagina += 1;
+  }
+  return itens;
 }

@@ -215,7 +215,9 @@ async function garantirTipoRecibo(clientePrisma) {
 async function garantirModeloRecibo(clientePrisma, tipoDocumentoId, areaSistema) {
   const modeloAtivo = await clientePrisma.modeloDocumento.findFirst({
     where: {
-      areaSistema,
+      // Padrão Ambas (null, varredura 12) também serve às duas áreas:
+      // não duplicar um por área por cima dele.
+      OR: [{ areaSistema }, { areaSistema: null }],
       tipoDocumentoId,
       ativo: true,
       deletedAt: null,

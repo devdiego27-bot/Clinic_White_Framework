@@ -16,12 +16,10 @@ import {
   resolverIdentidadeClinica,
 } from "../utils/nome-sistema.js";
 import {
-  garantirEstruturaDocumentoPrescritor,
+  garantirModelosPadraoArea,
 } from "../services/seed-documentos-prescritor.js";
 import {
   escopoVisivelNaArea,
-  inferirAreaInequivocaPorTexto,
-  registroLegadoDeOutraArea,
 } from "../lib/escopo-area.js";
 
 // Identidade real da clínica (varredura 8) nas variáveis automáticas
@@ -529,15 +527,13 @@ async function buscarModelo(
     });
 
   const areaAtiva = obterAreaAtivaContexto();
-  const inferidaModelo = modelo
-    ? inferirAreaInequivocaPorTexto(modelo.nome)
-    : null;
+  // Filtro de área único pelo escopo gravado (varredura 12): modelo da
+  // área ativa ou Ambas (null), tipo idem. Nome do modelo nunca
+  // esconde nem libera emissão.
   if (
     !modelo ||
-    (modelo.areaSistema && modelo.areaSistema !== areaAtiva) ||
-    (inferidaModelo && inferidaModelo !== areaAtiva) ||
-    !escopoVisivelNaArea(modelo.tipoDocumento?.areaSistema, areaAtiva) ||
-    registroLegadoDeOutraArea(modelo.tipoDocumento, areaAtiva)
+    !escopoVisivelNaArea(modelo.areaSistema, areaAtiva) ||
+    !escopoVisivelNaArea(modelo.tipoDocumento?.areaSistema, areaAtiva)
   ) {
     throw criarErro(
       "O modelo selecionado não existe ou está inativo.",
@@ -606,7 +602,52 @@ async function resolverProfissionalDocumento(request, paciente, modelo) {
       422,
     );
   }
-  return valido ? profissional : null;
+  const resolvido = valido ? profissional : null;
+  if (documentoExigePrescritor(modelo)) {
+    if (!resolvido) {
+      const erro = criarErro(
+        "Selecione o profissional prescritor antes de emitir receita/atestado.",
+        422,
+      );
+      erro.codigo = "PRESCRITOR_OBRIGATORIO";
+      throw erro;
+    }
+    if (!profissionalTemRegistroPrescritor(resolvido)) {
+      const erro = criarErro(
+        "O profissional prescritor precisa de conselho e número de registro completos para emitir receita/atestado. Complete o cadastro em Usuários ou escolha outro profissional.",
+        422,
+      );
+      erro.codigo = "PRESCRITOR_SEM_REGISTRO";
+      throw erro;
+    }
+  }
+  return resolvido;
+}
+
+// Receita/atestado (e fórmula, categoria Receita) exigem prescritor
+// de verdade também via Documentos (varredura 12): profissional ativo
+// da área com conselho + número de registro — a mesma regra dura do
+// motor estruturado do Prescritor, sem caminho frouxo paralelo.
+export function documentoExigePrescritor(modelo) {
+  const codigo = String(modelo?.tipoDocumento?.codigo || "").toUpperCase();
+  const categoria = String(
+    modelo?.tipoDocumento?.categoriaDocumento || "",
+  ).toLowerCase();
+  return (
+    codigo.startsWith("RECEITUARIO") ||
+    codigo.startsWith("ATESTADO") ||
+    codigo.startsWith("FORMULA") ||
+    categoria === "receita" ||
+    categoria === "atestado"
+  );
+}
+
+export function profissionalTemRegistroPrescritor(profissional) {
+  return Boolean(
+    profissional &&
+      String(profissional.conselhoProfissional || "").trim() &&
+      String(profissional.numeroRegistroProfissional || "").trim(),
+  );
 }
 
 function entidadeDocumentoAuditoria(documento, modelo) {
@@ -635,6 +676,7 @@ const includeDocumento = {
     select: {
       id: true,
       nome: true,
+      codigo: true,
       categoriaDocumento: true,
     },
   },
@@ -673,6 +715,42 @@ function responderErro(
     });
 }
 
+// Histórico nunca mostra "Modelo removido" para modelo que existe ou
+// existiu (varredura 12): nome do modelo vem da relação ou do snapshot
+// gravado na emissão (dadosSnapshot.modelo.nome / modeloNome /
+// emissao do prescritor), mesmo se o modelo for excluído depois.
+export function nomeModeloDocumento(documento) {
+  const snapshot =
+    documento?.dadosSnapshot && typeof documento.dadosSnapshot === "object"
+      ? documento.dadosSnapshot
+      : {};
+  return (
+    documento?.modelo?.nome ||
+    snapshot.modeloNome ||
+    snapshot.modelo?.nome ||
+    snapshot.emissaoPrescricaoOdontologica?.documento?.modeloNome ||
+    null
+  );
+}
+
+function enriquecerDocumento(documento) {
+  if (!documento) return documento;
+  const modeloNome = nomeModeloDocumento(documento);
+  return {
+    ...documento,
+    modeloNome,
+    modelo: documento.modelo
+      ? documento.modelo
+      : modeloNome
+        ? {
+            id: documento.modeloId || documento.dadosSnapshot?.modelo?.id || null,
+            nome: modeloNome,
+            versaoAtual: documento.modeloVersao ?? null,
+          }
+        : null,
+  };
+}
+
 export async function listarDocumentosPaciente(
   request,
   response,
@@ -682,21 +760,10 @@ export async function listarDocumentosPaciente(
       request.params.pacienteId,
     );
 
-    // Atestado padrão da área ativa sempre disponível p/ emissão
-    // (clínica nova/migrada sem seed — varredura 8).
-    // Atestado E receita padrão da área ativa sempre disponíveis
-    // para emissão (receita da Harmonização faltava — varredura 10).
-    const areaDocumentos = obterAreaAtivaContexto();
-    await Promise.all([
-      garantirEstruturaDocumentoPrescritor(
-        prisma,
-        areaDocumentos === "ODONTOLOGIA" ? "ATESTADO" : "ATESTADO_HARMONIZACAO",
-      ).catch(() => null),
-      garantirEstruturaDocumentoPrescritor(
-        prisma,
-        areaDocumentos === "ODONTOLOGIA" ? "RECEITA" : "RECEITA_HARMONIZACAO",
-      ).catch(() => null),
-    ]);
+    // Modelos padrão completos da área ativa sempre disponíveis para
+    // emissão (varredura 12), clínica existente inclusive. Falha de
+    // seed é erro visível, nunca lista vazia silenciosa.
+    await garantirModelosPadraoArea(prisma, obterAreaAtivaContexto());
 
     const itens =
       await prisma.documentoEmitido.findMany({
@@ -714,7 +781,7 @@ export async function listarDocumentosPaciente(
       });
 
     return response.json({
-      itens,
+      itens: itens.map(enriquecerDocumento),
     });
   }
   catch (error) {
@@ -722,6 +789,81 @@ export async function listarDocumentosPaciente(
       error,
       response,
     );
+  }
+}
+
+// Prévia = conteudoHtml do modelo SELECIONADO com parâmetros
+// substituídos (varredura 12). Nunca declaração genérica no lugar do
+// atestado: o HTML devolvido é o do modelo pedido, e modeloNome/
+// tipoDocumento acompanham para a tela provar o que está mostrando.
+// Campo livre ainda não preenchido fica como {{campo}} visível na
+// prévia e listado em camposFaltantes; a emissão continua exigindo
+// todos preenchidos.
+export function montarPreviaDocumento({
+  modelo,
+  paciente,
+  profissional = null,
+  camposAdicionais = {},
+  identidadeClinica = null,
+  data = new Date(),
+  codigo = "PRÉVIA",
+}) {
+  const valoresAutomaticos = construirValoresAutomaticos({
+    paciente,
+    profissional,
+    codigo,
+    data,
+    nomeClinica: identidadeClinica?.nome,
+    identidadeClinica,
+  });
+  const adicionais = normalizarCamposAdicionais(camposAdicionais);
+  const parametros = Array.isArray(modelo.parametros)
+    ? modelo.parametros
+    : [];
+  const camposFaltantes = parametros.filter(
+    (chave) =>
+      !Object.prototype.hasOwnProperty.call(valoresAutomaticos, chave) &&
+      !String(adicionais[chave] ?? "").trim(),
+  );
+  const conteudoHtml = preencherConteudo(modelo.conteudoHtml, {
+    ...adicionais,
+    ...valoresAutomaticos,
+  });
+  return {
+    modeloId: modelo.id,
+    modeloNome: modelo.nome,
+    modeloVersao: modelo.versaoAtual,
+    tipoDocumento: modelo.tipoDocumento || null,
+    parametros,
+    camposFaltantes,
+    conteudoHtml,
+  };
+}
+
+export async function previaDocumentoPaciente(request, response) {
+  try {
+    const modeloId = texto(request.body?.modeloId, "");
+    if (!modeloId) {
+      throw criarErro("Selecione o modelo do documento.", 422);
+    }
+    const [paciente, modelo] = await Promise.all([
+      buscarPaciente(request.params.pacienteId),
+      buscarModelo(modeloId),
+    ]);
+    const profissionalId = texto(request.body?.profissionalId, "");
+    const profissional = profissionalId
+      ? await buscarProfissional(profissionalId)
+      : null;
+    const previa = montarPreviaDocumento({
+      modelo,
+      paciente,
+      profissional,
+      camposAdicionais: request.body?.camposAdicionais,
+      identidadeClinica: identidadeClinicaDeContexto(request),
+    });
+    return response.json({ previa });
+  } catch (error) {
+    return responderErro(error, response);
   }
 }
 
@@ -875,6 +1017,8 @@ export async function emitirDocumentoPaciente(
                 modelo.versaoAtual,
             },
 
+            modeloNome: modelo.nome,
+
             codigoDocumento:
               codigo,
 
@@ -917,6 +1061,8 @@ export async function emitirDocumentoPaciente(
       dadosNovos: {
         documentoId: documento.id,
         tipoDocumento: modelo.tipoDocumento?.nome || null,
+        modeloNome: modelo.nome,
+        nomeRegistro: titulo,
         categoriaDocumento: modelo.tipoDocumento?.categoriaDocumento || null,
         pacienteId: paciente.id,
         pacienteNome: paciente.nome,
@@ -931,7 +1077,7 @@ export async function emitirDocumentoPaciente(
         mensagem:
           "Documento emitido e vinculado ao paciente.",
 
-        documento,
+        documento: enriquecerDocumento(documento),
       });
   }
   catch (error) {
@@ -961,44 +1107,47 @@ export async function cancelarDocumentoPaciente(
       );
     }
 
-    if (
-      documentoAtual.status ===
-      "CANCELADO"
-    ) {
-      const documento =
-        await prisma.documentoEmitido.findUnique({
-          where: {
-            id: documentoAtual.id,
-          },
+    const jaCancelado = documentoAtual.status === "CANCELADO";
+    const motivo = texto(request.body?.motivo, "") || null;
 
-          include:
-            includeDocumento,
-        });
+    // Cancelar o documento cancela a prescrição ligada (varredura 12):
+    // antes a prescrição continuava EMITIDA/ASSINADA com o documento
+    // cancelado. Idempotente: documento já cancelado só repara a
+    // sincronização, sem auditar de novo.
+    const documento = await prisma.$transaction(async (transaction) => {
+      const atualizado = jaCancelado
+        ? await transaction.documentoEmitido.findUnique({
+            where: { id: documentoAtual.id },
+            include: includeDocumento,
+          })
+        : await transaction.documentoEmitido.update({
+            where: { id: documentoAtual.id },
+            data: { status: "CANCELADO" },
+            include: includeDocumento,
+          });
+      await transaction.prescricaoOdontologica.updateMany({
+        where: {
+          documentoEmitidoId: documentoAtual.id,
+          status: { in: ["EMITIDA", "ASSINADA"] },
+        },
+        data: {
+          status: "CANCELADA",
+          canceladaEm: new Date(),
+          ...(motivo ? { motivoCancelamento: motivo } : {}),
+        },
+      });
+      return atualizado;
+    });
 
+    if (jaCancelado) {
       if (request && typeof request === "object") {
         request.auditoriaSuprimida = true;
       }
       return response.json({
-        mensagem:
-          "O documento já estava cancelado.",
-
-        documento,
+        mensagem: "O documento já estava cancelado.",
+        documento: enriquecerDocumento(documento),
       });
     }
-
-    const documento =
-      await prisma.documentoEmitido.update({
-        where: {
-          id: documentoAtual.id,
-        },
-
-        data: {
-          status: "CANCELADO",
-        },
-
-        include:
-          includeDocumento,
-      });
 
     await registrarAuditoria({
       request,
@@ -1007,14 +1156,18 @@ export async function cancelarDocumentoPaciente(
       entidade: entidadeDocumentoAuditoria(documento),
       entidadeId: documento.id,
       descricao: `${documento.tipoDocumento?.nome || documento.titulo || "Documento"} cancelado.`,
-      dadosNovos: { documentoId: documento.id, status: documento.status },
+      dadosNovos: {
+        documentoId: documento.id,
+        status: documento.status,
+        nomeRegistro: documento.titulo || documento.tipoDocumento?.nome || null,
+        modeloNome: nomeModeloDocumento(documento),
+      },
     });
 
     return response.json({
       mensagem:
         "Documento cancelado. O registro foi preservado no histórico.",
-
-      documento,
+      documento: enriquecerDocumento(documento),
     });
   }
   catch (error) {

@@ -16,7 +16,10 @@ import type { Orcamento } from "../../types/orcamento";
 import { profissionalVisivelNaArea } from "../../utils/profissional-padrao";
 import { rotuloFormaComArea } from "../../services/area-e-forma-pagamento";
 import { exemplosPorArea } from "../../utils/area-sistema";
-import { filtrarOpcoesSeletor } from "../../utils/busca-e-datas";
+import {
+  filtrarOpcoesSeletor,
+  normalizarTextoBusca,
+} from "../../utils/busca-e-datas";
 import {
   centavosOuZero,
   centavosParaNumero,
@@ -76,6 +79,12 @@ function NovoOrcamentoModal({
   const [paciente, setPaciente] = useState<PacienteOpcao | null>(null);
   const [buscaPaciente, setBuscaPaciente] = useState("");
   const [pacientes, setPacientes] = useState<PacienteOpcao[]>([]);
+  // Termo que produziu a lista atual + busca em andamento
+  // (varredura 12): resultado da busca anterior nunca é exibido
+  // como se fosse da busca atual enquanto a nova não volta.
+  const [termoPacientesBuscado, setTermoPacientesBuscado] =
+    useState<string | null>(null);
+  const [buscandoPacientes, setBuscandoPacientes] = useState(false);
   const [listaPacientesAberta, setListaPacientesAberta] = useState(false);
   const [titulo, setTitulo] = useState("");
   const [itens, setItens] = useState<ItemNovo[]>([
@@ -100,11 +109,29 @@ function NovoOrcamentoModal({
   const { areaAtiva } = useAuth();
 
   useEffect(() => {
-    if (!aberto) return;
+    if (!aberto) {
+      // Fechar invalida busca pendente: resposta tardia não
+      // repovoa a lista da próxima abertura.
+      sequenciaBuscaPaciente.current += 1;
+      if (temporizador.current) window.clearTimeout(temporizador.current);
+      setBuscandoPacientes(false);
+      setListaPacientesAberta(false);
+      return;
+    }
     setErro("");
+    // Abrir de novo não herda paciente/busca/resultados da abertura
+    // anterior (varredura 12).
+    sequenciaBuscaPaciente.current += 1;
+    setPacientes([]);
+    setTermoPacientesBuscado(null);
+    setBuscandoPacientes(false);
+    setListaPacientesAberta(false);
     if (pacienteInicial) {
       setPaciente(pacienteInicial);
       setBuscaPaciente(pacienteInicial.nome);
+    } else {
+      setPaciente(null);
+      setBuscaPaciente("");
     }
     // Sem pré-seleção (varredura 7): forma não nasce Boleto nem a
     // primeira da lista; só formas da área ativa + Ambas.
@@ -159,6 +186,10 @@ function NovoOrcamentoModal({
   function buscarPacientes(texto: string) {
     if (temporizador.current) window.clearTimeout(temporizador.current);
     const sequencia = ++sequenciaBuscaPaciente.current;
+    // Enquanto a busca atual não volta, a lista anterior sai de
+    // cena (mostra "Buscando..."), sem misturar resultados.
+    setBuscandoPacientes(true);
+    setListaPacientesAberta(true);
     temporizador.current = window.setTimeout(() => {
       api
         .get<PacienteOpcao[] | { pacientes?: PacienteOpcao[] }>("/pacientes", {
@@ -172,18 +203,31 @@ function NovoOrcamentoModal({
             ? resposta.data
             : resposta.data.pacientes ?? [];
           setPacientes(lista);
+          setTermoPacientesBuscado(normalizarTextoBusca(texto));
+          setBuscandoPacientes(false);
           setListaPacientesAberta(true);
         })
         .catch(() => {
           if (sequencia !== sequenciaBuscaPaciente.current) return;
           setPacientes([]);
+          setTermoPacientesBuscado(normalizarTextoBusca(texto));
+          setBuscandoPacientes(false);
           setListaPacientesAberta(true);
         });
     }, 250);
   }
-  // Lista exibida filtrada de forma síncrona pelo termo atual.
+  // Lista exibida: só resultados DO TERMO ATUAL, filtrados de
+  // forma síncrona. Termo diferente do buscado (digitando, debounce
+  // ou resposta a caminho) = nenhum resultado anterior exibido.
+  const termoAtualPacientes = normalizarTextoBusca(
+    paciente ? "" : buscaPaciente,
+  );
+  const pacientesDoTermoAtual =
+    !buscandoPacientes && termoPacientesBuscado === termoAtualPacientes
+      ? pacientes
+      : [];
   const pacientesVisiveis = filtrarOpcoesSeletor(
-    pacientes,
+    pacientesDoTermoAtual,
     paciente ? "" : buscaPaciente,
     (opcao) => `${opcao.nome ?? ""} ${opcao.telefone ?? ""}`,
   );
@@ -337,6 +381,9 @@ function NovoOrcamentoModal({
                   onClick={() => {
                     setPaciente(null);
                     setBuscaPaciente("");
+                    setPacientes([]);
+                    setTermoPacientesBuscado(null);
+                    setListaPacientesAberta(false);
                   }}
                 >
                   Trocar
@@ -345,7 +392,11 @@ function NovoOrcamentoModal({
             )}
             {listaPacientesAberta && (
               <div className="fluxo-seletor-lista" role="listbox">
-                {pacientesVisiveis.length === 0 ? (
+                {buscandoPacientes ? (
+                  <div className="fluxo-seletor-vazio" role="status">
+                    Buscando pacientes...
+                  </div>
+                ) : pacientesVisiveis.length === 0 ? (
                   <div className="fluxo-seletor-vazio">
                     Nenhum paciente encontrado.
                   </div>

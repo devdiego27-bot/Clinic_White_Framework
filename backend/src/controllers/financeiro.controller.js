@@ -2420,6 +2420,53 @@ export async function estornarPagamento(
   }
 }
 
+
+// Próximo vencimento da agenda financeira do paciente (varredura 12):
+// "saldo restante" é o saldo REAL DA CONTA (total - recebido, via
+// saldoContaCentavos), nunca só o resto da parcela exibida. Conta de
+// 450 com 150 recebido e próxima parcela de 150: saldo 300, não 150.
+// Conta de 333,33 com 111,11 recebido: saldo 222,22. O resto da
+// parcela vai em saldoParcela, sem se passar pelo saldo da conta.
+// Vale para as duas áreas: o resumo é o mesmo da ficha Odontologia e
+// Harmonização (FinanceiroPaciente compartilhado).
+export function montarProximoVencimentoResumo(contasValidas, hoje = new Date()) {
+  const diaHoje = normalizarDia(hoje);
+  const candidatas = (contasValidas || [])
+    .flatMap((conta) =>
+      (conta.parcelas || []).map((parcela) => ({ conta, parcela })),
+    )
+    .filter(({ parcela }) =>
+      ["PENDENTE", "PARCIAL", "ATRASADA"].includes(parcela.status),
+    )
+    .sort(
+      (a, b) =>
+        new Date(a.parcela.vencimento).getTime() -
+        new Date(b.parcela.vencimento).getTime(),
+    );
+  const proxima = candidatas.find(
+    ({ parcela }) => normalizarDia(parcela.vencimento) >= diaHoje,
+  );
+  if (!proxima) return null;
+  const { conta, parcela } = proxima;
+  const saldoParcelaCentavos = Math.max(
+    0,
+    decimalParaCentavos(parcela.valor) -
+      decimalParaCentavos(parcela.valorPago),
+  );
+  return {
+    id: parcela.id,
+    contaId: conta.id,
+    descricaoConta: conta.descricao ?? null,
+    numero: parcela.numero,
+    vencimento: parcela.vencimento,
+    valor: centavosParaNumero(decimalParaCentavos(parcela.valor)),
+    valorPago: centavosParaNumero(decimalParaCentavos(parcela.valorPago)),
+    saldoParcela: centavosParaNumero(saldoParcelaCentavos),
+    saldo: centavosParaNumero(saldoContaCentavos(conta)),
+    saldoCentavos: saldoContaCentavos(conta),
+  };
+}
+
 export async function resumoFinanceiroPaciente(
   request,
   response,
@@ -2561,46 +2608,10 @@ export async function resumoFinanceiroPaciente(
           0,
         );
 
-    const parcelasEmAberto =
-      parcelas
-        .filter(
-          (
-            parcela,
-          ) =>
-            parcela.status ===
-              "PENDENTE" ||
-            parcela.status ===
-              "PARCIAL" ||
-            parcela.status ===
-              "ATRASADA",
-        )
-        .sort(
-          (
-            parcelaA,
-            parcelaB,
-          ) =>
-            new Date(
-              parcelaA.vencimento,
-            ).getTime() -
-            new Date(
-              parcelaB.vencimento,
-            ).getTime(),
-        );
-
-    const hoje =
-      normalizarDia(
-        new Date(),
-      );
-
     const proximoVencimento =
-      parcelasEmAberto.find(
-        (
-          parcela,
-        ) =>
-          normalizarDia(
-            parcela.vencimento,
-          ) >= hoje,
-      ) || null;
+      montarProximoVencimentoResumo(
+        contasValidas,
+      );
 
     return response.json({
       paciente,
@@ -2672,42 +2683,7 @@ export async function resumoFinanceiroPaciente(
             "ATRASADA",
         ).length,
 
-      proximoVencimento:
-        proximoVencimento
-          ? {
-              id:
-                proximoVencimento.id,
-
-              numero:
-                proximoVencimento.numero,
-
-              vencimento:
-                proximoVencimento.vencimento,
-
-              valor:
-                Number(
-                  proximoVencimento.valor,
-                ),
-
-              valorPago:
-                Number(
-                  proximoVencimento.valorPago,
-                ),
-
-              saldo:
-                centavosParaNumero(
-                  Math.max(
-                    0,
-                    decimalParaCentavos(
-                      proximoVencimento.valor,
-                    ) -
-                      decimalParaCentavos(
-                        proximoVencimento.valorPago,
-                      ),
-                  ),
-                ),
-            }
-          : null,
+      proximoVencimento,
     });
   } catch (error) {
     return tratarErro(

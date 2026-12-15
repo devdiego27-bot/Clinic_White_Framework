@@ -1,3 +1,4 @@
+import { criarControladorAvisos } from "../../utils/avisos";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { Link, useSearchParams } from "react-router-dom";
@@ -16,12 +17,9 @@ import {
 import { lerContextoFluxo, urlFinanceiroPaciente } from "../../utils/contexto-fluxo";
 import { formatarValorClinica } from "../../utils/rotulos-clinica";
 import { rotuloFormaComArea } from "../../services/area-e-forma-pagamento";
-import {
-  centavosOuZero,
-  centavosParaNumero,
-  centavosParaTextoInput,
-  paraCentavos,
-} from "../../utils/moeda-centavos";
+import BaixaParcelaReceberModal, {
+  type DadosBaixaParcela,
+} from "./BaixaParcelaReceberModal";
 import "./fluxo-modulos.css";
 
 const NOMES_STATUS: Record<string, string> = {
@@ -31,14 +29,6 @@ const NOMES_STATUS: Record<string, string> = {
   ATRASADA: "Atrasada",
   CANCELADA: "Cancelada",
 };
-
-function hojeLocal() {
-  const agora = new Date();
-  const local = new Date(
-    agora.getTime() - agora.getTimezoneOffset() * 60 * 1000,
-  );
-  return local.toISOString().slice(0, 10);
-}
 
 interface BaixaSelecionada {
   conta: ContaReceberGestao;
@@ -64,14 +54,15 @@ function ContasReceberGestao({
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
+  // Sucesso × erro mutuamente exclusivos (varredura 12).
+  const { mostrarSucesso: mostrarMensagem, mostrarErro } =
+    criarControladorAvisos(setMensagem, setErro);
   const [busca, setBusca] = useState(contexto.pacienteNome || "");
   const [status, setStatus] = useState("");
   const [vencimentoDe, setVencimentoDe] = useState("");
   const [vencimentoAte, setVencimentoAte] = useState("");
   const [baixa, setBaixa] = useState<BaixaSelecionada | null>(null);
-  const [valorBaixa, setValorBaixa] = useState("");
-  const [formaBaixa, setFormaBaixa] = useState("");
-  const [dataBaixa, setDataBaixa] = useState(hojeLocal());
+  const [formaInicialBaixa, setFormaInicialBaixa] = useState("");
   const [formas, setFormas] = useState<FormaPagamentoCadastrada[]>([]);
   const [salvando, setSalvando] = useState(false);
   const avisoRef = useRef<HTMLDivElement | null>(null);
@@ -81,7 +72,7 @@ function ContasReceberGestao({
     const sequencia = ++sequenciaCargaRef.current;
     try {
       setCarregando(true);
-      setErro("");
+      mostrarErro("");
       const dados = await listarContasReceberGestao({
         busca,
         status,
@@ -96,7 +87,7 @@ function ContasReceberGestao({
       aoAtualizarResumo?.(dados.resumo);
     } catch (erroCarregamento) {
       if (sequencia !== sequenciaCargaRef.current) return;
-      setErro(
+      mostrarErro(
         axios.isAxiosError(erroCarregamento)
           ? erroCarregamento.response?.data?.erro ||
               "Não foi possível carregar as contas a receber."
@@ -124,48 +115,34 @@ function ContasReceberGestao({
   }, [areaAtiva]);
 
   function abrirBaixa(conta: ContaReceberGestao, parcela: ParcelaReceberGestao) {
-    const saldoCentavos = Math.max(
-      0,
-      (paraCentavos(parcela.valor) ?? 0) -
-        (paraCentavos(parcela.valorPago || 0) ?? 0),
-    );
-    setBaixa({ conta, parcela });
-    setValorBaixa(centavosParaTextoInput(saldoCentavos));
     // Recebimento pré-seleciona a forma combinada no orçamento/
     // conta (varredura 10): o select já abre nela, e só troca se o
     // recebimento foi diferente. Nome cadastrado casa sem acento/
     // caixa; sem cadastro correspondente, a combinada entra como
-    // opção própria com selo Ambas.
+    // opção própria no modal único de baixa.
     const combinada = String(conta.formaPagamento ?? "").trim();
     const cadastrada = formas.find(
       (forma) => forma.nome.trim().toLowerCase() === combinada.toLowerCase(),
     );
-    setFormaBaixa(cadastrada?.nome || combinada);
-    setDataBaixa(hojeLocal());
-    setErro("");
+    setFormaInicialBaixa(cadastrada?.nome || combinada);
+    setBaixa({ conta, parcela });
+    mostrarErro("");
+    mostrarMensagem("");
   }
 
-  async function confirmarBaixa() {
+  async function confirmarBaixa(dados: DadosBaixaParcela) {
     if (!baixa) return;
-    const valor = centavosParaNumero(centavosOuZero(valorBaixa));
-    if (!Number.isFinite(valor) || valor <= 0) {
-      setErro("Informe um valor recebido maior que zero.");
-      return;
-    }
-    if (!formaBaixa && !baixa.conta.formaPagamento) {
-      setErro(
-        "Esta conta não tem forma combinada: selecione a forma do recebimento.",
-      );
-      return;
-    }
+    const valor = dados.valor;
     try {
       setSalvando(true);
-      setErro("");
+      mostrarErro("");
       const baixaFeita = baixa;
       await baixarParcelaReceber(baixa.parcela.id, {
         valor,
-        formaPagamento: formaBaixa || undefined,
-        dataPagamento: dataBaixa || undefined,
+        formaPagamento: dados.formaPagamento || undefined,
+        dataPagamento: dados.dataPagamento || undefined,
+        numeroDocumento: dados.numeroDocumento || undefined,
+        observacoes: dados.observacoes || undefined,
       });
       // Varredura 9: parcela paga sai de pendente/atrasada na hora,
       // com resumo local; a recarga abaixo reconcilia. Antes a tela
@@ -211,13 +188,13 @@ function ContasReceberGestao({
         aoAtualizarResumo?.(resumoAtualizado);
         return { ...atual, itens, resumo: resumoAtualizado };
       });
-      setMensagem(
+      mostrarMensagem(
         `Recebimento registrado para ${baixa.conta.paciente?.nome || "o paciente"}.`,
       );
       setBaixa(null);
       await carregar();
     } catch (erroBaixa) {
-      setErro(
+      mostrarErro(
         axios.isAxiosError(erroBaixa)
           ? erroBaixa.response?.data?.erro ||
               "Não foi possível registrar o recebimento."
@@ -397,84 +374,24 @@ function ContasReceberGestao({
       )}
 
       {baixa && (
-        <div
-          className="fluxo-modal-fundo"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Registrar recebimento"
-        >
-          <div className="fluxo-modal">
-            <h3>Registrar recebimento</h3>
-            <p>
-              {baixa.conta.paciente?.nome || "Paciente"} — parcela{" "}
-              {baixa.parcela.numero} de {formatarMoedaFluxo(baixa.parcela.valor)},
-              vencimento em {formatarDataCalendario(baixa.parcela.vencimento)}.
-            </p>
-            {erro && <div className="fluxo-modal-erro" role="alert">{erro}</div>}
-            <div className="fluxo-modal-grade">
-              <label>
-                Valor recebido (R$)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={valorBaixa}
-                  onChange={(evento) => setValorBaixa(evento.target.value)}
-                />
-              </label>
-              <label>
-                Forma de pagamento
-                <select
-                  value={formaBaixa}
-                  onChange={(evento) => setFormaBaixa(evento.target.value)}
-                >
-                  <option value="">Selecione a forma do recebimento</option>
-                  {formas.map((forma) => (
-                    <option
-                      key={forma.id}
-                      value={forma.nome}
-                      title={rotuloFormaComArea(forma.nome, forma.areaSistema)}
-                    >
-                      {rotuloFormaComArea(forma.nome, forma.areaSistema)}
-                    </option>
-                  ))}
-                  {formaBaixa &&
-                  !formas.some((forma) => forma.nome === formaBaixa) ? (
-                    <option value={formaBaixa}>
-                      {rotuloFormaComArea(formaBaixa, null)}
-                    </option>
-                  ) : null}
-                </select>
-              </label>
-              <label>
-                Data do pagamento
-                <input
-                  type="date"
-                  value={dataBaixa}
-                  onChange={(evento) => setDataBaixa(evento.target.value)}
-                />
-              </label>
-            </div>
-            <div className="fluxo-modal-acoes">
-              <button
-                type="button"
-                className="fluxo-botao"
-                onClick={() => setBaixa(null)}
-                disabled={salvando}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="fluxo-botao fluxo-botao--principal"
-                onClick={() => void confirmarBaixa()}
-                disabled={salvando}
-              >
-                {salvando ? "Registrando..." : "Confirmar recebimento"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <BaixaParcelaReceberModal
+          key={baixa.parcela.id}
+          descricaoConta={baixa.conta.descricao}
+          pacienteNome={baixa.conta.paciente?.nome || "Paciente"}
+          parcelaNumero={baixa.parcela.numero}
+          parcelaValor={baixa.parcela.valor}
+          parcelaValorPago={baixa.parcela.valorPago || 0}
+          vencimento={baixa.parcela.vencimento}
+          opcoesFormaPagamento={formas.map((forma) => ({
+            valor: forma.nome,
+            rotulo: rotuloFormaComArea(forma.nome, forma.areaSistema),
+          }))}
+          formaInicial={formaInicialBaixa}
+          salvando={salvando}
+          erroExterno={erro}
+          onFechar={() => setBaixa(null)}
+          onConfirmar={confirmarBaixa}
+        />
       )}
     </section>
   );

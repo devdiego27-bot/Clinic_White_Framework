@@ -1,6 +1,7 @@
 export interface TipoDocumentoModelo {
   id: string;
   nome: string;
+  codigo?: string | null;
   categoriaDocumento: string;
   aplicacao: string;
   exigeAssinatura: boolean;
@@ -87,6 +88,8 @@ export interface DadosModeloDocumento {
   exigeAssinaturaPaciente: boolean;
   exigeAssinaturaProfissional: boolean;
   ativo: boolean;
+  // null = Ambas as áreas; área explícita grava o escopo do modelo.
+  areaSistema?: string | null;
 }
 
 export interface FiltrosModelosDocumentos {

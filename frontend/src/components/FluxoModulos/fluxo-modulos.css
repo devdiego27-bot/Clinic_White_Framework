@@ -80,3 +80,12 @@
 .fluxo-seletor-item > small { flex: none; white-space: nowrap; }
 .fluxo-seletor-selecionado { min-width: 0; }
 .fluxo-seletor-selecionado > span { min-width: 0; overflow-wrap: break-word; }
+
+/* Baixa de parcela única (ficha + Gestão, varredura 12) */
+.fluxo-baixa-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
+.fluxo-baixa-resumo > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border, #e4ddd3); border-radius: 10px; }
+.fluxo-baixa-resumo span { font-size: 12px; color: #746c61; font-weight: 650; }
+.fluxo-baixa-valor { display: flex; gap: 8px; align-items: stretch; }
+.fluxo-baixa-valor input { flex: 1; min-width: 0; }
+.fluxo-baixa-observacoes { grid-column: 1 / -1; }
+.fluxo-modal-grade textarea { padding: 10px 12px; border: 1px solid #d8cfc0; border-radius: 10px; width: 100%; box-sizing: border-box; font: inherit; }

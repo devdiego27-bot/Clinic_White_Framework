@@ -1854,7 +1854,11 @@ model TipoDocumento {
 // CONSTRUTOR_IA_MODELO_TipoDocumento_FIM
 
 model ModeloDocumento {
-  areaSistema AreaSistema @default(HARMONIZACAO)
+  // Escopo de área (varredura 12): null = Ambas/compartilhado (aparece
+  // nas duas áreas); preenchido = só naquela área. Sem default: modelo
+  // legado sem área explícita não nasce mais HARMONIZACAO em silêncio —
+  // quem cria grava a área ativa ou Ambas (null) explicitamente.
+  areaSistema AreaSistema?
 
   id String @id @default(cuid())
 

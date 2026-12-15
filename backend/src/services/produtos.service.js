@@ -44,7 +44,7 @@ const includeProduto = {
   // Saldo operacional por área: é ele que as movimentações alimentam.
   construtorIaProdutoEstoqueProdutoId: {
     where: { deletedAt: null },
-    select: { areaSistema: true, saldoAtual: true },
+    select: { areaSistema: true, saldoAtual: true, estoqueMinimo: true },
   },
 
   categoriaCadastro: {
@@ -318,6 +318,9 @@ function serializarProduto(
     ? produto.construtorIaProdutoEstoqueProdutoId.map((estoque) => ({
         areaSistema: estoque.areaSistema,
         saldoAtual: Number(estoque.saldoAtual),
+        // Mínimo refletido da fonte única (Produto.estoqueMinimo):
+        // a edição em Produtos propaga para cá (varredura 12).
+        estoqueMinimo: Number(estoque.estoqueMinimo ?? produto.estoqueMinimo ?? 0),
       }))
     : [];
   // O campo legado `estoqueAtual` não acompanha entradas/saídas: quem
@@ -1275,13 +1278,22 @@ export async function criarProduto(
   }
 }
 
+// Estoque mínimo com fonte única (varredura 12, duplicidade 3.6):
+// o mínimo só é editável em Produtos (Produto.estoqueMinimo); a tela
+// Estoque por Área é somente leitura. Editar aqui propaga, na mesma
+// transação, para ProdutoEstoque de TODAS as áreas do produto — é
+// ProdutoEstoque.estoqueMinimo que alertas de estoque baixo e
+// sugestão de compra leem. Antes a cópia só nascia na criação do
+// saldo e editar o mínimo em Produtos não mudava o alerta.
+// `cliente` injetável para testes, como em criarProduto.
 export async function atualizarProduto(
   id,
   entrada,
+  cliente = prisma,
 ) {
   try {
     const produtoAtual =
-      await prisma.produto.findFirst({
+      await cliente.produto.findFirst({
         where: {
           id,
           deletedAt: null,
@@ -1310,7 +1322,7 @@ export async function atualizarProduto(
 
     const dados =
       await prepararDados(
-        prisma,
+        cliente,
         entrada,
         produtoAtual,
       );
@@ -1326,7 +1338,7 @@ export async function atualizarProduto(
     if (
       dados.unidadeMedidaId !== produtoAtual.unidadeMedidaId
     ) {
-      const movimentacoes = await prisma.movimentacaoEstoque.count({
+      const movimentacoes = await cliente.movimentacaoEstoque.count({
         where: { produtoId: id },
       });
       if (movimentacoes > 0) {
@@ -1337,18 +1349,27 @@ export async function atualizarProduto(
       }
     }
 
-    const produto =
-      await prisma.produto.update({
-        where: {
-          id,
-        },
-
-        data:
-          dados,
-
-        include:
-          includeProduto,
+    const gravar = async (tx) => {
+      // Propagação do mínimo (fonte única) para o saldo operacional
+      // das áreas: sem isto o alerta continuava lendo o mínimo velho.
+      // Antes do update com include, para a resposta já refletir o
+      // mínimo novo em saldosPorArea; a transação desfaz os dois
+      // juntos se algo falhar.
+      if (tx.produtoEstoque?.updateMany) {
+        await tx.produtoEstoque.updateMany({
+          where: { produtoId: id, deletedAt: null },
+          data: { estoqueMinimo: dados.estoqueMinimo },
+        });
+      }
+      return tx.produto.update({
+        where: { id },
+        data: dados,
+        include: includeProduto,
       });
+    };
+    const produto = cliente.$transaction
+      ? await cliente.$transaction(gravar)
+      : await gravar(cliente);
 
     return serializarProduto(
       produto,

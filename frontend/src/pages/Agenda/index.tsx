@@ -1,3 +1,4 @@
+import { criarControladorAvisos } from "../../utils/avisos";
 import {
   useEffect,
   useMemo,
@@ -736,6 +737,9 @@ function Agenda() {
     setErro,
   ] =
     useState("");
+  // Sucesso × erro mutuamente exclusivos (varredura 12).
+  const { mostrarSucesso: mostrarMensagem, mostrarErro } =
+    criarControladorAvisos(setMensagem, setErro);
 
   const [
     erroModal,
@@ -799,7 +803,7 @@ function Agenda() {
         error,
       );
 
-      setErro(
+      mostrarErro(
         extrairErro(
           error,
           "Não foi possível carregar pacientes e profissionais.",
@@ -824,7 +828,7 @@ function Agenda() {
         true,
       );
 
-      setErro("");
+      mostrarErro("");
 
       const response =
         await api.get<AgendaResposta>(
@@ -890,7 +894,7 @@ function Agenda() {
         error,
       );
 
-      setErro(
+      mostrarErro(
         extrairErro(
           error,
           "Não foi possível carregar a agenda.",
@@ -1163,8 +1167,8 @@ function Agenda() {
   const proximosAgendamentos = proximosTodos.slice(0, 8);
 
   function limparAvisos() {
-    setMensagem("");
-    setErro("");
+    mostrarMensagem("");
+    mostrarErro("");
     setErroModal(null);
   }
 
@@ -1920,7 +1924,7 @@ function Agenda() {
           )
         : await api.post<Agendamento>("/agendamentos", dados);
 
-      setMensagem(
+      mostrarMensagem(
         agendamentoEmEdicao
           ? "Agendamento atualizado com sucesso."
           : "Agendamento criado com sucesso.",
@@ -2085,7 +2089,7 @@ function Agenda() {
             dados,
           );
 
-      setMensagem(
+      mostrarMensagem(
         bloqueioEmEdicao
           ? "Bloqueio atualizado com sucesso."
           : "Horário bloqueado com sucesso.",
@@ -2180,7 +2184,7 @@ function Agenda() {
         ),
       }));
 
-      setMensagem(
+      mostrarMensagem(
         `Agendamento alterado para ${nomesStatus[
           novoStatus
         ].toLowerCase()}.`,
@@ -2270,7 +2274,7 @@ function Agenda() {
         `/agendamentos/${agendamentoEmEdicao.id}`,
       );
 
-      setMensagem(
+      mostrarMensagem(
         "Agendamento excluído com sucesso.",
       );
 
@@ -2338,7 +2342,7 @@ function Agenda() {
         `/bloqueios-agenda/${bloqueioEmEdicao.id}`,
       );
 
-      setMensagem(
+      mostrarMensagem(
         "Bloqueio excluído com sucesso.",
       );
 
@@ -2429,7 +2433,7 @@ function Agenda() {
           },
         );
 
-        setMensagem(
+        mostrarMensagem(
           "Agendamento reagendado com sucesso.",
         );
       } else {
@@ -2455,7 +2459,7 @@ function Agenda() {
           },
         );
 
-        setMensagem(
+        mostrarMensagem(
           "Bloqueio alterado com sucesso.",
         );
       }
@@ -2474,7 +2478,7 @@ function Agenda() {
 
       info.revert();
 
-      setErro(
+      mostrarErro(
         extrairErro(
           error,
           "Não foi possível alterar o horário.",

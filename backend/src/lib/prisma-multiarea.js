@@ -17,7 +17,6 @@ const modelosComAreaDireta =
     "orcamento",
     "contaReceber",
     "agendamento",
-    "modeloDocumento",
     "documentoEmitido",
     "medicamentoCatalogo",
     "prescricaoOdontologica",
@@ -58,6 +57,11 @@ const modelosComEscopoArea =
     "equipamento",
     "origemPaciente",
     "tipoDocumento",
+    // Modelo de documento "Ambas" de verdade (varredura 12): como o
+    // tipo, areaSistema anulável — null aparece nas duas áreas,
+    // preenchido só naquela. Antes era área direta estrita e o
+    // default HARMONIZACAO escondia o legado na Odontologia.
+    "modeloDocumento",
     "categoriaFinanceira",
     "modeloMensagemWhatsApp",
     "bloqueioAgenda",
@@ -244,6 +248,39 @@ function adicionarRelacaoNoWhere({
   };
 }
 
+// Relação pai de escopo (null = Ambas): a versão de um modelo
+// compartilhado é visível nas duas áreas (varredura 12).
+function adicionarRelacaoEscopoNoWhere({
+  where,
+  nomeRelacao,
+  areaSistema,
+}) {
+  const whereAtual = {
+    ...(
+      where ||
+      {}
+    ),
+  };
+
+  return {
+    ...whereAtual,
+
+    AND: [
+      ...normalizarCondicoesAnd(
+        whereAtual.AND,
+      ),
+
+      {
+        [
+          nomeRelacao
+        ]: {
+          OR: [{ areaSistema }, { areaSistema: null }],
+        },
+      },
+    ],
+  };
+}
+
 function transformarFilhoGenerico({ argumentos, operacao, areaSistema, nomeRelacao }) {
   const parametros = argumentos[0] || {};
   if (!operacoesComFiltro.has(operacao)) return argumentos;
@@ -323,6 +360,9 @@ async function validarIdsDaArea({
   ids,
   areaSistema,
   mensagem,
+  // Registro de escopo (null = Ambas) vale nas duas áreas: é o caso
+  // do modelo de documento compartilhado (varredura 12).
+  permitirAmbas = false,
 }) {
   if (
     ids.length ===
@@ -341,7 +381,9 @@ async function validarIdsDaArea({
             ids,
         },
 
-        areaSistema,
+        ...(permitirAmbas
+          ? { OR: [{ areaSistema }, { areaSistema: null }] }
+          : { areaSistema }),
       },
     });
 
@@ -425,6 +467,8 @@ async function validarModelosDocumentoDaArea({
 
     mensagem:
       "O modelo de documento informado nao pertence ao ambiente ativo.",
+
+    permitirAmbas: true,
   });
 }
 
@@ -828,7 +872,7 @@ async function transformarFilhoModeloDocumento({
         ...parametrosAtuais,
 
         where:
-          adicionarRelacaoNoWhere({
+          adicionarRelacaoEscopoNoWhere({
             where:
               parametrosAtuais.where,
 
@@ -873,7 +917,7 @@ async function transformarFilhoModeloDocumento({
         ...parametrosAtuais,
 
         where:
-          adicionarRelacaoNoWhere({
+          adicionarRelacaoEscopoNoWhere({
             where:
               parametrosAtuais.where,
 

@@ -27,6 +27,38 @@ import { converterDataCalendario } from "../utils/data-calendario.js";
  * - cancelamentos preservam o registro clínico.
  */
 
+
+// Nome do produto para auditoria da baixa/devolução (varredura 12):
+// a movimentação criada não traz relação `produto`, então o nome é
+// resolvido pelo produtoId — sem isso a auditoria gravava
+// "Baixa de estoque: produto × 2" sem dizer qual produto.
+async function itensEstoqueComNome(cliente, movimentacoes) {
+  const lista = movimentacoes || [];
+  const ids = [...new Set(lista.map((m) => m.produtoId || m.produto?.id).filter(Boolean))];
+  let nomes = new Map();
+  if (ids.length && cliente?.produto?.findMany) {
+    const produtos = await cliente.produto.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, nome: true },
+    }).catch(() => []);
+    nomes = new Map((produtos || []).map((produto) => [produto.id, produto.nome]));
+  }
+  return lista.map((movimentacao) => {
+    const produtoId = movimentacao.produtoId || movimentacao.produto?.id || null;
+    return {
+      produtoId,
+      produtoNome:
+        movimentacao.produto?.nome ||
+        movimentacao.produtoNome ||
+        (produtoId ? nomes.get(produtoId) || null : null),
+      quantidade:
+        movimentacao.quantidade === undefined || movimentacao.quantidade === null
+          ? null
+          : String(movimentacao.quantidade),
+    };
+  });
+}
+
 const TIPOS_PERMITIDOS = new Set([
   "AVALIACAO",
   "PROCEDIMENTO",
@@ -1097,6 +1129,8 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
     }
     baixaEstoque = {
       movimentacoes: resultadoBaixa.movimentacoes.length,
+      // Produto/quantidade da baixa para auditoria e tela (varredura 12).
+      itens: await itensEstoqueComNome(cliente, resultadoBaixa.movimentacoes),
       transferencias: resultadoBaixa.transferencias || [],
       pendencias,
       idempotente: resultadoBaixa.idempotente,
@@ -1198,6 +1232,7 @@ export async function cancelarEvolucao(request, response) {
       let financeiroCancelado = false;
       let estoqueEstornado = false;
       let pendenciasLimpas = 0;
+      let itensDevolvidos = [];
       let cancelamentoPreview = null;
       let cancelamentoFinanceiro = null;
       if (evolucao.tipo === "PROCEDIMENTO") {
@@ -1225,6 +1260,8 @@ export async function cancelarEvolucao(request, response) {
         });
         estoqueEstornado = !estorno.idempotente;
         pendenciasLimpas = estorno.pendenciasLimpas || 0;
+        // Produto/quantidade devolvidos para auditoria (varredura 12).
+        itensDevolvidos = await itensEstoqueComNome(cliente, estorno.estornos);
       }
 
       const resultado = await cliente.evolucaoClinica.updateMany({
@@ -1255,6 +1292,7 @@ export async function cancelarEvolucao(request, response) {
         idempotente: false,
         cancelamento: {
           estoqueEstornado,
+          itensDevolvidos,
           pendenciasLimpas,
           financeiroCancelado,
           contasCanceladas: cancelamentoFinanceiro?.contasCanceladas || [],

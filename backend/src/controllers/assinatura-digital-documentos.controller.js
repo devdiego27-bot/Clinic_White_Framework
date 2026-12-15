@@ -1506,41 +1506,40 @@ export async function assinarDocumentoA1(
       },
     };
 
-    const documentoAtualizado =
-      await prisma.documentoEmitido.update({
-        where: {
-          id:
-            documento.id,
-        },
-
-        data: {
-          status:
-            "ASSINADO",
-
-          profissionalId:
-            usuario.id,
-
-          assinadoProfissionalEm:
-            agora,
-
-          pdfUrl:
-            `/api/documentos-pacientes/${documento.id}/pdf-assinado`,
-
-          nomeArquivo:
-            nomeDownload,
-
-          hashDocumento:
-            hashAssinado,
-
-          dadosSnapshot: {
-            ...snapshotAtual,
-            assinaturaDigital,
+    // Assinatura sincroniza a prescrição ligada para ASSINADA
+    // (varredura 12), igual à assinatura local: antes o A1 de
+    // servidor atualizava só o documento.
+    const documentoAtualizado = await prisma.$transaction(
+      async (transaction) => {
+        const atualizado = await transaction.documentoEmitido.update({
+          where: { id: documento.id },
+          data: {
+            status: "ASSINADO",
+            profissionalId: usuario.id,
+            assinadoProfissionalEm: agora,
+            pdfUrl: `/api/documentos-pacientes/${documento.id}/pdf-assinado`,
+            nomeArquivo: nomeDownload,
+            hashDocumento: hashAssinado,
+            dadosSnapshot: {
+              ...snapshotAtual,
+              assinaturaDigital,
+            },
           },
-        },
-
-        include:
-          includeDocumento,
-      });
+          include: includeDocumento,
+        });
+        await transaction.prescricaoOdontologica.updateMany({
+          where: {
+            documentoEmitidoId: documento.id,
+            status: "EMITIDA",
+          },
+          data: {
+            status: "ASSINADA",
+            assinadaEm: agora,
+          },
+        });
+        return atualizado;
+      },
+    );
 
     arquivoPersistido =
       true;

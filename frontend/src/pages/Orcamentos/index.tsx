@@ -1,3 +1,4 @@
+import { criarControladorAvisos } from "../../utils/avisos";
 import axios from "axios";
 
 import {
@@ -184,6 +185,9 @@ function Orcamentos() {
   const [orcamentoParaAprovar, setOrcamentoParaAprovar] =
     useState<OrcamentoParaAprovar | null>(null);
   const [mensagem, setMensagem] = useState("");
+  // Sucesso × erro mutuamente exclusivos (varredura 12).
+  const { mostrarSucesso: mostrarMensagem, mostrarErro } =
+    criarControladorAvisos(setMensagem, setErro);
 
   const [
     filtrosAplicados,
@@ -202,7 +206,7 @@ function Orcamentos() {
         const sequencia = ++sequenciaCargaRef.current;
         try {
           setCarregando(true);
-          setErro("");
+          mostrarErro("");
 
           const resposta =
             await listarOrcamentosGeral({
@@ -227,7 +231,7 @@ function Orcamentos() {
           );
         } catch (error) {
           if (sequencia === sequenciaCargaRef.current) {
-            setErro(obterMensagemErro(error));
+            mostrarErro(obterMensagemErro(error));
           }
         } finally {
           if (sequencia === sequenciaCargaRef.current) {
@@ -738,7 +742,7 @@ function Orcamentos() {
             orcamento as Orcamento,
             ...atuais.filter((item) => item.id !== orcamento.id),
           ]);
-          setMensagem("Orçamento criado com sucesso.");
+          mostrarMensagem("Orçamento criado com sucesso.");
           void carregarOrcamentos(1);
           setOrcamentoParaAprovar({
             id: orcamento.id,
@@ -769,7 +773,7 @@ function Orcamentos() {
               ),
             );
           }
-          setMensagem("Orçamento aprovado e conta sincronizada.");
+          mostrarMensagem("Orçamento aprovado e conta sincronizada.");
           void carregarOrcamentos(paginacao.pagina);
         }}
       />

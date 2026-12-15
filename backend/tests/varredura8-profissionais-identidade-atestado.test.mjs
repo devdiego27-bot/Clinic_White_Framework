@@ -163,7 +163,17 @@ function clienteFakeDocumentos(tiposIniciais = []) {
   let sequencia = 0;
   const cliente = {
     tipoDocumento: {
-      findFirst: async ({ where }) => tipos.find((item) => item.codigo === where.codigo) || null,
+      // Varredura 12: seed também procura por nome/OR (recibo).
+      findFirst: async ({ where }) =>
+        tipos.find((item) =>
+          where.OR
+            ? where.OR.some(
+                (cond) =>
+                  (cond.codigo && item.codigo === cond.codigo) ||
+                  (cond.nome && item.nome === cond.nome),
+              )
+            : item.codigo === where.codigo,
+        ) || null,
       create: async ({ data }) => {
         const criado = { id: `tipo-${++sequencia}`, ativo: true, deletedAt: null, ...data };
         tipos.push(criado);
@@ -176,14 +186,23 @@ function clienteFakeDocumentos(tiposIniciais = []) {
       },
     },
     modeloDocumento: {
+      // Varredura 12: padrão identificado por nome padrão + tipo.
       findFirst: async ({ where }) =>
         modelos.find(
           (item) =>
-            item.areaSistema === where.areaSistema &&
-            item.tipoDocumentoId === where.tipoDocumentoId &&
-            item.ativo &&
-            !item.deletedAt,
+            (where.nome === undefined || item.nome === where.nome) &&
+            (where.tipoDocumentoId === undefined ||
+              item.tipoDocumentoId === where.tipoDocumentoId) &&
+            (where.OR
+              ? where.OR.some((cond) => item.areaSistema === cond.areaSistema)
+              : where.areaSistema === undefined ||
+                item.areaSistema === where.areaSistema),
         ) || null,
+      update: async ({ where, data }) => {
+        const modelo = modelos.find((item) => item.id === where.id);
+        Object.assign(modelo, data);
+        return modelo;
+      },
       create: async ({ data }) => {
         const criado = { id: `modelo-${++sequencia}`, ativo: true, deletedAt: null, ...data };
         modelos.push(criado);
@@ -213,11 +232,20 @@ test("clínica nova/migrada sem tipos: seed cria atestado das duas áreas e dema
     CODIGO_TIPO_ATESTADO_HARMONIZACAO,
     // Varredura 10: receita da Harmonização entrou no seed.
     "RECEITUARIO_HARMONIZACAO",
+    // Varredura 12: seed completo nas duas áreas (exames Harmonização,
+    // consentimento e declaração nas duas, recibo).
+    "SOLICITACAO_EXAMES_HARMONIZACAO",
+    "TERMO_CONSENTIMENTO_ODONTOLOGICO",
+    "TERMO_CONSENTIMENTO_HARMONIZACAO",
+    "DECLARACAO_COMPARECIMENTO_ODONTOLOGICA",
+    "DECLARACAO_COMPARECIMENTO_HARMONIZACAO",
+    "RECIBO_PAGAMENTO",
   ]) {
     assert.ok(codigos.includes(codigo), `tipo ${codigo} deveria existir`);
   }
-  assert.equal(modelos.length, 6);
-  assert.equal(versoes.length, 6);
+  // 11 definições padrão + recibo nas duas áreas (varredura 12).
+  assert.equal(modelos.length, 13);
+  assert.equal(versoes.length, 13);
   const atestadoOdonto = tipos.find((item) => item.codigo === CODIGO_TIPO_ATESTADO_ODONTOLOGICO);
   assert.equal(atestadoOdonto.areaSistema, "ODONTOLOGIA");
   const atestadoHarm = tipos.find((item) => item.codigo === CODIGO_TIPO_ATESTADO_HARMONIZACAO);
@@ -228,8 +256,8 @@ test("seed é idempotente: segunda execução não duplica tipo nem modelo", asy
   const { cliente, tipos, modelos } = clienteFakeDocumentos();
   await garantirEstruturasDocumentosClinica(cliente);
   await garantirEstruturasDocumentosClinica(cliente);
-  assert.equal(tipos.length, 6);
-  assert.equal(modelos.length, 6);
+  assert.equal(tipos.length, 12);
+  assert.equal(modelos.length, 13);
 });
 
 test("tipo legado inativo/excluído/sem área é reativado e corrigido pelo código", async () => {

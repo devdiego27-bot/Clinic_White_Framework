@@ -542,3 +542,108 @@ button {
   }
 }
 /* FLUXO_ASSINATURA_POSICIONADA_V6_CSS_FIM */
+
+/* Unificação Documentos (2026-12-15): alertas, editor estruturado,
+   rascunhos, contadores e filtros do histórico único. Mesmo padrão
+   de cartão/botão/campo do restante da tela; sem rolagem horizontal. */
+.documentos-paciente__alertas {
+  margin-top: 20px;
+  padding: 15px 17px;
+  border: 1px solid rgba(184, 120, 40, 0.35);
+  border-radius: 14px;
+  background: rgba(184, 120, 40, 0.08);
+  color: #7a5312;
+}
+.documentos-paciente__alertas header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.documentos-paciente__alertas ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 0.82rem;
+}
+.documentos-paciente__editor-estruturado {
+  margin-top: 20px;
+  min-width: 0;
+}
+.documentos-paciente__nota-estruturado {
+  margin: 12px 0 0;
+  color: #737b75;
+  font-size: 0.8rem;
+}
+.documentos-paciente__item-estruturado {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+  align-items: end;
+}
+.documentos-paciente__estruturado > button {
+  margin-top: 14px;
+}
+.documentos-paciente__contadores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.documentos-paciente__contadores span {
+  padding: 5px 11px;
+  border: 1px solid #e4ded4;
+  border-radius: 999px;
+  background: #faf8f3;
+  color: #5d655f;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.documentos-paciente__filtros-historico {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+}
+.documentos-paciente__busca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid #ddd6ca;
+  border-radius: 10px;
+  background: #fff;
+}
+.documentos-paciente__busca input {
+  border: 0;
+  padding: 0;
+  min-height: 43px;
+}
+.documentos-paciente__status.rascunho {
+  background: rgba(184, 120, 40, 0.14);
+  color: #8a5d14;
+}
+.documentos-paciente__preview article {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1257px) {
+  .documentos-paciente__filtros-historico,
+  .documentos-paciente__item-estruturado {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 800px) {
+  .documentos-paciente__filtros-historico,
+  .documentos-paciente__item-estruturado {
+    grid-template-columns: 1fr;
+  }
+  .documentos-paciente__preview article {
+    padding: 18px;
+    min-height: 0;
+  }
+  .documentos-paciente__cabecalho,
+  .documentos-paciente__emissao,
+  .documentos-paciente__historico {
+    padding: 17px;
+  }
+}

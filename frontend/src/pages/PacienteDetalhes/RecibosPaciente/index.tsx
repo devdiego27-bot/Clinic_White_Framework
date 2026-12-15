@@ -1,3 +1,4 @@
+import { criarControladorAvisos } from "../../../utils/avisos";
 import axios from "axios";
 
 import {
@@ -287,6 +288,11 @@ function RecibosPaciente({
     useState(
       "",
     );
+  // Sucesso × erro mutuamente exclusivos (varredura 12).
+  const { mostrarSucesso, mostrarErro } = criarControladorAvisos(
+    setSucesso,
+    setErro,
+  );
 
   const [
     modalNovo,
@@ -473,7 +479,7 @@ function RecibosPaciente({
         true,
       );
 
-      setErro(
+      mostrarErro(
         "",
       );
 
@@ -488,7 +494,7 @@ function RecibosPaciente({
     } catch (
       error
     ) {
-      setErro(
+      mostrarErro(
         extrairErro(
           error,
           "Não foi possível carregar os recibos do paciente.",
@@ -560,21 +566,21 @@ function RecibosPaciente({
       // Já existe: não chama o POST, mostra o existente.
       setModalNovo(false);
       setFormulario(formularioInicial());
-      setErro("");
-      setSucesso(
+      mostrarErro("");
+      mostrarSucesso(
         `Esta parcela já tem o recibo ${existentePrevio.numero || "em rascunho"} (${nomesStatus[existentePrevio.status]}). Nenhum recibo novo foi criado.`,
       );
       setVisualizando(existentePrevio);
       return;
     }
     if (!formulario.formaPagamento && !vinculoPrevio) {
-      setErro(opcoesFormaPagamento.length ? "Selecione a forma de pagamento cadastrada." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de criar o recibo.");
+      mostrarErro(opcoesFormaPagamento.length ? "Selecione a forma de pagamento cadastrada." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de criar o recibo.");
       return;
     }
     try {
       setSalvando(true);
-      setErro("");
-      setSucesso("");
+      mostrarErro("");
+      mostrarSucesso("");
       const vinculo = vinculoPrevio;
       const criado =
         await criarReciboManual({
@@ -627,7 +633,7 @@ function RecibosPaciente({
         false,
       );
 
-      setSucesso(
+      mostrarSucesso(
         criado.jaExistia
           ? criado.aviso ||
             `Esta parcela/pagamento já tinha o recibo ${criado.numero || "em rascunho"}: o existente foi mantido, sem duplicar.`
@@ -637,7 +643,7 @@ function RecibosPaciente({
     } catch (
       error
     ) {
-      setErro(
+      mostrarErro(
         extrairErro(
           error,
           "Não foi possível criar o recibo.",
@@ -655,7 +661,7 @@ function RecibosPaciente({
       ReciboPagamento,
   ) {
     if (!podeGerenciar) {
-      setErro(
+      mostrarErro(
         "Seu perfil não emite recibos: emissão é operação financeira (ADMIN, RECEPCAO ou FINANCEIRO).",
       );
       return;
@@ -665,7 +671,7 @@ function RecibosPaciente({
       recibo.status !==
         "RASCUNHO"
     ) {
-      setErro(
+      mostrarErro(
         `Este recibo está ${recibo.status.toLowerCase()} e não pode ser emitido novamente.`,
       );
       return;
@@ -689,11 +695,11 @@ function RecibosPaciente({
         recibo.id,
       );
 
-      setErro(
+      mostrarErro(
         "",
       );
 
-      setSucesso(
+      mostrarSucesso(
         "",
       );
 
@@ -709,13 +715,13 @@ function RecibosPaciente({
       // Gera e baixa o PDF na mesma ação, nas duas áreas.
       setReciboParaBaixarPdf(resultado.recibo.id);
 
-      setSucesso(
+      mostrarSucesso(
         `Recibo ${resultado.recibo.numero || ""} emitido com sucesso (${nomesStatus[resultado.recibo.status]}${resultado.recibo.emitidoEm ? `, em ${new Date(resultado.recibo.emitidoEm).toLocaleString("pt-BR")}` : ""}). Gerando o PDF para download...`.replace("  ", " "),
       );
     } catch (
       error
     ) {
-      setErro(
+      mostrarErro(
         extrairErro(
           error,
           "Não foi possível emitir o recibo.",
@@ -746,11 +752,11 @@ function RecibosPaciente({
         cancelando.id,
       );
 
-      setErro(
+      mostrarErro(
         "",
       );
 
-      setSucesso(
+      mostrarSucesso(
         "",
       );
 
@@ -772,7 +778,7 @@ function RecibosPaciente({
         "",
       );
 
-      setSucesso(
+      mostrarSucesso(
         atualizado.numero
           ? `Recibo ${atualizado.numero} cancelado.`
           : "Rascunho cancelado.",
@@ -780,7 +786,7 @@ function RecibosPaciente({
     } catch (
       error
     ) {
-      setErro(
+      mostrarErro(
         extrairErro(
           error,
           "Não foi possível cancelar o recibo.",
@@ -802,7 +808,7 @@ function RecibosPaciente({
       (item) => item.pagamento.id === vinculoPosteriorPagamentoId,
     );
     if (!vinculo) {
-      setErro("Selecione a parcela paga para vincular este recibo.");
+      mostrarErro("Selecione a parcela paga para vincular este recibo.");
       return;
     }
     const existente = reciboAtivoDoVinculo(
@@ -810,7 +816,7 @@ function RecibosPaciente({
       vinculo.parcela.id,
     );
     if (existente && existente.id !== vinculando.id) {
-      setErro(
+      mostrarErro(
         `Esta parcela já tem o recibo ${existente.numero || "em rascunho"}. ` +
           "Nenhum vínculo foi feito para não duplicar; cancele o excedente antes de vincular outro.",
       );
@@ -818,8 +824,8 @@ function RecibosPaciente({
     }
     try {
       setSalvandoVinculo(true);
-      setErro("");
-      setSucesso("");
+      mostrarErro("");
+      mostrarSucesso("");
       const atualizado = await vincularReciboAParcela(vinculando.id, {
         parcelaId: vinculo.parcela.id,
         contaReceberId: vinculo.conta.id,
@@ -828,11 +834,11 @@ function RecibosPaciente({
       substituirRecibo(atualizado);
       setVinculando(null);
       setVinculoPosteriorPagamentoId("");
-      setSucesso(
+      mostrarSucesso(
         `Recibo vinculado à parcela ${vinculo.parcela.numero} — forma de pagamento: ${rotuloFormaPagamento(atualizado)}. Nenhum recibo novo foi criado.`,
       );
     } catch (error) {
-      setErro(
+      mostrarErro(
         extrairErro(error, "Não foi possível vincular o recibo à parcela."),
       );
     } finally {
@@ -884,11 +890,11 @@ function RecibosPaciente({
                   formularioInicial(),
                 );
 
-                setErro(
+                mostrarErro(
                   "",
                 );
 
-                setSucesso(
+                mostrarSucesso(
                   "",
                 );
 
@@ -1122,8 +1128,8 @@ function RecibosPaciente({
                             type="button"
                             className="recibos-acao"
                             onClick={() => {
-                              setErro("");
-                              setSucesso("");
+                              mostrarErro("");
+                              mostrarSucesso("");
                               setVinculoPosteriorPagamentoId("");
                               setVinculando(recibo);
                             }}

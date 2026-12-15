@@ -38,8 +38,7 @@ import OdontologiaPacienteClinico
 import PlanoTratamentoOdontologico
   from "./PlanoTratamentoOdontologico";
 
-import PrescritorOdontologico
-  from "./PrescritorOdontologico";
+import { abaLegadaEhDocumentos } from "../DocumentosPaciente/documentos-unificados";
 
 import "./navegacao-odontologia.css";
 
@@ -58,10 +57,6 @@ type AbaOdontologia =
   | "documentos"
   | "financeiro"
   | "recibos";
-
-type AbaReceituarioDocumentos =
-  | "prescritor"
-  | "documentos";
 
 /* PERFIL_PREMIUM_PACIENTE_ODONTO_V11 */
 
@@ -276,6 +271,8 @@ function OdontologiaPaciente({
     if (aba === "prontuario" || aba === "evolucao") return "evolucao";
     if (aba === "financeiro") return "financeiro";
     if (aba === "plano-tratamento") return "plano-tratamento";
+    // Link legado do Prescritor/Receituário cai em Documentos.
+    if (abaLegadaEhDocumentos(aba)) return "documentos";
     return "odontograma";
   })();
 
@@ -294,15 +291,9 @@ function OdontologiaPaciente({
     else if (abaParamOdonto === "prontuario" || abaParamOdonto === "evolucao")
       setAbaSelecionada("evolucao");
     else if (abaParamOdonto === "financeiro") setAbaSelecionada("financeiro");
+    else if (abaLegadaEhDocumentos(abaParamOdonto))
+      setAbaSelecionada("documentos");
   }, [abaParamOdonto]);
-
-  const [
-    abaReceituarioDocumentos,
-    setAbaReceituarioDocumentos,
-  ] =
-    useState<AbaReceituarioDocumentos>(
-      "prescritor",
-    );
 
   const {
     contextoTenant,
@@ -772,11 +763,11 @@ function OdontologiaPaciente({
             }
           >
             <span>
-              Receituário e documentos
+              Documentos
             </span>
 
             <small>
-              Receitas, PDFs, assinaturas e histórico documental
+              Receita, atestado, exames, termos, PDFs e assinaturas
             </small>
           </button>
         )}
@@ -809,6 +800,7 @@ function OdontologiaPaciente({
             pacienteId
           }
           area="ODONTOLOGIA"
+          onAbrirRecibos={() => setAbaSelecionada("recibos")}
         />
       ) : abaSelecionada ===
       "recibos" ? (
@@ -843,94 +835,24 @@ function OdontologiaPaciente({
         />
             ) : abaSelecionada ===
         "documentos" ? (
-        <section className="odontologia-documentos-integracao">
-          <nav
-            className="odontologia-documentos-navegacao"
-            aria-label="Área de receituário e documentos"
-          >
-            <button
-              type="button"
-              className={
-                abaReceituarioDocumentos ===
-                "prescritor"
-                  ? "odontologia-documentos-botao odontologia-documentos-botao--ativo"
-                  : "odontologia-documentos-botao"
-              }
-              aria-pressed={
-                abaReceituarioDocumentos ===
-                "prescritor"
-              }
-              onClick={() =>
-                setAbaReceituarioDocumentos(
-                  "prescritor",
-                )
-              }
-            >
-              <strong>
-                Prescritor clínico
-              </strong>
+        paciente ? (
+          <DocumentosPaciente
+            paciente={
+              paciente
+            }
+            area="ODONTOLOGIA"
+          />
+        ) : (
+          <section className="odontologia-documentos-indisponiveis">
+            <strong>
+              Dados completos do paciente indisponíveis
+            </strong>
 
-              <small>
-                Receitas, fórmulas, solicitações e atestados
-              </small>
-            </button>
-
-            <button
-              type="button"
-              className={
-                abaReceituarioDocumentos ===
-                "documentos"
-                  ? "odontologia-documentos-botao odontologia-documentos-botao--ativo"
-                  : "odontologia-documentos-botao"
-              }
-              aria-pressed={
-                abaReceituarioDocumentos ===
-                "documentos"
-              }
-              onClick={() =>
-                setAbaReceituarioDocumentos(
-                  "documentos",
-                )
-              }
-            >
-              <strong>
-                Documentos e assinaturas
-              </strong>
-
-              <small>
-                Modelos, PDFs, histórico e assinatura digital
-              </small>
-            </button>
-          </nav>
-
-          {abaReceituarioDocumentos ===
-          "prescritor" ? (
-            <PrescritorOdontologico
-              pacienteId={
-                pacienteId
-              }
-              pacienteNome={
-                pacienteNome
-              }
-            />
-          ) : paciente ? (
-            <DocumentosPaciente
-              paciente={
-                paciente
-              }
-            />
-          ) : (
-            <section className="odontologia-documentos-indisponiveis">
-              <strong>
-                Dados completos do paciente indisponíveis
-              </strong>
-
-              <p>
-                Reabra o cadastro do paciente para acessar documentos e assinaturas.
-              </p>
-            </section>
-          )}
-        </section>
+            <p>
+              Reabra o cadastro do paciente para acessar documentos e assinaturas.
+            </p>
+          </section>
+        )
       ) : (
         <OdontologiaPacienteClinico
           pacienteId={

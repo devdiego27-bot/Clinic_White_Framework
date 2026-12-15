@@ -1,3 +1,4 @@
+import { criarControladorAvisos } from "../../../utils/avisos";
 import axios from "axios";
 
 import {
@@ -70,10 +71,18 @@ import {
   saldoParcelaCentavos,
   textoInputSaldo,
 } from "../../../utils/moeda-centavos";
+import BaixaParcelaReceberModal, {
+  type DadosBaixaParcela,
+} from "../../../components/FluxoModulos/BaixaParcelaReceberModal";
+import ReciboDocumentoAcoes from "../RecibosPaciente/ReciboDocumentoAcoes";
 import "./financeiro-paciente.css";
 
 interface FinanceiroPacienteProps {
   pacienteId: string;
+  // Atalho para a aba Recibos da ficha (varredura 12): o recibo
+  // completo (emitir/cancelar/vincular) mora lá; aqui o modal
+  // reusa as ações de PDF/assinatura e oferece o atalho.
+  onAbrirRecibos?: () => void;
   // Área da ficha que está exibindo o financeiro. Sem ela, vale a área
   // ativa; com ela, o subtítulo nunca mostra a área errada (ex.: ficha
   // de Harmonização aberta com Odontologia ativa no topo).
@@ -94,18 +103,7 @@ interface PagamentoSelecionado {
   contaId: string;
   descricaoConta: string;
   parcela: ParcelaReceber;
-}
-
-interface FormularioPagamento {
-  valor: string;
-
-  formaPagamento:
-    string;
-
-  dataPagamento: string;
-
-  numeroDocumento: string;
-  observacoes: string;
+  formaInicial: string;
 }
 
 type FiltroStatusConta =
@@ -187,23 +185,6 @@ function criarFormularioConta():
     numeroParcelas: "1",
     primeiroVencimento:
       dataAtual,
-    observacoes: "",
-  };
-}
-
-function criarFormularioPagamento(
-  parcela?: ParcelaReceber,
-): FormularioPagamento {
-  return {
-    // Centavos (varredura 11): float da API nunca exposto no campo.
-    valor: parcela ? textoInputSaldo(parcela.saldo) : "",
-
-    formaPagamento: "",
-
-    dataPagamento:
-      obterDataLocalAtual(),
-
-    numeroDocumento: "",
     observacoes: "",
   };
 }
@@ -324,6 +305,7 @@ function obterSaldoParcela(
 function FinanceiroPaciente({
   pacienteId,
   area,
+  onAbrirRecibos,
 }: FinanceiroPacienteProps) {
   /* MODO_FINANCEIRO_PROFISSIONAL */
   const {
@@ -383,13 +365,6 @@ function FinanceiroPaciente({
       null,
     );
 
-  const [
-    formularioPagamento,
-    setFormularioPagamento,
-  ] =
-    useState<FormularioPagamento>(
-      criarFormularioPagamento(),
-    );
 
   const [
     opcoesFormaPagamento,
@@ -468,6 +443,9 @@ function FinanceiroPaciente({
     setErro,
   ] =
     useState("");
+  // Sucesso × erro mutuamente exclusivos (varredura 12).
+  const { mostrarSucesso: mostrarMensagem, mostrarErro } =
+    criarControladorAvisos(setMensagem, setErro);
 
   const idsOrcamentosVinculados =
     useMemo(
@@ -590,7 +568,7 @@ function FinanceiroPaciente({
         );
       }
 
-      setErro("");
+      mostrarErro("");
 
       /* CARREGAMENTO_FINANCEIRO_POR_PERFIL */
       const [
@@ -670,7 +648,7 @@ function FinanceiroPaciente({
         error,
       );
 
-      setErro(
+      mostrarErro(
         mostrarCarregamento
           ? extrairMensagemErro(
               error,
@@ -747,8 +725,8 @@ function FinanceiroPaciente({
   // Sem forçar primeira forma/Pix: padrão só combinada ou única cadastrada.
 
   function limparAvisos() {
-    setMensagem("");
-    setErro("");
+    mostrarMensagem("");
+    mostrarErro("");
   }
 
   function alterarCampoConta(
@@ -858,7 +836,7 @@ function FinanceiroPaciente({
           .descricao
           .trim()
       ) {
-        setErro(
+        mostrarErro(
           "Informe a descrição da conta.",
         );
 
@@ -871,7 +849,7 @@ function FinanceiroPaciente({
         ) ||
         valorTotal <= 0
       ) {
-        setErro(
+        mostrarErro(
           "Informe um valor total maior que zero.",
         );
 
@@ -884,7 +862,7 @@ function FinanceiroPaciente({
         ) ||
         numeroParcelas <= 0
       ) {
-        setErro(
+        mostrarErro(
           "Informe uma quantidade válida de parcelas.",
         );
 
@@ -925,7 +903,7 @@ function FinanceiroPaciente({
           perigo: true,
         });
         if (!confirmouDistinta) {
-          setMensagem(
+          mostrarMensagem(
             "Nenhuma conta nova foi criada: use a conta existente para não duplicar a cobrança.",
           );
           await carregarDados(false);
@@ -937,7 +915,7 @@ function FinanceiroPaciente({
         );
       }
 
-      setMensagem(
+      mostrarMensagem(
         respostaConta.data?.avisoCobrancaUnica ||
           "Conta a receber criada com sucesso.",
       );
@@ -954,7 +932,7 @@ function FinanceiroPaciente({
         error,
       );
 
-      setErro(
+      mostrarErro(
         extrairMensagemErro(
           error,
           "Não foi possível criar a conta a receber.",
@@ -1003,20 +981,12 @@ function FinanceiroPaciente({
     parcela: ParcelaReceber,
   ) {
     setPagamentoSelecionado({
-      contaId:
-        conta.id,
-
-      descricaoConta:
-        conta.descricao,
-
+      contaId: conta.id,
+      descricaoConta: conta.descricao,
       parcela,
-    });
-
-    setFormularioPagamento({
-      ...criarFormularioPagamento(parcela),
       // Recebimento pré-seleciona a forma combinada no orçamento/
       // conta (varredura 10); só sem combinada vale a última usada.
-      formaPagamento: obterFormaPagamentoPadrao(
+      formaInicial: obterFormaPagamentoPadrao(
         opcoesFormaPagamento,
         conta.formaPagamento ||
           conta.orcamento?.formaPagamento ||
@@ -1024,138 +994,35 @@ function FinanceiroPaciente({
           conta.pagamentos?.filter((pg) => !pg.estornado).at(-1)?.formaPagamento,
       ),
     });
-
     setErroPagamento("");
     limparAvisos();
   }
 
   function fecharPagamento() {
-    if (
-      salvandoPagamento
-    ) {
-      return;
-    }
-
-    setPagamentoSelecionado(
-      null,
-    );
-
-    setFormularioPagamento(
-      criarFormularioPagamento(),
-    );
+    if (salvandoPagamento) return;
+    setPagamentoSelecionado(null);
   }
 
-  function alterarCampoPagamento(
-    campo:
-      keyof FormularioPagamento,
-    valor: string,
-  ) {
-    setFormularioPagamento(
-      (
-        estadoAtual,
-      ) => ({
-        ...estadoAtual,
-        [campo]: valor,
-      }),
-    );
-  }
-
-  function preencherSaldoTotal() {
-    if (
-      !pagamentoSelecionado
-    ) {
-      return;
-    }
-
-    const saldo =
-      obterSaldoParcela(
-        pagamentoSelecionado
-          .parcela,
-      );
-
-    alterarCampoPagamento(
-      "valor",
-      textoInputSaldo(saldo),
-    );
-  }
-
-  async function salvarPagamento(
-    event: FormEvent,
-  ) {
-    event.preventDefault();
-
-    if (
-      !pagamentoSelecionado
-    ) {
-      return;
-    }
-
-    if (!formularioPagamento.formaPagamento) {
-      setErroPagamento(opcoesFormaPagamento.length ? "Selecione a forma de pagamento cadastrada." : "Nenhuma forma de pagamento ativa cadastrada. Cadastre em Formas de Pagamento antes de receber.");
-      return;
-    }
+  // Baixa pelo modal ÚNICO compartilhado com a Gestão Financeira
+  // (varredura 12): validações/capacidades moram no componente;
+  // aqui ficam o endpoint da ficha e a atualização otimista.
+  async function salvarPagamento(dados: DadosBaixaParcela) {
+    if (!pagamentoSelecionado) return;
     try {
-      setSalvandoPagamento(
-        true,
-      );
-
+      setSalvandoPagamento(true);
       limparAvisos();
-
-      const valor = centavosParaNumero(
-        centavosOuZero(formularioPagamento.valor),
-      );
-
-      const saldo =
-        obterSaldoParcela(
-          pagamentoSelecionado
-            .parcela,
-        );
-
-      if (
-        !Number.isFinite(
-          valor,
-        ) ||
-        valor <= 0
-      ) {
-        setErroPagamento(
-          "Informe um valor de pagamento maior que zero.",
-        );
-
-        return;
-      }
-
-      if (
-        (paraCentavos(valor) ?? 0) > (paraCentavos(saldo) ?? 0)
-      ) {
-        setErroPagamento(
-          `O valor não pode ser maior que o saldo de ${formatarMoeda(
-            saldo,
-          )}.`,
-        );
-
-        return;
-      }
-
+      const valor = dados.valor;
+      const saldo = obterSaldoParcela(pagamentoSelecionado.parcela);
       const parcelaPaga = pagamentoSelecionado.parcela;
       const contaIdPaga = pagamentoSelecionado.contaId;
       await api.post(
         `/parcelas-receber/${pagamentoSelecionado.parcela.id}/pagamentos`,
         {
           valor,
-
-          formaPagamento: formularioPagamento.formaPagamento,
-
-          dataPagamento:
-            formularioPagamento
-              .dataPagamento,
-
-          numeroDocumento:
-            formularioPagamento
-              .numeroDocumento,
-
-          observacoes:
-            formularioPagamento
-              .observacoes,
+          formaPagamento: dados.formaPagamento,
+          dataPagamento: dados.dataPagamento,
+          numeroDocumento: dados.numeroDocumento,
+          observacoes: dados.observacoes,
         },
       );
 
@@ -1237,31 +1104,34 @@ function FinanceiroPaciente({
                 quitada && parcelaPaga.status === "ATRASADA"
                   ? Math.max(0, Number(atual.parcelasVencidas || 0) - 1)
                   : atual.parcelasVencidas,
+              // Saldo restante da conta no card acompanha a baixa na
+              // hora (varredura 12), sem esperar a recarga.
+              proximoVencimento:
+                atual.proximoVencimento &&
+                atual.proximoVencimento.contaId === contaIdPaga
+                  ? {
+                      ...atual.proximoVencimento,
+                      saldo: centavosParaNumero(
+                        Math.max(
+                          0,
+                          centavosOuZero(atual.proximoVencimento.saldo) -
+                            (paraCentavos(valor) ?? 0),
+                        ),
+                      ),
+                    }
+                  : atual.proximoVencimento,
             }
           : atual,
       );
 
-      setPagamentoSelecionado(
-        null,
-      );
-
-      setFormularioPagamento(
-        criarFormularioPagamento(),
-      );
-
+      setPagamentoSelecionado(null);
       setErroPagamento("");
-      setMensagem(
-        "Pagamento registrado com sucesso.",
-      );
-
-      await carregarDados(
-        false,
-      );
+      mostrarMensagem("Pagamento registrado com sucesso.");
+      await carregarDados(false);
     } catch (error) {
-      console.error(
-        error,
-      );
-
+      console.error(error);
+      // Erro dentro do modal único; sucesso antigo não fica junto.
+      mostrarMensagem("");
       setErroPagamento(
         extrairMensagemErro(
           error,
@@ -1269,9 +1139,7 @@ function FinanceiroPaciente({
         ),
       );
     } finally {
-      setSalvandoPagamento(
-        false,
-      );
+      setSalvandoPagamento(false);
     }
   }
 
@@ -1341,7 +1209,7 @@ function FinanceiroPaciente({
         resultado.recibo,
       );
 
-      setMensagem(
+      mostrarMensagem(
         criado.jaExistia && criado.status !== "RASCUNHO"
           ? criado.aviso ||
             `Este pagamento já possuía o recibo ${resultado.recibo.numero || ""}: o existente foi mantido, sem duplicar.`
@@ -1380,7 +1248,7 @@ function FinanceiroPaciente({
             existente,
           );
 
-          setMensagem(
+          mostrarMensagem(
             existente.numero
               ? `Este pagamento já possui o recibo ${existente.numero}.`
               : "Este pagamento já possui um recibo em rascunho.",
@@ -1394,7 +1262,7 @@ function FinanceiroPaciente({
         error,
       );
 
-      setErro(
+      mostrarErro(
         extrairMensagemErro(
           error,
           "Não foi possível gerar o recibo deste pagamento.",
@@ -1430,7 +1298,7 @@ function FinanceiroPaciente({
         resultado.recibo,
       );
 
-      setMensagem(
+      mostrarMensagem(
         resultado.recibo.numero
           ? `Recibo ${resultado.recibo.numero} emitido com sucesso.`
           : "Recibo emitido com sucesso.",
@@ -1442,7 +1310,7 @@ function FinanceiroPaciente({
         error,
       );
 
-      setErro(
+      mostrarErro(
         extrairMensagemErro(
           error,
           "Não foi possível emitir o recibo.",
@@ -1585,7 +1453,7 @@ function FinanceiroPaciente({
         },
       );
 
-      setMensagem(
+      mostrarMensagem(
         "Pagamento estornado com sucesso.",
       );
 
@@ -1597,7 +1465,7 @@ function FinanceiroPaciente({
         error,
       );
 
-      setErro(
+      mostrarErro(
         extrairMensagemErro(
           error,
           "Não foi possível estornar o pagamento.",
@@ -1635,7 +1503,7 @@ function FinanceiroPaciente({
         },
       );
 
-      setMensagem(
+      mostrarMensagem(
         "Conta cancelada com sucesso.",
       );
 
@@ -1647,7 +1515,7 @@ function FinanceiroPaciente({
         error,
       );
 
-      setErro(
+      mostrarErro(
         extrairMensagemErro(
           error,
           "Não foi possível cancelar a conta.",
@@ -1687,7 +1555,7 @@ function FinanceiroPaciente({
         `/contas-receber/${conta.id}`,
       );
 
-      setMensagem(
+      mostrarMensagem(
         "Conta excluída com sucesso.",
       );
 
@@ -1699,7 +1567,7 @@ function FinanceiroPaciente({
         error,
       );
 
-      setErro(
+      mostrarErro(
         extrairMensagemErro(
           error,
           "Não foi possível excluir a conta.",
@@ -2191,7 +2059,7 @@ function FinanceiroPaciente({
 
                 <div>
                   <span>
-                    Saldo restante
+                    Saldo restante da conta
                   </span>
 
                   <strong>
@@ -2211,7 +2079,7 @@ function FinanceiroPaciente({
                     .proximoVencimento
                     .numero
                 }
-                . Mantenha os recebimentos atualizados para acompanhar corretamente o saldo do paciente.
+                . O saldo restante é o da conta inteira (total menos o já recebido), não só o desta parcela.
               </p>
             </div>
           ) : (
@@ -2982,6 +2850,37 @@ function FinanceiroPaciente({
             </div>
 
             <div className="finance-modal-actions finance-receipt-modal-actions">
+              <ReciboDocumentoAcoes
+                recibo={reciboVisualizado}
+                onAtualizado={atualizarReciboLocal}
+              />
+              {reciboVisualizado.status === "RASCUNHO" && (
+                <button
+                  type="button"
+                  className="profile-button primary"
+                  disabled={
+                    processandoAcao ===
+                    `emitir-recibo-${reciboVisualizado.id}`
+                  }
+                  onClick={() =>
+                    void emitirReciboRascunho(reciboVisualizado)
+                  }
+                >
+                  Emitir recibo
+                </button>
+              )}
+              {onAbrirRecibos && (
+                <button
+                  type="button"
+                  className="profile-button secondary"
+                  onClick={() => {
+                    setReciboVisualizado(null);
+                    onAbrirRecibos();
+                  }}
+                >
+                  Abrir na aba Recibos
+                </button>
+              )}
               <button
                 type="button"
                 className="profile-button secondary"
@@ -2994,312 +2893,33 @@ function FinanceiroPaciente({
                 Fechar
               </button>
             </div>
+            <p>
+              PDF e assinatura são os mesmos da aba Recibos. Para
+              cancelar ou vincular este recibo, use a aba Recibos —
+              é o lugar único dessas ações.
+            </p>
           </div>
         </div>
       )}
 
       {!modoProfissional && pagamentoSelecionado && (
-        <div
-          className="finance-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          onClick={
-            fecharPagamento
-          }
-        >
-          <div
-            className="finance-modal"
-            onClick={(
-              event,
-            ) =>
-              event.stopPropagation()
-            }
-          >
-            <div className="finance-modal-header">
-              <div>
-                <span className="finance-section-label">
-                  NOVO RECEBIMENTO
-                </span>
-
-                <h2>
-                  Registrar pagamento
-                </h2>
-
-                <p>
-                  {
-                    pagamentoSelecionado
-                      .descricaoConta
-                  }
-                </p>
-              </div>
-
-              <button
-                type="button"
-                className="finance-modal-close"
-                onClick={
-                  fecharPagamento
-                }
-                aria-label="Fechar"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="finance-payment-summary">
-              <div>
-                <span>
-                  Parcela
-                </span>
-
-                <strong>
-                  {
-                    pagamentoSelecionado
-                      .parcela
-                      .numero
-                  }
-                </strong>
-              </div>
-
-              <div>
-                <span>
-                  Valor original
-                </span>
-
-                <strong>
-                  {formatarMoeda(
-                    pagamentoSelecionado
-                      .parcela
-                      .valor,
-                  )}
-                </strong>
-              </div>
-
-              <div>
-                <span>
-                  Já recebido
-                </span>
-
-                <strong>
-                  {formatarMoeda(
-                    pagamentoSelecionado
-                      .parcela
-                      .valorPago,
-                  )}
-                </strong>
-              </div>
-
-              <div>
-                <span>
-                  Saldo atual
-                </span>
-
-                <strong>
-                  {formatarMoeda(
-                    obterSaldoParcela(
-                      pagamentoSelecionado
-                        .parcela,
-                    ),
-                  )}
-                </strong>
-              </div>
-            </div>
-
-            {erroPagamento && (
-              <div role="alert" className="finance-modal-erro" style={{ margin: "0 0 12px", padding: "10px 12px", borderRadius: 10, background: "rgba(185,28,28,.10)", color: "#991b1b", fontWeight: 600 }}>
-                {erroPagamento}
-              </div>
-            )}
-            <form
-              noValidate
-              onSubmit={
-                salvarPagamento
-              }
-            >
-              <div className="finance-modal-form-grid">
-                <label className="profile-field">
-                  <span>
-                    Valor recebido *
-                  </span>
-
-                  <div className="finance-value-input">
-                    <input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      required
-                      value={
-                        formularioPagamento
-                          .valor
-                      }
-                      onChange={(
-                        event,
-                      ) =>
-                        alterarCampoPagamento(
-                          "valor",
-                          event.target
-                            .value,
-                        )
-                      }
-                    />
-
-                    <button
-                      type="button"
-                      onClick={
-                        preencherSaldoTotal
-                      }
-                    >
-                      Saldo total
-                    </button>
-                  </div>
-
-                  <small className="finance-field-help">
-                    Para pagamento parcial, informe somente o valor recebido agora.
-                  </small>
-                </label>
-
-                <label className="profile-field">
-                  <span>
-                    Forma de pagamento *
-                  </span>
-
-                  <select
-                    value={
-                      formularioPagamento
-                        .formaPagamento
-                    }
-                    onChange={(
-                      event,
-                    ) =>
-                      alterarCampoPagamento(
-                        "formaPagamento",
-                        event.target
-                          .value,
-                      )
-                    }
-                    required
-                  >
-                    <option value="">Selecione a forma cadastrada</option>
-                    {opcoesFormaPagamento.map(
-                      (
-                        forma,
-                      ) => (
-                        <option
-                          key={
-                            forma.valor
-                          }
-                          value={
-                            forma.valor
-                          }
-                        >
-                          {forma.nome}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                  {opcoesFormaPagamento.length === 0 && <small>Nenhuma forma ativa cadastrada — cadastre em Formas de Pagamento.</small>}
-                </label>
-
-                <label className="profile-field">
-                  <span>
-                    Data do pagamento *
-                  </span>
-
-                  <input
-                    type="date"
-                    required
-                    value={
-                      formularioPagamento
-                        .dataPagamento
-                    }
-                    onChange={(
-                      event,
-                    ) =>
-                      alterarCampoPagamento(
-                        "dataPagamento",
-                        event.target
-                          .value,
-                      )
-                    }
-                  />
-                </label>
-
-                <label className="profile-field">
-                  <span>
-                    Documento ou autorização
-                  </span>
-
-                  <input
-                    value={
-                      formularioPagamento
-                        .numeroDocumento
-                    }
-                    onChange={(
-                      event,
-                    ) =>
-                      alterarCampoPagamento(
-                        "numeroDocumento",
-                        event.target
-                          .value,
-                      )
-                    }
-                    placeholder="Ex.: código Pix ou autorização"
-                  />
-                </label>
-
-                <label className="profile-field finance-modal-full-field">
-                  <span>
-                    Observações
-                  </span>
-
-                  <textarea
-                    rows={4}
-                    value={
-                      formularioPagamento
-                        .observacoes
-                    }
-                    onChange={(
-                      event,
-                    ) =>
-                      alterarCampoPagamento(
-                        "observacoes",
-                        event.target
-                          .value,
-                      )
-                    }
-                    placeholder="Informações adicionais sobre o recebimento."
-                  />
-                </label>
-              </div>
-
-              <div className="finance-modal-actions">
-                <button
-                  type="button"
-                  className="profile-button secondary"
-                  onClick={
-                    fecharPagamento
-                  }
-                  disabled={
-                    salvandoPagamento
-                  }
-                >
-                  Cancelar
-                </button>
-
-                <button
-                  type="submit"
-                  className="profile-button primary"
-                  disabled={
-                    salvandoPagamento
-                  }
-                >
-                  {salvandoPagamento
-                    ? "Registrando..."
-                    : "Confirmar pagamento"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <BaixaParcelaReceberModal
+          key={pagamentoSelecionado.parcela.id}
+          descricaoConta={pagamentoSelecionado.descricaoConta}
+          parcelaNumero={pagamentoSelecionado.parcela.numero}
+          parcelaValor={pagamentoSelecionado.parcela.valor}
+          parcelaValorPago={pagamentoSelecionado.parcela.valorPago}
+          vencimento={pagamentoSelecionado.parcela.vencimento}
+          opcoesFormaPagamento={opcoesFormaPagamento.map((forma) => ({
+            valor: forma.valor,
+            rotulo: forma.nome,
+          }))}
+          formaInicial={pagamentoSelecionado.formaInicial}
+          salvando={salvandoPagamento}
+          erroExterno={erroPagamento}
+          onFechar={fecharPagamento}
+          onConfirmar={salvarPagamento}
+        />
       )}
     </>
   );

@@ -38,7 +38,13 @@ export function ehEscopoAmbas(valor) {
 export function resolverEscopoArea({ entrada, areaAtiva, escopoAtual, criacao }) {
   const informado = entrada && Object.prototype.hasOwnProperty.call(entrada, "areaSistema");
   const valorBruto = informado ? entrada.areaSistema : undefined;
-  if (!informado || valorBruto === null || String(valorBruto ?? "").trim() === "") {
+  // null EXPLÍCITO = Ambas (escopo compartilhado), nunca "ausente":
+  // a tela de modelos enviava null para Ambas e o modelo nascia só
+  // na área ativa (varredura 12, prova em banco real).
+  if (informado && valorBruto === null) {
+    return null;
+  }
+  if (!informado || String(valorBruto ?? "").trim() === "") {
     return criacao ? normalizarAreaSistema(areaAtiva) : (escopoAtual ?? null);
   }
   if (ehEscopoAmbas(valorBruto)) {

@@ -1,5 +1,11 @@
-// Seed sob demanda da estrutura de documentos do Prescritor
-// Odontológico e do Atestado da Harmonização (varredura 8).
+// Seed sob demanda dos modelos padrão de documentos das DUAS áreas
+// (varredura 12): atestado, receituário, solicitação de exames, termo
+// de consentimento e declaração de comparecimento em Odontologia e
+// Harmonização, fórmula só na Odontologia e recibo (seed próprio,
+// incluído em garantirModelosPadraoArea/garantirEstruturasDocumentosClinica).
+// Textos de receituário/exames/consentimento/declaração seguem os
+// modelos padrão aprovados (modelos-padrao-documentos.md), adaptados
+// à casca padrão (cabeçalho da clínica, paciente, assinatura).
 //
 // Causa do defeito: só o Receituário tinha tipo+modelo garantidos.
 // Fórmula, Solicitação de exames/cirurgias e ATESTADO_ODONTOLOGICO
@@ -12,11 +18,18 @@
 // inativo e corrige o escopo legado do tipo (código prova a área);
 // não altera conteúdo de modelo existente.
 
+import { garantirEstruturaRecibo } from "./seed-documentos-recibo.js";
+
 export const CODIGO_TIPO_RECEITUARIO = "RECEITUARIO_ODONTOLOGICO";
 export const NOME_MODELO_RECEITUARIO = "Receituário Odontológico Padrão";
 export const CODIGO_TIPO_ATESTADO_ODONTOLOGICO = "ATESTADO_ODONTOLOGICO";
 export const CODIGO_TIPO_ATESTADO_HARMONIZACAO = "ATESTADO_HARMONIZACAO";
 export const CODIGO_TIPO_RECEITUARIO_HARMONIZACAO = "RECEITUARIO_HARMONIZACAO";
+export const CODIGO_TIPO_EXAMES_HARMONIZACAO = "SOLICITACAO_EXAMES_HARMONIZACAO";
+export const CODIGO_TIPO_CONSENTIMENTO_ODONTOLOGICO = "TERMO_CONSENTIMENTO_ODONTOLOGICO";
+export const CODIGO_TIPO_CONSENTIMENTO_HARMONIZACAO = "TERMO_CONSENTIMENTO_HARMONIZACAO";
+export const CODIGO_TIPO_DECLARACAO_ODONTOLOGICA = "DECLARACAO_COMPARECIMENTO_ODONTOLOGICA";
+export const CODIGO_TIPO_DECLARACAO_HARMONIZACAO = "DECLARACAO_COMPARECIMENTO_HARMONIZACAO";
 
 const MARGENS_MODELO = {
   superior: 20,
@@ -54,6 +67,7 @@ function conteudoModeloPadrao({ titulo, corpoHtml, parametrosExtra = [] }) {
 }
 
 const PARAMETROS_BASE = [
+  "assinatura.paciente",
   "assinatura.profissional",
   "clinica.cnpj",
   "clinica.endereco",
@@ -80,6 +94,8 @@ function definicaoDocumento({
   titulo,
   corpoHtml,
   parametrosExtra = [],
+  assinaturaPaciente = false,
+  obrigatorioNoProntuario = true,
 }) {
   const conteudoHtml = conteudoModeloPadrao({ titulo, corpoHtml });
   const parametros = [...PARAMETROS_BASE, ...parametrosExtra].sort();
@@ -93,9 +109,9 @@ function definicaoDocumento({
       categoriaDocumento,
       aplicacao: "Prontuário",
       exigeAssinatura: true,
-      assinaturaPaciente: false,
+      assinaturaPaciente,
       assinaturaProfissional: true,
-      obrigatorioNoProntuario: true,
+      obrigatorioNoProntuario,
       permiteMultiplosArquivos: false,
       possuiValidade: false,
       validadePadraoDias: null,
@@ -115,7 +131,7 @@ function definicaoDocumento({
       orientacao: "RETRATO",
       tamanhoPapel: "A4",
       margens: MARGENS_MODELO,
-      exigeAssinaturaPaciente: false,
+      exigeAssinaturaPaciente: assinaturaPaciente,
       exigeAssinaturaProfissional: true,
       ativo: true,
     }),
@@ -128,6 +144,32 @@ const CORPO_ATESTADO = `
     <div style="min-height: 220px; margin-top: 26px; padding: 18px 4px; white-space: pre-line; font-size: 15px;">{{atestado.texto}}</div>
     <p style="margin: 12px 0 0;"><strong>Finalidade:</strong> {{atestado.finalidade}}</p>
     <p style="margin: 6px 0 0;"><strong>Período/afastamento:</strong> {{atestado.periodo}}</p>`;
+
+const CORPO_EXAMES = `
+    <p style="margin: 26px 0 0;">Solicito os exames abaixo para avaliação e planejamento do tratamento:</p>
+    <div style="min-height: 240px; margin-top: 12px; padding: 18px 4px; white-space: pre-line; font-size: 15px;">{{solicitacao.itens}}</div>`;
+
+// Base genérica de propósito: riscos/cuidados específicos de cada
+// procedimento entram como modelo próprio da clínica a partir desta
+// base, revisado pelo profissional responsável.
+const CORPO_CONSENTIMENTO = `
+    <div style="margin-top: 26px; font-size: 15px;">
+      <p>Eu, <strong>{{paciente.nome}}</strong>, inscrito(a) no CPF {{paciente.cpf}}, declaro que fui informado(a), em linguagem clara, sobre o procedimento <strong>{{consentimento.procedimento}}</strong>, seus objetivos, benefícios esperados, riscos e possíveis complicações, alternativas de tratamento e cuidados necessários antes e depois do procedimento.</p>
+      <p>Declaro ainda que tive oportunidade de fazer perguntas, que todas foram respondidas e que compreendi as orientações recebidas, incluindo a necessidade de seguir as recomendações pós-procedimento e de comunicar à clínica qualquer sintoma incomum.</p>
+      <p>Estando de acordo, autorizo a realização do procedimento por <strong>{{profissional.nome}}</strong> ({{profissional.registro}}), na <strong>{{clinica.nome}}</strong>.</p>
+      <div style="margin: 52px auto 0; max-width: 430px; text-align: center;">
+        <div style="margin-bottom: 8px;">{{assinatura.paciente}}</div>
+        <p style="margin: 0;"><strong>{{paciente.nome}}</strong></p>
+        <p style="margin: 3px 0 0;">Paciente ou responsável legal</p>
+      </div>
+    </div>`;
+
+// Comparecimento NÃO é afastamento: modelo distinto do atestado,
+// nomeado como declaração para nunca carregar no lugar dele.
+const CORPO_DECLARACAO_COMPARECIMENTO = `
+    <div style="min-height: 180px; margin-top: 26px; padding: 18px 4px; font-size: 15px;">
+      <p>Declaro, para os devidos fins, que <strong>{{paciente.nome}}</strong>, inscrito(a) no CPF {{paciente.cpf}}, compareceu à <strong>{{clinica.nome}}</strong> nesta data para atendimento com <strong>{{profissional.nome}}</strong> ({{profissional.registro}}).</p>
+    </div>`;
 
 export const DEFINICOES_DOCUMENTOS_PRESCRITOR = Object.freeze({
   RECEITA: definicaoDocumento({
@@ -163,8 +205,7 @@ export const DEFINICOES_DOCUMENTOS_PRESCRITOR = Object.freeze({
     nomeModelo: "Solicitação de Exames e Cirurgias Odontológicas Padrão",
     descricao: "Solicitação de exames e procedimentos cirúrgicos odontológicos.",
     titulo: "SOLICITAÇÃO DE EXAMES E CIRURGIAS",
-    corpoHtml: `
-    <div style="min-height: 260px; margin-top: 26px; padding: 18px 4px; white-space: pre-line; font-size: 15px;">{{solicitacao.itens}}</div>`,
+    corpoHtml: CORPO_EXAMES,
     parametrosExtra: ["solicitacao.itens"],
   }),
   ATESTADO: definicaoDocumento({
@@ -204,6 +245,65 @@ export const DEFINICOES_DOCUMENTOS_PRESCRITOR = Object.freeze({
     corpoHtml: CORPO_ATESTADO,
     parametrosExtra: ["atestado.finalidade", "atestado.periodo", "atestado.texto"],
   }),
+  // Exames também na Harmonização (varredura 12): antes só existia a
+  // solicitação odontológica; na Harmonização não havia como pedir exame.
+  EXAME_HARMONIZACAO: definicaoDocumento({
+    areaSistema: "HARMONIZACAO",
+    codigo: CODIGO_TIPO_EXAMES_HARMONIZACAO,
+    nomeTipo: "Solicitação de Exames de Harmonização Facial",
+    categoriaDocumento: "Exame",
+    nomeModelo: "Solicitação de Exames de Harmonização Facial Padrão",
+    descricao: "Solicitação de exames para avaliação e planejamento do tratamento de harmonização facial.",
+    titulo: "SOLICITAÇÃO DE EXAMES",
+    corpoHtml: CORPO_EXAMES,
+    parametrosExtra: ["solicitacao.itens"],
+  }),
+  CONSENTIMENTO: definicaoDocumento({
+    areaSistema: "ODONTOLOGIA",
+    codigo: CODIGO_TIPO_CONSENTIMENTO_ODONTOLOGICO,
+    nomeTipo: "Termo de Consentimento Odontológico",
+    categoriaDocumento: "Termo de consentimento",
+    nomeModelo: "Termo de Consentimento Odontológico Padrão",
+    descricao: "Termo de consentimento livre e esclarecido (base) para procedimento odontológico. Riscos e cuidados específicos de cada procedimento devem entrar em modelo próprio revisado pelo profissional responsável.",
+    titulo: "TERMO DE CONSENTIMENTO LIVRE E ESCLARECIDO",
+    corpoHtml: CORPO_CONSENTIMENTO,
+    parametrosExtra: ["consentimento.procedimento"],
+    assinaturaPaciente: true,
+  }),
+  CONSENTIMENTO_HARMONIZACAO: definicaoDocumento({
+    areaSistema: "HARMONIZACAO",
+    codigo: CODIGO_TIPO_CONSENTIMENTO_HARMONIZACAO,
+    nomeTipo: "Termo de Consentimento de Harmonização Facial",
+    categoriaDocumento: "Termo de consentimento",
+    nomeModelo: "Termo de Consentimento de Harmonização Facial Padrão",
+    descricao: "Termo de consentimento livre e esclarecido (base) para procedimento de harmonização facial. Riscos e cuidados específicos de cada procedimento devem entrar em modelo próprio revisado pelo profissional responsável.",
+    titulo: "TERMO DE CONSENTIMENTO LIVRE E ESCLARECIDO",
+    corpoHtml: CORPO_CONSENTIMENTO,
+    parametrosExtra: ["consentimento.procedimento"],
+    assinaturaPaciente: true,
+  }),
+  DECLARACAO_COMPARECIMENTO: definicaoDocumento({
+    areaSistema: "ODONTOLOGIA",
+    codigo: CODIGO_TIPO_DECLARACAO_ODONTOLOGICA,
+    nomeTipo: "Declaração de Comparecimento Odontológica",
+    categoriaDocumento: "Comprovante",
+    nomeModelo: "Declaração de Comparecimento Odontológica Padrão",
+    descricao: "Declaração de comparecimento ao atendimento odontológico. Não é atestado de afastamento.",
+    titulo: "DECLARAÇÃO DE COMPARECIMENTO",
+    corpoHtml: CORPO_DECLARACAO_COMPARECIMENTO,
+    obrigatorioNoProntuario: false,
+  }),
+  DECLARACAO_COMPARECIMENTO_HARMONIZACAO: definicaoDocumento({
+    areaSistema: "HARMONIZACAO",
+    codigo: CODIGO_TIPO_DECLARACAO_HARMONIZACAO,
+    nomeTipo: "Declaração de Comparecimento de Harmonização Facial",
+    categoriaDocumento: "Comprovante",
+    nomeModelo: "Declaração de Comparecimento de Harmonização Facial Padrão",
+    descricao: "Declaração de comparecimento ao atendimento de harmonização facial. Não é atestado de afastamento.",
+    titulo: "DECLARAÇÃO DE COMPARECIMENTO",
+    corpoHtml: CORPO_DECLARACAO_COMPARECIMENTO,
+    obrigatorioNoProntuario: false,
+  }),
 });
 
 async function garantirTipo(clientePrisma, definicao) {
@@ -235,47 +335,75 @@ async function garantirTipo(clientePrisma, definicao) {
   return tipo;
 }
 
+// Modelo padrão é identificado pelo código do tipo + nome padrão
+// (varredura 12): clínica existente recebe o que falta sem duplicar e
+// sem sobrescrever edição da clínica. Modelo customizado da clínica
+// (outro nome, mesmo tipo) NÃO substitui o padrão nem é tocado — antes
+// qualquer modelo ativo do tipo fazia o seed pular o padrão, e o
+// padrão "sumia" da emissão. Conteúdo só é reparado no padrão antigo
+// nunca editado (versão 1, sem o cabeçalho completo da varredura 9);
+// padrão editado pela clínica (versão > 1) nunca é sobrescrito.
 async function garantirModelo(clientePrisma, definicao, tipo) {
-  const modelo = await clientePrisma.modeloDocumento.findFirst({
-    where: {
-      areaSistema: definicao.areaSistema,
-      tipoDocumentoId: tipo.id,
-      ativo: true,
-      deletedAt: null,
-    },
+  const nomePadrao = definicao.dadosModelo(tipo.id).nome;
+  let modelo = await clientePrisma.modeloDocumento.findFirst({
+    where: { nome: nomePadrao, tipoDocumentoId: tipo.id },
     orderBy: [{ versaoAtual: "desc" }, { updatedAt: "desc" }],
   });
+  if (!modelo) {
+    // Padrão legado ligado a tipo duplicado/sem código: reconhece pelo
+    // nome padrão para não duplicar (nome+área é único).
+    modelo = await clientePrisma.modeloDocumento.findFirst({
+      where: { nome: nomePadrao },
+      orderBy: [{ versaoAtual: "desc" }, { updatedAt: "desc" }],
+    });
+  }
 
   if (modelo) {
-    // Reparo idempotente (varredura 9): modelo PADRÃO semeado antes
-    // do cabeçalho completo (sem subtítulo da área/linha de contato)
-    // é atualizado para o template atual, com nova versão. Modelo
-    // customizado (outro nome) nunca é tocado.
-    const ehPadraoAntigo =
-      modelo.nome === definicao.dadosModelo(tipo.id).nome &&
+    const reparos = {};
+    if (modelo.tipoDocumentoId !== tipo.id) {
+      reparos.tipoDocumentoId = tipo.id;
+    }
+    // Área errada (legado default) é reparada; Ambas (null) escolhido
+    // para o padrão é respeitado — aparece nas duas áreas.
+    if (modelo.areaSistema && modelo.areaSistema !== definicao.areaSistema) {
+      reparos.areaSistema = definicao.areaSistema;
+    }
+    if (modelo.ativo === false || modelo.deletedAt) {
+      reparos.ativo = true;
+      reparos.deletedAt = null;
+    }
+    const ehPadraoAntigoNaoEditado =
+      (modelo.versaoAtual || 1) <= 1 &&
       !String(modelo.conteudoHtml || "").includes("{{clinica.subtitulo}}");
-    if (!ehPadraoAntigo) return modelo;
+    if (!ehPadraoAntigoNaoEditado && Object.keys(reparos).length === 0) {
+      return modelo;
+    }
     const atualizar = async (cliente) => {
-      const proximaVersao = (modelo.versaoAtual || 1) + 1;
+      const dados = { ...reparos };
+      let proximaVersao = null;
+      if (ehPadraoAntigoNaoEditado) {
+        proximaVersao = (modelo.versaoAtual || 1) + 1;
+        dados.conteudoHtml = definicao.conteudoHtml;
+        dados.parametros = definicao.parametros;
+        dados.versaoAtual = proximaVersao;
+      }
       const atualizado = await cliente.modeloDocumento.update({
         where: { id: modelo.id },
-        data: {
-          conteudoHtml: definicao.conteudoHtml,
-          parametros: definicao.parametros,
-          versaoAtual: proximaVersao,
-        },
+        data: dados,
       });
-      await cliente.modeloDocumentoVersao.create({
-        data: {
-          modeloId: modelo.id,
-          numero: proximaVersao,
-          conteudoHtml: definicao.conteudoHtml,
-          parametros: definicao.parametros,
-          cabecalhoHtml: modelo.cabecalhoHtml || null,
-          rodapeHtml: modelo.rodapeHtml || null,
-          criadoPorId: null,
-        },
-      });
+      if (proximaVersao) {
+        await cliente.modeloDocumentoVersao.create({
+          data: {
+            modeloId: modelo.id,
+            numero: proximaVersao,
+            conteudoHtml: definicao.conteudoHtml,
+            parametros: definicao.parametros,
+            cabecalhoHtml: modelo.cabecalhoHtml || null,
+            rodapeHtml: modelo.rodapeHtml || null,
+            criadoPorId: null,
+          },
+        });
+      }
       return atualizado;
     };
     return clientePrisma.$transaction
@@ -305,9 +433,20 @@ async function garantirModelo(clientePrisma, definicao, tipo) {
     return criado;
   };
 
-  return clientePrisma.$transaction
-    ? clientePrisma.$transaction(criar)
-    : criar(clientePrisma);
+  try {
+    return await (clientePrisma.$transaction
+      ? clientePrisma.$transaction(criar)
+      : criar(clientePrisma));
+  } catch (erro) {
+    // Criação simultânea (duas listagens ao mesmo tempo): o outro
+    // processo criou o padrão; devolve o existente em vez de falhar.
+    if (erro?.code !== "P2002") throw erro;
+    const existente = await clientePrisma.modeloDocumento.findFirst({
+      where: { nome: nomePadrao, tipoDocumentoId: tipo.id },
+    });
+    if (!existente) throw erro;
+    return existente;
+  }
 }
 
 export async function garantirEstruturaDocumentoPrescritor(
@@ -332,8 +471,44 @@ export async function garantirEstruturaReceituario(clientePrisma) {
   return { tipoId };
 }
 
-// Todos os documentos do prescritor odontológico + atestado da
-// Harmonização (provisionamento e reparo de clínica migrada).
+// Modelos padrão completos de UMA área (varredura 12): atestado,
+// receituário, exames, consentimento, declaração e recibo da área
+// (+ fórmula na Odontologia). É o seed sob demanda das listagens de
+// Modelos/Documentos na área ativa — falha aqui é erro visível para
+// quem chama, nunca lista vazia silenciosa.
+export async function garantirModelosPadraoArea(clientePrisma, areaSistema) {
+  const area = areaSistema === "ODONTOLOGIA" ? "ODONTOLOGIA" : "HARMONIZACAO";
+  try {
+    return await garantirModelosPadraoAreaInterno(clientePrisma, area);
+  } catch (erro) {
+    // Falha de seed NUNCA vira lista vazia silenciosa (varredura 12):
+    // log + erro visível para a tela, com a causa preservada.
+    console.error("Falha ao preparar modelos padrão de documentos:", erro);
+    const visivel = new Error(
+      "Não foi possível preparar os modelos padrão de documentos desta área. Tente novamente; se continuar, avise o suporte.",
+    );
+    visivel.status = 500;
+    visivel.codigo = "SEED_MODELOS_PADRAO_FALHOU";
+    visivel.cause = erro;
+    throw visivel;
+  }
+}
+
+async function garantirModelosPadraoAreaInterno(clientePrisma, area) {
+  const resultado = {};
+  for (const [chave, definicao] of Object.entries(DEFINICOES_DOCUMENTOS_PRESCRITOR)) {
+    if (definicao.areaSistema !== area) continue;
+    resultado[chave] = await garantirEstruturaDocumentoPrescritor(
+      clientePrisma,
+      chave,
+    );
+  }
+  resultado.RECIBO = await garantirEstruturaRecibo(clientePrisma, [area]);
+  return resultado;
+}
+
+// Todos os modelos padrão das duas áreas + recibo (provisionamento de
+// clínica nova e reparo de clínica migrada, fora de contexto de área).
 export async function garantirEstruturasDocumentosClinica(clientePrisma) {
   const resultado = {};
   for (const chave of Object.keys(DEFINICOES_DOCUMENTOS_PRESCRITOR)) {
@@ -342,6 +517,7 @@ export async function garantirEstruturasDocumentosClinica(clientePrisma) {
       chave,
     );
   }
+  resultado.RECIBO = await garantirEstruturaRecibo(clientePrisma);
   return resultado;
 }
 

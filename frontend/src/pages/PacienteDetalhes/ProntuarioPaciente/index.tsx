@@ -1285,8 +1285,16 @@ function ProntuarioPaciente({
       // vinculáveis (o item volta a ficar aberto, se for o caso).
       setResultadoBaixa(null);
       setConferenciaBaixa(null);
+      // Texto fiel (varredura 12): conta do orçamento/plano
+      // preservada continua pendente com o item reaberto — a
+      // mensagem não diz que tudo foi estornado nesse caso.
+      const contasPreservadas =
+        (cancelada as { cancelamento?: { contasPreservadas?: unknown[] } })
+          .cancelamento?.contasPreservadas ?? [];
       setMensagem(
-        "Evolução cancelada: estoque devolvido e vínculos financeiros/produção estornados conforme o registro. O histórico foi preservado.",
+        contasPreservadas.length > 0
+          ? "Evolução cancelada: estoque devolvido e produção revertida. A conta do orçamento/plano NÃO foi cancelada: ela permanece pendente no Financeiro e o item voltou a ficar aberto. O histórico foi preservado."
+          : "Evolução cancelada: estoque devolvido e vínculos financeiros/produção estornados conforme o registro. O histórico foi preservado.",
       );
       await carregarEvolucoes(false);
       await carregarItensVinculaveis();

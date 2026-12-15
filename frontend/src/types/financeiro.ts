@@ -155,12 +155,18 @@ export interface ContaReceber {
 
 export interface ProximoVencimentoFinanceiro {
   id: string;
+  contaId?: string;
+  descricaoConta?: string | null;
   numero: number;
   vencimento: string;
 
   valor: number;
   valorPago: number;
+  // Saldo restante REAL DA CONTA (total - recebido), varredura 12:
+  // não é o resto da parcela exibida (esse vai em saldoParcela).
   saldo: number;
+  saldoCentavos?: number;
+  saldoParcela?: number;
 }
 
 export interface ResumoFinanceiroPaciente {

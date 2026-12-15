@@ -13,8 +13,15 @@ import {
   FiFilePlus,
   FiFileText,
   FiLoader,
+  FiPlus,
   FiRefreshCw,
+  FiSave,
+  FiSearch,
+  FiSend,
   FiSlash,
+  FiTrash2,
+  FiAlertTriangle,
+  FiEdit3,
 } from "react-icons/fi";
 
 import {
@@ -30,8 +37,46 @@ import {
 } from "../../../contexts/AuthContext";
 
 import {
-  listarModelosDocumentos,
+  listarTodosModelosDocumentos,
 } from "../../../services/modelos-documentos";
+import {
+  emitirPrescricaoOdontologica,
+  excluirRascunhoPrescricaoOdontologica,
+  listarPrescricoesOdontologicas,
+  obterContextoPrescritorOdontologico,
+} from "../../../services/prescritor-odontologico";
+import { listarAnamnesesPaciente } from "../../../services/anamneses";
+import type {
+  ContextoPrescritorOdontologico,
+  PrescricaoOdontologica,
+} from "../../../types/prescritor-odontologico";
+import EditorReceitaOdontologica from "../OdontologiaPaciente/PrescritorOdontologico/EditorReceitaOdontologica";
+import EditorFormulaOdontologica from "../OdontologiaPaciente/PrescritorOdontologico/EditorFormulaOdontologica";
+import EditorExamesCirurgiasOdontologicos from "../OdontologiaPaciente/PrescritorOdontologico/EditorExamesCirurgiasOdontologicos";
+import EditorAtestadoOdontologico from "../OdontologiaPaciente/PrescritorOdontologico/EditorAtestadoOdontologico";
+import "../OdontologiaPaciente/PrescritorOdontologico/EditorReceitaOdontologica/editor-receita-odontologica.css";
+import "../OdontologiaPaciente/PrescritorOdontologico/EditorFormulaOdontologica/editor-formula-odontologica.css";
+import "../OdontologiaPaciente/PrescritorOdontologico/EditorExamesCirurgiasOdontologicos/editor-exames-cirurgias-odontologicos.css";
+import "../OdontologiaPaciente/PrescritorOdontologico/EditorAtestadoOdontologico/editor-atestado-odontologico.css";
+import {
+  ROTULOS_TIPO_CLINICO,
+  classeStatusDocumento,
+  comporTextoExames,
+  comporTextoReceita,
+  ehModeloClinicoPadrao,
+  contadoresHistorico,
+  filtrarHistoricoDocumentos,
+  nomeModeloHistorico,
+  nomeProfissionalHistorico,
+  prescritorComRegistroCompleto,
+  rotuloModeloComArea,
+  rotuloStatusDocumento,
+  seloAreaModelo,
+  tipoClinicoDoModelo,
+  type ItemExameEstruturado,
+  type ItemReceitaEstruturado,
+  type TipoClinicoDocumento,
+} from "./documentos-unificados";
 
 import {
   identidadeClinicaExibicao,
@@ -82,11 +127,6 @@ import {
   profissionalVisivelNaArea,
 } from "../../../utils/profissional-padrao";
 import {
-  registroDaArea,
-  registroLegadoDaOutraArea,
-  rotuloFormaComArea,
-} from "../../../services/area-e-forma-pagamento";
-import {
   montarRegistroProfissional,
   subtituloAreaClinica,
 } from "../../../utils/identidade-clinica";
@@ -94,14 +134,29 @@ import { useAlteracoesNaoSalvas } from "../../../utils/use-alteracoes-nao-salvas
 
 interface DocumentosPacienteProps {
   paciente: Paciente;
-  // "receituario" = aba Receituário da Harmonização (equivalente ao
-  // prescritor da Odonto) usando Modelos/Documentos + emissão.
-  foco?: "documentos" | "receituario";
   area?: "ODONTOLOGIA" | "HARMONIZACAO";
 }
 
-const PADRAO_RECEITUARIO =
-  /receita|prescri|atestado|exame|f[oó]rmula|medicament/i;
+// Rascunho da emissão por modelo (Harmonização e modelos
+// customizados): persistido neste aparelho até emitir/excluir.
+// Rascunho clínico da Odontologia persiste no servidor (prescrição).
+interface RascunhoLocalDocumento {
+  id: string;
+  modeloId: string;
+  modeloNome: string;
+  titulo: string;
+  profissionalId: string;
+  camposAdicionais: Record<string, string>;
+  atualizadoEm: string;
+}
+
+const FINALIDADES_ATESTADO = [
+  "Comparecimento ao atendimento",
+  "Afastamento de atividades",
+  "Acompanhamento de paciente",
+  "Atendimento e procedimento realizado",
+  "Outra finalidade",
+];
 
 /* FLUXO_ASSINATURA_EMISSAO_V5_TIPOS */
 interface AssinaturaPendenteEmissao {
@@ -1569,7 +1624,6 @@ function abrirVisualizacao(
 
 function DocumentosPaciente({
   paciente,
-  foco = "documentos",
   area,
 }: DocumentosPacienteProps) {
   const {
@@ -1579,7 +1633,7 @@ function DocumentosPaciente({
   } = useAuth();
   const areaTela = area ?? areaAtiva;
   const identidadeClinica = identidadeClinicaExibicao(contextoTenant);
-  const ehReceituario = foco === "receituario";
+  const ehOdontologia = areaTela === "ODONTOLOGIA";
   const [profissionais, setProfissionais] = useState<ProfissionalReal[]>([]);
   const [profissionalId, setProfissionalId] = useState("");
   useEffect(() => {
@@ -1692,6 +1746,40 @@ function DocumentosPaciente({
     setErro,
   ] = useState("");
 
+  // Camada clínica absorvida do Prescritor (unificação 2026-12-15).
+  const [contextoClinico, setContextoClinico] =
+    useState<ContextoPrescritorOdontologico | null>(null);
+  const [prescricoes, setPrescricoes] = useState<PrescricaoOdontologica[]>([]);
+  const [rascunhoEmEdicao, setRascunhoEmEdicao] =
+    useState<PrescricaoOdontologica | null>(null);
+  const [alertasHarmonizacao, setAlertasHarmonizacao] = useState<string[]>([]);
+  const [buscaHistorico, setBuscaHistorico] = useState("");
+  const [filtroTipoHistorico, setFiltroTipoHistorico] = useState("");
+  const [filtroStatusHistorico, setFiltroStatusHistorico] = useState("");
+  const [processandoRascunhoId, setProcessandoRascunhoId] =
+    useState<string | null>(null);
+  const [tipoClinicoFallback, setTipoClinicoFallback] =
+    useState<TipoClinicoDocumento | null>(null);
+  const [itensReceita, setItensReceita] = useState<ItemReceitaEstruturado[]>([
+    { nome: "", posologia: "", quantidade: "" },
+  ]);
+  const [itensExame, setItensExame] = useState<ItemExameEstruturado[]>([
+    { nome: "", instrucoes: "" },
+  ]);
+  const chaveRascunhosLocais = `dm-documentos-rascunhos:${paciente.id}:${areaTela}`;
+  const [rascunhosLocais, setRascunhosLocais] = useState<RascunhoLocalDocumento[]>(
+    () => {
+      try {
+        const bruto = window.localStorage.getItem(
+          `dm-documentos-rascunhos:${paciente.id}:${areaTela}`,
+        );
+        return bruto ? (JSON.parse(bruto) as RascunhoLocalDocumento[]) : [];
+      } catch {
+        return [];
+      }
+    },
+  );
+
   useAlteracoesNaoSalvas(
     Boolean(
       modeloId ||
@@ -1714,6 +1802,34 @@ function DocumentosPaciente({
         modeloId,
       ],
     );
+
+  const tipoClinicoSelecionado =
+    tipoClinicoDoModelo(modeloSelecionado) ??
+    (ehOdontologia && !modeloSelecionado ? tipoClinicoFallback : null);
+  const semModeloClinico =
+    ehOdontologia &&
+    !carregando &&
+    modelos.length > 0 &&
+    !modelos.some((modelo) => tipoClinicoDoModelo(modelo));
+  // Editor estruturado do motor de prescrição: só Odontologia (rota
+  // exige a área). Na Harmonização os campos estruturados compõem o
+  // parâmetro do modelo selecionado, no mesmo fluxo único.
+  const usaEditorEstruturadoServidor =
+    ehOdontologia &&
+    Boolean(tipoClinicoSelecionado) &&
+    (ehModeloClinicoPadrao(modeloSelecionado) ||
+      (!modeloSelecionado && Boolean(tipoClinicoFallback)));
+  const profissionalSelecionado = profissionais.find(
+    (item) => item.id === profissionalId,
+  );
+  const prescritorValido = prescritorComRegistroCompleto(
+    profissionalSelecionado,
+  );
+  const alertasClinicos =
+    contextoClinico?.alertasClinicos.alertas.map(
+      (alerta) =>
+        alerta.descricao ? `${alerta.titulo} — ${alerta.descricao}` : alerta.titulo,
+    ) ?? alertasHarmonizacao;
 
   const valoresAutomaticos =
     useMemo(
@@ -1863,6 +1979,14 @@ function DocumentosPaciente({
           return [];
         }
 
+        const parametrosDoEditorEstruturado = new Set([
+          "receituario.prescricao",
+          "formula.composicao",
+          "solicitacao.itens",
+          "atestado.finalidade",
+          "atestado.periodo",
+          "atestado.texto",
+        ]);
         return modeloSelecionado
           .parametros
           .filter(
@@ -1872,12 +1996,17 @@ function DocumentosPaciente({
                 .call(
                   valoresAutomaticos,
                   chave,
-                ),
+                ) &&
+              // Editor estruturado (servidor na Odonto, campos
+              // estruturados na Harmonização) preenche estes
+              // parâmetros: sem textarea duplicado do mesmo campo.
+              !(tipoClinicoSelecionado && parametrosDoEditorEstruturado.has(chave)),
           );
       },
       [
         modeloSelecionado,
         valoresAutomaticos,
+        tipoClinicoSelecionado,
       ],
     );
 
@@ -1888,11 +2017,30 @@ function DocumentosPaciente({
           return "";
         }
 
+        if (!modeloSelecionado.conteudoHtml?.trim()) {
+          return sanitizarHtml(
+            "<p><strong>Este modelo está sem conteúdo.</strong> Edite o modelo em Modelos de Documentos antes de emitir.</p>",
+          );
+        }
+        const camposPreview = { ...camposAdicionais };
+        if (usaEditorEstruturadoServidor) {
+          for (const chave of Object.keys(camposPreview)) {
+            if (
+              chave.startsWith("receituario.") ||
+              chave.startsWith("formula.") ||
+              chave.startsWith("solicitacao.") ||
+              chave.startsWith("atestado.")
+            ) {
+              camposPreview[chave] =
+                "— conteúdo preenchido no editor estruturado acima —";
+            }
+          }
+        }
         const preenchido = preencherConteudo(
           modeloSelecionado.conteudoHtml,
           {
             ...valoresAutomaticos,
-            ...camposAdicionais,
+            ...camposPreview,
           },
         );
         // Texto digitado que o modelo não traz como marcador
@@ -1918,81 +2066,91 @@ function DocumentosPaciente({
         modeloSelecionado,
         valoresAutomaticos,
         camposAdicionais,
+        usaEditorEstruturadoServidor,
       ],
     );
 
-  async function carregarDados() {
+  async function carregarDados(silencioso = false) {
     try {
-      setCarregando(true);
+      if (!silencioso) setCarregando(true);
       setErro("");
 
-      const [
-        respostaModelos,
-        respostaDocumentos,
-      ] = await Promise.all([
-        listarModelosDocumentos({
-          pagina: 1,
-          limite: 100,
-          ativo: "true",
-        }),
-
-        listarDocumentosPaciente(
-          paciente.id,
-        ),
+      const [respostaModelos, respostaDocumentos] = await Promise.all([
+        listarTodosModelosDocumentos({ ativo: "true" }),
+        listarDocumentosPaciente(paciente.id),
       ]);
 
+      // Backend já filtra por área (null = Ambas): frontend exibe
+      // tudo o que veio, sem refiltro por nome/área/regex e sem teto.
       setModelos(
-        respostaModelos.itens
-          .filter(
-            (modelo) =>
-              modelo.ativo &&
-              registroDaArea(modelo.areaSistema, areaTela) &&
-              registroDaArea(modelo.tipoDocumento?.areaSistema, areaTela) &&
-              !registroLegadoDaOutraArea(modelo, areaTela) &&
-              !(
-                modelo.tipoDocumento &&
-                registroLegadoDaOutraArea(modelo.tipoDocumento, areaTela)
-              ) &&
-              (!ehReceituario ||
-                PADRAO_RECEITUARIO.test(
-                  `${modelo.nome} ${modelo.tipoDocumento?.nome ?? ""} ${modelo.tipoDocumento?.categoriaDocumento ?? ""}`,
-                )),
-          )
-          .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
-      );
-
-      setDocumentos(
-        ehReceituario
-          ? respostaDocumentos.filter((documento) =>
-              PADRAO_RECEITUARIO.test(documento.titulo || ""),
-            )
-          : respostaDocumentos,
-      );
-    }
-    catch (erroCarregamento) {
-      console.error(
-        erroCarregamento,
-      );
-
-      setErro(
-        obterMensagemErro(
-          erroCarregamento,
+        [...respostaModelos.itens].sort((a, b) =>
+          a.nome.localeCompare(b.nome, "pt-BR"),
         ),
       );
-    }
-    finally {
+      setDocumentos(respostaDocumentos);
+
+      // Camada clínica: falha aqui não derruba os documentos.
+      if (ehOdontologia) {
+        const [contexto, respostaPrescricoes] = await Promise.allSettled([
+          obterContextoPrescritorOdontologico(paciente.id),
+          listarPrescricoesOdontologicas(paciente.id),
+        ]);
+        if (contexto.status === "fulfilled") setContextoClinico(contexto.value);
+        if (respostaPrescricoes.status === "fulfilled") {
+          setPrescricoes(respostaPrescricoes.value.prescricoes);
+        }
+      } else {
+        try {
+          const anamneses = await listarAnamnesesPaciente(paciente.id);
+          const atual = [...anamneses]
+            .filter((item) => item.status !== "CANCELADA")
+            .sort(
+              (a, b) =>
+                new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+            )[0];
+          const alertas: string[] = [];
+          if (atual?.alergias) {
+            alertas.push(
+              atual.alergiasDescricao
+                ? `Alergias — ${atual.alergiasDescricao}`
+                : "Alergias registradas na anamnese",
+            );
+          }
+          if (atual?.gestante) alertas.push("Gestante (anamnese)");
+          if (atual?.lactante) alertas.push("Lactante (anamnese)");
+          if (atual?.diabetes) alertas.push("Diabetes (anamnese)");
+          if (atual?.hipertensao) alertas.push("Hipertensão (anamnese)");
+          if (atual?.medicamentosUso?.trim()) {
+            alertas.push(`Medicamentos em uso — ${atual.medicamentosUso.trim()}`);
+          }
+          setAlertasHarmonizacao(alertas);
+        } catch {
+          setAlertasHarmonizacao([]);
+        }
+      }
+    } catch (erroCarregamento) {
+      console.error(erroCarregamento);
+      setErro(obterMensagemErro(erroCarregamento));
+    } finally {
       setCarregando(false);
     }
   }
 
-  useEffect(
-    () => {
-      void carregarDados();
-    },
-    [
-      paciente.id,
-    ],
-  );
+  useEffect(() => {
+    void carregarDados();
+    // Modelo criado/editado em outra aba aparece ao voltar, sem
+    // recarregar a página (unificação: modelos carregando).
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") void carregarDados(true);
+    };
+    window.addEventListener("focus", aoVoltar);
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => {
+      window.removeEventListener("focus", aoVoltar);
+      document.removeEventListener("visibilitychange", aoVoltar);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paciente.id, areaTela]);
 
   function selecionarModelo(
     novoModeloId: string,
@@ -2043,57 +2201,94 @@ function DocumentosPaciente({
     setCamposAdicionais(
       novosCampos,
     );
+    setItensReceita([{ nome: "", posologia: "", quantidade: "" }]);
+    setItensExame([{ nome: "", instrucoes: "" }]);
+    setRascunhoEmEdicao(null);
+    setTipoClinicoFallback(null);
+    limparAssinaturaPendente();
+  }
+
+  // Itens estruturados da Harmonização compõem o parâmetro do modelo.
+  function sincronizarItensReceita(itens: ItemReceitaEstruturado[]) {
+    setItensReceita(itens);
+    setCamposAdicionais((atuais) => ({
+      ...atuais,
+      "receituario.prescricao": comporTextoReceita(itens),
+    }));
+  }
+  function sincronizarItensExame(itens: ItemExameEstruturado[]) {
+    setItensExame(itens);
+    setCamposAdicionais((atuais) => ({
+      ...atuais,
+      "solicitacao.itens": comporTextoExames(itens),
+    }));
   }
 
   /* FLUXO_ASSINATURA_EMISSAO_V5_FUNCOES */
   function validarDadosEmissao() {
-    // Receita sem prescritor (varredura 10): no receituário (e em
-    // modelo de receita/prescrição em qualquer aba) o profissional
-    // responsável é obrigatório para emitir — nunca documento
-    // clínico sem prescritor identificado.
-    const exigePrescritor =
-      ehReceituario ||
-      (modeloSelecionado &&
-        PADRAO_RECEITUARIO.test(
-          `${modeloSelecionado.nome} ${modeloSelecionado.tipoDocumento?.nome ?? ""} ${modeloSelecionado.tipoDocumento?.categoriaDocumento ?? ""}`,
-        ));
-    if (exigePrescritor && !profissionalId) {
+    if (!modeloSelecionado && !usaEditorEstruturadoServidor) {
+      setErro("Selecione um modelo.");
+      return false;
+    }
+    // Regra dura do prescritor em toda emissão clínica (receita,
+    // fórmula, exames, atestado): seleção explícita + conselho e
+    // número de registro completos. Nunca emite sem prescritor.
+    if (tipoClinicoSelecionado) {
+      if (!profissionalId) {
+        setErro(
+          `Selecione o profissional prescritor antes de emitir ${ROTULOS_TIPO_CLINICO[tipoClinicoSelecionado].toLowerCase()}.`,
+        );
+        return false;
+      }
+      if (!prescritorValido) {
+        setErro(
+          "O prescritor selecionado está sem conselho e/ou número de registro completos no cadastro. Complete o registro ou selecione outro profissional.",
+        );
+        return false;
+      }
+    }
+    if (usaEditorEstruturadoServidor) {
       setErro(
-        "Selecione o profissional prescritor responsável antes de emitir a receita/documento.",
+        "Este documento clínico é preparado no editor estruturado acima: salve o rascunho e emita na seção Rascunhos.",
       );
       return false;
     }
-    if (!modeloSelecionado) {
-      setErro(
-        "Selecione um modelo.",
-      );
-
+    // Campos estruturados da Harmonização entram na validação.
+    const faltantesEstruturados: string[] = [];
+    if (!usaEditorEstruturadoServidor && tipoClinicoSelecionado === "RECEITA") {
+      if (!itensReceita.some((item) => item.nome.trim() && item.posologia.trim())) {
+        faltantesEstruturados.push("ao menos um medicamento com nome e posologia");
+      }
+    }
+    if (!usaEditorEstruturadoServidor && tipoClinicoSelecionado === "EXAME_CIRURGIA") {
+      if (!itensExame.some((item) => item.nome.trim())) {
+        faltantesEstruturados.push("ao menos um exame solicitado");
+      }
+    }
+    if (!usaEditorEstruturadoServidor && tipoClinicoSelecionado === "ATESTADO") {
+      if (!camposAdicionais["atestado.texto"]?.trim()) {
+        faltantesEstruturados.push("texto do atestado");
+      }
+      if (!camposAdicionais["atestado.finalidade"]?.trim()) {
+        faltantesEstruturados.push("finalidade do atestado");
+      }
+    }
+    if (!usaEditorEstruturadoServidor && tipoClinicoSelecionado === "FORMULA") {
+      if (!camposAdicionais["formula.composicao"]?.trim()) {
+        faltantesEstruturados.push("composição da fórmula");
+      }
+    }
+    const camposFaltantes = parametrosPendentes.filter(
+      (chave) => !camposAdicionais[chave]?.trim(),
+    );
+    const faltantes = [
+      ...faltantesEstruturados,
+      ...camposFaltantes.map(rotuloParametro),
+    ];
+    if (faltantes.length > 0) {
+      setErro(`Preencha: ${faltantes.join(", ")}.`);
       return false;
     }
-
-    const camposFaltantes =
-      parametrosPendentes.filter(
-        (chave) =>
-          !camposAdicionais[
-            chave
-          ]?.trim(),
-      );
-
-    if (
-      camposFaltantes.length >
-      0
-    ) {
-      setErro(
-        `Preencha: ${camposFaltantes
-          .map(
-            rotuloParametro,
-          )
-          .join(", ")}.`,
-      );
-
-      return false;
-    }
-
     return true;
   }
 
@@ -2703,6 +2898,291 @@ function DocumentosPaciente({
     }
   }
 
+  // --- Rascunhos ---
+  function persistirRascunhosLocais(lista: RascunhoLocalDocumento[]) {
+    setRascunhosLocais(lista);
+    try {
+      window.localStorage.setItem(chaveRascunhosLocais, JSON.stringify(lista));
+    } catch {
+      // Sem armazenamento local o rascunho fica só nesta sessão.
+    }
+  }
+  function salvarRascunhoLocal() {
+    if (!modeloSelecionado) {
+      setErro("Selecione um modelo para salvar o rascunho.");
+      return;
+    }
+    const rascunho: RascunhoLocalDocumento = {
+      id: `local-${Date.now()}`,
+      modeloId: modeloSelecionado.id,
+      modeloNome: modeloSelecionado.nome,
+      titulo: titulo.trim() || modeloSelecionado.nome,
+      profissionalId,
+      camposAdicionais: { ...camposAdicionais },
+      atualizadoEm: new Date().toISOString(),
+    };
+    persistirRascunhosLocais([rascunho, ...rascunhosLocais]);
+    setErro("");
+    void Swal.fire({
+      icon: "success",
+      title: "Rascunho salvo",
+      text: "O rascunho ficou salvo neste aparelho, na seção Rascunhos, até você emitir ou excluir.",
+    });
+  }
+  function reabrirRascunhoLocal(rascunho: RascunhoLocalDocumento) {
+    const modelo = modelos.find((item) => item.id === rascunho.modeloId);
+    if (!modelo) {
+      setErro(
+        "O modelo deste rascunho não está mais ativo/disponível nesta área. Reative ou recrie o modelo em Modelos de Documentos.",
+      );
+      return;
+    }
+    setModeloId(modelo.id);
+    setTitulo(rascunho.titulo);
+    setProfissionalId(rascunho.profissionalId || "");
+    setCamposAdicionais({ ...rascunho.camposAdicionais });
+    setRascunhoEmEdicao(null);
+    limparAssinaturaPendente();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function excluirRascunhoLocal(id: string) {
+    persistirRascunhosLocais(rascunhosLocais.filter((item) => item.id !== id));
+  }
+
+  function abrirRascunhoPrescricao(prescricao: PrescricaoOdontologica) {
+    const modelo = modelos.find(
+      (item) => tipoClinicoDoModelo(item) === prescricao.tipo,
+    );
+    if (modelo) {
+      setModeloId(modelo.id);
+      setTitulo(modelo.nome);
+    }
+    if (prescricao.profissionalId) setProfissionalId(prescricao.profissionalId);
+    setRascunhoEmEdicao(prescricao);
+    window.setTimeout(() => {
+      document
+        .querySelector(".documentos-paciente__editor-estruturado")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 0);
+  }
+
+  async function emitirRascunhoPrescricao(prescricao: PrescricaoOdontologica) {
+    const prescritorId = profissionalId || prescricao.profissionalId || "";
+    if (!prescritorId) {
+      setErro("Selecione o profissional prescritor antes de emitir o rascunho.");
+      return;
+    }
+    const prescritor =
+      profissionais.find((item) => item.id === prescritorId) ||
+      prescricao.profissional;
+    if (!prescritorComRegistroCompleto(prescritor)) {
+      setErro(
+        "O prescritor está sem conselho e/ou número de registro completos. Complete o cadastro ou selecione outro profissional.",
+      );
+      return;
+    }
+    const confirmacao = await Swal.fire({
+      icon: "question",
+      title: `Emitir ${ROTULOS_TIPO_CLINICO[prescricao.tipo].toLowerCase()}?`,
+      text: "Após a emissão, o conteúdo não poderá mais ser editado ou excluído.",
+      showCancelButton: true,
+      confirmButtonText: "Emitir documento",
+      cancelButtonText: "Voltar",
+    });
+    if (!confirmacao.isConfirmed) return;
+    try {
+      setProcessandoRascunhoId(prescricao.id);
+      setErro("");
+      await emitirPrescricaoOdontologica(paciente.id, prescricao.id, prescritorId);
+      if (rascunhoEmEdicao?.id === prescricao.id) setRascunhoEmEdicao(null);
+      await carregarDados(true);
+      await Swal.fire({
+        icon: "success",
+        title: "Documento emitido",
+        text: "Ele já está no histórico único de documentos, para baixar, assinar ou cancelar.",
+      });
+    } catch (erroEmissao) {
+      setErro(obterMensagemErro(erroEmissao));
+    } finally {
+      setProcessandoRascunhoId(null);
+    }
+  }
+
+  async function excluirRascunhoPrescricao(prescricao: PrescricaoOdontologica) {
+    const confirmacao = await Swal.fire({
+      icon: "warning",
+      title: "Excluir definitivamente este rascunho?",
+      text: "Esta operação não poderá ser desfeita. Rascunho nunca vira documento emitido sozinho.",
+      showCancelButton: true,
+      confirmButtonText: "Excluir rascunho",
+      cancelButtonText: "Voltar",
+      confirmButtonColor: "#b84242",
+    });
+    if (!confirmacao.isConfirmed) return;
+    try {
+      setProcessandoRascunhoId(prescricao.id);
+      await excluirRascunhoPrescricaoOdontologica(paciente.id, prescricao.id);
+      if (rascunhoEmEdicao?.id === prescricao.id) setRascunhoEmEdicao(null);
+      await carregarDados(true);
+    } catch (erroExclusao) {
+      setErro(obterMensagemErro(erroExclusao));
+    } finally {
+      setProcessandoRascunhoId(null);
+    }
+  }
+
+  // Assinar documento já emitido, no mesmo lugar do histórico
+  // (antes: assinar na emissão em Documentos × depois no Prescritor).
+  async function assinarDocumentoHistorico(
+    documento: DocumentoEmitidoPaciente,
+  ) {
+    try {
+      setProcessandoId(documento.id);
+      setErro("");
+      const configuracao = await obterConfiguracaoAssinadorWindows();
+      const statusAssinador = await verificarAssinadorWindows(configuracao);
+      if (
+        statusAssinador.status !== "ONLINE" ||
+        statusAssinador.assinatura !== "DISPONIVEL"
+      ) {
+        throw new Error("O Assinador Local não está pronto para realizar a assinatura.");
+      }
+      const certificados = (await listarCertificadosWindows(configuracao)).filter(
+        (certificado) =>
+          certificado.situacao === "VALIDO" && certificado.permiteAssinatura,
+      );
+      if (!certificados.length) {
+        throw new Error("Nenhum certificado digital válido foi encontrado no Windows.");
+      }
+      let certificado = certificados[0];
+      if (certificados.length > 1) {
+        const escolha = await Swal.fire({
+          icon: "info",
+          title: "Selecione o certificado",
+          input: "select",
+          inputOptions: Object.fromEntries(
+            certificados.map((item) => [item.thumbprint, item.titular]),
+          ),
+          inputPlaceholder: "Selecione um certificado",
+          showCancelButton: true,
+          confirmButtonText: "Continuar",
+          cancelButtonText: "Cancelar",
+          inputValidator: (valor) =>
+            valor ? undefined : "Selecione um certificado.",
+        });
+        if (!escolha.isConfirmed || !escolha.value) return;
+        certificado =
+          certificados.find((item) => item.thumbprint === String(escolha.value)) ||
+          certificado;
+      }
+      const conteudoComComprovante = inserirComprovanteDigital(
+        documento.conteudoHtml,
+        certificado,
+        new Date(),
+        statusAssinador.padrao || "PAdES Baseline-B",
+      );
+      const pdfOriginal = await gerarPdfEmMemoria(conteudoComComprovante);
+      const assinatura = await assinarPdfNoWindows(
+        configuracao,
+        pdfOriginal,
+        certificado.thumbprint,
+        "Documento clínico assinado digitalmente",
+      );
+      await registrarAssinaturaWindows(
+        documento.id,
+        pdfOriginal,
+        assinatura.pdf,
+        "A1_INSTALADO" as Parameters<typeof registrarAssinaturaWindows>[3],
+        { ...certificado, ...assinatura.certificado },
+      );
+      await carregarDados(true);
+      await Swal.fire({
+        icon: "success",
+        title: "Documento assinado",
+        text: "O selo Assinado já aparece no histórico; baixe o PDF assinado pelo botão PDF.",
+      });
+    } catch (erroAssinatura) {
+      setErro(obterMensagemErro(erroAssinatura));
+    } finally {
+      setProcessandoId(null);
+    }
+  }
+
+  // Histórico único: documentos emitidos + emitidos antigos do
+  // Prescritor que porventura não estejam na lista de documentos.
+  const documentosHistorico = useMemo<DocumentoEmitidoPaciente[]>(() => {
+    const ids = new Set(documentos.map((documento) => documento.id));
+    const antigos = prescricoes
+      .filter(
+        (prescricao) =>
+          prescricao.status !== "RASCUNHO" &&
+          prescricao.documentoEmitido &&
+          !ids.has(prescricao.documentoEmitido.id),
+      )
+      .map((prescricao) => {
+        const emitido = prescricao.documentoEmitido!;
+        return {
+          id: emitido.id,
+          modeloId: null,
+          modeloVersao: null,
+          tipoDocumentoId: "",
+          pacienteId: paciente.id,
+          profissionalId: prescricao.profissionalId || null,
+          titulo:
+            emitido.titulo ||
+            prescricao.titulo ||
+            ROTULOS_TIPO_CLINICO[prescricao.tipo],
+          conteudoHtml: emitido.conteudoHtml,
+          dadosSnapshot: null,
+          parametros: null,
+          status:
+            prescricao.status === "ASSINADA"
+              ? "ASSINADO"
+              : prescricao.status === "CANCELADA"
+                ? "CANCELADO"
+                : "EMITIDO",
+          pdfUrl: emitido.pdfUrl || null,
+          nomeArquivo: emitido.nomeArquivo || null,
+          hashDocumento: emitido.hashDocumento || null,
+          exigeAssinaturaPaciente: false,
+          exigeAssinaturaProfissional: true,
+          assinadoPacienteEm: null,
+          assinadoProfissionalEm: emitido.assinadoProfissionalEm || null,
+          emitidoEm: emitido.emitidoEm || prescricao.emitidaEm || null,
+          createdAt: emitido.createdAt,
+          updatedAt: emitido.updatedAt,
+          modelo: null,
+          tipoDocumento: {
+            id: "",
+            nome: ROTULOS_TIPO_CLINICO[prescricao.tipo],
+            categoriaDocumento: ROTULOS_TIPO_CLINICO[prescricao.tipo],
+          },
+          profissional: prescricao.profissional
+            ? {
+                id: prescricao.profissional.id,
+                nome: prescricao.profissional.nome,
+                email: prescricao.profissional.email || "",
+              }
+            : null,
+        } satisfies DocumentoEmitidoPaciente;
+      });
+    return [...documentos, ...antigos].sort(
+      (a, b) =>
+        new Date(b.emitidoEm || b.createdAt).getTime() -
+        new Date(a.emitidoEm || a.createdAt).getTime(),
+    );
+  }, [documentos, prescricoes, paciente.id]);
+
+  const contadores = contadoresHistorico(documentosHistorico);
+  const documentosFiltrados = filtrarHistoricoDocumentos(documentosHistorico, {
+    busca: buscaHistorico,
+    tipo: filtroTipoHistorico,
+    status: filtroStatusHistorico,
+  });
+  const rascunhosPrescricao = prescricoes.filter(
+    (prescricao) => prescricao.status === "RASCUNHO",
+  );
+
   const podeEmitir =
     usuario?.perfil === "ADMIN" ||
     usuario?.perfil === "RECEPCAO" ||
@@ -2718,24 +3198,15 @@ function DocumentosPaciente({
     <section className="documentos-paciente">
       <header className="documentos-paciente__cabecalho">
         <div>
-          <span>
-            {ehReceituario ? "Receituário" : "Prontuário documental"}
-          </span>
+          <span>Prontuário documental</span>
 
-          <h2>
-            {ehReceituario
-              ? "Receituário do paciente"
-              : "Documentos do paciente"}
-          </h2>
+          <h2>Documentos do paciente</h2>
 
           <p>
-            {ehReceituario
-              ? "Emita receita, prescrição, atestado ou pedido de exames a partir dos modelos da área, usando os dados de "
-              : "Emita documentos usando os dados de "}
-            <strong>
-              {paciente.nome ||
-                "Paciente sem nome"}
-            </strong>.
+            Única tela de emissão: receita, fórmula, exames, atestado,
+            termos, contratos, declaração de comparecimento e
+            consentimento, usando os dados de{" "}
+            <strong>{paciente.nome || "Paciente sem nome"}</strong>.
           </p>
         </div>
 
@@ -2776,12 +3247,12 @@ function DocumentosPaciente({
             <FiFilePlus />
 
             <div>
-              <h3>
-                {ehReceituario ? "Emitir receita/documento" : "Emitir novo documento"}
-              </h3>
+              <h3>Emitir novo documento</h3>
 
               <p>
-                Os dados do paciente serão preenchidos automaticamente.
+                Escolha o modelo: documento clínico abre o editor
+                estruturado; os demais usam o texto do modelo. Os dados
+                do paciente serão preenchidos automaticamente.
               </p>
             </div>
           </header>
@@ -2813,10 +3284,7 @@ function DocumentosPaciente({
                       key={modelo.id}
                       value={modelo.id}
                     >
-                      {rotuloFormaComArea(
-                        modelo.nome,
-                        modelo.tipoDocumento?.areaSistema ?? modelo.areaSistema,
-                      )}
+                      {rotuloModeloComArea(modelo.nome, modelo.areaSistema)}
                       {modelo.tipoDocumento?.nome
                         ? ` — ${modelo.tipoDocumento.nome}`
                         : ""}{" "}
@@ -2825,18 +3293,28 @@ function DocumentosPaciente({
                   ),
                 )}
               </select>
-              {ehReceituario && modelos.length === 0 && (
+              {modelos.length === 0 && !carregando && (
                 <small>
-                  Nenhum modelo de receita/prescrição ativo nesta área.
-                  Crie um modelo do tipo Receita em Modelos de Documentos
-                  para emitir por aqui.
+                  Nenhum modelo ativo disponível nesta área. Crie ou
+                  ative um modelo em Modelos de Documentos e clique em
+                  Atualizar.
+                </small>
+              )}
+              {modeloSelecionado && (
+                <small>
+                  Área do modelo: {seloAreaModelo(modeloSelecionado.areaSistema)}
+                  {tipoClinicoSelecionado
+                    ? ` · ${ROTULOS_TIPO_CLINICO[tipoClinicoSelecionado]} (editor estruturado)`
+                    : ""}
                 </small>
               )}
             </label>
 
             <label>
               <span>
-                Profissional responsável{ehReceituario ? " *" : ""}
+                {tipoClinicoSelecionado
+                  ? "Profissional prescritor *"
+                  : "Profissional responsável"}
               </span>
               <select
                 value={profissionalId}
@@ -2849,14 +3327,26 @@ function DocumentosPaciente({
                   <option key={profissional.id} value={profissional.id}>
                     {profissional.nome}
                     {profissional.semLogin ? " (sem login)" : ""}
+                    {!prescritorComRegistroCompleto(profissional)
+                      ? " — registro incompleto"
+                      : ""}
                   </option>
                 ))}
               </select>
-              {ehReceituario && !profissionalId && (
+              {tipoClinicoSelecionado && !profissionalId && (
                 <small>
-                  Obrigatório para emitir receita: selecione o prescritor.
+                  Obrigatório: selecione o prescritor com conselho e
+                  número de registro completos.
                 </small>
               )}
+              {tipoClinicoSelecionado &&
+                profissionalId &&
+                !prescritorValido && (
+                  <small>
+                    Prescritor sem conselho e/ou número de registro
+                    completos: complete o cadastro antes de emitir.
+                  </small>
+                )}
               {profissionais.length === 0 && <AvisoSemProfissionais />}
             </label>
 
@@ -2877,6 +3367,346 @@ function DocumentosPaciente({
               />
             </label>
           </div>
+
+          {semModeloClinico && (
+            <section className="documentos-paciente__alertas" role="alert">
+              <header>
+                <FiAlertTriangle />
+                <strong>Modelos clínicos padrão não carregaram</strong>
+              </header>
+              <p>
+                Receita, fórmula, exames e atestado continuam disponíveis
+                pelo editor estruturado abaixo. Confira os modelos em
+                Modelos de Documentos e clique em Atualizar.
+              </p>
+              <div className="documentos-paciente__contadores">
+                {(Object.keys(ROTULOS_TIPO_CLINICO) as TipoClinicoDocumento[]).map(
+                  (tipo) => (
+                    <button
+                      key={tipo}
+                      type="button"
+                      className="documentos-paciente__secundario"
+                      aria-pressed={tipoClinicoFallback === tipo}
+                      onClick={() => {
+                        setModeloId("");
+                        setTipoClinicoFallback(tipo);
+                        setRascunhoEmEdicao(null);
+                      }}
+                    >
+                      {ROTULOS_TIPO_CLINICO[tipo]}
+                    </button>
+                  ),
+                )}
+              </div>
+            </section>
+          )}
+
+          {tipoClinicoSelecionado && alertasClinicos.length > 0 && (
+            <section
+              className="documentos-paciente__alertas"
+              role="alert"
+              aria-label="Alertas clínicos da anamnese"
+            >
+              <header>
+                <FiAlertTriangle />
+                <strong>Alertas da anamnese ({alertasClinicos.length})</strong>
+              </header>
+              <ul>
+                {alertasClinicos.map((alerta) => (
+                  <li key={alerta}>{alerta}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {usaEditorEstruturadoServidor && tipoClinicoSelecionado && (
+            <section className="documentos-paciente__editor-estruturado">
+              {tipoClinicoSelecionado === "RECEITA" ? (
+                <EditorReceitaOdontologica
+                  key={rascunhoEmEdicao?.id || "nova-receita"}
+                  pacienteId={paciente.id}
+                  prescricaoInicial={rascunhoEmEdicao}
+                  aoCancelarEdicao={() => setRascunhoEmEdicao(null)}
+                  aoSalvar={() => {
+                    setRascunhoEmEdicao(null);
+                    void carregarDados(true);
+                  }}
+                />
+              ) : tipoClinicoSelecionado === "FORMULA" ? (
+                <EditorFormulaOdontologica
+                  key={rascunhoEmEdicao?.id || "nova-formula"}
+                  pacienteId={paciente.id}
+                  prescricaoInicial={rascunhoEmEdicao}
+                  aoCancelarEdicao={() => setRascunhoEmEdicao(null)}
+                  aoSalvar={() => {
+                    setRascunhoEmEdicao(null);
+                    void carregarDados(true);
+                  }}
+                />
+              ) : tipoClinicoSelecionado === "EXAME_CIRURGIA" ? (
+                <EditorExamesCirurgiasOdontologicos
+                  key={rascunhoEmEdicao?.id || "nova-solicitacao"}
+                  pacienteId={paciente.id}
+                  prescricaoInicial={rascunhoEmEdicao}
+                  aoCancelarEdicao={() => setRascunhoEmEdicao(null)}
+                  aoSalvar={() => {
+                    setRascunhoEmEdicao(null);
+                    void carregarDados(true);
+                  }}
+                />
+              ) : (
+                <EditorAtestadoOdontologico
+                  key={rascunhoEmEdicao?.id || "novo-atestado"}
+                  pacienteId={paciente.id}
+                  profissionalPrescritorId={profissionalId}
+                  prescricaoInicial={rascunhoEmEdicao}
+                  aoCancelarEdicao={() => setRascunhoEmEdicao(null)}
+                  aoSalvar={() => {
+                    setRascunhoEmEdicao(null);
+                    void carregarDados(true);
+                  }}
+                />
+              )}
+              <p className="documentos-paciente__nota-estruturado">
+                Salve o rascunho no editor e emita na seção Rascunhos
+                abaixo, com o prescritor selecionado. A prévia mostra o
+                modelo escolhido.
+              </p>
+            </section>
+          )}
+
+          {!usaEditorEstruturadoServidor && tipoClinicoSelecionado === "RECEITA" && (
+            <section className="documentos-paciente__adicionais documentos-paciente__estruturado">
+              <header>
+                <h4>Medicamentos da receita</h4>
+                <p>Um item por medicamento, com posologia.</p>
+              </header>
+              {itensReceita.map((item, indice) => (
+                <div key={indice} className="documentos-paciente__item-estruturado">
+                  <label>
+                    <span>Medicamento *</span>
+                    <input
+                      value={item.nome}
+                      onChange={(evento) =>
+                        sincronizarItensReceita(
+                          itensReceita.map((atual, i) =>
+                            i === indice
+                              ? { ...atual, nome: evento.target.value }
+                              : atual,
+                          ),
+                        )
+                      }
+                      placeholder="Nome, apresentação e concentração"
+                    />
+                  </label>
+                  <label>
+                    <span>Quantidade</span>
+                    <input
+                      value={item.quantidade || ""}
+                      onChange={(evento) =>
+                        sincronizarItensReceita(
+                          itensReceita.map((atual, i) =>
+                            i === indice
+                              ? { ...atual, quantidade: evento.target.value }
+                              : atual,
+                          ),
+                        )
+                      }
+                      placeholder="Ex.: 1 caixa"
+                    />
+                  </label>
+                  <label>
+                    <span>Posologia *</span>
+                    <input
+                      value={item.posologia}
+                      onChange={(evento) =>
+                        sincronizarItensReceita(
+                          itensReceita.map((atual, i) =>
+                            i === indice
+                              ? { ...atual, posologia: evento.target.value }
+                              : atual,
+                          ),
+                        )
+                      }
+                      placeholder="Ex.: 1 comprimido de 8/8h por 5 dias"
+                    />
+                  </label>
+                  {itensReceita.length > 1 && (
+                    <button
+                      type="button"
+                      className="documentos-paciente__secundario"
+                      onClick={() =>
+                        sincronizarItensReceita(
+                          itensReceita.filter((_, i) => i !== indice),
+                        )
+                      }
+                    >
+                      <FiTrash2 /> Remover item
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                className="documentos-paciente__secundario"
+                onClick={() =>
+                  sincronizarItensReceita([
+                    ...itensReceita,
+                    { nome: "", posologia: "", quantidade: "" },
+                  ])
+                }
+              >
+                <FiPlus /> Adicionar medicamento
+              </button>
+            </section>
+          )}
+
+          {!usaEditorEstruturadoServidor && tipoClinicoSelecionado === "EXAME_CIRURGIA" && (
+            <section className="documentos-paciente__adicionais documentos-paciente__estruturado">
+              <header>
+                <h4>Exames solicitados</h4>
+                <p>Um item por exame, com instruções quando houver.</p>
+              </header>
+              {itensExame.map((item, indice) => (
+                <div key={indice} className="documentos-paciente__item-estruturado">
+                  <label>
+                    <span>Exame *</span>
+                    <input
+                      value={item.nome}
+                      onChange={(evento) =>
+                        sincronizarItensExame(
+                          itensExame.map((atual, i) =>
+                            i === indice
+                              ? { ...atual, nome: evento.target.value }
+                              : atual,
+                          ),
+                        )
+                      }
+                      placeholder="Nome do exame"
+                    />
+                  </label>
+                  <label>
+                    <span>Instruções</span>
+                    <input
+                      value={item.instrucoes || ""}
+                      onChange={(evento) =>
+                        sincronizarItensExame(
+                          itensExame.map((atual, i) =>
+                            i === indice
+                              ? { ...atual, instrucoes: evento.target.value }
+                              : atual,
+                          ),
+                        )
+                      }
+                      placeholder="Jejum, preparo, urgência..."
+                    />
+                  </label>
+                  {itensExame.length > 1 && (
+                    <button
+                      type="button"
+                      className="documentos-paciente__secundario"
+                      onClick={() =>
+                        sincronizarItensExame(
+                          itensExame.filter((_, i) => i !== indice),
+                        )
+                      }
+                    >
+                      <FiTrash2 /> Remover item
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                className="documentos-paciente__secundario"
+                onClick={() =>
+                  sincronizarItensExame([...itensExame, { nome: "", instrucoes: "" }])
+                }
+              >
+                <FiPlus /> Adicionar exame
+              </button>
+            </section>
+          )}
+
+          {!usaEditorEstruturadoServidor && tipoClinicoSelecionado === "ATESTADO" && (
+            <section className="documentos-paciente__adicionais documentos-paciente__estruturado">
+              <header>
+                <h4>Dados do atestado</h4>
+                <p>Finalidade, período e texto entram no modelo selecionado.</p>
+              </header>
+              <div>
+                <label>
+                  <span>Finalidade *</span>
+                  <select
+                    value={camposAdicionais["atestado.finalidade"] || ""}
+                    onChange={(evento) =>
+                      setCamposAdicionais((atuais) => ({
+                        ...atuais,
+                        "atestado.finalidade": evento.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Selecione a finalidade</option>
+                    {FINALIDADES_ATESTADO.map((finalidade) => (
+                      <option key={finalidade} value={finalidade}>
+                        {finalidade}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>Período/afastamento</span>
+                  <input
+                    value={camposAdicionais["atestado.periodo"] || ""}
+                    onChange={(evento) =>
+                      setCamposAdicionais((atuais) => ({
+                        ...atuais,
+                        "atestado.periodo": evento.target.value,
+                      }))
+                    }
+                    placeholder="Ex.: 3 dias a partir de hoje (opcional)"
+                  />
+                </label>
+                <label>
+                  <span>Texto do atestado *</span>
+                  <textarea
+                    value={camposAdicionais["atestado.texto"] || ""}
+                    onChange={(evento) =>
+                      setCamposAdicionais((atuais) => ({
+                        ...atuais,
+                        "atestado.texto": evento.target.value,
+                      }))
+                    }
+                    placeholder="Texto clínico do atestado"
+                  />
+                </label>
+              </div>
+            </section>
+          )}
+
+          {!usaEditorEstruturadoServidor && tipoClinicoSelecionado === "FORMULA" && (
+            <section className="documentos-paciente__adicionais documentos-paciente__estruturado">
+              <header>
+                <h4>Composição da fórmula</h4>
+                <p>Composição, modo de uso e observações no mesmo campo do modelo.</p>
+              </header>
+              <div>
+                <label>
+                  <span>Composição *</span>
+                  <textarea
+                    value={camposAdicionais["formula.composicao"] || ""}
+                    onChange={(evento) =>
+                      setCamposAdicionais((atuais) => ({
+                        ...atuais,
+                        "formula.composicao": evento.target.value,
+                      }))
+                    }
+                    placeholder="Componentes, concentrações, modo de uso e observações"
+                  />
+                </label>
+              </div>
+            </section>
+          )}
 
           {parametrosPendentes.length >
             0 && (
@@ -2975,6 +3805,16 @@ function DocumentosPaciente({
           )}
 
           <footer className="documentos-paciente__acoes-emissao-assinada">
+            {!usaEditorEstruturadoServidor && (
+              <button
+                type="button"
+                className="documentos-paciente__secundario"
+                disabled={!modeloSelecionado || Boolean(assinaturaPendente)}
+                onClick={salvarRascunhoLocal}
+              >
+                <FiSave /> Salvar rascunho
+              </button>
+            )}
             <button
               type="button"
               className="documentos-paciente__emitir-sem-assinatura"
@@ -2983,6 +3823,7 @@ function DocumentosPaciente({
                 assinandoDocumento ||
                 emitindo ||
                 !modeloSelecionado ||
+                usaEditorEstruturadoServidor ||
                 Boolean(
                   assinaturaPendente,
                 )
@@ -3011,6 +3852,7 @@ function DocumentosPaciente({
                 emitindoSemAssinatura ||
                 emitindo ||
                 !modeloSelecionado ||
+                usaEditorEstruturadoServidor ||
                 Boolean(
                   assinaturaPendente,
                 )
@@ -3066,184 +3908,295 @@ function DocumentosPaciente({
         </form>
       )}
 
+      {(rascunhosPrescricao.length > 0 || rascunhosLocais.length > 0) && (
+        <section className="documentos-paciente__historico documentos-paciente__rascunhos">
+          <header>
+            <FiEdit3 />
+            <div>
+              <h3>
+                Rascunhos ({rascunhosPrescricao.length + rascunhosLocais.length})
+              </h3>
+              <p>
+                Rascunho não é documento emitido: abra, edite, emita ou
+                exclua. Rascunhos antigos continuam legíveis aqui até zerar.
+              </p>
+            </div>
+          </header>
+          <div className="documentos-paciente__lista">
+            {rascunhosPrescricao.map((prescricao) => (
+              <article key={prescricao.id}>
+                <header>
+                  <div>
+                    <FiFileText />
+                    <span className="documentos-paciente__status rascunho">
+                      Rascunho
+                      {!prescricao.profissionalId && !prescricao.profissional
+                        ? " incompleto — sem prescritor"
+                        : ""}
+                    </span>
+                  </div>
+                  <strong>{ROTULOS_TIPO_CLINICO[prescricao.tipo]}</strong>
+                </header>
+                <h4>
+                  {prescricao.titulo || ROTULOS_TIPO_CLINICO[prescricao.tipo]}
+                </h4>
+                <dl>
+                  <div>
+                    <dt>Itens</dt>
+                    <dd>{prescricao.itens.length}</dd>
+                  </div>
+                  <div>
+                    <dt>Prescritor</dt>
+                    <dd>{prescricao.profissional?.nome || "Não selecionado"}</dd>
+                  </div>
+                  <div>
+                    <dt>Atualizado</dt>
+                    <dd>{formatarDataHora(prescricao.updatedAt)}</dd>
+                  </div>
+                </dl>
+                <footer>
+                  <button
+                    type="button"
+                    className="visualizar"
+                    onClick={() => abrirRascunhoPrescricao(prescricao)}
+                  >
+                    <FiEdit3 /> Abrir e editar
+                  </button>
+                  <button
+                    type="button"
+                    className="baixar"
+                    disabled={processandoRascunhoId === prescricao.id}
+                    onClick={() => void emitirRascunhoPrescricao(prescricao)}
+                  >
+                    <FiSend />
+                    {processandoRascunhoId === prescricao.id
+                      ? "Emitindo..."
+                      : "Emitir"}
+                  </button>
+                  <button
+                    type="button"
+                    className="cancelar"
+                    disabled={processandoRascunhoId === prescricao.id}
+                    onClick={() => void excluirRascunhoPrescricao(prescricao)}
+                  >
+                    <FiTrash2 /> Excluir
+                  </button>
+                </footer>
+              </article>
+            ))}
+            {rascunhosLocais.map((rascunho) => (
+              <article key={rascunho.id}>
+                <header>
+                  <div>
+                    <FiFileText />
+                    <span className="documentos-paciente__status rascunho">
+                      Rascunho neste aparelho
+                    </span>
+                  </div>
+                </header>
+                <h4>{rascunho.titulo}</h4>
+                <dl>
+                  <div>
+                    <dt>Modelo</dt>
+                    <dd>{rascunho.modeloNome}</dd>
+                  </div>
+                  <div>
+                    <dt>Atualizado</dt>
+                    <dd>{formatarDataHora(rascunho.atualizadoEm)}</dd>
+                  </div>
+                </dl>
+                <footer>
+                  <button
+                    type="button"
+                    className="visualizar"
+                    onClick={() => reabrirRascunhoLocal(rascunho)}
+                  >
+                    <FiEdit3 /> Reabrir e emitir
+                  </button>
+                  <button
+                    type="button"
+                    className="cancelar"
+                    onClick={() => excluirRascunhoLocal(rascunho.id)}
+                  >
+                    <FiTrash2 /> Excluir
+                  </button>
+                </footer>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="documentos-paciente__historico">
         <header>
           <FiFileText />
-
           <div>
-            <h3>
-              {ehReceituario ? "Histórico do receituário" : "Histórico de documentos"}
-            </h3>
-
+            <h3>Histórico único de documentos</h3>
             <p>
-              Cada emissão preserva o conteúdo e a versão utilizados.
+              Emitidos e assinados de todos os tipos, inclusive os antigos
+              do Prescritor. Cada emissão preserva conteúdo e versão.
             </p>
           </div>
         </header>
+
+        <div className="documentos-paciente__contadores" aria-label="Contadores do histórico">
+          <span>Total: {contadores.total}</span>
+          <span>Emitidos: {contadores.porStatus.EMITIDO || 0}</span>
+          <span>Assinados: {contadores.porStatus.ASSINADO || 0}</span>
+          <span>Cancelados: {contadores.porStatus.CANCELADO || 0}</span>
+          <span>
+            Rascunhos: {rascunhosPrescricao.length + rascunhosLocais.length}
+          </span>
+        </div>
+
+        <div className="documentos-paciente__filtros-historico">
+          <label>
+            <span>Buscar</span>
+            <span className="documentos-paciente__busca">
+              <FiSearch />
+              <input
+                type="search"
+                value={buscaHistorico}
+                onChange={(evento) => setBuscaHistorico(evento.target.value)}
+                placeholder="Título, tipo, modelo ou profissional"
+              />
+            </span>
+          </label>
+          <label>
+            <span>Tipo</span>
+            <select
+              value={filtroTipoHistorico}
+              onChange={(evento) => setFiltroTipoHistorico(evento.target.value)}
+            >
+              <option value="">Todos os tipos</option>
+              {Object.entries(contadores.porTipo)
+                .sort(([a], [b]) => a.localeCompare(b, "pt-BR"))
+                .map(([tipo, quantidade]) => (
+                  <option key={tipo} value={tipo}>
+                    {tipo} ({quantidade})
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            <span>Status</span>
+            <select
+              value={filtroStatusHistorico}
+              onChange={(evento) => setFiltroStatusHistorico(evento.target.value)}
+            >
+              <option value="">Todos os status</option>
+              <option value="EMITIDO">Emitido</option>
+              <option value="ASSINADO">Assinado</option>
+              <option value="CANCELADO">Cancelado</option>
+            </select>
+          </label>
+        </div>
 
         {carregando ? (
           <div className="documentos-paciente__vazio">
             <FiLoader className="documentos-paciente__girando" />
             Carregando documentos...
           </div>
-        ) : documentos.length === 0 ? (
+        ) : documentosHistorico.length === 0 ? (
           <div className="documentos-paciente__vazio">
-            {ehReceituario
-              ? "Nenhuma receita/documento do receituário emitido para este paciente."
-              : "Nenhum documento emitido para este paciente."}
+            Nenhum documento emitido para este paciente.
+          </div>
+        ) : documentosFiltrados.length === 0 ? (
+          <div className="documentos-paciente__vazio">
+            Nenhum documento encontrado para a busca/filtro atual.
           </div>
         ) : (
           <div className="documentos-paciente__lista">
-            {documentos.map(
-              (documento) => (
-                <article
-                  key={documento.id}
-                  className={
-                    documento.status ===
-                    "CANCELADO"
-                      ? "cancelado"
-                      : ""
-                  }
-                >
-                  <header>
-                    <div>
-                      <FiFileText />
+            {documentosFiltrados.map((documento) => (
+              <article
+                key={documento.id}
+                className={documento.status === "CANCELADO" ? "cancelado" : ""}
+              >
+                <header>
+                  <div>
+                    <FiFileText />
+                    <span
+                      className={`documentos-paciente__status ${classeStatusDocumento(documento.status)}`}
+                    >
+                      {rotuloStatusDocumento(documento.status)}
+                    </span>
+                  </div>
+                  <strong>{`Versão ${documento.modeloVersao || 1}`}</strong>
+                </header>
 
-                      <span
-                        className={`documentos-paciente__status ${documento.status.toLowerCase()}`}
+                <h4>{documento.titulo}</h4>
+
+                <dl>
+                  <div>
+                    <dt>Tipo</dt>
+                    <dd>{documento.tipoDocumento.nome}</dd>
+                  </div>
+                  <div>
+                    <dt>Modelo</dt>
+                    <dd>{nomeModeloHistorico(documento, modelos)}</dd>
+                  </div>
+                  <div>
+                    <dt>Profissional</dt>
+                    <dd>{nomeProfissionalHistorico(documento, prescricoes)}</dd>
+                  </div>
+                  <div>
+                    <dt>Emissão</dt>
+                    <dd>
+                      {formatarDataHora(documento.emitidoEm || documento.createdAt)}
+                    </dd>
+                  </div>
+                </dl>
+
+                <footer>
+                  <button
+                    type="button"
+                    className="visualizar"
+                    onClick={() => {
+                      try {
+                        abrirVisualizacao(documento.titulo, documento.conteudoHtml);
+                      } catch (erroVisualizacao) {
+                        setErro(obterMensagemErro(erroVisualizacao));
+                      }
+                    }}
+                  >
+                    <FiEye /> Visualizar
+                  </button>
+
+                  <button
+                    type="button"
+                    className="baixar"
+                    disabled={processandoId === documento.id}
+                    onClick={() => void baixarDocumento(documento)}
+                  >
+                    <FiDownload /> PDF
+                  </button>
+
+                  {podeEmitir &&
+                    documento.status !== "ASSINADO" &&
+                    documento.status !== "CANCELADO" && (
+                      <button
+                        type="button"
+                        className="visualizar"
+                        disabled={processandoId === documento.id}
+                        onClick={() => void assinarDocumentoHistorico(documento)}
                       >
-                        {documento.status ===
-                        "CANCELADO"
-                          ? "Cancelado"
-                          : "Emitido"}
-                      </span>
-                    </div>
+                        <FiShieldAssinatura /> Assinar
+                      </button>
+                    )}
 
-                    <strong>
-                      {`Versão ${documento.modeloVersao || 1}`}
-                    </strong>
-                  </header>
-
-                  <h4>
-                    {documento.titulo}
-                  </h4>
-
-                  <dl>
-                    <div>
-                      <dt>Tipo</dt>
-
-                      <dd>
-                        {
-                          documento
-                            .tipoDocumento
-                            .nome
-                        }
-                      </dd>
-                    </div>
-
-                    <div>
-                      <dt>Modelo</dt>
-
-                      <dd>
-                        {documento
-                          .modelo
-                          ?.nome ||
-                          "Modelo removido"}
-                      </dd>
-                    </div>
-
-                    <div>
-                      <dt>Profissional</dt>
-
-                      <dd>
-                        {documento
-                          .profissional
-                          ?.nome ||
-                          "Não informado"}
-                      </dd>
-                    </div>
-
-                    <div>
-                      <dt>Emissão</dt>
-
-                      <dd>
-                        {formatarDataHora(
-                          documento.emitidoEm ||
-                            documento.createdAt,
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  <footer>
+                  {podeCancelar && documento.status !== "CANCELADO" && (
                     <button
                       type="button"
-                      className="visualizar"
-                      onClick={() => {
-                        try {
-                          abrirVisualizacao(
-                            documento.titulo,
-                            documento.conteudoHtml,
-                          );
-                        }
-                        catch (
-                          erroVisualizacao
-                        ) {
-                          setErro(
-                            obterMensagemErro(
-                              erroVisualizacao,
-                            ),
-                          );
-                        }
-                      }}
+                      className="cancelar"
+                      disabled={processandoId === documento.id}
+                      onClick={() => void cancelarDocumento(documento)}
                     >
-                      <FiEye />
-                      Visualizar
+                      <FiSlash /> Cancelar
                     </button>
-
-                    <button
-                      type="button"
-                      className="baixar"
-                      disabled={
-                        processandoId ===
-                        documento.id
-                      }
-                      onClick={
-                        () =>
-                          void baixarDocumento(
-                            documento,
-                          )
-                      }
-                    >
-                      <FiDownload />
-                      PDF
-                    </button>
-
-                    {podeCancelar &&
-                      documento.status !==
-                        "CANCELADO" && (
-                        <button
-                          type="button"
-                          className="cancelar"
-                          disabled={
-                            processandoId ===
-                            documento.id
-                          }
-                          onClick={
-                            () =>
-                              void cancelarDocumento(
-                                documento,
-                              )
-                          }
-                        >
-                          <FiSlash />
-                          Cancelar
-                        </button>
-                      )}
-                  </footer>
-                </article>
-              ),
-            )}
+                  )}
+                </footer>
+              </article>
+            ))}
           </div>
         )}
       </section>

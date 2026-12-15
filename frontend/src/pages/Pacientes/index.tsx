@@ -1,6 +1,8 @@
+import { criarControladorAvisos } from "../../utils/avisos";
 import {
   type FormEvent,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -209,6 +211,9 @@ function Pacientes() {
     setErro,
   ] =
     useState("");
+  // Sucesso × erro mutuamente exclusivos (varredura 12).
+  const { mostrarSucesso: mostrarMensagem, mostrarErro } =
+    criarControladorAvisos(setMensagem, setErro);
 
   // REDESIGN_PACIENTES_HOMOLOGACAO_V3
   const [
@@ -217,6 +222,12 @@ function Pacientes() {
   ] =
     useState(false);
 
+  // Erro dentro do drawer (ex.: nascimento futuro) recebe foco uma
+  // vez, quando aparece — sem roubar o foco a cada tecla digitada.
+  const erroFormularioRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (erro && formularioAberto) erroFormularioRef.current?.focus();
+  }, [erro, formularioAberto]);
   // PACIENTES_LISTA_PREMIUM_V4
   const [cadastroRapido, setCadastroRapido] = useState(true);
   const [pacienteRecemCriado, setPacienteRecemCriado] = useState<{
@@ -243,7 +254,7 @@ function Pacientes() {
     } catch (error) {
       console.error(error);
 
-      setErro(
+      mostrarErro(
         "Não foi possível carregar as opções do cadastro.",
       );
     }
@@ -259,7 +270,7 @@ function Pacientes() {
   ) {
     try {
       setCarregando(true);
-      setErro("");
+      mostrarErro("");
 
       const params: Record<
         string,
@@ -300,7 +311,7 @@ function Pacientes() {
     } catch (error) {
       console.error(error);
 
-      setErro(
+      mostrarErro(
         "Não foi possível carregar os pacientes.",
       );
     } finally {
@@ -396,15 +407,15 @@ function Pacientes() {
       null,
     );
 
-    setErro("");
-    setMensagem("");
+    mostrarErro("");
+    mostrarMensagem("");
   }
 
   function abrirNovoPaciente() {
     limparFormulario();
     setCadastroRapido(true);
 
-    setMensagem("");
+    mostrarMensagem("");
 
     setFormularioAberto(
       true,
@@ -434,12 +445,12 @@ function Pacientes() {
     event.preventDefault();
 
     if (!formulario.nome.trim()) {
-      setErro("Informe o nome completo do paciente.");
+      mostrarErro("Informe o nome completo do paciente.");
       return;
     }
     const erroNascimento = erroDataNascimento(formulario.dataNascimento);
     if (erroNascimento) {
-      setErro(erroNascimento);
+      mostrarErro(erroNascimento);
       return;
     }
 
@@ -490,8 +501,8 @@ function Pacientes() {
 
     try {
       setSalvando(true);
-      setErro("");
-      setMensagem("");
+      mostrarErro("");
+      mostrarMensagem("");
 
       const dadosPaciente = {
         ...formulario,
@@ -507,7 +518,7 @@ function Pacientes() {
           dadosPaciente,
         );
 
-        setMensagem(
+        mostrarMensagem(
           "Paciente atualizado com sucesso.",
         );
       } else {
@@ -516,7 +527,7 @@ function Pacientes() {
           dadosPaciente,
         );
 
-        setMensagem(
+        mostrarMensagem(
           "Paciente cadastrado com sucesso.",
         );
         if (resposta.data?.id) {
@@ -548,12 +559,12 @@ function Pacientes() {
           error,
         )
       ) {
-        setErro(
+        mostrarErro(
           error.response?.data?.erro ||
             "Não foi possível salvar o paciente.",
         );
       } else {
-        setErro(
+        mostrarErro(
           "Não foi possível salvar o paciente.",
         );
       }
@@ -729,8 +740,8 @@ dataUltimoContato:
     setFormulario(formularioEdicao);
     setFormularioBase(formularioEdicao);
 
-    setMensagem("");
-    setErro("");
+    mostrarMensagem("");
+    mostrarErro("");
 
     setFormularioAberto(
       true,
@@ -756,14 +767,14 @@ dataUltimoContato:
     }
 
     try {
-      setErro("");
-      setMensagem("");
+      mostrarErro("");
+      mostrarMensagem("");
 
       await api.delete(
         `/pacientes/${paciente.id}`,
       );
 
-      setMensagem(
+      mostrarMensagem(
         "Paciente excluído com sucesso.",
       );
 
@@ -778,7 +789,7 @@ dataUltimoContato:
     } catch (error) {
       console.error(error);
 
-      setErro(
+      mostrarErro(
         "Não foi possível excluir o paciente.",
       );
     }
@@ -899,7 +910,7 @@ dataUltimoContato:
         />
       )}
 
-      {erro && (
+      {erro && !formularioAberto && (
         <div role="alert" className="alert alert-error">
           {erro}
         </div>
@@ -928,6 +939,16 @@ dataUltimoContato:
             }
           >
             <section className="patient-form-card">
+              {erro && (
+                <div
+                  role="alert"
+                  className="alert alert-error"
+                  tabIndex={-1}
+                  ref={erroFormularioRef}
+                >
+                  {erro}
+                </div>
+              )}
               <button
                 type="button"
                 className="patient-form-close"
