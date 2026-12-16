@@ -387,13 +387,13 @@ function somarDiasChave(chave, dias) {
 //   não confirmou;
 // - confirmados: status CONFIRMADO.
 // aguardando = semMensagem + enviadosAguardandoResposta + falhou.
-export function resumirConfirmacoes(confirmacoes = [], { inicio = null, fim = null } = {}) {
+export function resumirConfirmacoes(confirmacoes = [], { inicio = null, fim = null, agora = null } = {}) {
   const contar = (status) =>
     confirmacoes.filter((item) => item.statusConfirmacao === status).length;
   // "Hoje" é o dia corrente em São Paulo, nunca derivado do início
   // da janela: meia-noite UTC é 21h do dia anterior em SP e jogava
   // os atendimentos de hoje para "amanhã" (provado em Postgres real).
-  const chaveHoje = chaveDataSaoPaulo(new Date());
+  const chaveHoje = chaveDataSaoPaulo(agora ? new Date(agora) : new Date());
   const chaveAmanha = somarDiasChave(chaveHoje, 1);
   const ativos = confirmacoes.filter(
     (item) => !["CANCELADO", "FALTOU"].includes(item.status),

@@ -553,6 +553,91 @@ export function mesclarPorId<T extends { id: string }>(atuais: T[], novos: T[]):
   return [...atuais, ...novos.filter((item) => !vistos.has(item.id))];
 }
 
+// Rascunho recém-salvo entra/atualiza na lista NA HORA (varredura
+// 14), sem depender do refetch nem do botão Atualizar: salvar de
+// novo o mesmo rascunho substitui o item pelo id — nunca duplica —
+// e o item salvo vai para o topo da seção Rascunhos.
+export function inserirOuAtualizarPorId<T extends { id: string }>(
+  atuais: T[],
+  item: T,
+): T[] {
+  return [item, ...atuais.filter((atual) => atual.id !== item.id)];
+}
+
+// Resposta de carregamento só vale se for a mais recente pedida
+// (varredura 14): carga antiga que resolve depois da nova — ex.:
+// foco na janela antes de salvar o rascunho/criar o profissional —
+// não apaga o que a carga nova (ou o salvamento) já mostrou.
+export function respostaEhMaisRecente(
+  sequenciaResposta: number,
+  sequenciaAtual: number,
+): boolean {
+  return sequenciaResposta === sequenciaAtual;
+}
+
+// Impressão digital estável do payload de emissão por modelo:
+// mesma emissão (retry) = mesma impressão, independente da ordem
+// das chaves; qualquer campo alterado = emissão nova de propósito.
+export function impressaoDigitalEmissao(valor: unknown): string {
+  if (Array.isArray(valor)) {
+    return `[${valor.map((item) => impressaoDigitalEmissao(item)).join(",")}]`;
+  }
+  if (valor && typeof valor === "object") {
+    const entradas = Object.entries(valor as Record<string, unknown>)
+      .filter(([, item]) => item !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b));
+    return `{${entradas
+      .map(([chave, item]) => `${JSON.stringify(chave)}:${impressaoDigitalEmissao(item)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(valor ?? null);
+}
+
+export interface EstadoChaveEmissao {
+  impressao: string;
+  chave: string;
+}
+
+// Chave de idempotência da emissão por modelo (varredura 14):
+// retry do MESMO payload (resposta perdida, PDF que falhou depois
+// de emitir) reusa a chave e o backend devolve o documento já
+// emitido em vez de criar outro; payload alterado gera chave nova.
+export function resolverChaveEmissao(
+  atual: EstadoChaveEmissao | null,
+  impressao: string,
+  gerarChave: () => string,
+): EstadoChaveEmissao {
+  if (atual && atual.impressao === impressao && atual.chave) return atual;
+  return { impressao, chave: gerarChave() };
+}
+
+// Retry de emissão estruturada cujo documento JÁ foi emitido
+// (resposta da primeira emissão se perdeu): o backend barra com
+// 409 nomeado — a tela reconhece, recarrega e aponta o histórico,
+// em vez de travar num erro ou emitir duplicado. Rascunho
+// cancelado não é "já emitido".
+export function erroEhDocumentoJaEmitido(erro: unknown): boolean {
+  const resposta = (
+    erro as {
+      response?: {
+        status?: number;
+        data?: { codigo?: string; detalhes?: { status?: string } };
+      };
+    } | null
+  )?.response;
+  if (!resposta || resposta.status !== 409) return false;
+  const codigo = String(resposta.data?.codigo || "");
+  if (
+    codigo === "PRESCRICAO_JA_EMITIDA" ||
+    codigo === "PRESCRICAO_JA_PROCESSADA" ||
+    codigo === "CONFLITO_EMISSAO_PRESCRICAO"
+  ) {
+    return true;
+  }
+  const status = String(resposta.data?.detalhes?.status || "").toUpperCase();
+  return status === "EMITIDA" || status === "ASSINADA";
+}
+
 // Aba legada (?aba=receituario/prescritor) cai em Documentos.
 export function abaLegadaEhDocumentos(aba: string | null | undefined): boolean {
   return aba === "documentos" || aba === "receituario" || aba === "prescritor";

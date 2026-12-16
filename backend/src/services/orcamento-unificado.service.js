@@ -17,6 +17,11 @@ import {
   limparTextoFinanceiroVisivel,
 } from "./cobranca-unica.service.js";
 import {
+  liberarProducoesDaContaQuitada,
+  reverterProducoesVinculadas,
+  vincularProducoesSemConta,
+} from "./gestao-repasse-profissional.service.js";
+import {
   executarComAcessoEntreAreas,
   obterAreaAtivaContexto,
 } from "../lib/contexto-area-requisicao.js";
@@ -640,6 +645,44 @@ async function garantirSemContaParaCortesia(cliente, vinculo, rotulo) {
   }
 }
 
+// Cortesia com produção já registrada (item concluído/evolução
+// vinculada antes do desconto de 100%): aprovar sem conta NÃO pode
+// deixar produção/repasse previstos fantasmas sem cobrança para
+// liberar (varredura 14). Produção com outra conta ativa bloqueia
+// orientando cancelar a conta; sem conta ativa, a produção é
+// revertida na mesma transação da aprovação (repasse fechado/pago
+// bloqueia 409 no núcleo de reversão).
+async function reverterProducoesParaCortesia(cliente, {
+  pacienteId, areaSistema, rotulo, condicoes,
+}) {
+  const vazio = { quantidade: 0, valorProducao: 0, valorRepasse: 0 };
+  if (!cliente.producaoProfissional?.findMany || !condicoes.length) return vazio;
+  const producoes = await cliente.producaoProfissional.findMany({
+    where: {
+      pacienteId,
+      areaSistema,
+      statusRepasse: { not: "CANCELADO" },
+      OR: condicoes,
+    },
+    include: { contaReceber: { select: { id: true, status: true } } },
+  }).catch(() => []);
+  if (!producoes?.length) return vazio;
+  const comContaAtiva = producoes.filter(
+    (producao) => producao.contaReceberId
+      && producao.contaReceber?.status !== "CANCELADA",
+  );
+  if (comContaAtiva.length) {
+    throw erroOrcamentoUnificado(
+      `Já existe conta a receber vinculada à produção deste ${rotulo}. Para aprovar como cortesia (valor zero), cancele a conta no financeiro do paciente antes — o cancelamento reverte produção e repasse junto.`,
+      409,
+      "CONTA_EXISTENTE_PARA_CORTESIA",
+    );
+  }
+  return reverterProducoesVinculadas(cliente, producoes, {
+    motivo: `Produção/repasse cancelados pela aprovação como cortesia (desconto de 100%, sem conta a receber) deste ${rotulo}.`,
+  });
+}
+
 function validarValorAprovacao(valorTotalCentavos, rotulo) {
   if (valorTotalCentavos < 0) {
     throw erroOrcamentoUnificado(
@@ -682,12 +725,25 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
   let adotada = false;
   let origemAdotavel = null;
   let forma = null;
+  let producoesVinculadas = 0;
+  let producoesRevertidasCortesia = null;
   if (cortesia) {
     await garantirSemContaParaCortesia(
       cliente,
       { orcamentoId: orcamento.id },
       "orçamento",
     );
+    producoesRevertidasCortesia = await reverterProducoesParaCortesia(cliente, {
+      pacienteId: orcamento.pacienteId,
+      areaSistema: orcamento.areaSistema,
+      rotulo: "orçamento",
+      condicoes: [
+        { dadosSnapshot: { path: ["orcamentoId"], equals: orcamento.id } },
+        ...(orcamento.itens || []).map((item) => ({
+          dadosSnapshot: { path: ["orcamentoItemId"], equals: item.id },
+        })),
+      ],
+    });
   } else {
     forma = await validarFormaPagamentoCadastrada(
       cliente,
@@ -720,6 +776,20 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
       primeiroVencimento,
       formaPagamentoNome: forma?.nome || null,
     }));
+    // Produção concluída/vinculada antes da conta existir passa a
+    // apontar para a conta reaproveitada/criada (varredura 14:
+    // nunca "Sem conta vinculada" com cobrança existente); conta
+    // adotada já quitada libera o repasse previsto na hora.
+    producoesVinculadas = await vincularProducoesSemConta(cliente, {
+      contaId: conta.id,
+      pacienteId: orcamento.pacienteId,
+      areaSistema: orcamento.areaSistema,
+      orcamentoId: orcamento.id,
+      orcamentoItemIds: (orcamento.itens || []).map((item) => item.id),
+    });
+    if (conta.status === "PAGA") {
+      await liberarProducoesDaContaQuitada(cliente, conta.id);
+    }
   }
 
   const atualizado = await cliente.orcamento.update({
@@ -748,6 +818,8 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
       ? "Orçamento aprovado como cortesia (valor zero): nenhuma conta a receber foi gerada."
       : adotada ? avisoReutilizacaoConta(origemAdotavel) : null,
     cortesia,
+    producoesVinculadas,
+    producoesRevertidasCortesia,
     idempotente: !criada && !sincronizada,
   };
 }
@@ -869,12 +941,25 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
     : await validarFormaPagamentoCadastrada(cliente, edicao.formaPagamento, {
         areaSistema: plano.areaSistema,
       });
+  let producoesRevertidasCortesia = null;
   if (cortesia) {
     await garantirSemContaParaCortesia(
       cliente,
       { planoTratamentoOdontologicoId: plano.id },
       "plano",
     );
+    producoesRevertidasCortesia = await reverterProducoesParaCortesia(cliente, {
+      pacienteId: plano.prontuario.pacienteId,
+      areaSistema: plano.areaSistema,
+      rotulo: "plano",
+      condicoes: [
+        { dadosSnapshot: { path: ["planoId"], equals: plano.id } },
+        ...(plano.itens || []).flatMap((item) => [
+          { dadosSnapshot: { path: ["planoItemId"], equals: item.id } },
+          { origem: "ODONTOLOGIA_PLANO_ITEM", origemRegistroId: item.id },
+        ]),
+      ],
+    });
   }
 
   // Conta gerada na conclusão do plano (produções vinculadas) ou no
@@ -942,6 +1027,23 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
     formaPagamentoNome: forma?.nome || null,
   });
 
+  // Item concluído antes da aprovação gerou produção sem conta:
+  // a conta do plano (criada/adotada/reaproveitada) passa a ser a
+  // conta dela; já quitada, libera o repasse previsto (v14).
+  let producoesVinculadas = 0;
+  if (conta) {
+    producoesVinculadas = await vincularProducoesSemConta(cliente, {
+      contaId: conta.id,
+      pacienteId: plano.prontuario.pacienteId,
+      areaSistema: plano.areaSistema,
+      planoId: plano.id,
+      planoItemIds: (plano.itens || []).map((item) => item.id),
+    });
+    if (conta.status === "PAGA") {
+      await liberarProducoesDaContaQuitada(cliente, conta.id);
+    }
+  }
+
   const atualizado = await cliente.planoTratamentoOdontologico.update({
     where: { id: plano.id },
     data: {
@@ -969,6 +1071,8 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
       ? "Plano aprovado como cortesia (valor zero): nenhuma conta a receber foi gerada."
       : adotada ? avisoReutilizacaoConta(origemAdotavelPlano) : null,
     cortesia,
+    producoesVinculadas,
+    producoesRevertidasCortesia,
     idempotente: !criada && !sincronizada,
   };
 }

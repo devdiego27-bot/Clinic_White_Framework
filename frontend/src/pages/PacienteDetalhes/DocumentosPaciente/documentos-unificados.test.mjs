@@ -14,7 +14,12 @@ import {
   variaveisNaoResolvidasDocumento,
   contadoresHistorico,
   ehModeloClinicoPadrao,
+  erroEhDocumentoJaEmitido,
   filtrarHistoricoDocumentos,
+  impressaoDigitalEmissao,
+  inserirOuAtualizarPorId,
+  resolverChaveEmissao,
+  respostaEhMaisRecente,
   mesclarPorId,
   nomeModeloHistorico,
   nomeProfissionalHistorico,
@@ -273,4 +278,181 @@ test("defeito 5: variável clínica genérica é falta nomeada; real resolve", (
     }),
     [],
   );
+});
+
+// Varredura 14 parte 2 — rascunho visível na hora, formulário não
+// limpa ao salvar, profissional recém-criado sem Atualizar e retry
+// de emissão sem duplicar (defeitos média/baixa do portão).
+test("varredura14 média: rascunho salvo entra/atualiza na lista na hora, sem duplicar", () => {
+  const antigo = { id: "r1", titulo: "Receita", status: "RASCUNHO" };
+  const outro = { id: "r2", titulo: "Atestado", status: "RASCUNHO" };
+  // Salvar novo: aparece já, no topo, sem esperar refetch/Atualizar.
+  assert.deepEqual(
+    inserirOuAtualizarPorId([outro], antigo).map((i) => i.id),
+    ["r1", "r2"],
+  );
+  // Salvar de novo o mesmo: substitui pelo id, contagem não cresce.
+  const atualizado = { ...antigo, titulo: "Receita revisada" };
+  const lista = inserirOuAtualizarPorId([antigo, outro], atualizado);
+  assert.equal(lista.length, 2);
+  assert.equal(lista[0].titulo, "Receita revisada");
+  // Emitir: o mesmo item vira EMITIDA e sai do filtro de rascunhos.
+  const emitida = { ...antigo, status: "EMITIDA" };
+  assert.equal(
+    inserirOuAtualizarPorId(lista, emitida).filter(
+      (i) => i.status === "RASCUNHO",
+    ).length,
+    1,
+  );
+});
+
+test("varredura14 média: tela guarda o rascunho salvo em edição e confirma junto à ação (fonte)", () => {
+  const tela = ler("./index.tsx");
+  // Pai usa a resposta do salvamento: lista imediata + continua em
+  // edição (salvar de novo = PATCH do mesmo id) + confirmação.
+  assert.match(tela, /function aoSalvarRascunhoEstruturado/);
+  assert.match(tela, /inserirOuAtualizarPorId\(atuais, salva\)/);
+  assert.match(tela, /setRascunhoEmEdicao\(salva\)/);
+  assert.match(tela, /aoSalvar=\{aoSalvarRascunhoEstruturado\}/);
+  // Não volta ao comportamento que limpava: zerar a edição ao
+  // salvar nem chave do editor dependente do id do rascunho.
+  assert.doesNotMatch(
+    tela,
+    /aoSalvar=\{\(\) => \{\s*setRascunhoEmEdicao\(null\)/,
+  );
+  assert.doesNotMatch(tela, /key=\{`\$\{rascunhoEmEdicao\?\.id/);
+  assert.match(tela, /key=\{chaveEditorEstruturado\}/);
+  // Confirmação junto à ação nas duas áreas: MensagemAcao no
+  // editor estruturado (Odontologia) e no rodapé (modelo/local).
+  assert.equal(
+    (tela.match(/<MensagemAcao sucesso=\{mensagemSucessoDocumentos\} \/>/g) || [])
+      .length,
+    2,
+  );
+  assert.match(tela, /já visível na seção Rascunhos abaixo/);
+  // Rascunho local (Harmonização/customizado): upsert por id, sem
+  // limpar o formulário e sem modal de sucesso.
+  assert.match(tela, /inserirOuAtualizarPorId\(rascunhosLocaisRef\.current, rascunho\)/);
+  assert.doesNotMatch(tela, /title: "Rascunho salvo"/);
+  const salvarLocal = tela.slice(
+    tela.indexOf("function salvarRascunhoLocal"),
+    tela.indexOf("function reabrirRascunhoLocal"),
+  );
+  assert.doesNotMatch(
+    salvarLocal,
+    /limparFormulario|setModeloId\(""\)|setTitulo\(""\)|setCamposAdicionais\(\{\}\)/,
+  );
+});
+
+test("varredura14 média: nenhum editor limpa o formulário ao salvar; clique duplo não duplica (fonte)", () => {
+  for (const editor of [
+    "EditorReceitaOdontologica",
+    "EditorFormulaOdontologica",
+    "EditorExamesCirurgiasOdontologicos",
+    "EditorAtestadoOdontologico",
+  ]) {
+    const fonte = ler(
+      `../OdontologiaPaciente/PrescritorOdontologico/${editor}/index.tsx`,
+    );
+    // Guarda síncrona de salvamento nos 4 editores.
+    assert.match(fonte, /salvandoRef\.current/, editor);
+    // Salvar entrega a prescrição salva ao pai (id p/ atualizar).
+    assert.match(fonte, /aoSalvar\?\.\(\s*resposta\.prescricao/, editor);
+  }
+  const receita = ler(
+    "../OdontologiaPaciente/PrescritorOdontologico/EditorReceitaOdontologica/index.tsx",
+  );
+  // Receita era o editor que limpava ao salvar: não limpa mais
+  // (limpar segue só no botão manual e ao cancelar/trocar modelo).
+  const salvarReceita = receita.slice(
+    receita.indexOf("async function salvarRascunho"),
+    receita.indexOf("return (", receita.indexOf("async function salvarRascunho")),
+  );
+  assert.doesNotMatch(salvarReceita, /limparFormulario\(\)/);
+});
+
+test("varredura14 baixa: profissional recém-criado aparece ao abrir o seletor/trocar, sem Atualizar (fonte)", () => {
+  const tela = ler("./index.tsx");
+  // Refetch ao abrir o seletor, ao montar/trocar de área e ao
+  // voltar o foco (carregarDados) — sem reload nem Atualizar.
+  assert.match(tela, /onFocus=\{\(\) => void carregarProfissionais\(\)\}/);
+  assert.match(tela, /void carregarProfissionais\(\);\n.*\[areaTela\]/s);
+  // Resposta antiga não apaga a lista nova (profissional some).
+  assert.match(tela, /sequenciaProfissionaisRef/);
+  assert.match(tela, /sequenciaCargaRef/);
+  assert.equal(respostaEhMaisRecente(3, 3), true);
+  assert.equal(respostaEhMaisRecente(2, 3), false);
+});
+
+test("varredura14 retry: mesma emissão reusa a chave; conteúdo alterado gera outra", () => {
+  const payload = {
+    pacienteId: "pac-1",
+    modeloId: "mod-1",
+    titulo: "Declaração",
+    camposAdicionais: { "campo.regiao": "Lábios", "campo.obs": "x" },
+    profissionalId: "prof-1",
+  };
+  // Ordem das chaves não muda a impressão (retry idêntico).
+  const reordenado = {
+    profissionalId: "prof-1",
+    camposAdicionais: { "campo.obs": "x", "campo.regiao": "Lábios" },
+    titulo: "Declaração",
+    modeloId: "mod-1",
+    pacienteId: "pac-1",
+  };
+  assert.equal(
+    impressaoDigitalEmissao(payload),
+    impressaoDigitalEmissao(reordenado),
+  );
+  let geradas = 0;
+  const gerar = () => `chave-${++geradas}`;
+  const primeira = resolverChaveEmissao(
+    null,
+    impressaoDigitalEmissao(payload),
+    gerar,
+  );
+  const retry = resolverChaveEmissao(
+    primeira,
+    impressaoDigitalEmissao(reordenado),
+    gerar,
+  );
+  assert.equal(retry.chave, primeira.chave);
+  assert.equal(geradas, 1);
+  // Editou o conteúdo: emissão nova de propósito, chave nova.
+  const alterado = { ...payload, titulo: "Declaração corrigida" };
+  const nova = resolverChaveEmissao(
+    primeira,
+    impressaoDigitalEmissao(alterado),
+    gerar,
+  );
+  assert.notEqual(nova.chave, primeira.chave);
+});
+
+test("varredura14 retry: emissão estruturada já emitida é reconhecida, cancelada não", () => {
+  const erro409 = (codigo, status) => ({
+    response: { status: 409, data: { codigo, detalhes: { status } } },
+  });
+  assert.equal(erroEhDocumentoJaEmitido(erro409("PRESCRICAO_JA_EMITIDA")), true);
+  assert.equal(
+    erroEhDocumentoJaEmitido(erro409("PRESCRICAO_NAO_EDITAVEL", "EMITIDA")),
+    true,
+  );
+  assert.equal(
+    erroEhDocumentoJaEmitido(erro409("PRESCRICAO_NAO_EDITAVEL", "CANCELADA")),
+    false,
+  );
+  assert.equal(
+    erroEhDocumentoJaEmitido({ response: { status: 500, data: {} } }),
+    false,
+  );
+  assert.equal(erroEhDocumentoJaEmitido(new Error("rede")), false);
+  const tela = ler("./index.tsx");
+  // Os três caminhos de emissão tratam o já-emitido sem duplicar e
+  // têm guarda síncrona contra clique duplo.
+  assert.equal(
+    (tela.match(/erroEhDocumentoJaEmitido\(erro/g) || []).length,
+    3,
+  );
+  assert.match(tela, /emissaoEmAndamentoRef\.current\) return/);
+  assert.match(tela, /chaveEmissao: chaveEmissaoPara\(/);
 });

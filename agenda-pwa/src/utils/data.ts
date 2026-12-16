@@ -126,3 +126,49 @@ export function agendamentoAcontecendoAgora(
   if (Number.isNaN(inicio) || Number.isNaN(fim)) return false;
   return inicio <= instante && instante < fim;
 }
+
+// Contagem única do PWA (varredura 14): Hoje e Agenda contavam
+// "ativos" com filtro copiado; o critério mora aqui e tem teste
+// (varredura14-pwa.test.mjs). Ativo = sem CANCELADO e sem FALTOU,
+// mesmo critério da agenda web/Central (varredura 13).
+export function contarAtendimentosAtivos(
+  itens: { status: string }[],
+): number {
+  return itens.filter(
+    (item) => !["CANCELADO", "FALTOU"].includes(item.status),
+  ).length;
+}
+
+export function resumoAgendamentosDoDia<
+  T extends { inicio: string; status: string },
+>(agendamentos: T[], agora: Date = new Date()) {
+  const doDia = agendamentos.filter((item) =>
+    mesmaData(new Date(item.inicio), agora),
+  );
+  const ativos = doDia.filter(
+    (item) => !["CANCELADO", "FALTOU"].includes(item.status),
+  );
+  const contar = (status: string) =>
+    ativos.filter((item) => item.status === status).length;
+  return {
+    doDia,
+    ativos,
+    pendentes: contar("AGENDADO"),
+    confirmados: contar("CONFIRMADO"),
+    atendidos: contar("ATENDIDO"),
+    emAtendimento: contar("EM_ATENDIMENTO"),
+    faltas: doDia.filter((item) => item.status === "FALTOU").length,
+  };
+}
+
+// Deduplica por id (varredura 13): bloqueio "Ambas" volta nas duas
+// áreas e contava/listava duas vezes. Extraído para teste na
+// varredura 14; comportamento idêntico ao inline anterior.
+export function deduplicarPorId<T extends { id: string }>(itens: T[]): T[] {
+  const vistos = new Set<string>();
+  return itens.filter((item) => {
+    if (vistos.has(item.id)) return false;
+    vistos.add(item.id);
+    return true;
+  });
+}

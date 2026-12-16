@@ -424,6 +424,28 @@ export function montarDescricaoAuditoriaGeral({
     if (estoque.detalhe) descricao = `${descricao} ${estoque.detalhe}`;
     dadosResumo = { ...dadosResumo, ...estoque.dados };
   }
+  // Cancelar conta revertendo produção/repasse (varredura 14):
+  // UMA entrada nomeando a reversão com valores, nunca entrada
+  // separada por produção nem cancelamento silencioso do repasse.
+  const revertidas = corpoResposta?.producoesRevertidas
+    || corpoResposta?.producoesRevertidasCortesia
+    || corpoResposta?.contaReceberGerada?.producoesRevertidasCortesia
+    || null;
+  if (revertidas && Number(revertidas.quantidade) > 0) {
+    const fmt = (valor) => Number(valor || 0).toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    });
+    descricao = `${descricao} Produção/repasse revertidos junto: ${revertidas.quantidade} produção(ões) de ${fmt(revertidas.valorProducao)}, repasse de ${fmt(revertidas.valorRepasse)} cancelado(s) (fora dos totais).`;
+    dadosResumo = {
+      ...dadosResumo,
+      producoesRevertidas: {
+        quantidade: revertidas.quantidade,
+        valorProducao: revertidas.valorProducao,
+        valorRepasse: revertidas.valorRepasse,
+      },
+    };
+  }
   const idempotente = Boolean(
     corpoResposta?.idempotente
     || corpoResposta?.jaCancelado

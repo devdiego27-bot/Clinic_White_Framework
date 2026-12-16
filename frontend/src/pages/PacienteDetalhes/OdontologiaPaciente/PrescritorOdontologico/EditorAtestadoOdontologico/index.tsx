@@ -2,6 +2,7 @@ import axios from "axios";
 
 import {
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -163,6 +164,8 @@ export default function EditorAtestadoOdontologico({
     useState(
       false,
     );
+  // Clique duplo ao salvar não cria dois rascunhos (varredura 14).
+  const salvandoRef = useRef(false);
 
   const [
     erro,
@@ -312,6 +315,8 @@ export default function EditorAtestadoOdontologico({
 
     const dados = montarDados();
 
+    if (salvandoRef.current) return;
+    salvandoRef.current = true;
     try {
       setSalvando(
         true,
@@ -365,6 +370,7 @@ export default function EditorAtestadoOdontologico({
       );
     }
     finally {
+      salvandoRef.current = false;
       setSalvando(
         false,
       );

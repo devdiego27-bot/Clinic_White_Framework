@@ -3,6 +3,7 @@ import axios from "axios";
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -470,6 +471,8 @@ function EditorReceitaOdontologica({
     useState(
       false,
     );
+  // Clique duplo ao salvar não cria dois rascunhos (varredura 14).
+  const salvandoRef = useRef(false);
 
   const [
     erro,
@@ -510,6 +513,12 @@ function EditorReceitaOdontologica({
       if (
         !prescricaoInicial
       ) {
+        // Sem rascunho em edição (trocar de modelo/cancelar): o
+        // formulário limpa aqui, sem depender de remontar o editor
+        // — salvar rascunho NÃO passa por aqui (varredura 14).
+        limparFormulario();
+        setErro("");
+        setSucesso("");
         return;
       }
 
@@ -561,7 +570,7 @@ function EditorReceitaOdontologica({
       );
 
       setSucesso(
-        "Rascunho carregado para edição.",
+        "",
       );
     },
     [
@@ -1022,6 +1031,8 @@ function EditorReceitaOdontologica({
       return;
     }
 
+    if (salvandoRef.current) return;
+    salvandoRef.current = true;
     try {
       setSalvando(
         true,
@@ -1054,7 +1065,8 @@ function EditorReceitaOdontologica({
         "Rascunho da receita salvo com sucesso.",
       );
 
-      limparFormulario();
+      // Formulário continua preenchido (varredura 14): salvar de
+      // novo atualiza o mesmo rascunho pelo id que o pai guarda.
 
       aoSalvar?.(
         resposta.prescricao,
@@ -1074,6 +1086,7 @@ function EditorReceitaOdontologica({
       );
     }
     finally {
+      salvandoRef.current = false;
       setSalvando(
         false,
       );

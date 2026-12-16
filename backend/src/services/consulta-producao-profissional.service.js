@@ -2,6 +2,7 @@ import prisma from "../lib/prisma.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 import { ehProfissionalDemo, whereProfissionaisDaArea } from "../lib/profissionais-area.js";
 import { deCentavos, paraCentavos } from "../utils/dinheiro.js";
+import { resolverContasProducoesSemVinculo } from "./gestao-repasse-profissional.service.js";
 
 const STATUS_REPASSE_PERMITIDOS =
   new Set([
@@ -1006,6 +1007,11 @@ export async function listarProducoesProfissionais({
       }),
     ]);
   }
+
+  // Legado reaproveitado orçamento/plano+evolução sem
+  // contaReceberId: a tela mostra a conta real resolvida pelo
+  // snapshot, nunca "Sem conta vinculada" com cobrança existente.
+  producoes = await resolverContasProducoesSemVinculo(prisma, producoes);
 
   const porStatus = Object.fromEntries(
     [...STATUS_REPASSE_PERMITIDOS].map((statusRepasse) => [

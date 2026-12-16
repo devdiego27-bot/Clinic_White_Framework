@@ -35,10 +35,12 @@ import {
 import {
   adicionarDias,
   agendamentoAcontecendoAgora,
+  contarAtendimentosAtivos,
   formatarDataCompleta,
   formatarHora,
   inicioDia,
   mesmaData,
+  resumoAgendamentosDoDia,
 } from "../utils/data";
 
 import {
@@ -163,60 +165,16 @@ export default function Hoje() {
     void carregar();
   }, [carregar]);
 
-  const agendamentosHoje =
-    agendamentos.filter(
-      (item) =>
-        mesmaData(
-          new Date(
-            item.inicio,
-          ),
-          new Date(),
-        ),
-    );
-
-  // Mesmo critério da agenda web/Central (varredura 13):
-  // atendimentos de hoje sem cancelados e sem faltas. Antes a
-  // falta entrava no total de "pacientes programados".
-  const ativosHoje =
-    agendamentosHoje.filter(
-      (item) =>
-        !["CANCELADO", "FALTOU"].includes(item.status),
-    );
-
-  const pendentes =
-    ativosHoje.filter(
-      (item) =>
-        item.status ===
-        "AGENDADO",
-    ).length;
-
-  const confirmados =
-    ativosHoje.filter(
-      (item) =>
-        item.status ===
-        "CONFIRMADO",
-    ).length;
-
-  const atendidos =
-    ativosHoje.filter(
-      (item) =>
-        item.status ===
-        "ATENDIDO",
-    ).length;
-
-  const emAtendimento =
-    ativosHoje.filter(
-      (item) =>
-        item.status ===
-        "EM_ATENDIMENTO",
-    ).length;
-
-  const faltas =
-    agendamentosHoje.filter(
-      (item) =>
-        item.status ===
-        "FALTOU",
-    ).length;
+  // Contagem única em utils/data (varredura 14, com teste):
+  // ativos sem cancelados/faltas, mesmo critério da agenda web.
+  const {
+    ativos: ativosHoje,
+    pendentes,
+    confirmados,
+    atendidos,
+    emAtendimento,
+    faltas,
+  } = resumoAgendamentosDoDia(agendamentos);
 
   const bloqueiosHoje =
     bloqueios.filter(
@@ -559,16 +517,11 @@ export default function Hoje() {
               {diasSemana.map(
                 (dia) => {
                   const quantidade =
-                    agendamentos.filter(
-                      (item) =>
-                        !["CANCELADO", "FALTOU"].includes(item.status) &&
-                        mesmaData(
-                          new Date(
-                            item.inicio,
-                          ),
-                          dia,
-                        ),
-                    ).length;
+                    contarAtendimentosAtivos(
+                      agendamentos.filter((item) =>
+                        mesmaData(new Date(item.inicio), dia),
+                      ),
+                    );
 
                   return (
                     <div

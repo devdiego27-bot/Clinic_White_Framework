@@ -27,6 +27,7 @@ import AppointmentModal
 
 import {
   adicionarDias,
+  contarAtendimentosAtivos,
   fimDia,
   formatarDataCompleta,
   inicioDia,
@@ -209,9 +210,7 @@ export default function Agenda() {
           </span>
 
           <small>
-            {agendamentos.filter(
-              (item) => !["CANCELADO", "FALTOU"].includes(item.status),
-            ).length}{" "}
+            {contarAtendimentosAtivos(agendamentos)}{" "}
             atendimento(s) sem cancelados/faltas
           </small>
         </div>

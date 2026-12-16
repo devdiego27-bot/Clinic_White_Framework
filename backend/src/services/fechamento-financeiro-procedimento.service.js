@@ -1870,6 +1870,19 @@ export async function fecharFinanceiroProcedimento({
           });
       }
 
+      // Produção já existente (conclusão anterior) sem conta passa
+      // a apontar para a conta do fechamento/reaproveitada mesmo se
+      // o item ainda não está concluído nesta chamada (varredura
+      // 14: cobrança existente nunca é "sem conta vinculada").
+      if (producao && !itemConcluido && contaReceber
+        && !producao.contaReceberId
+        && producao.statusRepasse !== "CANCELADO") {
+        producaoAtualizada = await cliente.producaoProfissional.update({
+          where: { id: producao.id },
+          data: { contaReceberId: contaReceber.id },
+        });
+      }
+
       if (contaReceber?.status === "PAGA" && producaoAtualizada && itemConcluido) {
         await liberarProducoesDaContaQuitada(cliente, contaReceber.id);
         producaoAtualizada = await cliente.producaoProfissional.findUnique({

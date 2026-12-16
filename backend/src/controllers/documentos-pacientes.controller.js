@@ -81,6 +81,26 @@ function gerarCodigoDocumento() {
   ].join("-");
 }
 
+// Idempotência da emissão por modelo (varredura 14): o front gera
+// uma chave por conteúdo emitido e a reusa no retry (resposta
+// perdida, PDF que falhou depois de emitir). A chave fica no
+// snapshot do documento — sem migration — e o retry devolve o
+// documento já emitido em vez de criar outro no histórico.
+// Documento cancelado não conta: retry após cancelamento (ex.:
+// assinatura que falhou) emite um novo de propósito.
+export function normalizarChaveEmissaoDocumento(valor) {
+  const chave = String(valor ?? "").trim();
+  return /^[A-Za-z0-9-]{8,120}$/.test(chave) ? chave : null;
+}
+
+export function buscaDocumentoPorChaveEmissao(pacienteId, chaveEmissao) {
+  return {
+    pacienteId,
+    status: { in: ["EMITIDO", "ASSINADO"] },
+    dadosSnapshot: { path: ["chaveEmissao"], equals: chaveEmissao },
+  };
+}
+
 
 
 async function buscarPaciente(
@@ -515,6 +535,30 @@ export async function emitirDocumentoPaciente(
       );
     }
 
+    // Retry da mesma emissão: devolve o documento já emitido,
+    // sem criar outro nem duplicar auditoria (varredura 14).
+    const chaveEmissao = normalizarChaveEmissaoDocumento(
+      request.body?.chaveEmissao,
+    );
+    if (chaveEmissao) {
+      const jaEmitido = await prisma.documentoEmitido.findFirst({
+        where: buscaDocumentoPorChaveEmissao(
+          request.params.pacienteId,
+          chaveEmissao,
+        ),
+        include: includeDocumento,
+        orderBy: { createdAt: "desc" },
+      });
+      if (jaEmitido) {
+        return response.status(200).json({
+          mensagem:
+            "Documento já emitido nesta tentativa; nenhum duplicado foi criado.",
+          documento: enriquecerDocumento(jaEmitido),
+          jaEmitido: true,
+        });
+      }
+    }
+
     const [paciente, modelo] = await Promise.all([
       buscarPaciente(request.params.pacienteId),
       buscarModelo(modeloId),
@@ -638,6 +682,8 @@ export async function emitirDocumentoPaciente(
 
             codigoDocumento:
               codigo,
+
+            ...(chaveEmissao ? { chaveEmissao } : {}),
 
             emitidoEm:
               dataEmissao.toISOString(),

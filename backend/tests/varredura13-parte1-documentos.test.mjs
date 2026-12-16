@@ -30,8 +30,10 @@ import {
   variaveisNaoResolvidasDocumento,
 } from "../src/services/documentos-modelo-renderizacao.service.js";
 import {
+  buscaDocumentoPorChaveEmissao,
   documentoExigePrescritor,
   montarPreviaDocumento,
+  normalizarChaveEmissaoDocumento,
 } from "../src/controllers/documentos-pacientes.controller.js";
 import { anotarRascunhoSemPrescritor } from "../src/controllers/prescritor-odontologico.controller.js";
 import { snapshotModeloDocumento } from "../src/services/prescritor-odontologico.service.js";
@@ -580,4 +582,65 @@ test("sem-prova: legado do Prescritor continua legível e assinável no históri
     }),
     false,
   );
+});
+
+// ---------- Varredura 14 parte 2: retry de emissão sem duplicar ----------
+
+test("varredura14 retry: chave de emissão válida normaliza; inválida não vira idempotência", () => {
+  assert.equal(
+    normalizarChaveEmissaoDocumento(" 550e8400-e29b-41d4-a716-446655440000 "),
+    "550e8400-e29b-41d4-a716-446655440000",
+  );
+  assert.equal(normalizarChaveEmissaoDocumento(""), null);
+  assert.equal(normalizarChaveEmissaoDocumento(null), null);
+  assert.equal(normalizarChaveEmissaoDocumento("curta"), null);
+  assert.equal(normalizarChaveEmissaoDocumento("chave com espaco e 'aspas'"), null);
+});
+
+test("varredura14 retry: busca por chave só reaproveita documento emitido/assinado do paciente", () => {
+  const busca = buscaDocumentoPorChaveEmissao("pac-1", "chave-emissao-1");
+  assert.equal(busca.pacienteId, "pac-1");
+  // Cancelado não é reaproveitado: retry após cancelamento emite novo.
+  assert.deepEqual(busca.status, { in: ["EMITIDO", "ASSINADO"] });
+  assert.deepEqual(busca.dadosSnapshot, {
+    path: ["chaveEmissao"],
+    equals: "chave-emissao-1",
+  });
+});
+
+test("varredura14 retry: emissão por modelo devolve o já emitido antes de criar outro (fonte)", async () => {
+  const controller = await ler(
+    "../src/controllers/documentos-pacientes.controller.js",
+  );
+  const emitir = controller.slice(
+    controller.indexOf("export async function emitirDocumentoPaciente"),
+    controller.indexOf("export async function buscarMedicamentosDocumentos"),
+  );
+  // Lookup pela chave acontece antes do create e retorna jaEmitido.
+  assert.ok(
+    emitir.indexOf("buscaDocumentoPorChaveEmissao") <
+      emitir.indexOf("prisma.documentoEmitido.create"),
+  );
+  assert.match(emitir, /jaEmitido: true/);
+  // A chave é gravada no snapshot para o próximo retry encontrar.
+  assert.match(emitir, /\.\.\.\(chaveEmissao \? \{ chaveEmissao \} : \{\}\)/);
+});
+
+test("varredura14 retry: emissão estruturada repetida barra 409 sem segundo documento (contrato)", async () => {
+  const emissao = await ler(
+    "../src/services/emissao-prescricao-odontologica.service.js",
+  );
+  // Só rascunho emite; já emitida é 409 nomeado que o front trata.
+  assert.match(emissao, /PRESCRICAO_JA_EMITIDA/);
+  assert.match(emissao, /PRESCRICAO_JA_PROCESSADA/);
+  // Transação confere estado RASCUNHO/sem documento e o updateMany
+  // condicional exige exatamente 1 linha — retry não cria outro.
+  assert.match(emissao, /documentoEmitidoId:\s*\n?\s*null/);
+  assert.match(emissao, /atualizacao\.count !==\s*\n?\s*1/);
+  const prescritor = await ler(
+    "../src/services/prescritor-odontologico.service.js",
+  );
+  // PATCH do retry sobre prescrição já emitida também barra 409
+  // com o status nos detalhes (front reconhece "já emitido").
+  assert.match(prescritor, /PRESCRICAO_NAO_EDITAVEL/);
 });

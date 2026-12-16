@@ -1,5 +1,5 @@
 import prisma from "../lib/prisma.js";
-import { arredondarCentavos } from "../utils/dinheiro.js";
+import { arredondarCentavos, deCentavos, paraCentavos } from "../utils/dinheiro.js";
 import {
   dadosRepasseProducaoPrevista,
 } from "./repasse-procedimento.js";
@@ -323,8 +323,29 @@ export async function liberarProducaoProfissional({
         );
       }
 
+      // Legado reaproveitado orçamento/plano+evolução: produção sem
+      // contaReceberId, mas com o vínculo no snapshot. Resolve a
+      // conta real e grava o vínculo — "Sem conta vinculada" com
+      // cobrança existente nunca trava o repasse (varredura 14).
+      let producaoComConta = producao;
+      if (!producao.contaReceber) {
+        const contaResolvida = await resolverContaDaProducao(
+          transaction,
+          producao,
+        );
+        if (contaResolvida) {
+          // Vínculo gravado junto da liberação atômica abaixo,
+          // depois de validar a quitação.
+          producaoComConta = {
+            ...producao,
+            contaReceberId: contaResolvida.id,
+            contaReceber: contaResolvida,
+          };
+        }
+      }
+
       if (
-        !producao.contaReceber
+        !producaoComConta.contaReceber
       ) {
         throw criarErro(
           "A produção não possui conta a receber vinculada.",
@@ -335,7 +356,7 @@ export async function liberarProducaoProfissional({
 
       if (
         !contaEstaQuitada(
-          producao.contaReceber,
+          producaoComConta.contaReceber,
         )
       ) {
         throw criarErro(
@@ -348,7 +369,7 @@ export async function liberarProducaoProfissional({
       // Antes de liberar, a produção prevista passa a valer pela
       // regra atual do procedimento (30% configurado depois da
       // evolução/conclusão não libera como "Sem repasse").
-      let producaoParaLiberar = producao;
+      let producaoParaLiberar = producaoComConta;
       if (producao.procedimentoId) {
         const procedimentoAtual = await transaction.procedimento.findFirst({
           where: { id: producao.procedimentoId },
@@ -397,6 +418,9 @@ export async function liberarProducaoProfissional({
 
               canceladoEm:
                 null,
+
+              contaReceberId:
+                producaoComConta.contaReceberId,
             },
           });
 
@@ -463,31 +487,352 @@ export async function liberarProducaoProfissional({
     },
   );
 }
+// Condições que ligam uma produção a uma conta a receber, em todas
+// as origens (varredura 14): vínculo direto contaReceberId e, no
+// legado reaproveitado sem esse vínculo, o snapshot da cobrança
+// (orçamento, plano, item do plano, evolução). É a MESMA regra para
+// liberar na quitação, reverter no estorno e reverter produção/
+// repasse ao cancelar a conta — nenhum caminho enxerga uma conta
+// diferente do outro.
+export function condicoesProducoesDaConta(conta, contaIdAlternativo = null) {
+  const contaId = conta?.id || contaIdAlternativo;
+  if (!contaId && !conta) return [];
+  const condicoes = contaId ? [{ contaReceberId: contaId }] : [];
+  if (conta.orcamentoId) {
+    condicoes.push({
+      dadosSnapshot: { path: ["orcamentoId"], equals: conta.orcamentoId },
+    });
+  }
+  if (conta.planoTratamentoOdontologicoId) {
+    condicoes.push({
+      dadosSnapshot: {
+        path: ["planoId"],
+        equals: conta.planoTratamentoOdontologicoId,
+      },
+    });
+  }
+  if (conta.planoTratamentoOdontologicoItemId) {
+    condicoes.push({
+      dadosSnapshot: {
+        path: ["planoItemId"],
+        equals: conta.planoTratamentoOdontologicoItemId,
+      },
+    });
+    condicoes.push({
+      origem: "ODONTOLOGIA_PLANO_ITEM",
+      origemRegistroId: conta.planoTratamentoOdontologicoItemId,
+    });
+  }
+  if (conta.evolucaoClinicaId) {
+    condicoes.push({
+      dadosSnapshot: {
+        path: ["evolucaoId"],
+        equals: conta.evolucaoClinicaId,
+      },
+    });
+    condicoes.push({
+      origem: { in: ["HARMONIZACAO_EVOLUCAO", "ODONTOLOGIA_EVOLUCAO"] },
+      origemRegistroId: conta.evolucaoClinicaId,
+    });
+  }
+  return condicoes;
+}
+
+const SELECT_VINCULOS_CONTA = {
+  id: true,
+  orcamentoId: true,
+  planoTratamentoOdontologicoId: true,
+  planoTratamentoOdontologicoItemId: true,
+  evolucaoClinicaId: true,
+  pacienteId: true,
+  areaSistema: true,
+  status: true,
+};
+
+async function buscarContaComVinculos(cliente, contaReceberId) {
+  if (!cliente?.contaReceber?.findUnique || !contaReceberId) return null;
+  return cliente.contaReceber
+    .findUnique({ where: { id: contaReceberId }, select: SELECT_VINCULOS_CONTA })
+    .catch(() => null);
+}
+
+// Conta real de uma produção legada sem contaReceberId, pelo
+// snapshot do vínculo (orçamento/plano/item/evolução). Conta
+// cancelada não resolve: produção sem cobrança ativa continua
+// "sem conta" de verdade, nunca apontando para conta morta.
+export async function resolverContaDaProducao(cliente, producao) {
+  if (!cliente?.contaReceber?.findFirst || !producao) return null;
+  if (producao.contaReceber) return producao.contaReceber;
+  const snap = producao.dadosSnapshot || {};
+  const candidatos = [];
+  if (snap.orcamentoId) candidatos.push({ orcamentoId: snap.orcamentoId });
+  if (snap.planoId) {
+    candidatos.push({ planoTratamentoOdontologicoId: snap.planoId });
+  }
+  const planoItemId = snap.planoItemId
+    || (producao.origem === "ODONTOLOGIA_PLANO_ITEM"
+      ? producao.origemRegistroId
+      : null);
+  if (planoItemId) {
+    candidatos.push({ planoTratamentoOdontologicoItemId: planoItemId });
+  }
+  const evolucaoId = snap.evolucaoId
+    || (["HARMONIZACAO_EVOLUCAO", "ODONTOLOGIA_EVOLUCAO"].includes(producao.origem)
+      ? producao.origemRegistroId
+      : null);
+  if (evolucaoId) candidatos.push({ evolucaoClinicaId: evolucaoId });
+  for (const where of candidatos) {
+    const conta = await cliente.contaReceber.findFirst({
+      where: { ...where, status: { not: "CANCELADA" } },
+      include: { pagamentos: true },
+    }).catch(() => null);
+    if (conta) return conta;
+  }
+  return null;
+}
+
+// Lista de produções (consulta): resolve em lote a conta das que
+// estão sem vínculo direto, para a tela nunca mostrar "Sem conta
+// vinculada" quando a cobrança reaproveitada existe. Leitura não
+// grava: o vínculo definitivo é gravado na aprovação/fechamento/
+// quitação/liberação.
+export async function resolverContasProducoesSemVinculo(cliente, producoes = []) {
+  const semConta = (producoes || []).filter(
+    (producao) => producao && !producao.contaReceber && !producao.contaReceberId,
+  );
+  if (!semConta.length || !cliente?.contaReceber?.findMany) return producoes;
+  const orcamentoIds = [...new Set(semConta.map((p) => p.dadosSnapshot?.orcamentoId).filter(Boolean))];
+  const planoIds = [...new Set(semConta.map((p) => p.dadosSnapshot?.planoId).filter(Boolean))];
+  const itemIds = [...new Set(semConta.map((p) => p.dadosSnapshot?.planoItemId
+    || (p.origem === "ODONTOLOGIA_PLANO_ITEM" ? p.origemRegistroId : null)).filter(Boolean))];
+  const evolucaoIds = [...new Set(semConta.map((p) => p.dadosSnapshot?.evolucaoId
+    || (["HARMONIZACAO_EVOLUCAO", "ODONTOLOGIA_EVOLUCAO"].includes(p.origem)
+      ? p.origemRegistroId : null)).filter(Boolean))];
+  const condicoes = [];
+  if (orcamentoIds.length) condicoes.push({ orcamentoId: { in: orcamentoIds } });
+  if (planoIds.length) condicoes.push({ planoTratamentoOdontologicoId: { in: planoIds } });
+  if (itemIds.length) condicoes.push({ planoTratamentoOdontologicoItemId: { in: itemIds } });
+  if (evolucaoIds.length) condicoes.push({ evolucaoClinicaId: { in: evolucaoIds } });
+  if (!condicoes.length) return producoes;
+  const contas = await cliente.contaReceber.findMany({
+    where: { status: { not: "CANCELADA" }, OR: condicoes },
+    include: { pagamentos: true },
+  }).catch(() => []);
+  if (!contas?.length) return producoes;
+  const porChave = new Map();
+  for (const conta of contas) {
+    if (conta.orcamentoId) porChave.set(`orc:${conta.orcamentoId}`, conta);
+    if (conta.planoTratamentoOdontologicoId) {
+      porChave.set(`plano:${conta.planoTratamentoOdontologicoId}`, conta);
+    }
+    if (conta.planoTratamentoOdontologicoItemId) {
+      porChave.set(`item:${conta.planoTratamentoOdontologicoItemId}`, conta);
+    }
+    if (conta.evolucaoClinicaId) porChave.set(`evo:${conta.evolucaoClinicaId}`, conta);
+  }
+  return producoes.map((producao) => {
+    if (!producao || producao.contaReceber || producao.contaReceberId) return producao;
+    const snap = producao.dadosSnapshot || {};
+    const conta = porChave.get(`orc:${snap.orcamentoId}`)
+      || porChave.get(`plano:${snap.planoId}`)
+      || porChave.get(`item:${snap.planoItemId || producao.origemRegistroId}`)
+      || porChave.get(`evo:${snap.evolucaoId || producao.origemRegistroId}`)
+      || null;
+    return conta
+      ? { ...producao, contaReceberId: conta.id, contaReceber: conta }
+      : producao;
+  });
+}
+
+// Vincula à conta as produções PREVISTO/LIBERADO ainda sem conta
+// que pertencem a esta cobrança (snapshot orçamento/plano/item ou
+// origem item/evolução). Chamado na aprovação de orçamento/plano e
+// no fechamento: produção nasce/conclui antes da conta existir e a
+// conta reaproveitada passa a ser a conta dela — nunca "sem conta".
+export async function vincularProducoesSemConta(cliente, {
+  contaId,
+  pacienteId = null,
+  areaSistema = null,
+  orcamentoId = null,
+  orcamentoItemIds = [],
+  planoId = null,
+  planoItemIds = [],
+  evolucaoIds = [],
+} = {}) {
+  if (!cliente?.producaoProfissional?.updateMany || !contaId) return 0;
+  const condicoes = [];
+  if (orcamentoId) {
+    condicoes.push({ dadosSnapshot: { path: ["orcamentoId"], equals: orcamentoId } });
+  }
+  for (const itemId of orcamentoItemIds.filter(Boolean)) {
+    condicoes.push({ dadosSnapshot: { path: ["orcamentoItemId"], equals: itemId } });
+  }
+  if (planoId) {
+    condicoes.push({ dadosSnapshot: { path: ["planoId"], equals: planoId } });
+  }
+  for (const itemId of planoItemIds.filter(Boolean)) {
+    condicoes.push({ dadosSnapshot: { path: ["planoItemId"], equals: itemId } });
+    condicoes.push({ origem: "ODONTOLOGIA_PLANO_ITEM", origemRegistroId: itemId });
+  }
+  for (const evolucaoId of evolucaoIds.filter(Boolean)) {
+    condicoes.push({ dadosSnapshot: { path: ["evolucaoId"], equals: evolucaoId } });
+    condicoes.push({
+      origem: { in: ["HARMONIZACAO_EVOLUCAO", "ODONTOLOGIA_EVOLUCAO"] },
+      origemRegistroId: evolucaoId,
+    });
+  }
+  if (!condicoes.length) return 0;
+  const resultado = await cliente.producaoProfissional.updateMany({
+    where: {
+      contaReceberId: null,
+      statusRepasse: { not: "CANCELADO" },
+      ...(pacienteId ? { pacienteId } : {}),
+      ...(areaSistema ? { areaSistema } : {}),
+      OR: condicoes,
+    },
+    data: { contaReceberId: contaId },
+  });
+  return resultado.count || 0;
+}
+
+const STATUS_REPASSE_FECHADO_OU_PAGO = new Set([
+  "EM_FECHAMENTO",
+  "COMPENSADO",
+  "PAGO",
+]);
+
+// Núcleo da reversão (varredura 14): cancelar a conta (ou aprovar
+// cortesia sem conta) cancela a produção/repasse PREVISTO/LIBERADO
+// sem fechamento, na mesma transação e com o motivo gravado.
+// Repasse EM_FECHAMENTO/COMPENSADO/PAGO ou com fechamento vinculado
+// NUNCA some em silêncio: bloqueia 409 orientando cancelar/ajustar
+// o fechamento antes. Produção já CANCELADA é idempotente.
+export async function reverterProducoesVinculadas(cliente, producoes, { motivo } = {}) {
+  const ativas = (producoes || []).filter(
+    (producao) => producao && producao.statusRepasse !== "CANCELADO",
+  );
+  const fechadasOuPagas = ativas.filter(
+    (producao) => STATUS_REPASSE_FECHADO_OU_PAGO.has(producao.statusRepasse)
+      || producao.fechamentoRepasseId,
+  );
+  if (fechadasOuPagas.length) {
+    const valorRepasseCentavos = fechadasOuPagas.reduce(
+      (total, producao) => total + (paraCentavos(producao.valorRepasseLiquido ?? producao.valorRepasse) ?? 0),
+      0,
+    );
+    const erro = criarErro(
+      `Não é possível cancelar: ${fechadasOuPagas.length} produção(ões) já está(ão) em fechamento de repasse ou com repasse pago (${deCentavos(valorRepasseCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Cancele ou ajuste o fechamento de repasse do profissional antes; repasse pago não é revertido em silêncio.`,
+      409,
+      "REPASSE_FECHADO_OU_PAGO_NAO_CANCELAVEL",
+    );
+    erro.producoesFechadasOuPagas = fechadasOuPagas.map((producao) => ({
+      id: producao.id,
+      profissionalNome: producao.profissionalNome ?? null,
+      procedimentoNome: producao.procedimentoNome ?? null,
+      statusRepasse: producao.statusRepasse,
+      valorCobrado: deCentavos(paraCentavos(producao.valorCobrado) ?? 0),
+      valorRepasse: deCentavos(paraCentavos(producao.valorRepasse) ?? 0),
+    }));
+    throw erro;
+  }
+  const agora = new Date();
+  let valorProducaoCentavos = 0;
+  let valorRepasseCentavos = 0;
+  for (const producao of ativas) {
+    valorProducaoCentavos += paraCentavos(producao.valorCobrado) ?? 0;
+    valorRepasseCentavos += paraCentavos(producao.valorRepasse) ?? 0;
+    const dados = {
+      statusRepasse: "CANCELADO",
+      canceladoEm: agora,
+      liberadoEm: null,
+      observacoes: motivo || producao.observacoes || null,
+    };
+    if (cliente.producaoProfissional.update) {
+      await cliente.producaoProfissional.update({
+        where: { id: producao.id },
+        data: {
+          ...dados,
+          dadosSnapshot: {
+            ...(producao.dadosSnapshot || {}),
+            cancelamentoProducao: {
+              motivo: motivo || null,
+              canceladoEm: agora.toISOString(),
+              statusRepasseAnterior: producao.statusRepasse,
+            },
+          },
+        },
+      });
+    } else if (cliente.producaoProfissional.updateMany) {
+      await cliente.producaoProfissional.updateMany({
+        where: { id: producao.id, statusRepasse: { not: "CANCELADO" } },
+        data: dados,
+      });
+    }
+  }
+  return {
+    quantidade: ativas.length,
+    producaoIds: ativas.map((producao) => producao.id),
+    valorProducao: deCentavos(valorProducaoCentavos),
+    valorProducaoCentavos,
+    valorRepasse: deCentavos(valorRepasseCentavos),
+    valorRepasseCentavos,
+  };
+}
+
+// Cancelar conta a receber (avulsa, orçamento, plano, item,
+// evolução ou manual adotada) reverte produção/repasse vinculados
+// na mesma transação (varredura 14 — antes a conta cancelava e a
+// produção de R$ 450 / repasse de R$ 180 ficavam fantasmas nos
+// totais). Produção cuja conta direta é OUTRA conta ainda ativa
+// (legado duplicado) é preservada: a cobrança dela continua viva e
+// cancelar esta conta não apaga a produção da outra.
+export async function reverterProducoesAoCancelarConta(cliente, conta, { motivo } = {}) {
+  const vazio = {
+    quantidade: 0,
+    producaoIds: [],
+    valorProducao: 0,
+    valorProducaoCentavos: 0,
+    valorRepasse: 0,
+    valorRepasseCentavos: 0,
+    preservadasOutraContaAtiva: 0,
+  };
+  if (!cliente?.producaoProfissional?.findMany || !conta?.id) return vazio;
+  const candidatas = await cliente.producaoProfissional.findMany({
+    where: {
+      statusRepasse: { not: "CANCELADO" },
+      OR: condicoesProducoesDaConta(conta),
+    },
+    include: { contaReceber: { select: { id: true, status: true } } },
+  });
+  const paraReverter = [];
+  let preservadas = 0;
+  for (const producao of candidatas || []) {
+    if (producao.contaReceberId && producao.contaReceberId !== conta.id
+      && producao.contaReceber?.status !== "CANCELADA") {
+      preservadas += 1;
+      continue;
+    }
+    paraReverter.push(producao);
+  }
+  const resultado = await reverterProducoesVinculadas(cliente, paraReverter, {
+    motivo: motivo
+      || "Produção/repasse cancelados pelo cancelamento da conta a receber vinculada.",
+  });
+  return { ...resultado, preservadasOutraContaAtiva: preservadas };
+}
+
 // Varredura 5: pagamento que quita a conta (orçamento/evolução/
 // fechamento/manual adotada) libera o repasse das produções
 // vinculadas automaticamente, com a mesma regra atual do
 // procedimento aplicada na liberação manual. Idempotente: só
-// PREVISTO -> LIBERADO.
+// PREVISTO -> LIBERADO. Varredura 14: vale também para produção
+// legada sem contaReceberId (snapshot orçamento/plano/item/
+// evolução) e grava o vínculo com a conta quitada ao liberar.
 export async function liberarProducoesDaContaQuitada(cliente, contaReceberId) {
   if (!cliente?.producaoProfissional?.findMany || !contaReceberId) return 0;
-  // Legado duplicado (varredura 6): produção nasceu na conta da
-  // evolução e o paciente pagou a conta do orçamento (mesma
-  // cobrança). Quitar qualquer uma libera — não exige pagar as duas.
-  let orcamentoId = null;
-  if (cliente.contaReceber?.findUnique) {
-    const conta = await cliente.contaReceber
-      .findUnique({ where: { id: contaReceberId }, select: { orcamentoId: true } })
-      .catch(() => null);
-    orcamentoId = conta?.orcamentoId || null;
-  }
-  const where = orcamentoId
-    ? {
-        statusRepasse: "PREVISTO",
-        OR: [
-          { contaReceberId },
-          { dadosSnapshot: { path: ["orcamentoId"], equals: orcamentoId } },
-        ],
-      }
+  const conta = await buscarContaComVinculos(cliente, contaReceberId);
+  const where = conta
+    ? { statusRepasse: "PREVISTO", OR: condicoesProducoesDaConta(conta, contaReceberId) }
     : { contaReceberId, statusRepasse: "PREVISTO" };
   const producoes = await cliente.producaoProfissional.findMany({ where });
   let liberadas = 0;
@@ -506,7 +851,15 @@ export async function liberarProducoesDaContaQuitada(cliente, contaReceberId) {
     }
     const alteracao = await cliente.producaoProfissional.updateMany({
       where: { id: producao.id, statusRepasse: "PREVISTO" },
-      data: { statusRepasse: "LIBERADO", liberadoEm: new Date(), pagoEm: null, canceladoEm: null },
+      data: {
+        statusRepasse: "LIBERADO",
+        liberadoEm: new Date(),
+        pagoEm: null,
+        canceladoEm: null,
+        // Vínculo reaproveitado gravado: a produção passa a apontar
+        // para a conta que foi quitada (nunca "sem conta").
+        contaReceberId,
+      },
     });
     liberadas += alteracao.count || 0;
   }
@@ -517,22 +870,11 @@ export async function liberarProducoesDaContaQuitada(cliente, contaReceberId) {
 // para PREVISTO (não mexe em EM_FECHAMENTO/PAGO/COMPENSADO).
 export async function reverterLiberacaoProducoesDaConta(cliente, contaReceberId) {
   if (!cliente?.producaoProfissional?.updateMany || !contaReceberId) return 0;
-  let orcamentoId = null;
-  if (cliente.contaReceber?.findUnique) {
-    const conta = await cliente.contaReceber
-      .findUnique({ where: { id: contaReceberId }, select: { orcamentoId: true } })
-      .catch(() => null);
-    orcamentoId = conta?.orcamentoId || null;
-  }
+  const conta = await buscarContaComVinculos(cliente, contaReceberId);
   const alteracao = await cliente.producaoProfissional.updateMany({
     where: {
-      ...(orcamentoId
-        ? {
-            OR: [
-              { contaReceberId },
-              { dadosSnapshot: { path: ["orcamentoId"], equals: orcamentoId } },
-            ],
-          }
+      ...(conta
+        ? { OR: condicoesProducoesDaConta(conta, contaReceberId) }
         : { contaReceberId }),
       statusRepasse: "LIBERADO",
       fechamentoRepasseId: null,

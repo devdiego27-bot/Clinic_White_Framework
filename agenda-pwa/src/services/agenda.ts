@@ -1,4 +1,5 @@
 import api from "./api";
+import { deduplicarPorId } from "../utils/data";
 
 import type {
   AgendaResposta,
@@ -71,22 +72,11 @@ export async function buscarMinhaAgenda(
       ),
     );
 
-  // Deduplica por id (varredura 13): bloqueio "Ambas" (sem área)
-  // volta nas duas áreas e contava/listava duas vezes no PWA,
-  // divergindo da agenda web. Agendamento é de uma área só, mas a
-  // trava vale igual para as duas listas.
-  const semDuplicar = <T extends { id: string }>(itens: T[]) => {
-    const vistos = new Set<string>();
-    return itens.filter((item) => {
-      if (vistos.has(item.id)) return false;
-      vistos.add(item.id);
-      return true;
-    });
-  };
-
+  // Deduplica por id (utils/data, com teste): bloqueio "Ambas"
+  // volta nas duas áreas e contava/listava duas vezes no PWA.
   return {
     agendamentos:
-      semDuplicar(respostas
+      deduplicarPorId(respostas
         .flatMap(
           ({ area, dados }) =>
             dados.agendamentos.map(
@@ -107,7 +97,7 @@ export async function buscarMinhaAgenda(
         )),
 
     bloqueios:
-      semDuplicar(respostas
+      deduplicarPorId(respostas
         .flatMap(
           ({ area, dados }) =>
             dados.bloqueios.map(

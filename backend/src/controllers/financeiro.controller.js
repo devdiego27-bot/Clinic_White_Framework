@@ -22,6 +22,7 @@ import {
 import {
   liberarProducoesDaContaQuitada,
   reverterLiberacaoProducoesDaConta,
+  reverterProducoesAoCancelarConta,
 } from "../services/gestao-repasse-profissional.service.js";
 import {
   deCentavos,
@@ -1862,94 +1863,92 @@ export async function cancelarContaReceber(
     const id =
       request.params.id;
 
-    const conta =
-      await prisma.contaReceber.findUnique({
-        where: {
-          id,
-        },
+    const motivo = propriedadeExiste(request.body, "motivo")
+      ? textoOuNull(request.body.motivo)
+      : null;
 
-        select: {
-          id: true,
-          status: true,
-        },
-      });
+    // Transação única (varredura 14): cancelar a conta — avulsa,
+    // de orçamento, de plano, de item, de evolução ou manual
+    // adotada, inclusive após estorno do parcial — reverte
+    // produção/repasse vinculados junto. Antes só conta/parcelas
+    // cancelavam e produção R$ 450 / repasse R$ 180 ficavam
+    // fantasmas nos totais. Repasse em fechamento/pago bloqueia
+    // 409 dentro da transação: nada cancela pela metade.
+    const producoesRevertidas = await prisma.$transaction(
+      async (transaction) => {
+        const conta =
+          await transaction.contaReceber.findUnique({
+            where: { id },
+            select: {
+              id: true,
+              status: true,
+              orcamentoId: true,
+              planoTratamentoOdontologicoId: true,
+              planoTratamentoOdontologicoItemId: true,
+              evolucaoClinicaId: true,
+              pacienteId: true,
+              areaSistema: true,
+            },
+          });
 
-    if (!conta) {
-      throw criarErroValidacao(
-        "Conta a receber não encontrada.",
-        404,
-      );
-    }
+        if (!conta) {
+          throw criarErroValidacao(
+            "Conta a receber não encontrada.",
+            404,
+          );
+        }
 
-    if (
-      conta.status ===
-      "CANCELADA"
-    ) {
-      throw criarErroValidacao(
-        "Esta conta já está cancelada.",
-      );
-    }
+        if (conta.status === "CANCELADA") {
+          throw criarErroValidacao(
+            "Esta conta já está cancelada.",
+          );
+        }
 
-    const pagamentosAtivos =
-      await prisma.pagamentoReceber.count({
-        where: {
-          contaReceberId:
-            id,
+        const pagamentosAtivos =
+          await transaction.pagamentoReceber.count({
+            where: {
+              contaReceberId: id,
+              estornado: false,
+            },
+          });
 
-          estornado:
-            false,
-        },
-      });
+        if (pagamentosAtivos > 0) {
+          throw criarErroValidacao(
+            "A conta possui pagamentos ativos. Estorne os pagamentos antes de cancelar.",
+          );
+        }
 
-    if (
-      pagamentosAtivos >
-      0
-    ) {
-      throw criarErroValidacao(
-        "A conta possui pagamentos ativos. Estorne os pagamentos antes de cancelar.",
-      );
-    }
+        const revertidas = await reverterProducoesAoCancelarConta(
+          transaction,
+          conta,
+          {
+            motivo: motivo
+              ? `Produção/repasse cancelados pelo cancelamento da conta a receber: ${motivo}`
+              : undefined,
+          },
+        );
 
-    await prisma.$transaction(
-      async (
-        transaction,
-      ) => {
         await transaction.parcelaReceber.updateMany({
           where: {
-            contaReceberId:
-              id,
+            contaReceberId: id,
           },
 
           data: {
-            status:
-              "CANCELADA",
-
-            dataQuitacao:
-              null,
+            status: "CANCELADA",
+            dataQuitacao: null,
           },
         });
 
         await transaction.contaReceber.update({
-          where: {
-            id,
-          },
+          where: { id },
 
           data: {
-            status:
-              "CANCELADA",
-
-            observacoes:
-              propriedadeExiste(
-                request.body,
-                "motivo",
-              )
-                ? textoOuNull(
-                    request.body
-                      .motivo,
-                  )
-                : undefined,
+            status: "CANCELADA",
+            observacoes: motivo ?? undefined,
           },
         });
+
+        return revertidas;
       },
     );
 
@@ -1959,11 +1958,12 @@ export async function cancelarContaReceber(
         id,
       );
 
-    return response.json(
-      serializarConta(
-        contaAtualizada,
-      ),
-    );
+    return response.json({
+      ...serializarConta(contaAtualizada),
+      // Resumo da reversão na própria resposta: a auditoria geral
+      // grava UMA entrada nomeando produção/repasse revertidos.
+      producoesRevertidas,
+    });
   } catch (error) {
     return tratarErro(
       error,
@@ -1995,6 +1995,27 @@ export async function excluirContaReceber(
       throw criarErroValidacao(
         "Esta conta possui histórico de pagamentos e não pode ser excluída. Utilize o cancelamento.",
       );
+    }
+
+    // Excluir conta com produção vinculada deixaria a produção
+    // órfã ("sem conta") e o repasse fantasma nos totais
+    // (varredura 14): o caminho auditado é cancelar a conta, que
+    // reverte produção/repasse junto.
+    const producoesVinculadas = prisma.producaoProfissional?.count
+      ? await prisma.producaoProfissional.count({
+        where: {
+          contaReceberId: id,
+          statusRepasse: { not: "CANCELADO" },
+        },
+      }).catch(() => 0)
+      : 0;
+    if (producoesVinculadas > 0) {
+      const erro = criarErroValidacao(
+        "Esta conta possui produção/repasse vinculado e não pode ser excluída. Cancele a conta: o cancelamento reverte a produção e o repasse junto, com auditoria.",
+        409,
+      );
+      erro.codigo = "CONTA_COM_PRODUCAO_VINCULADA";
+      throw erro;
     }
 
     await prisma.contaReceber.delete({

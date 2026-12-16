@@ -73,4 +73,7 @@ export interface DadosEmissaoDocumento {
 
   camposAdicionais:
     Record<string, string>;
+  // Idempotência do retry (varredura 14): mesma chave + mesmo
+  // paciente = backend devolve o documento já emitido.
+  chaveEmissao?: string;
 }

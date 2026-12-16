@@ -10,6 +10,10 @@ import {
   valorEfetivoItemCentavos,
 } from "./cobranca-unica.service.js";
 import { totalOrcamentoCentavos } from "./orcamento-unificado.service.js";
+import {
+  liberarProducoesDaContaQuitada,
+  resolverContaDaProducao,
+} from "./gestao-repasse-profissional.service.js";
 import { preverEstornoEstoqueDoProcedimento } from "./consumo-procedimento.service.js";
 import {
   arredondarCentavos,
@@ -713,17 +717,49 @@ export async function registrarFinanceiroEProducaoEvolucao({
 
   if (existente) {
     let atual = existente;
+    // Legado reaproveitado sem contaReceberId: a conta do
+    // orçamento/plano/evolução existe e passa a ser a conta da
+    // produção (varredura 14 — nunca "Sem conta vinculada").
+    if (!atual.contaReceberId && atual.statusRepasse !== "CANCELADO") {
+      const contaResolvida = await resolverContaDaProducao(cliente, atual)
+        .catch(() => null);
+      if (contaResolvida && cliente.producaoProfissional.update) {
+        atual = await cliente.producaoProfissional.update({
+          where: { id: atual.id },
+          data: { contaReceberId: contaResolvida.id },
+          include: { contaReceber: true },
+        });
+      }
+    }
     if (existente.statusRepasse === "PREVISTO" && evolucao.procedimentoId) {
       const procedimentoAtual = await cliente.procedimento.findFirst({
         where: { id: evolucao.procedimentoId, areaSistema },
       }).catch(() => null);
-      const dados = dadosRepasseProducaoPrevista(existente, procedimentoAtual);
+      const dados = dadosRepasseProducaoPrevista(atual, procedimentoAtual);
       if (dados && cliente.producaoProfissional.update) {
         atual = await cliente.producaoProfissional.update({
           where: { id: existente.id },
-          data: dados,
+          data: {
+            ...dados,
+            ...(atual.contaReceberId
+              ? { contaReceberId: atual.contaReceberId }
+              : {}),
+          },
           include: { contaReceber: true },
         });
+      }
+    }
+    // Conta reaproveitada já quitada antes do vínculo: repasse
+    // previsto libera agora, sem esperar pagamento que não virá.
+    if (atual.statusRepasse === "PREVISTO"
+      && atual.contaReceber?.status === "PAGA"
+      && atual.contaReceberId) {
+      const liberadas = await liberarProducoesDaContaQuitada(
+        cliente,
+        atual.contaReceberId,
+      ).catch(() => 0);
+      if (liberadas > 0) {
+        atual = { ...atual, statusRepasse: "LIBERADO", liberadoEm: new Date() };
       }
     }
     const snap = atual.dadosSnapshot || {};
@@ -983,8 +1019,22 @@ export async function registrarFinanceiroEProducaoEvolucao({
     },
     include: { contaReceber: true },
   });
+  let producaoFinal = producao;
+  if (contaReceber.status === "PAGA") {
+    const liberadas = await liberarProducoesDaContaQuitada(
+      cliente,
+      contaReceber.id,
+    ).catch(() => 0);
+    if (liberadas > 0) {
+      producaoFinal = {
+        ...producao,
+        statusRepasse: "LIBERADO",
+        liberadoEm: new Date(),
+      };
+    }
+  }
   return {
-    ...producao,
+    ...producaoFinal,
     orcamentoVinculadoId: vinculo?.orcamentoId || null,
     planoVinculadoId: vinculo?.planoId || null,
     vinculoCobranca: vinculoCobrancaPublico(vinculo),
@@ -1835,17 +1885,46 @@ export async function registrarProducaoOdontologiaPlanoItem({
     const dados = dadosRepasseProducaoPrevista(
       existente, procedimentoCadastro, { valorCobrado: valorCobradoEfetivo },
     );
-    if (dados && cliente.producaoProfissional.update) {
-      return cliente.producaoProfissional.update({
+    // Conta do item/plano aprovada depois da conclusão vincula à
+    // produção mesmo quando o repasse previsto não muda (antes o
+    // vínculo só era gravado junto com a mudança de repasse e a
+    // produção ficava "Sem conta vinculada" — varredura 14).
+    const contaVinculavelId = existente.contaReceberId
+      ?? item.contaReceber?.id
+      ?? (contaPlano?.status !== "CANCELADA" ? contaPlano?.id : null)
+      ?? null;
+    const precisaVincular = !existente.contaReceberId && contaVinculavelId;
+    let atualizada = existente;
+    if ((dados || precisaVincular) && cliente.producaoProfissional.update) {
+      atualizada = await cliente.producaoProfissional.update({
         where: { id: existente.id },
         data: {
-          ...dados,
+          ...(dados || {}),
           procedimentoId: existente.procedimentoId ?? procedimentoCadastro?.id ?? null,
-          contaReceberId: existente.contaReceberId ?? item.contaReceber?.id ?? contaPlano?.id ?? null,
+          contaReceberId: contaVinculavelId,
         },
       });
     }
-    return existente;
+    const statusContaVinculada = item.contaReceber?.id === contaVinculavelId
+      ? item.contaReceber?.status
+      : contaPlano?.id === contaVinculavelId
+        ? contaPlano?.status
+        : null;
+    if (atualizada.statusRepasse === "PREVISTO"
+      && statusContaVinculada === "PAGA" && contaVinculavelId) {
+      const liberadas = await liberarProducoesDaContaQuitada(
+        cliente,
+        contaVinculavelId,
+      ).catch(() => 0);
+      if (liberadas > 0) {
+        atualizada = {
+          ...atualizada,
+          statusRepasse: "LIBERADO",
+          liberadoEm: new Date(),
+        };
+      }
+    }
+    return atualizada;
   }
 
   validarConfiguracaoRepasse(
@@ -2092,6 +2171,25 @@ export async function registrarProducaoOdontologiaPlanoItem({
       },
     });
 
+  let producaoFinal = producao;
+  const contaNovaId = item.contaReceber?.id ?? contaPlano?.id ?? null;
+  const statusContaNova = item.contaReceber?.id === contaNovaId
+    ? item.contaReceber?.status
+    : contaPlano?.status;
+  if (contaNovaId && statusContaNova === "PAGA") {
+    const liberadas = await liberarProducoesDaContaQuitada(
+      cliente,
+      contaNovaId,
+    ).catch(() => 0);
+    if (liberadas > 0) {
+      producaoFinal = {
+        ...producao,
+        statusRepasse: "LIBERADO",
+        liberadoEm: new Date(),
+      };
+    }
+  }
+
   if (custosProfissionais.length > 0) {
     await cliente
       .custoProfissionalProcedimento
@@ -2113,5 +2211,5 @@ export async function registrarProducaoOdontologiaPlanoItem({
       });
   }
 
-  return producao;
+  return producaoFinal;
 }

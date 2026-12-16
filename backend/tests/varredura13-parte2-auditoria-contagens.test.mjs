@@ -289,7 +289,7 @@ test("confirmações: fonte única hoje/amanhã — hoje 4, aguardando 1, confir
       item("CANCELADO", "cancelado", "15"),
       item("FALTOU", "encerrado", "15"),
     ],
-    { inicio, fim },
+    { inicio, fim, agora: new Date("2026-12-15T15:00:00.000Z") },
   );
   assert.equal(resumo.hoje, 4);
   assert.equal(resumo.amanha, 2);
@@ -311,13 +311,13 @@ test("confirmações: marcar confirmado reflete igual (status CONFIRMADO sai de 
   const inicio = new Date("2026-12-15T03:00:00.000Z");
   const antes = resumirConfirmacoes(
     [{ status: "AGENDADO", statusConfirmacao: "enviado", inicio: "2026-12-15T13:00:00.000Z" }],
-    { inicio },
+    { inicio, agora: new Date("2026-12-15T15:00:00.000Z") },
   );
   assert.equal(antes.aguardando, 1);
   assert.equal(antes.confirmados, 0);
   const depois = resumirConfirmacoes(
     [{ status: "CONFIRMADO", statusConfirmacao: "confirmado", inicio: "2026-12-15T13:00:00.000Z" }],
-    { inicio },
+    { inicio, agora: new Date("2026-12-15T15:00:00.000Z") },
   );
   assert.equal(depois.aguardando, 0);
   assert.equal(depois.confirmados, 1);
@@ -426,8 +426,8 @@ test("PWA: contagem coerente com a agenda — dedupe entre áreas e sem cancelad
     ler("../../agenda-pwa/src/pages/Hoje.tsx"),
     ler("../../agenda-pwa/src/pages/Agenda.tsx"),
   ]);
-  assert.match(servico, /semDuplicar\(respostas/);
-  assert.match(hoje, /\["CANCELADO", "FALTOU"\]\.includes\(item\.status\)/);
+  assert.match(servico, /deduplicarPorId\(respostas/); // varredura 14: extraído p/ utils/data com teste próprio
+  assert.match(hoje, /resumoAgendamentosDoDia\(agendamentos\)/); // varredura 14: critério único em utils/data
   assert.match(agendaPwa, /sem cancelados\/faltas/);
 });
 
@@ -439,7 +439,7 @@ test("confirmações: hoje é o dia em São Paulo, não o início UTC da janela"
   assert.ok(inicio.getTime() <= agora.getTime());
   assert.ok(agora.getTime() - inicio.getTime() < 24 * 3600 * 1000);
   const fonte = await ler("../src/services/whatsapp.service.js");
-  assert.match(fonte, /const chaveHoje = chaveDataSaoPaulo\(new Date\(\)\)/);
+  assert.match(fonte, /const chaveHoje = chaveDataSaoPaulo\(agora \? new Date\(agora\) : new Date\(\)\)/);
 });
 
 test("histórico reconciliado: transação interativa (array quebra no proxy multi-área)", async () => {

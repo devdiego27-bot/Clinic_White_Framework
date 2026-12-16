@@ -4,6 +4,7 @@ import {
   type FormEvent,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -72,7 +73,13 @@ import {
   itensReceitaDoTextoComposto,
   ehModeloClinicoPadrao,
   contadoresHistorico,
+  erroEhDocumentoJaEmitido,
   filtrarHistoricoDocumentos,
+  impressaoDigitalEmissao,
+  inserirOuAtualizarPorId,
+  resolverChaveEmissao,
+  respostaEhMaisRecente,
+  type EstadoChaveEmissao,
   nomeModeloHistorico,
   nomeProfissionalHistorico,
   prescritorComRegistroCompleto,
@@ -133,6 +140,7 @@ import {
 import "./documentos-paciente.css";
 import { listarProfissionaisReais, type ProfissionalReal } from "../../../services/fluxo-modulos";
 import AvisoSemProfissionais from "../../../components/AvisoSemProfissionais";
+import MensagemAcao from "../../../components/MensagemAcao";
 import {
   profissionalPodeSerPadrao,
   profissionalVisivelNaArea,
@@ -1652,12 +1660,27 @@ function DocumentosPaciente({
   const ehOdontologia = areaTela === "ODONTOLOGIA";
   const [profissionais, setProfissionais] = useState<ProfissionalReal[]>([]);
   const [profissionalId, setProfissionalId] = useState("");
-  // Profissional recém-criado aparece sem recarregar a página
-  // (varredura 13): a lista recarrega junto com os dados da tela
-  // (Atualizar, voltar para a aba, após emitir), não só na abertura.
+  // Confirmação do rascunho salvo, junto à ação (varredura 14):
+  // fica na tela até trocar de modelo/abrir outro rascunho/emitir.
+  const [mensagemSucessoDocumentos, setMensagemSucessoDocumentos] = useState("");
+  // Guardas de sequência/emissão em andamento (varredura 14).
+  const sequenciaProfissionaisRef = useRef(0);
+  const sequenciaCargaRef = useRef(0);
+  const emissaoEmAndamentoRef = useRef(false);
+  const rascunhosProcessandoRef = useRef(new Set<string>());
+  const chaveEmissaoRef = useRef<EstadoChaveEmissao | null>(null);
+  // Profissional recém-criado aparece sem recarregar a página e sem
+  // clicar em Atualizar (varreduras 13/14): a lista recarrega ao
+  // abrir a tela, trocar de área, voltar o foco para a janela e ao
+  // abrir o seletor de profissional. Resposta antiga que chega
+  // depois da nova é descartada, nunca apaga o recém-criado.
   async function carregarProfissionais() {
+    const sequencia = ++sequenciaProfissionaisRef.current;
     try {
       const { itens } = await listarProfissionaisReais();
+      if (!respostaEhMaisRecente(sequencia, sequenciaProfissionaisRef.current)) {
+        return;
+      }
       // Quem o backend devolveu e é da área aparece (inclusive
       // TESTE/demo/OUTRO, varredura 8); só o profissional de
       // outra área fica fora.
@@ -1814,6 +1837,25 @@ function DocumentosPaciente({
       }
     },
   );
+  // Espelho síncrono da lista local: salvar/excluir em sequência
+  // rápida nunca parte de lista velha (perder/duplicar rascunho).
+  const rascunhosLocaisRef = useRef(rascunhosLocais);
+  const ultimoRascunhoLocalSalvoRef = useRef<EstadoChaveEmissao | null>(null);
+  // Trocar de paciente/área sem remontar recarrega os rascunhos
+  // daquela chave — nunca mistura rascunho da outra área.
+  useEffect(() => {
+    try {
+      const bruto = window.localStorage.getItem(chaveRascunhosLocais);
+      const lista = bruto ? (JSON.parse(bruto) as RascunhoLocalDocumento[]) : [];
+      rascunhosLocaisRef.current = lista;
+      setRascunhosLocais(lista);
+    } catch {
+      rascunhosLocaisRef.current = [];
+      setRascunhosLocais([]);
+    }
+    ultimoRascunhoLocalSalvoRef.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveRascunhosLocais]);
 
   useAlteracoesNaoSalvas(
     Boolean(
@@ -2131,6 +2173,12 @@ function DocumentosPaciente({
     );
 
   async function carregarDados(silencioso = false) {
+    // Só a carga mais recente aplica resultado (varredura 14): uma
+    // carga disparada antes de salvar o rascunho/criar o
+    // profissional, resolvendo depois, não apaga o que já apareceu.
+    const sequencia = ++sequenciaCargaRef.current;
+    const ehMaisRecente = () =>
+      respostaEhMaisRecente(sequencia, sequenciaCargaRef.current);
     try {
       if (!silencioso) setCarregando(true);
       setErro("");
@@ -2140,6 +2188,7 @@ function DocumentosPaciente({
         listarDocumentosPaciente(paciente.id),
         carregarProfissionais(),
       ]);
+      if (!ehMaisRecente()) return;
 
       // Backend já filtra por área (null = Ambas): frontend exibe
       // tudo o que veio, sem refiltro por nome/área/regex e sem teto.
@@ -2156,6 +2205,7 @@ function DocumentosPaciente({
           obterContextoPrescritorOdontologico(paciente.id),
           listarPrescricoesOdontologicas(paciente.id),
         ]);
+        if (!ehMaisRecente()) return;
         if (contexto.status === "fulfilled") setContextoClinico(contexto.value);
         if (respostaPrescricoes.status === "fulfilled") {
           setPrescricoes(respostaPrescricoes.value.prescricoes);
@@ -2184,16 +2234,17 @@ function DocumentosPaciente({
           if (atual?.medicamentosUso?.trim()) {
             alertas.push(`Medicamentos em uso — ${atual.medicamentosUso.trim()}`);
           }
-          setAlertasHarmonizacao(alertas);
+          if (ehMaisRecente()) setAlertasHarmonizacao(alertas);
         } catch {
-          setAlertasHarmonizacao([]);
+          if (ehMaisRecente()) setAlertasHarmonizacao([]);
         }
       }
     } catch (erroCarregamento) {
+      if (!ehMaisRecente()) return;
       console.error(erroCarregamento);
       setErro(obterMensagemErro(erroCarregamento));
     } finally {
-      setCarregando(false);
+      if (ehMaisRecente()) setCarregando(false);
     }
   }
 
@@ -2328,6 +2379,7 @@ function DocumentosPaciente({
     setRascunhoLocalEmEdicaoId(null);
     setRascunhoEmEdicao(null);
     setTipoClinicoFallback(null);
+    setMensagemSucessoDocumentos("");
     limparAssinaturaPendente();
   }
 
@@ -2469,6 +2521,50 @@ function DocumentosPaciente({
     return true;
   }
 
+  // Rascunho estruturado salvo no editor (varredura 14): entra na
+  // seção Rascunhos NA HORA, a partir da resposta do salvamento —
+  // sem depender do refetch nem do botão Atualizar — e continua em
+  // edição com o formulário preenchido: salvar de novo atualiza o
+  // MESMO rascunho (PATCH pelo id), nunca cria outro. O refetch
+  // silencioso só reconcilia; se falhar, o rascunho segue visível.
+  function aoSalvarRascunhoEstruturado(salva: PrescricaoOdontologica) {
+    setPrescricoes((atuais) => inserirOuAtualizarPorId(atuais, salva));
+    setRascunhoEmEdicao(salva);
+    setErro("");
+    setMensagemSucessoDocumentos(
+      `Rascunho "${salva.titulo || ROTULOS_TIPO_CLINICO[salva.tipo]}" salvo às ${formatarDataHora(salva.updatedAt)} e já visível na seção Rascunhos abaixo. O formulário continua preenchido: salvar de novo atualiza o mesmo rascunho, sem duplicar.`,
+    );
+    void carregarDados(true);
+  }
+
+  // Chave de idempotência da emissão por modelo (Harmonização e
+  // modelos customizados das duas áreas): retry do mesmo conteúdo
+  // reusa a chave e o backend devolve o documento já emitido.
+  function chaveEmissaoPara(payload: Record<string, unknown>): string {
+    const estado = resolverChaveEmissao(
+      chaveEmissaoRef.current,
+      impressaoDigitalEmissao(payload),
+      () =>
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `emissao-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    );
+    chaveEmissaoRef.current = estado;
+    return estado.chave;
+  }
+
+  // Retry cuja primeira emissão já tinha acontecido (resposta se
+  // perdeu): nada duplica — recarrega, limpa o formulário e aponta
+  // o histórico, onde o documento emitido já está.
+  async function tratarDocumentoJaEmitido() {
+    await carregarDados(true).catch(() => {});
+    limparFormularioAposEmissao();
+    setErro("");
+    setMensagemSucessoDocumentos(
+      "Este documento já tinha sido emitido na tentativa anterior e está no histórico único abaixo — nada foi duplicado. Baixe ou assine por lá.",
+    );
+  }
+
   // Emissão direta estruturada: salva/atualiza o registro clínico
   // e emite na mesma ação, renderizando o modelo selecionado.
   // Se a emissão falhar depois de salvar, o rascunho fica em edição
@@ -2499,6 +2595,9 @@ function DocumentosPaciente({
         )
       : await criarRascunhoPrescricaoOdontologica(paciente.id, payload);
     setRascunhoEmEdicao(salva.prescricao);
+    setPrescricoes((atuais) =>
+      inserirOuAtualizarPorId(atuais, salva.prescricao),
+    );
     const emitida = await emitirPrescricaoOdontologica(
       paciente.id,
       salva.prescricao.id,
@@ -2508,6 +2607,10 @@ function DocumentosPaciente({
         camposAdicionais: payload.camposAdicionais,
         titulo: payload.titulo,
       },
+    );
+    // Emitida sai da seção Rascunhos na hora, sem esperar refetch.
+    setPrescricoes((atuais) =>
+      inserirOuAtualizarPorId(atuais, emitida.prescricao),
     );
     const documento = emitida.prescricao.documentoEmitido;
     if (!documento) {
@@ -2569,7 +2672,7 @@ function DocumentosPaciente({
   function limparFormularioAposEmissao() {
     if (rascunhoLocalEmEdicaoId) {
       persistirRascunhosLocais(
-        rascunhosLocais.filter((item) => item.id !== rascunhoLocalEmEdicaoId),
+        rascunhosLocaisRef.current.filter((item) => item.id !== rascunhoLocalEmEdicaoId),
       );
     }
     setRascunhoLocalEmEdicaoId(null);
@@ -2582,6 +2685,10 @@ function DocumentosPaciente({
     setItensReceita([{ nome: "", posologia: "", quantidade: "" }]);
     setItensExame([{ nome: "", instrucoes: "" }]);
     setTipoClinicoFallback(null);
+    setMensagemSucessoDocumentos("");
+    // Emissão concluída: a próxima, mesmo com conteúdo idêntico
+    // digitado de novo, é um documento novo (chave nova).
+    chaveEmissaoRef.current = null;
   }
 
   async function assinarParaPrevisualizacao() {
@@ -2620,6 +2727,10 @@ function DocumentosPaciente({
     let assinaturaRegistrada =
       false;
 
+    // Clique duplo/retry enquanto emite não emite de novo
+    // (varredura 14): guarda síncrona, não só o botão desabilitado.
+    if (emissaoEmAndamentoRef.current) return;
+    emissaoEmAndamentoRef.current = true;
     try {
       setAssinandoDocumento(
         true,
@@ -2771,22 +2882,21 @@ function DocumentosPaciente({
           certificadoEscolhido;
       }
 
+      const payloadEmissaoModelo = {
+        modeloId: modeloParaEmissao?.id || "",
+        titulo: titulo.trim() || modeloParaEmissao?.nome || "",
+        camposAdicionais: camposParaModelo,
+        profissionalId: profissionalId || null,
+      };
       documentoCriado = usaEditorEstruturadoServidor
         ? await emitirEstruturadoDireto()
-        : await emitirDocumentoPaciente(
-            paciente.id,
-            {
-              modeloId:
-                modeloParaEmissao!.id,
-
-              titulo:
-                titulo.trim() ||
-                modeloParaEmissao!.nome,
-
-              camposAdicionais: camposParaModelo,
-              profissionalId: profissionalId || null,
-            },
-          );
+        : await emitirDocumentoPaciente(paciente.id, {
+            ...payloadEmissaoModelo,
+            chaveEmissao: chaveEmissaoPara({
+              pacienteId: paciente.id,
+              ...payloadEmissaoModelo,
+            }),
+          });
 
       const dataAssinatura =
         new Date();
@@ -2868,6 +2978,12 @@ function DocumentosPaciente({
     catch (
       erroAssinatura
     ) {
+      // Retry de emissão estruturada já emitida: sem duplicar e
+      // sem travar — documento está no histórico para assinar lá.
+      if (erroEhDocumentoJaEmitido(erroAssinatura)) {
+        await tratarDocumentoJaEmitido();
+        return;
+      }
       console.error(
         erroAssinatura,
       );
@@ -2900,6 +3016,7 @@ function DocumentosPaciente({
       );
     }
     finally {
+      emissaoEmAndamentoRef.current = false;
       setAssinandoDocumento(
         false,
       );
@@ -2939,6 +3056,8 @@ function DocumentosPaciente({
       return;
     }
 
+    if (emissaoEmAndamentoRef.current) return;
+    emissaoEmAndamentoRef.current = true;
     try {
       setEmitindoSemAssinatura(
         true,
@@ -2948,22 +3067,21 @@ function DocumentosPaciente({
         "",
       );
 
+      const payloadEmissaoModelo = {
+        modeloId: modeloParaEmissao?.id || "",
+        titulo: titulo.trim() || modeloParaEmissao?.nome || "",
+        camposAdicionais: camposParaModelo,
+        profissionalId: profissionalId || null,
+      };
       const documento = usaEditorEstruturadoServidor
         ? await emitirEstruturadoDireto()
-        : await emitirDocumentoPaciente(
-            paciente.id,
-            {
-              modeloId:
-                modeloParaEmissao!.id,
-
-              titulo:
-                titulo.trim() ||
-                modeloParaEmissao!.nome,
-
-              camposAdicionais: camposParaModelo,
-              profissionalId: profissionalId || null,
-            },
-          );
+        : await emitirDocumentoPaciente(paciente.id, {
+            ...payloadEmissaoModelo,
+            chaveEmissao: chaveEmissaoPara({
+              pacienteId: paciente.id,
+              ...payloadEmissaoModelo,
+            }),
+          });
 
       await gerarEBaixarPdf(
         documento,
@@ -2989,6 +3107,10 @@ function DocumentosPaciente({
     catch (
       erroEmissaoManual
     ) {
+      if (erroEhDocumentoJaEmitido(erroEmissaoManual)) {
+        await tratarDocumentoJaEmitido();
+        return;
+      }
       console.error(
         erroEmissaoManual,
       );
@@ -3000,6 +3122,7 @@ function DocumentosPaciente({
       );
     }
     finally {
+      emissaoEmAndamentoRef.current = false;
       setEmitindoSemAssinatura(
         false,
       );
@@ -3185,6 +3308,7 @@ function DocumentosPaciente({
 
   // --- Rascunhos ---
   function persistirRascunhosLocais(lista: RascunhoLocalDocumento[]) {
+    rascunhosLocaisRef.current = lista;
     setRascunhosLocais(lista);
     try {
       window.localStorage.setItem(chaveRascunhosLocais, JSON.stringify(lista));
@@ -3197,10 +3321,11 @@ function DocumentosPaciente({
       setErro("Selecione um modelo para salvar o rascunho.");
       return;
     }
-    // Salvar de novo o rascunho em edição atualiza o mesmo registro
-    // (antes cada salvamento criava outro rascunho duplicado).
-    const rascunho: RascunhoLocalDocumento = {
-      id: rascunhoLocalEmEdicaoId || `local-${Date.now()}`,
+    // Salvar de novo atualiza o MESMO rascunho (varredura 14):
+    // em edição pelo id; clique duplo do mesmo conteúdo, pela
+    // impressão do último salvamento. O formulário NÃO limpa e o
+    // rascunho aparece na seção Rascunhos na hora, nas duas áreas.
+    const conteudo = {
       modeloId: modeloSelecionado.id,
       modeloNome: modeloSelecionado.nome,
       titulo: titulo.trim() || modeloSelecionado.nome,
@@ -3208,19 +3333,27 @@ function DocumentosPaciente({
       camposAdicionais: { ...camposParaModelo },
       itensReceita: itensReceita.map((item) => ({ ...item })),
       itensExame: itensExame.map((item) => ({ ...item })),
+    };
+    const impressao = impressaoDigitalEmissao(conteudo);
+    const ultimo = ultimoRascunhoLocalSalvoRef.current;
+    const rascunho: RascunhoLocalDocumento = {
+      id:
+        rascunhoLocalEmEdicaoId ||
+        (ultimo && ultimo.impressao === impressao
+          ? ultimo.chave
+          : `local-${Date.now()}`),
+      ...conteudo,
       atualizadoEm: new Date().toISOString(),
     };
-    persistirRascunhosLocais([
-      rascunho,
-      ...rascunhosLocais.filter((item) => item.id !== rascunho.id),
-    ]);
+    ultimoRascunhoLocalSalvoRef.current = { impressao, chave: rascunho.id };
+    persistirRascunhosLocais(
+      inserirOuAtualizarPorId(rascunhosLocaisRef.current, rascunho),
+    );
     setRascunhoLocalEmEdicaoId(rascunho.id);
     setErro("");
-    void Swal.fire({
-      icon: "success",
-      title: "Rascunho salvo",
-      text: "O rascunho ficou salvo neste aparelho, na seção Rascunhos, até você emitir ou excluir.",
-    });
+    setMensagemSucessoDocumentos(
+      `Rascunho "${rascunho.titulo}" salvo neste aparelho às ${formatarDataHora(rascunho.atualizadoEm)} e já visível na seção Rascunhos abaixo. O formulário continua preenchido: salvar de novo atualiza o mesmo rascunho, sem duplicar.`,
+    );
   }
   function reabrirRascunhoLocal(rascunho: RascunhoLocalDocumento) {
     const modelo = modelos.find((item) => item.id === rascunho.modeloId);
@@ -3257,10 +3390,13 @@ function DocumentosPaciente({
     setRascunhoEmEdicao(null);
     setDadosEditorEstruturado(null);
     limparAssinaturaPendente();
+    setMensagemSucessoDocumentos(
+      `Rascunho "${rascunho.titulo}" aberto para edição: salvar de novo atualiza o mesmo rascunho.`,
+    );
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function excluirRascunhoLocal(id: string) {
-    persistirRascunhosLocais(rascunhosLocais.filter((item) => item.id !== id));
+    persistirRascunhosLocais(rascunhosLocaisRef.current.filter((item) => item.id !== id));
     if (rascunhoLocalEmEdicaoId === id) setRascunhoLocalEmEdicaoId(null);
   }
 
@@ -3292,6 +3428,9 @@ function DocumentosPaciente({
     setCamposAdicionais({ ...camposGravados });
     setRascunhoLocalEmEdicaoId(null);
     setRascunhoEmEdicao(prescricao);
+    setMensagemSucessoDocumentos(
+      `Rascunho "${prescricao.titulo || ROTULOS_TIPO_CLINICO[prescricao.tipo]}" aberto para edição: salvar de novo atualiza o mesmo rascunho.`,
+    );
     window.setTimeout(() => {
       document
         .querySelector(".documentos-paciente__editor-estruturado")
@@ -3323,11 +3462,13 @@ function DocumentosPaciente({
       cancelButtonText: "Voltar",
     });
     if (!confirmacao.isConfirmed) return;
+    if (rascunhosProcessandoRef.current.has(prescricao.id)) return;
+    rascunhosProcessandoRef.current.add(prescricao.id);
     try {
       setProcessandoRascunhoId(prescricao.id);
       setErro("");
       const snapshot = (prescricao.dadosSnapshot || {}) as Record<string, unknown>;
-      await emitirPrescricaoOdontologica(paciente.id, prescricao.id, prescritorId, {
+      const emitida = await emitirPrescricaoOdontologica(paciente.id, prescricao.id, prescritorId, {
         modeloId:
           (typeof snapshot.modeloId === "string" && snapshot.modeloId) ||
           (modeloSelecionado &&
@@ -3341,6 +3482,10 @@ function DocumentosPaciente({
             ? (snapshot.camposAdicionais as Record<string, string>)
             : undefined,
       });
+      // Sai da seção Rascunhos na hora, sem esperar o refetch.
+      setPrescricoes((atuais) =>
+        inserirOuAtualizarPorId(atuais, emitida.prescricao),
+      );
       if (rascunhoEmEdicao?.id === prescricao.id) {
         setRascunhoEmEdicao(null);
         setDadosEditorEstruturado(null);
@@ -3353,8 +3498,13 @@ function DocumentosPaciente({
         text: "Ele já está no histórico único de documentos, para baixar, assinar ou cancelar.",
       });
     } catch (erroEmissao) {
+      if (erroEhDocumentoJaEmitido(erroEmissao)) {
+        await tratarDocumentoJaEmitido();
+        return;
+      }
       setErro(obterMensagemErro(erroEmissao));
     } finally {
+      rascunhosProcessandoRef.current.delete(prescricao.id);
       setProcessandoRascunhoId(null);
     }
   }
@@ -3373,7 +3523,14 @@ function DocumentosPaciente({
     try {
       setProcessandoRascunhoId(prescricao.id);
       await excluirRascunhoPrescricaoOdontologica(paciente.id, prescricao.id);
-      if (rascunhoEmEdicao?.id === prescricao.id) setRascunhoEmEdicao(null);
+      setPrescricoes((atuais) =>
+        atuais.filter((item) => item.id !== prescricao.id),
+      );
+      if (rascunhoEmEdicao?.id === prescricao.id) {
+        setRascunhoEmEdicao(null);
+        setDadosEditorEstruturado(null);
+        setChaveEditorEstruturado((atual) => atual + 1);
+      }
       await carregarDados(true);
     } catch (erroExclusao) {
       setErro(obterMensagemErro(erroExclusao));
@@ -3670,6 +3827,8 @@ function DocumentosPaciente({
               <select
                 value={profissionalId}
                 onChange={(evento) => setProfissionalId(evento.target.value)}
+                onFocus={() => void carregarProfissionais()}
+                onMouseDown={() => void carregarProfissionais()}
               >
                 <option value="">
                   Selecione o profissional responsável
@@ -3742,6 +3901,7 @@ function DocumentosPaciente({
                         setModeloId("");
                         setTipoClinicoFallback(tipo);
                         setRascunhoEmEdicao(null);
+                        setMensagemSucessoDocumentos("");
                       }}
                     >
                       {ROTULOS_TIPO_CLINICO[tipo]}
@@ -3772,59 +3932,63 @@ function DocumentosPaciente({
 
           {usaEditorEstruturadoServidor && tipoClinicoSelecionado && (
             <section className="documentos-paciente__editor-estruturado">
+              {/* Chave estável por tipo (varredura 14): salvar o
+                  rascunho não remonta o editor nem limpa o
+                  formulário; quem repovoa é prescricaoInicial. */}
               {tipoClinicoSelecionado === "RECEITA" ? (
                 <EditorReceitaOdontologica
                   profissionalPrescritorId={profissionalId}
                   aoAlterar={setDadosEditorEstruturado}
-                  key={`${rascunhoEmEdicao?.id || "nova-receita"}-${chaveEditorEstruturado}`}
+                  key={chaveEditorEstruturado}
                   pacienteId={paciente.id}
                   prescricaoInicial={rascunhoEmEdicao}
-                  aoCancelarEdicao={() => setRascunhoEmEdicao(null)}
-                  aoSalvar={() => {
+                  aoCancelarEdicao={() => {
                     setRascunhoEmEdicao(null);
-                    void carregarDados(true);
+                    setMensagemSucessoDocumentos("");
                   }}
+                  aoSalvar={aoSalvarRascunhoEstruturado}
                 />
               ) : tipoClinicoSelecionado === "FORMULA" ? (
                 <EditorFormulaOdontologica
                   profissionalPrescritorId={profissionalId}
                   aoAlterar={setDadosEditorEstruturado}
-                  key={`${rascunhoEmEdicao?.id || "nova-formula"}-${chaveEditorEstruturado}`}
+                  key={chaveEditorEstruturado}
                   pacienteId={paciente.id}
                   prescricaoInicial={rascunhoEmEdicao}
-                  aoCancelarEdicao={() => setRascunhoEmEdicao(null)}
-                  aoSalvar={() => {
+                  aoCancelarEdicao={() => {
                     setRascunhoEmEdicao(null);
-                    void carregarDados(true);
+                    setMensagemSucessoDocumentos("");
                   }}
+                  aoSalvar={aoSalvarRascunhoEstruturado}
                 />
               ) : tipoClinicoSelecionado === "EXAME_CIRURGIA" ? (
                 <EditorExamesCirurgiasOdontologicos
                   profissionalPrescritorId={profissionalId}
                   aoAlterar={setDadosEditorEstruturado}
-                  key={`${rascunhoEmEdicao?.id || "nova-solicitacao"}-${chaveEditorEstruturado}`}
+                  key={chaveEditorEstruturado}
                   pacienteId={paciente.id}
                   prescricaoInicial={rascunhoEmEdicao}
-                  aoCancelarEdicao={() => setRascunhoEmEdicao(null)}
-                  aoSalvar={() => {
+                  aoCancelarEdicao={() => {
                     setRascunhoEmEdicao(null);
-                    void carregarDados(true);
+                    setMensagemSucessoDocumentos("");
                   }}
+                  aoSalvar={aoSalvarRascunhoEstruturado}
                 />
               ) : (
                 <EditorAtestadoOdontologico
                   aoAlterar={setDadosEditorEstruturado}
-                  key={`${rascunhoEmEdicao?.id || "novo-atestado"}-${chaveEditorEstruturado}`}
+                  key={chaveEditorEstruturado}
                   pacienteId={paciente.id}
                   profissionalPrescritorId={profissionalId}
                   prescricaoInicial={rascunhoEmEdicao}
-                  aoCancelarEdicao={() => setRascunhoEmEdicao(null)}
-                  aoSalvar={() => {
+                  aoCancelarEdicao={() => {
                     setRascunhoEmEdicao(null);
-                    void carregarDados(true);
+                    setMensagemSucessoDocumentos("");
                   }}
+                  aoSalvar={aoSalvarRascunhoEstruturado}
                 />
               )}
+              <MensagemAcao sucesso={mensagemSucessoDocumentos} />
               <p className="documentos-paciente__nota-estruturado">
                 Confira a prévia abaixo: ela mostra o conteúdo real do
                 modelo escolhido, igual ao PDF. Emita direto nos botões
@@ -4214,6 +4378,9 @@ function DocumentosPaciente({
             </section>
           )}
 
+          {!usaEditorEstruturadoServidor && (
+            <MensagemAcao sucesso={mensagemSucessoDocumentos} />
+          )}
           <footer className="documentos-paciente__acoes-emissao-assinada">
             {!usaEditorEstruturadoServidor && (
               <button
@@ -4222,7 +4389,8 @@ function DocumentosPaciente({
                 disabled={!modeloSelecionado || Boolean(assinaturaPendente)}
                 onClick={salvarRascunhoLocal}
               >
-                <FiSave /> Salvar rascunho
+                <FiSave />{" "}
+                {rascunhoLocalEmEdicaoId ? "Atualizar rascunho" : "Salvar rascunho"}
               </button>
             )}
             <button
