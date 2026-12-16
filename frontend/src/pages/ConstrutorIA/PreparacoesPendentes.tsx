@@ -285,10 +285,6 @@ function PreparacoesPendentes() {
             Preparações pendentes
           </h2>
 
-          <p>
-            Estas alterações foram preparadas,
-            mas ainda não tiveram a publicação concluída.
-          </p>
         </div>
 
         <strong>

@@ -420,7 +420,6 @@ const nomesStatusOdontograma = {
 
 function OdontologiaPaciente({
   pacienteId,
-  pacienteNome,
 }: OdontologiaPacienteProps) {
   const [
     prontuario,
@@ -1373,14 +1372,6 @@ async function alterarStatusOdontograma(
             Prontuário e odontograma
           </h2>
 
-          <p>
-            Avaliação dentária de{" "}
-            <strong>
-              {pacienteNome ||
-                "paciente"}
-            </strong>
-            , com histórico clínico e tratamentos.
-          </p>
         </div>
 
         <div className="odontologia-cabecalho-status">
@@ -1428,10 +1419,6 @@ async function alterarStatusOdontograma(
             Iniciar prontuário odontológico
           </h3>
 
-          <p>
-            O prontuário será vinculado ao paciente e ficará
-            disponível somente no ambiente de Odontologia.
-          </p>
 
           <button
             type="button"
@@ -1809,10 +1796,6 @@ async function alterarStatusOdontograma(
                         Selecione um dente
                       </span>
 
-                      <p>
-                        Clique em um dente no odontograma para
-                        registrar condição, diagnóstico e tratamento.
-                      </p>
                     </div>
                   ) : (
                     <>

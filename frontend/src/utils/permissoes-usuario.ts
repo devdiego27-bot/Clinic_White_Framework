@@ -24,9 +24,6 @@ export interface ModuloConfiguravelUsuario {
   titulo:
     string;
 
-  descricao:
-    string;
-
   grupo:
     string;
 
@@ -43,9 +40,6 @@ const modulosBaseProfissional:
       titulo:
         "Marketing Intelligence",
 
-      descricao:
-        "Dashboard gerencial de campanhas, anúncios, investimento, leads e performance da Meta.",
-
       grupo:
         "Gestão",
 
@@ -59,9 +53,6 @@ const modulosBaseProfissional:
 
       titulo:
         "Minha Produção",
-
-      descricao:
-        "Produção profissional, custos e acompanhamento de repasses.",
 
       grupo:
         "Gestão",
@@ -77,9 +68,6 @@ const modulosBaseProfissional:
       titulo:
         "Agenda",
 
-      descricao:
-        "Agenda de atendimentos e compromissos.",
-
       grupo:
         "Gestão",
 
@@ -93,9 +81,6 @@ const modulosBaseProfissional:
 
       titulo:
         "Pacientes",
-
-      descricao:
-        "Cadastro, prontuário e informações clínicas dos pacientes.",
 
       grupo:
         "Gestão",
@@ -111,9 +96,6 @@ const modulosBaseProfissional:
       titulo:
         "Acompanhamento Ortodôntico",
 
-      descricao:
-        "Manutenções do aparelho, trocas de alinhador e retornos ortodônticos.",
-
       grupo:
         "Gestão",
 
@@ -127,9 +109,6 @@ const modulosBaseProfissional:
 
       titulo:
         "Laboratório de Prótese",
-
-      descricao:
-        "Pedidos de trabalhos protéticos, prazos e histórico de status.",
 
       grupo:
         "Gestão",
@@ -236,9 +215,6 @@ export function obterModulosConfiguraveisUsuario(
 
           titulo:
             modulo.titulo,
-
-          descricao:
-            modulo.descricao,
 
           grupo:
             nomesGrupo[

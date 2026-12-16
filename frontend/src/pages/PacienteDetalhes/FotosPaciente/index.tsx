@@ -970,11 +970,6 @@ function FotosPaciente({
                   : "Adicionar foto"}
               </h2>
 
-              <p>
-                Envie registros clínicos
-                e organize o antes e
-                depois.
-              </p>
             </div>
 
             {fotoEmEdicao && (
@@ -1284,11 +1279,6 @@ function FotosPaciente({
               Comparação antes e depois
             </h2>
 
-            <p>
-              Selecione duas imagens
-              para realizar a
-              comparação.
-            </p>
           </div>
         </div>
 

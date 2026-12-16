@@ -1105,10 +1105,6 @@ function EditorReceitaOdontologica({
             Preparar nova receita
           </h3>
 
-          <p>
-            Inclua os medicamentos e registre as orientações
-            que serão apresentadas ao paciente.
-          </p>
         </div>
 
         <strong>
@@ -1202,10 +1198,6 @@ function EditorReceitaOdontologica({
               Pesquisar medicamento
             </strong>
 
-            <p>
-              Busque pelo nome, princípio ativo, apresentação
-              ou nome comercial.
-            </p>
           </div>
 
           <button

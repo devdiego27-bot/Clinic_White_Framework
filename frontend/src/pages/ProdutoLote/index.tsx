@@ -26,7 +26,6 @@ function classificarValidade(valor: unknown) {
 
 const configuracao = {
   "titulo": "Lotes de Estoque",
-  "descricao": "Saldos operacionais por lote de produto, separados pela área ativa do sistema.",
   "rota": "produto-lote",
   "secao": "GESTAO",
   "campos": [

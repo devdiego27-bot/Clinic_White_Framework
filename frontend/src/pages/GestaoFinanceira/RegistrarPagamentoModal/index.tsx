@@ -561,10 +561,6 @@ function RegistrarPagamentoModal({
               Registrar pagamento
             </h2>
 
-            <p>
-              Registre um pagamento parcial ou
-              quite o saldo total da parcela.
-            </p>
           </div>
 
           <button

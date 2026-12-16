@@ -140,3 +140,31 @@ export async function listarHistoricoFechamentosRepasse(
 
   return resposta.data;
 }
+export interface RespostaDesfazerFechamentoRepasse {
+  mensagem: string;
+  idempotente?: boolean;
+  fechamento?: {
+    id: string;
+    numero: number;
+    status: string;
+    [campo: string]: unknown;
+  };
+  [campo: string]: unknown;
+}
+
+// Desfazer fechamento (varredura 16): rota do backend
+// POST /producao-profissional/fechamentos/:id/desfazer
+// (ADMIN/FINANCEIRO). Fechamento pago bloqueia no backend com
+// mensagem orientando estornar o pagamento antes.
+export async function desfazerFechamentoRepasse(
+  fechamentoId: string,
+  motivo?: string,
+) {
+  const resposta =
+    await api.post<RespostaDesfazerFechamentoRepasse>(
+      `/producao-profissional/fechamentos/${encodeURIComponent(fechamentoId)}/desfazer`,
+      motivo ? { motivo } : {},
+    );
+
+  return resposta.data;
+}

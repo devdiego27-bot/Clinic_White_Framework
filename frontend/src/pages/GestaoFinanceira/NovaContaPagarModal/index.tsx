@@ -666,10 +666,6 @@ function NovaContaPagarModal({
               Nova conta a pagar
             </h2>
 
-            <p>
-              Cadastre uma despesa única,
-              parcelada ou recorrente.
-            </p>
           </div>
 
           <button
@@ -869,10 +865,6 @@ function NovaContaPagarModal({
                   Datas e vencimento
                 </strong>
 
-                <span>
-                  Informe quando a despesa pertence
-                  e quando deverá ser paga.
-                </span>
               </div>
             </div>
 
@@ -985,10 +977,6 @@ function NovaContaPagarModal({
                   Recorrência
                 </strong>
 
-                <span>
-                  Para aluguel, energia, internet,
-                  salários e outras despesas fixas.
-                </span>
               </div>
             </div>
 

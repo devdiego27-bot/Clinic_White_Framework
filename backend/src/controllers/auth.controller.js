@@ -1,5 +1,9 @@
 import jwt from "jsonwebtoken";
-import { NOME_SISTEMA_GENERICO } from "../utils/nome-sistema.js";
+import {
+  NOME_SISTEMA_GENERICO,
+  nomeRealClinica,
+  resolverIdentidadeClinica,
+} from "../utils/nome-sistema.js";
 
 import authConfig from "../config/auth.js";
 import prisma from "../lib/prisma.js";
@@ -183,6 +187,7 @@ function calcularAreasAcesso(
 
 async function criarContextoAutenticacao(
   usuario,
+  tenant = null,
 ) {
   const configuracaoClinica =
     (
@@ -234,12 +239,23 @@ async function criarContextoAutenticacao(
       id:
         configuracaoClinica.id,
 
+      // Nome resolvido da mesma fonte dos documentos (varredura
+      // 16): tenant/painel do dono vence; sem isso a prévia da
+      // declaração montada na tela ficava sem o nome da clínica
+      // que o PDF emitido tinha.
       nomeSistema:
-        configuracaoClinica
-          .nomeSistema,
+        resolverIdentidadeClinica({
+          tenant,
+          configuracaoClinica,
+        }).nome,
 
       nomeClinica:
-        configuracaoClinica.nomeClinica || null,
+        nomeRealClinica(
+          resolverIdentidadeClinica({
+            tenant,
+            configuracaoClinica,
+          }).nome,
+        ),
       endereco:
         configuracaoClinica.endereco || null,
       telefone:
@@ -431,6 +447,7 @@ export async function realizarLogin(
     const contexto =
       await criarContextoAutenticacao(
         usuario,
+        request.tenant || null,
       );
 
     const token =
@@ -533,6 +550,7 @@ export async function obterUsuarioAutenticado(
     const contexto =
       await criarContextoAutenticacao(
         usuario,
+        request.tenant || null,
       );
 
     return response.json(
@@ -553,7 +571,7 @@ export async function atualizarTemaUsuarioAutenticado(request, response) {
       where: { id: request.usuario.id },
       data: { corPrincipal },
     });
-    const contexto = await criarContextoAutenticacao(usuario);
+    const contexto = await criarContextoAutenticacao(usuario, request.tenant || null);
     return response.json({
       mensagem: "Preferencia de aparencia atualizada com sucesso.",
       usuario: contexto.usuario,

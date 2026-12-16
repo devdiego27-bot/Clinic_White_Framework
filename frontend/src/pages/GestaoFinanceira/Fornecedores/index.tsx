@@ -1019,10 +1019,6 @@ function Fornecedores({
             Fornecedores
           </h2>
 
-          <p>
-            Gerencie fornecedores utilizados no financeiro,
-            compras e futuras movimentações de estoque.
-          </p>
         </div>
 
         <button
@@ -1597,9 +1593,6 @@ function Fornecedores({
                 Fornecedores cadastrados
               </h3>
 
-              <p>
-                Pesquise, filtre e gerencie os registros.
-              </p>
             </div>
           </div>
         </div>

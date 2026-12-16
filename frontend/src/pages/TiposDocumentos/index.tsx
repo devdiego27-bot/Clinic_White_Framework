@@ -8,7 +8,6 @@ import type {
 
 const configuracao = {
   "titulo": "Tipos de Documentos",
-  "descricao": "Cadastro dos tipos de documentos da clínica. A emissão de receita, fórmula, exames, atestado, termos e contratos acontece só em Documentos do paciente, usando os modelos deste tipo.",
   "rota": "tipos-documentos",
   "secao": "ADMINISTRACAO",
   "campos": [

@@ -36,7 +36,8 @@ const especificacaoExemplo = {
     "Convênios",
 
   descricao:
-    "Cadastro de convênios odontológicos e condições comerciais de atendimento.",
+    "Cadastro e controle dos convênios atendidos pela clínica.",
+
 
   rota:
     "convenios",
@@ -892,10 +893,6 @@ function ConstrutorIA() {
             Construtor IA
           </h1>
 
-          <p>
-            Valide o módulo e gere arquivos temporários
-            antes de alterar o sistema.
-          </p>
         </div>
       </header>
 
@@ -990,9 +987,6 @@ function ConstrutorIA() {
               Especificação do módulo
             </h2>
 
-            <p>
-              Cole ou edite um ModuleSpec no formato JSON.
-            </p>
           </div>
 
           <div className="construtor-ia__acoes-secundarias">

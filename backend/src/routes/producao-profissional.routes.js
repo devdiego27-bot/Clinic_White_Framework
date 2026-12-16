@@ -3,6 +3,7 @@ import {
 } from "express";
 
 import {
+  desfazerFechamentoRepasse,
   fecharRepasse,
   liberarProducao,
   listarFechamentosRepasse,
@@ -66,6 +67,15 @@ producaoProfissionalRoutes.post(
     "FINANCEIRO",
   ),
   fecharRepasse,
+);
+
+producaoProfissionalRoutes.post(
+  "/fechamentos/:id/desfazer",
+  autorizarPerfis(
+    "ADMIN",
+    "FINANCEIRO",
+  ),
+  desfazerFechamentoRepasse,
 );
 
 producaoProfissionalRoutes.get(

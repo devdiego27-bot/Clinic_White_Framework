@@ -905,10 +905,6 @@ function PacienteDetalhes() {
                 Dados do paciente
               </h2>
 
-              <p>
-                Informações pessoais, relacionamento,
-                origem, contato e endereço.
-              </p>
             </div>
 
             <Link
@@ -928,9 +924,6 @@ function PacienteDetalhes() {
                   Identificação
                 </h3>
 
-                <p>
-                  Dados pessoais e cadastrais.
-                </p>
               </div>
             </div>
 
@@ -1030,10 +1023,6 @@ function PacienteDetalhes() {
                   Relacionamento e CRM
                 </h3>
 
-                <p>
-                  Informações utilizadas no
-                  Dashboard de Pacientes.
-                </p>
               </div>
             </div>
 
@@ -1163,10 +1152,6 @@ function PacienteDetalhes() {
                   Origem e aquisição
                 </h3>
 
-                <p>
-                  Canal pelo qual o paciente
-                  conheceu a clínica.
-                </p>
               </div>
             </div>
 
@@ -1260,9 +1245,6 @@ function PacienteDetalhes() {
                   Contato e comunicação
                 </h3>
 
-                <p>
-                  Telefones e permissões de contato.
-                </p>
               </div>
             </div>
 
@@ -1344,9 +1326,6 @@ function PacienteDetalhes() {
                   Endereço
                 </h3>
 
-                <p>
-                  Localização e dados residenciais.
-                </p>
               </div>
             </div>
 
@@ -1412,9 +1391,6 @@ function PacienteDetalhes() {
                   Observações
                 </h3>
 
-                <p>
-                  Informações gerais do cadastro.
-                </p>
               </div>
             </div>
 

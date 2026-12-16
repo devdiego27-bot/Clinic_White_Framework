@@ -27,7 +27,6 @@ interface DefinicaoModuloPublicado {
   recurso: string;
   rota: string;
   titulo: string;
-  descricao: string;
   secao: SecaoModuloPublicado;
   ordem: number;
   icone: string;
@@ -60,8 +59,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Convênios",
 
-    descricao:
-      "Cadastro de convênios odontológicos e condições comerciais de atendimento.",
 
     secao:
       "ADMINISTRACAO",
@@ -98,8 +95,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Formas de Pagamento",
 
-    descricao:
-      "Cadastro das formas de pagamento utilizadas nos recebimentos e movimentações financeiras da clínica.",
 
     secao:
       "FINANCEIRO",
@@ -136,8 +131,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Procedimentos",
 
-    descricao:
-      "Cadastro dos procedimentos realizados pela clínica, incluindo preços, custos estimados, duração, retorno e controle de estoque.",
 
     secao:
       "CLINICA",
@@ -176,8 +169,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Produtos e materiais",
 
-    descricao:
-      "Cadastro dos produtos e materiais utilizados pela clínica, com controle de custos, validade, estoque mínimo e localização.",
 
     secao:
       "CLINICA",
@@ -216,8 +207,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Categorias de Produtos",
 
-    descricao:
-      "Cadastro das categorias utilizadas para organizar produtos, materiais, medicamentos e insumos da clínica.",
 
     secao:
       "CLINICA",
@@ -256,8 +245,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Marcas de Produtos",
 
-    descricao:
-      "Cadastro das marcas e fabricantes dos produtos, materiais, medicamentos e insumos utilizados pela clínica.",
 
     secao:
       "CLINICA",
@@ -296,8 +283,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Unidades de Medida",
 
-    descricao:
-      "Cadastro das unidades utilizadas para controlar produtos, materiais, medicamentos e insumos da clínica.",
 
     secao:
       "CLINICA",
@@ -336,8 +321,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Salas de Atendimento",
 
-    descricao:
-      "Cadastro das salas, consultórios e ambientes utilizados nos atendimentos, procedimentos, avaliações e atividades administrativas da clínica.",
 
     secao:
       "ADMINISTRACAO",
@@ -375,8 +358,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Equipamentos",
 
-    descricao:
-      "Cadastro e controle dos equipamentos, aparelhos, mobiliários e bens utilizados pela clínica, incluindo patrimônio, manutenção, garantia, localização e disponibilidade.",
 
     secao:
       "ADMINISTRACAO",
@@ -414,8 +395,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Origens de Pacientes",
 
-    descricao:
-      "Cadastro dos canais, campanhas, indicações e meios pelos quais os pacientes conheceram a clínica, permitindo análises de marketing, conversão, faturamento e retorno por origem.",
 
     secao:
       "ADMINISTRACAO",
@@ -454,8 +433,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Tipos de Documentos",
 
-    descricao:
-      "Cadastro dos tipos de documentos utilizados pela clínica em pacientes, prontuários, procedimentos, orçamentos, contratos, exames, fotografias e assinaturas digitais.",
 
     secao:
       "ADMINISTRACAO",
@@ -495,8 +472,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Modelos de Documentos",
 
-    descricao:
-      "Editor de contratos, termos, receitas, atestados e documentos clínicos.",
 
     secao:
       "CLINICA",
@@ -535,8 +510,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Estoque por Área",
 
-    descricao:
-      "Saldo operacional dos produtos separado por área do sistema.",
 
     secao:
       "GESTAO",
@@ -574,8 +547,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Movimentações de Estoque",
 
-    descricao:
-      "Histórico imutável das movimentações de estoque separado por área do sistema.",
 
     secao:
       "GESTAO",
@@ -613,8 +584,6 @@ const definicoesModulosPublicados = [
     titulo:
       "Lotes de Estoque",
 
-    descricao:
-      "Saldos operacionais por lote de produto, separados pela área ativa do sistema.",
 
     secao:
       "GESTAO",
@@ -646,7 +615,6 @@ const definicoesModulosPublicados = [
     recurso: "PEDIDOS_COMPRA",
     rota: "/compras/pedidos",
     titulo: "Pedidos de Compra",
-    descricao: "Reposição, aprovação e recebimento integrado ao estoque.",
     secao: "GESTAO",
     ordem: 65,
     icone: "FiShoppingCart",

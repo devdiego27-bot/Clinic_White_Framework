@@ -141,7 +141,7 @@ function ConfiguracaoInsumos({ area }: { area: string }) {
 
   return <section className="procedimento-insumos">
     <header><div><span>INSUMOS / CONSUMO DE ESTOQUE</span><h2>Ficha de insumos — baixa automática no estoque</h2>
-    <p>A baixa automática só acontece para os produtos desta ficha, ao lançar o procedimento realizado. Sem ficha, nenhum produto é baixado — marcar “Controla estoque” no procedimento não substitui a ficha.</p></div></header>
+</div></header>
     <label>Procedimento (ordem alfabética)
       <select value={procedimentoId} onFocus={recarregarListas} onChange={(evento) => setProcedimentoId(evento.target.value)}>
         <option value="">Selecione...</option>
@@ -209,8 +209,6 @@ const configuracaoBase:
   titulo:
     "Procedimentos",
 
-  descricao:
-    "Cadastro dos procedimentos realizados pela clínica, incluindo preços, custos estimados, duração, retorno e controle de estoque.",
 
   rota:
     "procedimentos",

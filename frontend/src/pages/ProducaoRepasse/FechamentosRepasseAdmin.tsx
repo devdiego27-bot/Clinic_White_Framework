@@ -31,6 +31,7 @@ import {
 
 import {
   criarFechamentoRepasse,
+  desfazerFechamentoRepasse,
   listarHistoricoFechamentosRepasse,
   simularFechamentoRepasse,
 } from "../../services/fechamento-repasse-profissional";
@@ -40,6 +41,7 @@ import type {
 } from "../../types/producao-profissional";
 
 import type {
+  FechamentoRepasseProfissional,
   RespostaHistoricoFechamentoRepasse,
   SimulacaoFechamentoRepasseProfissional,
   StatusFechamentoRepasseProfissional,
@@ -533,6 +535,13 @@ export default function FechamentosRepasseAdmin({
       false,
     );
 
+  const [desfazendoId, setDesfazendoId] = useState<string | null>(null);
+  const [feedbackDesfazer, setFeedbackDesfazer] = useState<{
+    id: string;
+    tipo: "sucesso" | "erro";
+    texto: string;
+  } | null>(null);
+
   const [
     erro,
     setErro,
@@ -747,6 +756,56 @@ export default function FechamentosRepasseAdmin({
       setCarregandoHistorico(
         false,
       );
+    }
+  }
+
+
+  async function desfazerFechamento(
+    fechamento: FechamentoRepasseProfissional,
+  ) {
+    if (desfazendoId) return;
+    const pago =
+      (fechamento.status === "LIQUIDADO" && fechamento.valorPagar > 0) ||
+      fechamento.contaPagar?.status === "PAGA" ||
+      (fechamento.contaPagar?.valorPagoAtivo ?? 0) > 0;
+    if (pago) {
+      setFeedbackDesfazer({
+        id: fechamento.id,
+        tipo: "erro",
+        texto:
+          "Fechamento pago: estorne o pagamento do repasse na conta a pagar antes de desfazer.",
+      });
+      return;
+    }
+    const confirmado = await confirmarInterno({
+      titulo: `Desfazer o fechamento #${fechamento.numero}?`,
+      texto: `${fechamento.profissionalNome} · ${moeda(fechamento.valorPagar)} a pagar. As produções voltam ao estado anterior e a conta a pagar do fechamento é cancelada.`,
+      confirmar: "Desfazer fechamento",
+      perigo: true,
+    });
+    if (!confirmado) return;
+    try {
+      setDesfazendoId(fechamento.id);
+      setFeedbackDesfazer(null);
+      const resultado = await desfazerFechamentoRepasse(fechamento.id);
+      setFeedbackDesfazer({
+        id: fechamento.id,
+        tipo: "sucesso",
+        texto: resultado.mensagem || "Fechamento desfeito.",
+      });
+      await carregarHistorico(
+        historico?.paginacao.pagina ?? 1,
+        filtrosHistorico,
+      );
+      await onFechamentoCriado?.();
+    } catch (erroDesfazer) {
+      setFeedbackDesfazer({
+        id: fechamento.id,
+        tipo: "erro",
+        texto: extrairErro(erroDesfazer),
+      });
+    } finally {
+      setDesfazendoId(null);
     }
   }
 
@@ -1317,9 +1376,6 @@ export default function FechamentosRepasseAdmin({
             Fechamentos de repasse
           </h2>
 
-          <p>
-            Consolide produções liberadas e acompanhe os pagamentos dos profissionais.
-          </p>
         </div>
 
         <div className="fechamento-repasse-admin-abas">
@@ -1401,25 +1457,7 @@ export default function FechamentosRepasseAdmin({
                   Profissional e período
                 </h2>
 
-                <p>
-                  Somente produções liberadas e ainda sem fechamento serão consideradas.
-                </p>
 
-                <p>
-                  Como o repasse é calculado, item a item: cada produção nasce
-                  da evolução clínica (Harmonização) ou do item do plano
-                  (Odontologia) e fica vinculada à conta a receber do paciente.
-                  O repasse bruto usa a regra gravada na produção — percentual
-                  sobre o valor de tabela ou sobre o valor cobrado, ou valor
-                  fixo — conforme o cadastro do procedimento; sem regra
-                  configurada, o repasse é R$ 0,00. O líquido desconta os
-                  custos do profissional (protético, laboratório etc.). A
-                  produção só pode ser liberada depois que o paciente quita
-                  integralmente a conta, e só entra neste fechamento se foi
-                  liberada dentro do período escolhido e ainda não entrou em
-                  outro fechamento. A simulação lista os itens incluídos e os
-                  excluídos, com o motivo de cada exclusão.
-                </p>
 
                 {profissionais.length === 0 && !carregandoOpcoes && (
                   <p role="alert">
@@ -1526,9 +1564,6 @@ export default function FechamentosRepasseAdmin({
                   }
                 />
 
-                <small>
-                  Só será utilizado quando houver valor positivo a pagar.
-                </small>
               </label>
 
               <label className="largo">
@@ -1590,9 +1625,6 @@ export default function FechamentosRepasseAdmin({
                   Resultado da simulação
                 </h2>
 
-                <p>
-                  Confira os valores antes de confirmar.
-                </p>
               </div>
 
               {simulacao && (
@@ -1610,9 +1642,6 @@ export default function FechamentosRepasseAdmin({
                   Nenhuma simulação realizada
                 </strong>
 
-                <p>
-                  Escolha o profissional e o período para calcular o fechamento.
-                </p>
               </div>
             ) : (
               <div className="fechamento-repasse-admin-simulacao">
@@ -1976,9 +2005,6 @@ export default function FechamentosRepasseAdmin({
                 Fechamentos realizados
               </h2>
 
-              <p>
-                Consulte saldos, compensações e contas a pagar geradas pelos fechamentos.
-              </p>
             </div>
 
             <div className="producao-repasse-total-registros">
@@ -2298,6 +2324,10 @@ export default function FechamentosRepasseAdmin({
                       <th>
                         Itens do fechamento
                       </th>
+
+                      <th>
+                        Ações
+                      </th>
                     </tr>
                   </thead>
 
@@ -2485,6 +2515,31 @@ export default function FechamentosRepasseAdmin({
                               </details>
                             ) : (
                               <small>Sem itens registrados</small>
+                            )}
+                          </td>
+
+                          <td>
+                            {fechamento.status !== "CANCELADO" ? (
+                              <button
+                                type="button"
+                                className="fechamento-repasse-admin-desfazer"
+                                disabled={desfazendoId === fechamento.id}
+                                onClick={() => void desfazerFechamento(fechamento)}
+                              >
+                                {desfazendoId === fechamento.id
+                                  ? "Desfazendo..."
+                                  : "Desfazer fechamento"}
+                              </button>
+                            ) : (
+                              <small>Desfeito</small>
+                            )}
+                            {feedbackDesfazer?.id === fechamento.id && (
+                              <small
+                                role={feedbackDesfazer.tipo === "erro" ? "alert" : "status"}
+                                className={`fechamento-repasse-admin-feedback ${feedbackDesfazer.tipo}`}
+                              >
+                                {feedbackDesfazer.texto}
+                              </small>
                             )}
                           </td>
                         </tr>

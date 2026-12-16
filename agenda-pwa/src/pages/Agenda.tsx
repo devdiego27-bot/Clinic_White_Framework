@@ -148,11 +148,6 @@ export default function Agenda() {
             Minha agenda
           </h1>
 
-          <p>
-            Só os seus atendimentos
-            — não é a agenda de
-            toda a clínica.
-          </p>
         </div>
       </header>
 

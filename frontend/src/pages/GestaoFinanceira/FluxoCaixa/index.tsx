@@ -247,16 +247,6 @@ function FluxoCaixa() {
             Fluxo de caixa
           </h2>
 
-          <p>
-            Entradas e saídas efetivamente
-            realizadas no período, a partir
-            dos pagamentos registrados, e
-            valores previstos das parcelas
-            em aberto com vencimento no
-            período. Não há saldo inicial
-            cadastrado: o saldo é o do
-            período consultado.
-          </p>
         </div>
 
         <button
@@ -362,10 +352,6 @@ function FluxoCaixa() {
                 )}
               </strong>
 
-              <small>
-                Pagamentos recebidos no
-                período
-              </small>
             </article>
 
             <article className="fluxo-caixa-resumo-card saida">
@@ -380,10 +366,6 @@ function FluxoCaixa() {
                 )}
               </strong>
 
-              <small>
-                Pagamentos efetuados no
-                período
-              </small>
             </article>
 
             <article
@@ -408,10 +390,6 @@ function FluxoCaixa() {
                 )}
               </strong>
 
-              <small>
-                Entradas menos saídas no
-                período
-              </small>
             </article>
 
             <article className="fluxo-caixa-resumo-card previsto">
@@ -425,10 +403,6 @@ function FluxoCaixa() {
                 )}
               </strong>
 
-              <small>
-                Parcelas a receber com
-                vencimento no período
-              </small>
             </article>
 
             <article className="fluxo-caixa-resumo-card previsto">
@@ -442,10 +416,6 @@ function FluxoCaixa() {
                 )}
               </strong>
 
-              <small>
-                Parcelas a pagar com
-                vencimento no período
-              </small>
             </article>
 
             <article
@@ -465,10 +435,6 @@ function FluxoCaixa() {
                 )}
               </strong>
 
-              <small>
-                Previsto de entradas menos
-                saídas no período
-              </small>
             </article>
           </div>
 

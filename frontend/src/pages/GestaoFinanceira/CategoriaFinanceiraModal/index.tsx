@@ -446,10 +446,6 @@ function CategoriaFinanceiraModal({
                 : "Nova categoria"}
             </h2>
 
-            <p>
-              Organize receitas e despesas por tipo,
-              natureza e categoria principal.
-            </p>
           </div>
 
           <button
@@ -583,7 +579,6 @@ function CategoriaFinanceiraModal({
                 )}
                 <option value="AMBAS">Ambas (compartilhada)</option>
               </select>
-              <small>Sem área presumida: “Ambas” só quando você escolher.</small>
             </label>
 
             <label className="category-modal-field span-2">

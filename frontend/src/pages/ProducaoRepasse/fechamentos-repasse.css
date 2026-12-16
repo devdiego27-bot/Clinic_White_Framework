@@ -654,3 +654,51 @@
       1 1 100%;
   }
 }
+
+/* Desfazer fechamento (varredura 16): mesmo padrão de botão
+   secundário e de sucesso/erro do sistema. */
+.fechamento-repasse-admin-desfazer {
+  display: inline-flex;
+  min-height: 35px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid #d9d1c5;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #6c6459;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: normal;
+}
+
+.fechamento-repasse-admin-desfazer:hover:not(:disabled) {
+  border-color: #b84242;
+  color: #a33d3d;
+}
+
+.fechamento-repasse-admin-desfazer:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.fechamento-repasse-admin-feedback {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.fechamento-repasse-admin-feedback.sucesso {
+  border: 1px solid #cfe2d4;
+  background: #edf7f0;
+  color: #326546;
+}
+
+.fechamento-repasse-admin-feedback.erro {
+  border: 1px solid #edc4c4;
+  background: #fff0f0;
+  color: #a33d3d;
+}

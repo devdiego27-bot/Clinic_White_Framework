@@ -647,3 +647,23 @@ button {
     padding: 17px;
   }
 }
+
+.documentos-feedback-assinar {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.documentos-feedback-assinar.sucesso {
+  border: 1px solid #cfe2d4;
+  background: #edf7f0;
+  color: #326546;
+}
+
+.documentos-feedback-assinar.erro {
+  border: 1px solid #edc4c4;
+  background: #fff0f0;
+  color: #a33d3d;
+}

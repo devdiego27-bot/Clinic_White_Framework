@@ -222,3 +222,21 @@ export function totalComDescontoCentavos(
     erroDesconto: null,
   };
 }
+
+/**
+ * Texto de campo monetário em pt-BR a partir de qualquer valor da
+ * API (varredura 16): float interno (33.34000015258789) entra em
+ * centavos uma única vez e sai "33,34" — nunca exposto no campo de
+ * recebimento. Vazio/inválido vira "" (ou "0,00" com zero=true).
+ */
+export function textoInputMoedaPtBr(
+  valor: unknown,
+  opcoes: { zero?: boolean } = {},
+): string {
+  const centavos = paraCentavos(valor);
+  if (centavos === null || (centavos === 0 && !opcoes.zero)) return "";
+  return (centavos / 100).toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}

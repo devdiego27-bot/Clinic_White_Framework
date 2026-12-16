@@ -8,7 +8,6 @@ import type {
 
 const configuracao = {
   "titulo": "Origens de Pacientes",
-  "descricao": "Cadastro dos canais, campanhas, indicações e meios pelos quais os pacientes conheceram a clínica, permitindo análises de marketing, conversão, faturamento e retorno por origem.",
   "rota": "origens-pacientes",
   "secao": "ADMINISTRACAO",
   "campos": [

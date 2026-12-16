@@ -9,7 +9,6 @@ import type {
 
 const configuracao = {
   "titulo": "Equipamentos",
-  "descricao": "Cadastro e controle dos equipamentos, aparelhos, mobiliários e bens utilizados pela clínica, incluindo patrimônio, manutenção, garantia, localização e disponibilidade.",
   "rota": "equipamentos",
   "secao": "ADMINISTRACAO",
   "campos": [

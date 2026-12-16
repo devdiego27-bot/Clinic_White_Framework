@@ -254,10 +254,6 @@ export default function Hoje() {
             )}
           </p>
 
-          <p>
-            Minha agenda — só os
-            seus atendimentos.
-          </p>
         </div>
 
         <button

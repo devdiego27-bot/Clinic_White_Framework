@@ -761,11 +761,6 @@ function Convenios() {
             Convênios
           </h1>
 
-          <p>
-            {harmonizacao
-              ? "Cadastre e gerencie os convênios atendidos na Harmonização, contatos e condições de repasse."
-              : "Cadastre e gerencie convênios odontológicos, contatos e condições de repasse."}
-          </p>
         </div>
 
         <div className="convenios-counter">
@@ -1044,9 +1039,6 @@ function Convenios() {
               Convênios cadastrados
             </h2>
 
-            <p>
-              Pesquise por nome, CNPJ, telefone ou e-mail.
-            </p>
           </div>
 
           {!podeGerenciar && (

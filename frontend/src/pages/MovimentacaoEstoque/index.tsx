@@ -25,7 +25,6 @@ function formatarResponsavel(valor: unknown) {
 
 const configuracao = {
   "titulo": "Movimentações de Estoque",
-  "descricao": "Histórico imutável das movimentações de estoque separado por área do sistema.",
   "rota": "movimentacoes-estoque",
   "secao": "GESTAO",
   "campos": [

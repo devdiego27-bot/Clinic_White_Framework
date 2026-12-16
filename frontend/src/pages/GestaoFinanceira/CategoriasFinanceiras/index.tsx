@@ -570,10 +570,6 @@ function CategoriasFinanceiras({
               Categorias financeiras
             </h2>
 
-            <p>
-              Cadastre, organize e controle as categorias
-              utilizadas nas receitas e despesas.
-            </p>
           </div>
 
           <div className="categories-header-actions">

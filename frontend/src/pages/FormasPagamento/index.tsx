@@ -1013,10 +1013,6 @@ function FormasPagamento() {
             Formas de Pagamento
           </h1>
 
-          <p>
-            Cadastre as opções de recebimento,
-            taxas e prazos utilizados pela clínica.
-          </p>
         </div>
 
         <div className="formas-pagamento-counter">
@@ -1061,9 +1057,6 @@ function FormasPagamento() {
                   : "Nova forma de pagamento"}
               </h2>
 
-              <p>
-                Informe o nome, o tipo e a situação.
-              </p>
             </div>
 
             {itemEmEdicao && (
@@ -1183,10 +1176,6 @@ function FormasPagamento() {
                     Ambas (compartilhada)
                   </option>
                 </select>
-                <small>
-                  Sem área presumida: “Ambas” só quando você escolher.
-                  Forma só de uma área não aparece na outra.
-                </small>
               </label>
 
               <label className="formas-pagamento-field">
@@ -1351,9 +1340,6 @@ function FormasPagamento() {
               Formas cadastradas
             </h2>
 
-            <p>
-              Pesquise por nome, tipo ou observações.
-            </p>
           </div>
 
           {!podeCriarEditar && (

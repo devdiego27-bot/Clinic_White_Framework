@@ -694,14 +694,6 @@ function MapaFacial({
         )}
       </svg>
 
-      {!somenteLeitura && (
-        <p className="facial-map-instruction">
-          Clique sobre a anatomia
-          facial para adicionar um
-          ponto. Arraste o marcador
-          para reposicioná-lo.
-        </p>
-      )}
 
       <p className="facial-map-instruction">
         Ilustração anatômica:

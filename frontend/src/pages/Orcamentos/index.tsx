@@ -343,12 +343,6 @@ function Orcamentos() {
             Orçamentos
           </h1>
 
-          <p>
-            Todos os orçamentos da clínica,
-            com status, paciente e valor total.
-            Selecione um orçamento para abrir
-            o prontuário do paciente.
-          </p>
           <button
             type="button"
             className="fluxo-botao fluxo-botao--principal"

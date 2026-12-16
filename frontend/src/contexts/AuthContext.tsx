@@ -397,7 +397,37 @@ function AuthProvider({
   // dos documentos gerados no front (endereço/telefone/CNPJ quando
   // cadastrados, omitidos quando não).
   const contextoTenantCompleto = useMemo<ContextoTenant | null>(() => {
-    if (!contextoTenant) return contextoTenant;
+    // Sem o contexto público (ainda carregando ou falhou), a
+    // configuração autenticada sozinha já identifica a clínica:
+    // descartá-la deixava a prévia da declaração (e dos demais
+    // documentos) sem o nome da clínica que o PDF traz
+    // (varredura 16).
+    if (!contextoTenant) {
+      if (!configuracaoClinica?.nomeClinica) return contextoTenant;
+      return {
+        modo: "single-tenant",
+        nomeSistema: configuracaoClinica.nomeClinica,
+        nomeClinica: configuracaoClinica.nomeClinica,
+        identidade: {
+          nome: configuracaoClinica.nomeClinica,
+          endereco: configuracaoClinica.endereco || null,
+          telefone: configuracaoClinica.telefone || null,
+          cnpj: configuracaoClinica.cnpj || null,
+          cidade: configuracaoClinica.cidade || null,
+          estado: configuracaoClinica.estado || null,
+        },
+        tema: {
+          corPrimaria: "#C6A96B",
+          corFundo: "#0F0F0F",
+          corTexto: "#F8F6F2",
+          fonteTitulo: "Montserrat",
+          fonteTexto: "Inter",
+          logoUrl: null,
+          nomeExibicao: configuracaoClinica.nomeClinica,
+        },
+        modulos: null,
+      };
+    }
     if (!configuracaoClinica) return contextoTenant;
     return {
       ...contextoTenant,

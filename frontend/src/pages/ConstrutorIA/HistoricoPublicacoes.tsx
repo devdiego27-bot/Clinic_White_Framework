@@ -205,9 +205,6 @@ function HistoricoPublicacoes() {
             Histórico de publicações
           </h2>
 
-          <p>
-            Consulte as execuções automáticas, migrations e resultados das publicações.
-          </p>
         </div>
 
         <button

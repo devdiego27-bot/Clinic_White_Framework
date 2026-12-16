@@ -1,7 +1,8 @@
 import prisma from "../lib/prisma.js";
-import { paraCentavos } from "../utils/dinheiro.js";
+import { deCentavos, paraCentavos } from "../utils/dinheiro.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import { ROTULO_AREA, areaUnicaProducoes } from "./cobranca-unica.service.js";
+import { resolverContaDaProducao } from "./gestao-repasse-profissional.service.js";
 
 // Varredura 5: fechamento é POR ÁREA. Antes as produções não eram
 // filtradas por área e a ContaPagar nascia sem areaSistema (default
@@ -96,6 +97,7 @@ function criarErro(
 
 function exigirPermissao(
   usuario,
+  acao = "fechar repasses profissionais",
 ) {
   const perfil =
     String(
@@ -109,11 +111,18 @@ function exigirPermissao(
     )
   ) {
     throw criarErro(
-      "Seu perfil não possui permissão para fechar repasses profissionais.",
+      `Seu perfil não possui permissão para ${acao}.`,
       403,
       "PERFIL_SEM_PERMISSAO",
     );
   }
+}
+
+function formatarBRLCentavos(centavos) {
+  return deCentavos(centavos).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
 }
 
 function textoOpcional(
@@ -1502,6 +1511,9 @@ export async function fecharRepasseProfissional({
             });
 
         return {
+          nomeRegistro:
+            "Fechamento #" + resultado.numero + " - " + resultado.profissionalNome,
+
           fechamento: {
             id:
               resultado.id,
@@ -1729,6 +1741,515 @@ export async function fecharRepasseProfissional({
       );
     }
 
+    throw error;
+  }
+}
+/*
+ * DESFAZER_FECHAMENTO_REPASSE (varredura 16, ALTA 1)
+ *
+ * Até a varredura 15 o fechamento aguardando pagamento não tinha
+ * saída: a conta a pagar é somente leitura (remete ao fechamento),
+ * pagar + estornar o repasse voltava ao mesmo estado, e isso
+ * travava o estorno do pagamento do paciente e o cancelamento da
+ * conta dele. Desfazer é a saída completa e auditada, numa
+ * transação única:
+ * - fechamento -> CANCELADO (canceladoEm/por/motivo gravados;
+ *   valores e snapshot preservados como histórico);
+ * - produções vinculadas voltam conforme o estado da conta do
+ *   paciente: conta quitada -> LIBERADO (liberadoEm original),
+ *   conta em aberto/cancelada/sem conta -> PREVISTO;
+ * - conta a pagar do fechamento -> CANCELADA com parcelas
+ *   canceladas (sem órfã, fora dos totais; pagamentos estornados
+ *   ficam como histórico nela);
+ * - depois disso estorno do paciente e cancelar a conta dele
+ *   voltam a funcionar e revertem produção/repasse (450/180).
+ *
+ * Travas (nada muda quando bloqueia):
+ * - fechamento já pago (LIQUIDADO com valor, conta PAGA ou
+ *   pagamento ativo, parcial inclusive): orienta estornar o
+ *   pagamento do repasse antes — dinheiro pago nunca some;
+ * - fechamento mais recente do mesmo profissional/área ainda
+ *   válido: orienta desfazer o mais recente primeiro (o saldo
+ *   transportado dele já entrou no fechamento seguinte);
+ * - conta vinculada de origem/valor incompatível: inconsistência
+ *   nomeada, sem cancelar conta manual por engano.
+ * Idempotente: desfazer de novo devolve o fechamento já cancelado
+ * com idempotente=true, sem duplicar efeito nem auditoria.
+ */
+export function avaliarDesfazimentoFechamentoRepasse(fechamento) {
+  if (!fechamento) {
+    return { podeDesfazer: false, motivoBloqueio: "Fechamento não encontrado." };
+  }
+  if (fechamento.status === "CANCELADO") {
+    return {
+      podeDesfazer: false,
+      jaDesfeito: true,
+      motivoBloqueio: "Fechamento já desfeito (cancelado).",
+    };
+  }
+  const valorPagarCentavos = decimalParaCentavos(fechamento.valorPagar);
+  const conta = fechamento.contaPagar || null;
+  const pagamentoAtivoCentavos = (conta?.pagamentos || [])
+    .filter((pagamento) => !pagamento.estornado)
+    .reduce(
+      (total, pagamento) => total + decimalParaCentavos(pagamento.valor),
+      0,
+    );
+  const pago = pagamentoAtivoCentavos > 0
+    || conta?.status === "PAGA"
+    || (fechamento.status === "LIQUIDADO" && valorPagarCentavos > 0);
+  if (pago) {
+    return {
+      podeDesfazer: false,
+      jaPago: true,
+      valorPagoCentavos: pagamentoAtivoCentavos,
+      motivoBloqueio:
+        `Não é possível desfazer: o repasse deste fechamento já foi pago`
+        + (pagamentoAtivoCentavos > 0
+          ? ` (${formatarBRLCentavos(pagamentoAtivoCentavos)})`
+          : "")
+        + `. Estorne o pagamento do repasse na conta a pagar antes de desfazer o fechamento; nada foi alterado.`,
+    };
+  }
+  if (fechamento.status !== "AGUARDANDO_PAGAMENTO"
+    && fechamento.status !== "LIQUIDADO") {
+    return {
+      podeDesfazer: false,
+      motivoBloqueio: `Fechamento com status ${fechamento.status} não pode ser desfeito.`,
+    };
+  }
+  return { podeDesfazer: true, motivoBloqueio: null };
+}
+
+function contaPacienteQuitadaCentavos(conta) {
+  if (!conta || conta.status === "CANCELADA") return false;
+  const totalCentavos = decimalParaCentavos(conta.valorTotal);
+  if (conta.status === "PAGA") return totalCentavos > 0;
+  if (totalCentavos <= 0) return false;
+  const recebidoCentavos = (conta.pagamentos || [])
+    .filter((pagamento) => !pagamento.estornado)
+    .reduce(
+      (total, pagamento) => total + decimalParaCentavos(pagamento.valor),
+      0,
+    );
+  return recebidoCentavos >= totalCentavos;
+}
+
+export async function desfazerFechamentoRepasseProfissional({
+  fechamentoId,
+  motivo = null,
+  usuario,
+  cliente = prisma,
+} = {}) {
+  exigirPermissao(usuario, "desfazer fechamentos de repasse");
+  const id = textoOpcional(fechamentoId);
+  if (!id) {
+    throw criarErro(
+      "Informe o fechamento de repasse a desfazer.",
+      400,
+      "FECHAMENTO_REPASSE_OBRIGATORIO",
+    );
+  }
+  const motivoTexto = textoOpcional(motivo)
+    || "Fechamento de repasse desfeito pela gestão de produção/repasse.";
+
+  try {
+    return await cliente.$transaction(async (transaction) => {
+      const fechamento = await transaction.fechamentoRepasseProfissional
+        .findUnique({
+          where: { id },
+          include: {
+            contaPagar: {
+              include: { parcelas: true, pagamentos: true },
+            },
+            producoes: {
+              include: {
+                contaReceber: {
+                  select: {
+                    id: true,
+                    status: true,
+                    valorTotal: true,
+                    pagamentos: {
+                      select: { valor: true, estornado: true },
+                    },
+                  },
+                },
+              },
+              orderBy: [{ produzidoEm: "asc" }, { id: "asc" }],
+            },
+          },
+        });
+      if (!fechamento) {
+        throw criarErro(
+          "Fechamento de repasse não encontrado.",
+          404,
+          "FECHAMENTO_REPASSE_NAO_ENCONTRADO",
+        );
+      }
+
+      const areaFechamento = fechamento.areaSistema
+        || fechamento.contaPagar?.areaSistema
+        || (() => {
+          try {
+            return areaUnicaProducoes(fechamento.producoes || []);
+          } catch {
+            return null;
+          }
+        })();
+      const areaAtiva = obterAreaAtivaContexto();
+      if (areaAtiva && areaFechamento && areaAtiva !== areaFechamento) {
+        throw criarErro(
+          `O fechamento é de ${ROTULO_AREA[areaFechamento]}; desfaça com o ambiente de ${ROTULO_AREA[areaFechamento]} ativo.`,
+          422,
+          "AREA_FECHAMENTO_DIFERENTE_DA_ATIVA",
+        );
+      }
+
+      // Já desfeito: produções desvinculadas, totais vêm do
+      // snapshot do fechamento (resposta idempotente igual).
+      const itensTotais = (fechamento.producoes || []).length
+        ? fechamento.producoes
+        : (Array.isArray(fechamento.itensSnapshot)
+          ? fechamento.itensSnapshot
+          : []);
+      const totaisProducoes = itensTotais.reduce(
+        (totais, producao) => ({
+          valorProducaoCentavos: totais.valorProducaoCentavos
+            + decimalParaCentavos(producao.valorCobrado),
+          valorRepasseCentavos: totais.valorRepasseCentavos
+            + decimalParaCentavos(producao.valorRepasse),
+          valorRepasseLiquidoCentavos: totais.valorRepasseLiquidoCentavos
+            + decimalParaCentavos(producao.valorRepasseLiquido),
+        }),
+        {
+          valorProducaoCentavos: 0,
+          valorRepasseCentavos: 0,
+          valorRepasseLiquidoCentavos: 0,
+        },
+      );
+      const valorPagarCentavos = decimalParaCentavos(fechamento.valorPagar);
+      const montarResultado = ({
+        idempotente,
+        statusFechamento,
+        producoesResultado,
+        contaPagarResultado,
+      }) => {
+        const desfazimento = {
+          fechamentoNumero: fechamento.numero,
+          profissionalNome: fechamento.profissionalNome,
+          areaSistema: areaFechamento,
+          quantidadeProducoes: producoesResultado.length,
+          valorProducao: deCentavos(totaisProducoes.valorProducaoCentavos),
+          valorProducaoCentavos: totaisProducoes.valorProducaoCentavos,
+          valorRepasse: deCentavos(totaisProducoes.valorRepasseCentavos),
+          valorRepasseCentavos: totaisProducoes.valorRepasseCentavos,
+          valorRepasseLiquido: deCentavos(
+            totaisProducoes.valorRepasseLiquidoCentavos,
+          ),
+          valorPagar: deCentavos(valorPagarCentavos),
+          valorPagarCentavos,
+          valorContaPagarCancelada: contaPagarResultado
+            ? contaPagarResultado.valorTotal
+            : 0,
+          motivo: motivoTexto,
+        };
+        return {
+          mensagem: idempotente
+            ? "Fechamento de repasse já estava desfeito; nada foi alterado de novo."
+            : "Fechamento de repasse desfeito: produções liberadas do fechamento e conta a pagar cancelada.",
+          idempotente,
+          nomeRegistro:
+            `Fechamento #${fechamento.numero} - ${fechamento.profissionalNome}`,
+          fechamento: {
+            id: fechamento.id,
+            numero: fechamento.numero,
+            areaSistema: areaFechamento,
+            profissionalId: fechamento.profissionalId,
+            profissionalNome: fechamento.profissionalNome,
+            periodoInicio: fechamento.periodoInicio,
+            periodoFim: fechamento.periodoFim,
+            quantidadeProducoes: fechamento.quantidadeProducoes,
+            valorRepasseBruto: deCentavos(
+              decimalParaCentavos(fechamento.valorRepasseBruto),
+            ),
+            valorCustosProfissionais: deCentavos(
+              decimalParaCentavos(fechamento.valorCustosProfissionais),
+            ),
+            valorLiquidoPeriodo: deCentavos(
+              decimalParaCentavos(fechamento.valorLiquidoPeriodo),
+            ),
+            saldoAnterior: deCentavos(
+              decimalParaCentavos(fechamento.saldoAnterior),
+            ),
+            saldoFechamento: deCentavos(
+              decimalParaCentavos(fechamento.saldoFechamento),
+            ),
+            valorPagar: deCentavos(valorPagarCentavos),
+            saldoTransportado: deCentavos(
+              decimalParaCentavos(fechamento.saldoTransportado),
+            ),
+            status: statusFechamento,
+            contaPagarId: fechamento.contaPagarId,
+            motivoCancelamento: idempotente
+              ? fechamento.motivoCancelamento
+              : motivoTexto,
+          },
+          contaPagarCancelada: contaPagarResultado,
+          producoes: producoesResultado,
+          totais: {
+            quantidadeProducoes: producoesResultado.length,
+            ...desfazimento,
+          },
+          desfazimentoFechamentoRepasse: desfazimento,
+        };
+      };
+
+      // Idempotente: já cancelado devolve o estado, sem novo efeito.
+      if (fechamento.status === "CANCELADO") {
+        return montarResultado({
+          idempotente: true,
+          statusFechamento: "CANCELADO",
+          producoesResultado: itensTotais.map((producao) => ({
+            id: producao.id || producao.producaoId,
+            pacienteNome: producao.pacienteNome,
+            procedimentoNome: producao.procedimentoNome,
+            valorCobrado: deCentavos(decimalParaCentavos(producao.valorCobrado)),
+            valorRepasse: deCentavos(decimalParaCentavos(producao.valorRepasse)),
+            statusRepasseAnterior: producao.statusRepasse || "EM_FECHAMENTO",
+            statusRepasse: producao.statusRepasse || "LIBERADO",
+            contaReceberId: producao.contaReceberId
+              || producao.contaReceber?.id
+              || null,
+          })),
+          contaPagarResultado: fechamento.contaPagar
+            ? {
+              id: fechamento.contaPagar.id,
+              descricao: fechamento.contaPagar.descricao,
+              valorTotal: deCentavos(
+                decimalParaCentavos(fechamento.contaPagar.valorTotal),
+              ),
+              status: fechamento.contaPagar.status,
+              origem: fechamento.contaPagar.origem,
+            }
+            : null,
+        });
+      }
+
+      const avaliacao = avaliarDesfazimentoFechamentoRepasse(fechamento);
+      if (!avaliacao.podeDesfazer) {
+        throw criarErro(
+          avaliacao.motivoBloqueio,
+          409,
+          avaliacao.jaPago
+            ? "FECHAMENTO_REPASSE_JA_PAGO"
+            : "FECHAMENTO_REPASSE_NAO_DESFAZIVEL",
+        );
+      }
+
+      // Cadeia de saldo: fechamento posterior válido já consumiu o
+      // saldo transportado deste; desfazer fora de ordem quebraria
+      // o saldo seguinte em silêncio.
+      const posterior = await transaction.fechamentoRepasseProfissional
+        .findFirst({
+          where: {
+            profissionalId: fechamento.profissionalId,
+            ...(areaFechamento ? { areaSistema: areaFechamento } : {}),
+            numero: { gt: fechamento.numero },
+            status: { not: "CANCELADO" },
+          },
+          orderBy: { numero: "asc" },
+          select: { id: true, numero: true, status: true },
+        });
+      if (posterior) {
+        throw criarErro(
+          `Não é possível desfazer o fechamento #${fechamento.numero}: já existe o fechamento #${posterior.numero} deste profissional nesta área usando o saldo dele. Desfaça o fechamento mais recente primeiro; nada foi alterado.`,
+          409,
+          "FECHAMENTO_REPASSE_POSTERIOR_EXISTENTE",
+        );
+      }
+
+      const contaPagar = fechamento.contaPagar || null;
+      if (contaPagar) {
+        if (contaPagar.origem !== "REPASSE_PROFISSIONAL") {
+          throw criarErro(
+            "A conta a pagar vinculada a este fechamento não é a conta automática de repasse; desfazer foi bloqueado para não cancelar conta manual. Confira o vínculo antes.",
+            409,
+            "CONTA_REPASSE_INCONSISTENTE",
+          );
+        }
+        const valorContaCentavos = decimalParaCentavos(contaPagar.valorTotal);
+        if (valorContaCentavos !== valorPagarCentavos) {
+          throw criarErro(
+            `A conta a pagar do fechamento (${formatarBRLCentavos(valorContaCentavos)}) difere do valor a pagar do fechamento (${formatarBRLCentavos(valorPagarCentavos)}); desfazer foi bloqueado sem alterar nada.`,
+            409,
+            "CONTA_REPASSE_INCONSISTENTE",
+          );
+        }
+      } else if (valorPagarCentavos > 0
+        && fechamento.status === "AGUARDANDO_PAGAMENTO") {
+        // Legado/inconsistência sem conta: desfazer continua sendo a
+        // saída das produções; não há conta para cancelar nem órfã.
+      }
+
+      const producoes = fechamento.producoes || [];
+      const pagas = producoes.filter(
+        (producao) => producao.statusRepasse === "PAGO",
+      );
+      if (pagas.length) {
+        throw criarErro(
+          `Não é possível desfazer: ${pagas.length} produção(ões) deste fechamento já está(ão) com repasse pago. Estorne o pagamento do repasse antes de desfazer; nada foi alterado.`,
+          409,
+          "FECHAMENTO_REPASSE_JA_PAGO",
+        );
+      }
+      const inesperadas = producoes.filter(
+        (producao) => !["EM_FECHAMENTO", "COMPENSADO", "CANCELADO"]
+          .includes(producao.statusRepasse),
+      );
+      if (inesperadas.length) {
+        throw criarErro(
+          `Existem produções vinculadas com status incompatível (${[...new Set(inesperadas.map((p) => p.statusRepasse))].join(", ")}); desfazer foi bloqueado sem alterar nada.`,
+          409,
+          "STATUS_PRODUCAO_FECHAMENTO_INCONSISTENTE",
+        );
+      }
+
+      const agora = new Date();
+      const producoesResultado = [];
+      for (const producao of producoes) {
+        // Conta real do paciente: vínculo direto ou legado pelo
+        // snapshot (mesma resolução da liberação/estorno).
+        let contaReceber = producao.contaReceber || null;
+        if (!contaReceber) {
+          contaReceber = await resolverContaDaProducao(transaction, producao);
+        }
+        const quitada = contaPacienteQuitadaCentavos(contaReceber);
+        const statusDestino = producao.statusRepasse === "CANCELADO"
+          ? "CANCELADO"
+          : quitada
+            ? "LIBERADO"
+            : "PREVISTO";
+        const alteracao = await transaction.producaoProfissional.updateMany({
+          where: {
+            id: producao.id,
+            fechamentoRepasseId: fechamento.id,
+            statusRepasse: producao.statusRepasse,
+          },
+          data: {
+            statusRepasse: statusDestino,
+            fechamentoRepasseId: null,
+            liberadoEm: statusDestino === "LIBERADO"
+              ? producao.liberadoEm || agora
+              : null,
+            pagoEm: null,
+            canceladoEm: statusDestino === "CANCELADO"
+              ? producao.canceladoEm
+              : null,
+            ...(contaReceber?.id && !producao.contaReceberId
+              ? { contaReceberId: contaReceber.id }
+              : {}),
+          },
+        });
+        if (alteracao.count !== 1) {
+          throw criarErro(
+            "Uma produção do fechamento mudou durante o desfazer. Atualize os dados e tente novamente; nada foi alterado.",
+            409,
+            "CONCORRENCIA_DESFAZER_FECHAMENTO_REPASSE",
+          );
+        }
+        producoesResultado.push({
+          id: producao.id,
+          pacienteNome: producao.pacienteNome,
+          procedimentoNome: producao.procedimentoNome,
+          valorCobrado: deCentavos(decimalParaCentavos(producao.valorCobrado)),
+          valorRepasse: deCentavos(decimalParaCentavos(producao.valorRepasse)),
+          valorRepasseLiquido: deCentavos(
+            decimalParaCentavos(producao.valorRepasseLiquido),
+          ),
+          statusRepasseAnterior: producao.statusRepasse,
+          statusRepasse: statusDestino,
+          contaReceberId: producao.contaReceberId || contaReceber?.id || null,
+          contaPacienteQuitada: quitada,
+        });
+      }
+
+      let contaPagarResultado = null;
+      if (contaPagar && contaPagar.status !== "CANCELADA") {
+        await transaction.parcelaPagar.updateMany({
+          where: { contaPagarId: contaPagar.id },
+          data: { status: "CANCELADA", valorPago: 0, dataQuitacao: null },
+        });
+        const contaCancelada = await transaction.contaPagar.update({
+          where: { id: contaPagar.id },
+          data: {
+            status: "CANCELADA",
+            observacoes: [
+              contaPagar.observacoes,
+              `Conta cancelada ao desfazer o fechamento de repasse #${fechamento.numero}. Motivo: ${motivoTexto}`,
+            ].filter(Boolean).join("\n"),
+          },
+        });
+        contaPagarResultado = {
+          id: contaCancelada.id,
+          descricao: contaCancelada.descricao,
+          valorTotal: deCentavos(decimalParaCentavos(contaCancelada.valorTotal)),
+          status: contaCancelada.status,
+          origem: contaCancelada.origem,
+          areaSistema: contaCancelada.areaSistema,
+        };
+      } else if (contaPagar) {
+        contaPagarResultado = {
+          id: contaPagar.id,
+          descricao: contaPagar.descricao,
+          valorTotal: deCentavos(decimalParaCentavos(contaPagar.valorTotal)),
+          status: contaPagar.status,
+          origem: contaPagar.origem,
+          areaSistema: contaPagar.areaSistema,
+        };
+      }
+
+      const fechamentoAtualizado = await transaction
+        .fechamentoRepasseProfissional.updateMany({
+          where: {
+            id: fechamento.id,
+            status: fechamento.status,
+          },
+          data: {
+            status: "CANCELADO",
+            canceladoEm: agora,
+            canceladoPorId: textoOpcional(usuario?.id),
+            canceladoPorNome: textoOpcional(usuario?.nome),
+            motivoCancelamento: motivoTexto,
+            liquidadoEm: null,
+          },
+        });
+      if (fechamentoAtualizado.count !== 1) {
+        throw criarErro(
+          "O fechamento mudou durante o desfazer. Atualize os dados e tente novamente; nada foi alterado.",
+          409,
+          "CONCORRENCIA_DESFAZER_FECHAMENTO_REPASSE",
+        );
+      }
+
+      return montarResultado({
+        idempotente: false,
+        statusFechamento: "CANCELADO",
+        producoesResultado,
+        contaPagarResultado,
+      });
+    }, {
+      isolationLevel: "Serializable",
+      maxWait: 15000,
+      timeout: 60000,
+    });
+  } catch (error) {
+    if (error?.code === "P2034") {
+      throw criarErro(
+        "O desfazer do fechamento sofreu concorrência com outra operação. Atualize os dados e tente novamente.",
+        409,
+        "CONCORRENCIA_DESFAZER_FECHAMENTO_REPASSE",
+      );
+    }
     throw error;
   }
 }

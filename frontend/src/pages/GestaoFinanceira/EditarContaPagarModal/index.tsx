@@ -40,6 +40,11 @@ import type {
 } from "../../../types/gestao-financeira";
 
 import { rotuloOpcaoArea } from "../../../utils/area-sistema";
+import {
+  desfazerFechamentoRepasse,
+  listarHistoricoFechamentosRepasse,
+} from "../../../services/fechamento-repasse-profissional";
+import { confirmarInterno } from "../../../utils/dialogo-interno";
 import "./editar-conta-pagar-modal.css";
 
 interface EditarContaPagarModalProps {
@@ -317,6 +322,12 @@ function EditarContaPagarModal({
       false,
     );
 
+  const [desfazendoFechamento, setDesfazendoFechamento] = useState(false);
+  const [feedbackDesfazer, setFeedbackDesfazer] = useState<{
+    tipo: "sucesso" | "erro";
+    texto: string;
+  } | null>(null);
+
   const possuiHistoricoPagamentos =
     useMemo(
       () => {
@@ -366,7 +377,8 @@ function EditarContaPagarModal({
 
   const ocupado =
     salvando ||
-    cancelando;
+    cancelando ||
+    desfazendoFechamento;
 
   useEffect(
     () => {
@@ -390,6 +402,9 @@ function EditarContaPagarModal({
       setCancelando(
         false,
       );
+
+      setDesfazendoFechamento(false);
+      setFeedbackDesfazer(null);
     },
     [
       aberto,
@@ -472,6 +487,67 @@ function EditarContaPagarModal({
       !ocupado
     ) {
       aoFechar();
+    }
+  }
+
+
+  async function desfazerFechamentoDaConta() {
+    if (desfazendoFechamento) return;
+    if (possuiPagamentosAtivos || contaSelecionada.status === "PAGA") {
+      setFeedbackDesfazer({
+        tipo: "erro",
+        texto:
+          "Fechamento pago: estorne o pagamento do repasse antes de desfazer.",
+      });
+      return;
+    }
+    const confirmado = await confirmarInterno({
+      titulo: "Desfazer o fechamento de repasse?",
+      texto: `${contaSelecionada.descricao} · ${formatarMoeda(contaSelecionada.valorTotal)}. As produções voltam ao estado anterior e esta conta a pagar é cancelada.`,
+      confirmar: "Desfazer fechamento",
+      perigo: true,
+    });
+    if (!confirmado) return;
+    try {
+      setDesfazendoFechamento(true);
+      setFeedbackDesfazer(null);
+      // A conta não carrega o id do fechamento: localiza no
+      // histórico pelo contaPagarId (mesma área da sessão).
+      let fechamentoId: string | null = null;
+      for (let pagina = 1; pagina <= 20 && !fechamentoId; pagina += 1) {
+        const historico = await listarHistoricoFechamentosRepasse({
+          pagina,
+          limite: 50,
+        });
+        fechamentoId =
+          historico.fechamentos.find(
+            (fechamento) =>
+              fechamento.contaPagarId === contaSelecionada.id ||
+              fechamento.contaPagar?.id === contaSelecionada.id,
+          )?.id ?? null;
+        if (pagina >= historico.paginacao.totalPaginas) break;
+      }
+      if (!fechamentoId) {
+        setFeedbackDesfazer({
+          tipo: "erro",
+          texto:
+            "Fechamento desta conta não localizado no histórico. Desfaça em Produção/repasse > Fechamentos.",
+        });
+        return;
+      }
+      const resultado = await desfazerFechamentoRepasse(fechamentoId);
+      setFeedbackDesfazer({
+        tipo: "sucesso",
+        texto: resultado.mensagem || "Fechamento desfeito.",
+      });
+      await aoAtualizada({ ...contaSelecionada, status: "CANCELADA" });
+    } catch (error) {
+      setFeedbackDesfazer({
+        tipo: "erro",
+        texto: obterMensagemErro(error),
+      });
+    } finally {
+      setDesfazendoFechamento(false);
     }
   }
 
@@ -927,10 +1003,6 @@ function EditarContaPagarModal({
               Editar conta a pagar
             </h2>
 
-            <p>
-              Atualize os dados ou cancele a
-              despesa selecionada.
-            </p>
           </div>
 
           <button
@@ -982,13 +1054,27 @@ function EditarContaPagarModal({
                 Conta controlada pelo fechamento de repasse
               </strong>
 
-              <span>
-                Esta conta foi criada automaticamente pelo módulo
-                de Produção e Repasses. Seus dados financeiros não
-                podem ser editados, cancelados ou excluídos
-                manualmente. O pagamento e o estorno permanecem
-                disponíveis pelo fluxo normal da Gestão Financeira.
-              </span>
+              <span>Somente leitura. Pagamento e estorno pelo fluxo normal.</span>
+              {contaSelecionada.status !== "CANCELADA" && (
+                <button
+                  type="button"
+                  className="edit-account-desfazer-fechamento"
+                  disabled={desfazendoFechamento}
+                  onClick={() => void desfazerFechamentoDaConta()}
+                >
+                  {desfazendoFechamento
+                    ? "Desfazendo..."
+                    : "Desfazer fechamento"}
+                </button>
+              )}
+              {feedbackDesfazer && (
+                <span
+                  role={feedbackDesfazer.tipo === "erro" ? "alert" : "status"}
+                  className={`edit-account-feedback-desfazer ${feedbackDesfazer.tipo}`}
+                >
+                  {feedbackDesfazer.texto}
+                </span>
+              )}
             </div>
           </div>
         )}

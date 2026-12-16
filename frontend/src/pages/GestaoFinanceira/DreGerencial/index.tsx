@@ -224,16 +224,6 @@ function DreGerencial() {
             DRE gerencial
           </h2>
 
-          <p>
-            Receitas e despesas do período
-            em regime de caixa: receitas
-            são os pagamentos recebidos e
-            despesas são os pagamentos
-            efetuados, agrupadas por
-            categoria financeira. O
-            resultado é receitas menos
-            despesas.
-          </p>
         </div>
 
         <button
@@ -339,10 +329,6 @@ function DreGerencial() {
                 )}
               </strong>
 
-              <small>
-                Pagamentos recebidos no
-                período
-              </small>
             </div>
 
             <div className="dre-linha despesa">
@@ -356,10 +342,6 @@ function DreGerencial() {
                 )}
               </strong>
 
-              <small>
-                Pagamentos efetuados no
-                período
-              </small>
             </div>
 
             <div
@@ -384,10 +366,6 @@ function DreGerencial() {
                 )}
               </strong>
 
-              <small>
-                Receitas menos despesas
-                realizadas
-              </small>
             </div>
           </div>
 
@@ -490,10 +468,6 @@ function DreGerencial() {
                 )}
               </strong>
 
-              <small>
-                Parcelas a receber com
-                vencimento no período
-              </small>
             </div>
 
             <div>
@@ -507,10 +481,6 @@ function DreGerencial() {
                 )}
               </strong>
 
-              <small>
-                Parcelas a pagar com
-                vencimento no período
-              </small>
             </div>
 
             <div
@@ -532,10 +502,6 @@ function DreGerencial() {
                 )}
               </strong>
 
-              <small>
-                Receitas menos despesas
-                previstas
-              </small>
             </div>
           </div>
         </>

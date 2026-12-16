@@ -33,6 +33,7 @@ import {
   previaParcelasCentavos,
   rotuloParcelamento,
   totalComDescontoCentavos,
+  textoInputMoedaPtBr,
   totalItemCentavos,
 } from "../../../../utils/moeda-centavos";
 import "./fechamento-procedimentos.css";
@@ -236,6 +237,36 @@ function moeda(
   );
 }
 
+// Total REAL do item (varredura 16): cortesia exibe R$ 0 e parcial
+// o valor com desconto herdado (450), nunca o valorTotal de tabela
+// (500). Pendente: valorFinalHerdadoFechamento do backend.
+// Fechado: conta gerada > produção cobrada > subtotal - desconto
+// + acréscimo gravados, tudo em centavos.
+function valorRealItemCentavos(
+  item: ItemFechamentoFinanceiroProcedimento,
+): number {
+  if (item.contaReceber) {
+    return centavosOuZero(item.contaReceber.valorTotal);
+  }
+  if (
+    item.valorFinalHerdadoFechamento !== undefined &&
+    item.valorFinalHerdadoFechamento !== null
+  ) {
+    return centavosOuZero(item.valorFinalHerdadoFechamento);
+  }
+  if (item.producao) {
+    return centavosOuZero(item.producao.valorCobrado);
+  }
+  const subtotal = totalItemCentavos(item.quantidade, item.valorUnitario);
+  const desconto = centavosOuZero(
+    item.descontoHerdadoFechamento ?? item.desconto,
+  );
+  const acrescimo = centavosOuZero(
+    item.acrescimoHerdadoFechamento ?? item.acrescimo,
+  );
+  return Math.max(0, subtotal - desconto + acrescimo);
+}
+
 function dataHora(
   valor:
     | string
@@ -294,24 +325,20 @@ function criarFormulario(
 
     // Desconto/acréscimo geral do plano herdados (varredura 15):
     // pré-preenchidos, sem redigitar 50/500 no fechamento.
-    desconto:
-      String(
-        numero(
-          item.descontoHerdadoFechamento ?? item.desconto,
-        ),
-      ),
+    desconto: textoInputMoedaPtBr(
+      item.descontoHerdadoFechamento ?? item.desconto,
+      { zero: true },
+    ),
 
     justificativaDesconto:
       numero(item.fatiaDescontoGeralPlano) > 0
         ? "Desconto geral do plano herdado no fechamento."
         : "",
 
-    acrescimo:
-      String(
-        numero(
-          item.acrescimoHerdadoFechamento ?? item.acrescimo,
-        ),
-      ),
+    acrescimo: textoInputMoedaPtBr(
+      item.acrescimoHerdadoFechamento ?? item.acrescimo,
+      { zero: true },
+    ),
 
     justificativaAcrescimo:
       numero(item.fatiaAcrescimoGeralPlano) > 0
@@ -1146,10 +1173,6 @@ function FechamentoProcedimentosFinanceiro({
               Procedimentos para fechamento
             </h3>
 
-            <p>
-              Defina o valor final, pagamento e custos do
-              profissional antes de gerar a cobrança.
-            </p>
           </div>
 
           <div className="finance-close-counter">
@@ -1257,11 +1280,7 @@ function FechamentoProcedimentosFinanceiro({
                     </span>
 
                     <strong>
-                      {
-                        moeda(
-                          item.valorTotal,
-                        )
-                      }
+                      {moeda(centavosParaNumero(valorRealItemCentavos(item)))}
                     </strong>
                   </div>
 
@@ -1351,11 +1370,7 @@ function FechamentoProcedimentosFinanceiro({
 
                       <div>
                         <strong>
-                          {
-                            moeda(
-                              item.valorTotal,
-                            )
-                          }
+                          {moeda(centavosParaNumero(valorRealItemCentavos(item)))}
                         </strong>
 
                         <span>
@@ -1456,10 +1471,6 @@ function FechamentoProcedimentosFinanceiro({
                       Profissional do procedimento
                     </strong>
 
-                    <span>
-                      Profissional ativo que realizou o procedimento e
-                      receberá o repasse após a quitação do paciente.
-                    </span>
                   </div>
                 </div>
 
@@ -1957,10 +1968,6 @@ function FechamentoProcedimentosFinanceiro({
                       Custos do profissional
                     </strong>
 
-                    <span>
-                      Protético e outros custos reduzem o repasse do
-                      profissional, sem reduzir o valor cobrado do paciente.
-                    </span>
                   </div>
 
                   <button

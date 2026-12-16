@@ -27,6 +27,7 @@ import {
   previaParcelasCentavos,
   rotuloParcelamento,
   totalItemCentavos,
+  textoInputMoedaPtBr,
 } from "../../utils/moeda-centavos";
 import {
   confirmarDescartarAlteracoes,
@@ -340,11 +341,6 @@ function NovoOrcamentoModal({
     >
       <div className="fluxo-modal" style={{ width: "min(720px, 100%)" }}>
         <h3>Novo orçamento</h3>
-        <p>
-          Orçamento unificado da área ativa, com item do cadastro ou
-          item de nome livre, e profissional escolhido por você, sem
-          padrão presumido.
-        </p>
         {erro && (
           <div className="fluxo-modal-erro" role="alert">
             {erro}
@@ -448,7 +444,7 @@ function NovoOrcamentoModal({
                           ...linha,
                           procedimento,
                           valorUnitario: procedimento
-                            ? String(procedimento.valorPadrao)
+                            ? textoInputMoedaPtBr(procedimento.valorPadrao)
                             : linha.valorUnitario,
                         }
                       : linha,
@@ -472,11 +468,6 @@ function NovoOrcamentoModal({
                     )
                   }
                 />
-                <small>
-                  Aceito sem cadastro: entra no orçamento, no total e na
-                  cobrança. Valor sem nome não é salvo nem descartado em
-                  silêncio.
-                </small>
               </label>
             )}
             <label>

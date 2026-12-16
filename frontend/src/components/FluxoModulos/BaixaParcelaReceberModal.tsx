@@ -6,7 +6,7 @@ import {
   formatarCentavos,
   paraCentavos,
   saldoRestanteCentavos,
-  textoInputSaldo,
+  textoInputMoedaPtBr,
 } from "../../utils/moeda-centavos";
 import { formatarDataPura } from "../../utils/busca-e-datas";
 import { validarBaixaParcela } from "../../utils/baixa-parcela";
@@ -78,7 +78,7 @@ function BaixaParcelaReceberModal({
     parcelaValorPago,
   );
   const [valor, setValor] = useState(() =>
-    textoInputSaldo(centavosParaNumero(saldoCentavos)),
+    textoInputMoedaPtBr(centavosParaNumero(saldoCentavos)),
   );
   const [formaPagamento, setFormaPagamento] = useState(formaInicial);
   const [dataPagamento, setDataPagamento] = useState(hojeLocal());
@@ -158,10 +158,10 @@ function BaixaParcelaReceberModal({
               Valor recebido (R$) *
               <span className="fluxo-baixa-valor">
                 <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   required
+                  placeholder="0,00"
                   value={valor}
                   onChange={(evento) => setValor(evento.target.value)}
                 />
@@ -170,17 +170,13 @@ function BaixaParcelaReceberModal({
                   className="fluxo-botao"
                   onClick={() =>
                     setValor(
-                      textoInputSaldo(centavosParaNumero(saldoCentavos)),
+                      textoInputMoedaPtBr(centavosParaNumero(saldoCentavos)),
                     )
                   }
                 >
                   Saldo total
                 </button>
               </span>
-              <small>
-                Para pagamento parcial, informe somente o valor recebido
-                agora.
-              </small>
             </label>
             <label>
               Forma de pagamento *

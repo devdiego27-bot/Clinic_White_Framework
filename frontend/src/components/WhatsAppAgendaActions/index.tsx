@@ -584,9 +584,6 @@ function WhatsAppAgendaActions({
               WhatsApp do agendamento
             </h3>
 
-            <p>
-              Selecione a mensagem, confira o texto e abra o WhatsApp.
-            </p>
           </div>
         </div>
 
@@ -804,9 +801,6 @@ function WhatsAppAgendaActions({
       <footer className="whatsapp-agenda-footer">
         <FiAlertTriangle />
 
-        <span>
-          Confirmações e lembretes são registrados quando o WhatsApp é aberto. O envio final ainda deve ser realizado pelo atendente.
-        </span>
       </footer>
     </section>
   );

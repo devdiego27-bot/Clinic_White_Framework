@@ -721,7 +721,7 @@ export async function reverterProducoesVinculadas(cliente, producoes, { motivo }
       0,
     );
     const erro = criarErro(
-      `Não é possível cancelar: ${fechadasOuPagas.length} produção(ões) já está(ão) em fechamento de repasse ou com repasse pago (${deCentavos(valorRepasseCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Cancele ou ajuste o fechamento de repasse do profissional antes; repasse pago não é revertido em silêncio.`,
+      `Não é possível cancelar: ${fechadasOuPagas.length} produção(ões) já está(ão) em fechamento de repasse ou com repasse pago (${deCentavos(valorRepasseCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Desfaça o fechamento de repasse do profissional em Produção/repasse > Fechamentos antes; repasse pago não é revertido em silêncio.`,
       409,
       "REPASSE_FECHADO_OU_PAGO_NAO_CANCELAVEL",
     );
@@ -917,7 +917,7 @@ export async function garantirEstornoSemRepasseFechado(cliente, {
     0,
   );
   const erro = criarErro(
-    `Não é possível estornar: o repasse vinculado já está em fechamento ou pago (${deCentavos(valorRepasseCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Desfaça ou cancele o fechamento de repasse do profissional antes de estornar o pagamento; nada foi alterado.`,
+    `Não é possível estornar: o repasse vinculado já está em fechamento ou pago (${deCentavos(valorRepasseCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Desfaça o fechamento de repasse do profissional em Produção/repasse > Fechamentos antes de estornar o pagamento; nada foi alterado.`,
     409,
     "ESTORNO_COM_REPASSE_FECHADO_OU_PAGO",
   );

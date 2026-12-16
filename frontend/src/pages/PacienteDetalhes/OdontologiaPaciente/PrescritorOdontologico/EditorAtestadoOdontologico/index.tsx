@@ -399,9 +399,6 @@ export default function EditorAtestadoOdontologico({
               : "Cadastrar Atestado"}
           </h3>
 
-          <p>
-            Registre a finalidade, o período informado e o conteúdo que será apresentado no documento.
-          </p>
         </div>
       </header>
 

@@ -1874,11 +1874,7 @@ function AnamneseOdontologicaPaciente({
                           .dataPreenchimento,
                       )}
                     </p>
-                  ) : (
-                    <p>
-                      Preencha os dados clínicos e salve inicialmente como rascunho.
-                    </p>
-                  )}
+                  ) : null}
                 </div>
 
                 {somenteLeitura ? (
@@ -1900,9 +1896,6 @@ function AnamneseOdontologicaPaciente({
                       Queixa e histórico odontológico
                     </h4>
 
-                    <p>
-                      Motivo da consulta, atendimentos anteriores e histórico relatado.
-                    </p>
                   </header>
 
                   <div className="anamnese-odontologica__campos">
@@ -2099,9 +2092,6 @@ function AnamneseOdontologicaPaciente({
                       Informações complementares de saúde
                     </h4>
 
-                    <p>
-                      Detalhes sobre medicamentos, cirurgias, alergias e anestesia.
-                    </p>
                   </header>
 
                   <div className="anamnese-odontologica__campos">
@@ -2228,9 +2218,6 @@ function AnamneseOdontologicaPaciente({
                       Dor, hábitos e ATM
                     </h4>
 
-                    <p>
-                      Localização e intensidade da dor, hábitos bucais e função articular.
-                    </p>
                   </header>
 
                   <div className="anamnese-odontologica__campos">

@@ -197,7 +197,7 @@ export interface RecursosModuloCrud {
 
 export interface ConfiguracaoModuloCrud {
   titulo: string;
-  descricao: string;
+  descricao?: string;
   rota: string;
 
   secao:
@@ -2603,9 +2603,6 @@ function ModuloCrudGenerico({
             {configuracao.titulo}
           </h1>
 
-          <p>
-            {configuracao.descricao}
-          </p>
         </div>
 
         <div className="modulo-crud-counter">
@@ -2636,7 +2633,7 @@ function ModuloCrudGenerico({
         <div className="modulo-crud-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) fecharAcao(); }}>
           <section className="modulo-crud-modal" role="dialog" aria-modal="true" aria-labelledby="modulo-crud-action-title">
             <div className="modulo-crud-section-title">
-              <div><h2 id="modulo-crud-action-title">{acaoAberta.rotulo}</h2><p>Preencha os dados necessários para executar esta ação.</p></div>
+              <div><h2 id="modulo-crud-action-title">{acaoAberta.rotulo}</h2></div>
               <button type="button" className="modulo-crud-button modulo-crud-button--secondary" disabled={executandoAcao} onClick={fecharAcao}>Fechar</button>
             </div>
             {erro && (
@@ -2700,9 +2697,6 @@ function ModuloCrudGenerico({
                   : "Novo registro"}
               </h2>
 
-              <p>
-                Preencha os dados abaixo para salvar o registro.
-              </p>
             </div>
 
             {registroEmEdicao && (
@@ -2816,9 +2810,6 @@ function ModuloCrudGenerico({
                 Registros cadastrados
               </h2>
 
-              <p>
-                Consulte e gerencie os registros deste módulo.
-              </p>
             </div>
 
             {!podeCadastrar &&

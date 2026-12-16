@@ -552,9 +552,6 @@ export default function EditorExamesCirurgiasOdontologicos({
               : "Cadastrar Exames e Cirurgias"}
           </h3>
 
-          <p>
-            Registre exames complementares, procedimentos cirúrgicos, indicações e orientações.
-          </p>
         </div>
       </header>
 
@@ -613,9 +610,6 @@ export default function EditorExamesCirurgiasOdontologicos({
               Exames e procedimentos
             </strong>
 
-            <p>
-              Adicione todos os itens que deverão constar no documento.
-            </p>
           </div>
 
           <button

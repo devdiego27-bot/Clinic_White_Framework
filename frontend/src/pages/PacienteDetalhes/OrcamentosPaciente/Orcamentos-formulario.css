@@ -750,7 +750,7 @@
   align-items: flex-start;
   justify-content: center;
   padding: 25px;
-  overflow-y: auto;
+  overflow: hidden;
   background:
     rgba(
       29,
@@ -763,10 +763,13 @@
 }
 
 .budget-preview-modal-content {
+  display: flex;
+  flex-direction: column;
   width: min(
     940px,
     100%
   );
+  max-height: calc(100dvh - 50px);
   overflow: hidden;
   border-radius: 18px;
   background: #e8e5df;
@@ -781,9 +784,8 @@
 }
 
 .budget-preview-toolbar {
-  position: sticky;
+  flex: 0 0 auto;
   z-index: 3;
-  top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -829,8 +831,10 @@
 }
 
 .budget-preview-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 20px;
-  overflow-x: auto;
+  overflow: auto;
 }
 
 .budget-preview-scroll
@@ -958,6 +962,10 @@
 
   .budget-preview-modal {
     padding: 8px;
+  }
+
+  .budget-preview-modal-content {
+    max-height: calc(100dvh - 16px);
   }
 
   .budget-preview-toolbar {

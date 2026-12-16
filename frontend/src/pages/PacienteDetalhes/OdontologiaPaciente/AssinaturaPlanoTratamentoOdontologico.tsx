@@ -785,9 +785,6 @@ function AssinaturaPlanoTratamentoOdontologico({
             Assinatura profissional
           </h3>
 
-          <p>
-            Use um certificado A1 instalado no Windows ou um certificado A3 conectado por token ou cartão.
-          </p>
         </div>
       </header>
 

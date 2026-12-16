@@ -798,7 +798,6 @@ function ProducaoRepasse() {
       .PAGO;
 
   const emFechamento = resumo?.porStatus.EM_FECHAMENTO;
-  const compensado = resumo?.porStatus.COMPENSADO;
   const cancelado = resumo?.porStatus.CANCELADO;
 
   return (
@@ -1153,13 +1152,6 @@ function ProducaoRepasse() {
                 0}
             </strong>
 
-            <p>
-              procedimentos produzidos (sem canceladas
-              {(cancelado?.quantidade || 0) > 0
-                ? `; ${contagemLegivel(cancelado?.quantidade, "cancelada fora", "canceladas fora")} dos totais`
-                : ""}
-              )
-            </p>
           </div>
         </article>
 
@@ -1182,9 +1174,6 @@ function ProducaoRepasse() {
               )}
             </strong>
 
-            <p>
-              valor cobrado dos procedimentos válidos (sem canceladas)
-            </p>
           </div>
         </article>
 
@@ -1207,9 +1196,6 @@ function ProducaoRepasse() {
               )}
             </strong>
 
-            <p>
-              antes dos custos profissionais
-            </p>
           </div>
         </article>
 
@@ -1232,9 +1218,6 @@ function ProducaoRepasse() {
               )}
             </strong>
 
-            <p>
-              protético, laboratório e outros
-            </p>
           </div>
         </article>
 
@@ -1268,9 +1251,6 @@ function ProducaoRepasse() {
               )}
             </strong>
 
-            <p>
-              bruto menos custos profissionais
-            </p>
           </div>
         </article>
 
@@ -1362,7 +1342,7 @@ function ProducaoRepasse() {
 
             <p>
               {contagemLegivel(emFechamento?.quantidade, "produção", "produções")}
-              {" "}já incluída(s) em fechamento, ainda não paga(s)
+              
             </p>
           </div>
         </article>
@@ -1406,7 +1386,7 @@ function ProducaoRepasse() {
           </span>
 
           <div>
-            <small>Canceladas (fora dos totais)</small>
+            <small>Canceladas</small>
 
             <strong>
               {formatarMoeda(cancelado?.valorRepasseLiquido || 0)}
@@ -1414,26 +1394,11 @@ function ProducaoRepasse() {
 
             <p>
               {contagemLegivel(cancelado?.quantidade, "produção cancelada", "produções canceladas")}
-              {" "}· produzido {formatarMoeda(cancelado?.valorCobrado || 0)} não entra
-              em Produções, Valor produzido nem no repasse
+              
             </p>
           </div>
         </article>
       </section>
-      <p className="producao-repasse-definicao-contadores">
-        Como os cards somam: Previsto + Liberado + Em fechamento + Pago
-        {(compensado?.quantidade || 0) > 0
-          ? ` + Compensado (${formatarMoeda(compensado?.valorRepasseLiquido || 0)})`
-          : ""}
-        = Repasse líquido de {formatarMoeda(resumo?.valorRepasseLiquido || 0)}{" "}
-        em {contagemLegivel(resumo?.quantidade, "produção válida", "produções válidas")} no
-        período e filtros atuais.
-        {(cancelado?.quantidade || 0) > 0
-          ? ` Canceladas (${contagemLegivel(cancelado?.quantidade, "produção", "produções")}, repasse líquido ${formatarMoeda(cancelado?.valorRepasseLiquido || 0)}) ficam fora de todos os totais e aparecem separadas no cartão Canceladas.`
-          : " Nenhuma produção cancelada no período/filtros."}{" "}
-        “Em fechamento” já entrou num fechamento
-        e ainda não foi pago — por isso não está em Liberado nem em Pago.
-      </p>
       {podeGerenciarRepasse && (
         <FechamentosRepasseAdmin
           onFechamentoCriado={async () => {
@@ -1456,9 +1421,6 @@ function ProducaoRepasse() {
               Produções do período
             </h2>
 
-            <p>
-              Produções previstas acompanham a regra atual do procedimento; depois de liberado, o repasse preserva o valor da liberação.
-            </p>
           </div>
 
           <div className="producao-repasse-total-registros">

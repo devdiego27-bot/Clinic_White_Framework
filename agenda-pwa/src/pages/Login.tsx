@@ -172,11 +172,6 @@ export default function Login() {
             sempre com você.
           </h1>
 
-          <p>
-            Consulte seus próximos
-            atendimentos de forma
-            rápida e segura.
-          </p>
         </div>
 
         <form

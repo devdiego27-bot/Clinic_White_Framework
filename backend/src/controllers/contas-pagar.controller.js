@@ -1765,7 +1765,9 @@ export async function atualizarContaPagar(
       ["REPASSE_PROFISSIONAL", "COMPRA"].includes(contaAtual.origem)
     ) {
       throw criarErro(
-        "Contas geradas automaticamente são controladas pelo módulo de origem e não podem ser editadas manualmente.",
+        contaAtual.origem === "REPASSE_PROFISSIONAL"
+        ? "Conta de repasse profissional é somente leitura: para desfazer, use Produção/repasse > Fechamentos > Desfazer fechamento."
+        : "Contas geradas automaticamente são controladas pelo módulo de origem e não podem ser editadas manualmente.",
         409,
       );
     }
@@ -2116,7 +2118,9 @@ export async function cancelarContaPagar(
       ["REPASSE_PROFISSIONAL", "COMPRA"].includes(conta.origem)
     ) {
       throw criarErro(
-        "Contas geradas automaticamente são controladas pelo módulo de origem e não podem ser canceladas pelo financeiro comum.",
+        conta.origem === "REPASSE_PROFISSIONAL"
+        ? "Conta de repasse profissional não cancela pelo financeiro: desfaça o fechamento em Produção/repasse > Fechamentos, que cancela esta conta junto."
+        : "Contas geradas automaticamente são controladas pelo módulo de origem e não podem ser canceladas pelo financeiro comum.",
         409,
       );
     }
@@ -2222,7 +2226,9 @@ export async function excluirContaPagar(
       ["REPASSE_PROFISSIONAL", "COMPRA"].includes(conta.origem)
     ) {
       throw criarErro(
-        "Contas geradas automaticamente são controladas pelo módulo de origem e não podem ser excluídas.",
+        conta.origem === "REPASSE_PROFISSIONAL"
+        ? "Conta de repasse profissional não é excluída: desfaça o fechamento em Produção/repasse > Fechamentos, que cancela esta conta junto."
+        : "Contas geradas automaticamente são controladas pelo módulo de origem e não podem ser excluídas.",
         409,
       );
     }

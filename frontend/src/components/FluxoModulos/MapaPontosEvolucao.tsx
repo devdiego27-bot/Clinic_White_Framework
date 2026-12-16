@@ -228,10 +228,6 @@ function MapaPontosEvolucao({ pontos, onChange }: MapaPontosEvolucaoProps) {
         <div>
           <strong>Pontos de aplicação</strong>
           <div>
-            <small>
-              Clique no mapa para adicionar um ponto. O total alimenta a
-              conferência de baixa do estoque.
-            </small>
           </div>
         </div>
         <div className="fluxo-pontos-vistas" role="tablist" aria-label="Vista do mapa">

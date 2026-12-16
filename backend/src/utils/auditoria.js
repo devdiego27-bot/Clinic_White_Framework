@@ -28,6 +28,141 @@ const camposSensiveis =
 const tamanhoMaximoJson =
   100000;
 
+// Fonte única código <-> rótulo de módulo da auditoria (varredura
+// 16): o filtro aceita o código (CONTAS_PAGAR), o rótulo exibido na
+// tela ("Contas pagar", "Produção repasse") e as variantes legadas
+// ("Contas a pagar", "Produção / repasse", "contas-pagar") e sempre
+// resolve para o mesmo código gravado. Antes o rótulo da tela e o
+// código do filtro eram fontes separadas e filtrar pelo módulo
+// específico retornava 0 com registros visíveis na lista.
+export const ROTULOS_MODULO_AUDITORIA = Object.freeze({
+  AGENDA: "Agenda",
+  PACIENTES: "Pacientes",
+  CLINICA: "Clínica",
+  FINANCEIRO: "Financeiro",
+  ORCAMENTOS: "Orçamentos",
+  ESTOQUE: "Estoque",
+  CADASTROS: "Cadastros",
+  MARKETING: "Marketing",
+  LABORATORIO_PROTESE: "Laboratório de prótese",
+  ORTODONTIA: "Ortodontia",
+  USUARIOS: "Usuários",
+  AUTENTICACAO: "Autenticação",
+  ANAMNESES: "Anamneses",
+  EVOLUCOES: "Evoluções clínicas",
+  FOTOS: "Fotos clínicas",
+  WHATSAPP: "WhatsApp",
+  RECIBOS: "Recibos",
+  CONTAS_RECEBER: "Contas receber",
+  CONTAS_PAGAR: "Contas pagar",
+  PRODUCAO_REPASSE: "Produção repasse",
+  FECHAMENTO_PROCEDIMENTO: "Fechamento procedimento",
+  PRODUTOS: "Produtos",
+  MOVIMENTACOES_ESTOQUE: "Movimentações estoque",
+  ESTOQUE_PRODUTOS: "Estoque produtos",
+  COMPRAS: "Compras",
+  PROCEDIMENTOS: "Procedimentos",
+  CONVENIOS: "Convênios",
+  CATEGORIAS_PRODUTOS: "Categorias produtos",
+  MARCAS_PRODUTOS: "Marcas produtos",
+  UNIDADES_MEDIDA: "Unidades medida",
+  ORIGENS_PACIENTES: "Origens pacientes",
+  SALAS_ATENDIMENTO: "Salas atendimento",
+  EQUIPAMENTOS: "Equipamentos",
+  TIPOS_DOCUMENTOS: "Tipos documentos",
+  MODELOS_DOCUMENTOS: "Modelos documentos",
+  FORMAS_PAGAMENTO: "Formas pagamento",
+  PLANOS_TRATAMENTO: "Planos tratamento",
+  PRESCRICOES: "Prescrições",
+  DOCUMENTOS_PACIENTE: "Documentos paciente",
+  PRONTUARIOS: "Prontuários",
+  FICHA_INSUMOS: "Ficha insumos",
+});
+
+function chaveModuloAuditoria(valor) {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+const ALIASES_MODULO_AUDITORIA = (() => {
+  const mapa = new Map();
+  for (const [codigo, rotulo] of Object.entries(ROTULOS_MODULO_AUDITORIA)) {
+    mapa.set(chaveModuloAuditoria(codigo), codigo);
+    mapa.set(chaveModuloAuditoria(rotulo), codigo);
+  }
+  const extras = {
+    "contas a pagar": "CONTAS_PAGAR",
+    "conta a pagar": "CONTAS_PAGAR",
+    "conta pagar": "CONTAS_PAGAR",
+    "contas a receber": "CONTAS_RECEBER",
+    "conta a receber": "CONTAS_RECEBER",
+    "conta receber": "CONTAS_RECEBER",
+    "producao e repasse": "PRODUCAO_REPASSE",
+    "producao profissional": "PRODUCAO_REPASSE",
+    "fechamento de repasse": "PRODUCAO_REPASSE",
+    "fechamento repasse": "PRODUCAO_REPASSE",
+    "repasse profissional": "PRODUCAO_REPASSE",
+    "fechamento de procedimento": "FECHAMENTO_PROCEDIMENTO",
+    "documento do paciente": "DOCUMENTOS_PACIENTE",
+    "documentos do paciente": "DOCUMENTOS_PACIENTE",
+    "plano de tratamento": "PLANOS_TRATAMENTO",
+    "planos de tratamento": "PLANOS_TRATAMENTO",
+    "evolucao clinica": "EVOLUCOES",
+    "evolucoes clinicas": "EVOLUCOES",
+    "foto clinica": "FOTOS",
+    "fotos clinicas": "FOTOS",
+    "movimentacao de estoque": "MOVIMENTACOES_ESTOQUE",
+    "movimentacoes de estoque": "MOVIMENTACOES_ESTOQUE",
+    "forma de pagamento": "FORMAS_PAGAMENTO",
+    "formas de pagamento": "FORMAS_PAGAMENTO",
+    "tipo de documento": "TIPOS_DOCUMENTOS",
+    "tipos de documentos": "TIPOS_DOCUMENTOS",
+    "modelo de documento": "MODELOS_DOCUMENTOS",
+    "modelos de documentos": "MODELOS_DOCUMENTOS",
+    "categoria de produto": "CATEGORIAS_PRODUTOS",
+    "categorias de produtos": "CATEGORIAS_PRODUTOS",
+    "marca de produto": "MARCAS_PRODUTOS",
+    "marcas de produtos": "MARCAS_PRODUTOS",
+    "unidade de medida": "UNIDADES_MEDIDA",
+    "unidades de medida": "UNIDADES_MEDIDA",
+    "origem de paciente": "ORIGENS_PACIENTES",
+    "origens de pacientes": "ORIGENS_PACIENTES",
+    "sala de atendimento": "SALAS_ATENDIMENTO",
+    "salas de atendimento": "SALAS_ATENDIMENTO",
+    "laboratorio de protese": "LABORATORIO_PROTESE",
+    "pedido de laboratorio de protese": "LABORATORIO_PROTESE",
+    "pedido de compra": "COMPRAS",
+    "produto do estoque": "PRODUTOS",
+    "estoque do produto": "ESTOQUE_PRODUTOS",
+    "lote do produto": "ESTOQUE_PRODUTOS",
+    "movimentacao financeira": "FINANCEIRO",
+  };
+  for (const [alias, codigo] of Object.entries(extras)) {
+    mapa.set(chaveModuloAuditoria(alias), codigo);
+  }
+  return mapa;
+})();
+
+// Código canônico do módulo a partir de código, rótulo da tela ou
+// variante legada; desconhecido volta em caixa alta com underscore
+// (nunca some: filtro por ele retorna o que estiver gravado assim).
+export function normalizarModuloAuditoria(valor) {
+  const chave = chaveModuloAuditoria(valor);
+  if (!chave) return null;
+  return ALIASES_MODULO_AUDITORIA.get(chave)
+    || chave.replace(/\s+/g, "_").toUpperCase();
+}
+
+export function rotuloModuloAuditoria(modulo) {
+  const codigo = normalizarModuloAuditoria(modulo);
+  return (codigo && ROTULOS_MODULO_AUDITORIA[codigo]) || null;
+}
+
 function normalizarNomeCampo(
   valor,
 ) {
@@ -309,12 +444,11 @@ export async function registrarAuditoria({
             .trim()
             .toUpperCase(),
 
+        // Código canônico sempre (varredura 16): rótulo da tela ou
+        // variante legada gravam o mesmo código que o filtro busca.
         modulo:
-          String(
-            modulo,
-          )
-            .trim()
-            .toUpperCase(),
+          normalizarModuloAuditoria(modulo) ||
+          String(modulo ?? "").trim().toUpperCase(),
 
         entidade:
           entidade

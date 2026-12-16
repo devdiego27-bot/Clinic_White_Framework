@@ -3,6 +3,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { textoInputMoedaPtBr } from "../../../utils/moeda-centavos";
 
 import axios from "axios";
 import { useSearchParams } from "react-router-dom";
@@ -716,9 +717,9 @@ function ProntuarioPaciente({
           undefined,
         valor:
           salva.procedimento?.valorPadrao != null
-            ? String(salva.procedimento.valorPadrao)
+            ? textoInputMoedaPtBr(salva.procedimento.valorPadrao)
             : procedimentoSelecionado
-              ? String(procedimentoSelecionado.valorPadrao)
+              ? textoInputMoedaPtBr(procedimentoSelecionado.valorPadrao)
               : undefined,
       });
       setMensagem(
@@ -1155,7 +1156,7 @@ function ProntuarioPaciente({
         procedimentoNome: finalizada.procedimento?.nome || undefined,
         valor:
           finalizada.procedimento?.valorPadrao != null
-            ? String(finalizada.procedimento.valorPadrao)
+            ? textoInputMoedaPtBr(finalizada.procedimento.valorPadrao)
             : undefined,
       });
 
@@ -1330,11 +1331,6 @@ function ProntuarioPaciente({
             Evolução clínica
           </h2>
 
-          <p>
-            Histórico clínico de{" "}
-            {paciente.nome ||
-              "paciente não identificado"}.
-          </p>
         </div>
 
         <button
@@ -1720,13 +1716,11 @@ function ProntuarioPaciente({
               aria-label="Conferência da baixa de estoque"
             >
               <h4>Conferência da baixa de estoque</h4>
-              <p>
-                Confira o que será baixado ao finalizar (ficha de insumos
-                {ehHarmonizacao ? " + pontos de aplicação" : ""}). Ajuste as
-                quantidades se necessário — zero significa não baixar o item.
-                {conferenciaBaixa.length === 0 &&
-                  " Nenhum produto na ficha de insumos deste procedimento: nenhuma baixa automática será feita. Cadastre a ficha em Procedimentos para baixar estoque."}
-              </p>
+              {conferenciaBaixa.length === 0 && (
+                <p role="alert">
+                  Sem ficha de insumos: nenhuma baixa automática.
+                </p>
+              )}
               <table>
                 <thead>
                   <tr>
@@ -1832,7 +1826,6 @@ function ProntuarioPaciente({
           {proximoPasso && (
             <ProximoPasso
               titulo="Próximo passo"
-              descricao="Evolução registrada. Monte o orçamento já pré-preenchido com o procedimento realizado."
               acoes={[
                 {
                   rotulo: "Criar orçamento",

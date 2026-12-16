@@ -1879,17 +1879,6 @@ function Usuarios() {
           formulario.perfil,
         );
 
-  const possuiAreaNaoHabilitada =
-    formulario
-      .areasPermitidas
-      .some(
-        (
-          area,
-        ) =>
-          !areasHabilitadas.includes(
-            area,
-          ),
-      );
 
   const modulosDisponiveisFormulario = formulario.perfil
     ? obterModulosConfiguraveisUsuario(
@@ -1910,9 +1899,6 @@ function Usuarios() {
             Usuários e permissões
           </h1>
 
-          <p>
-            Controle perfis profissionais, áreas do sistema e acessos individuais.
-          </p>
         </div>
 
         <button
@@ -2761,11 +2747,6 @@ function Usuarios() {
                           }))
                         }
                       />
-                      <small>
-                        Profissional sem acesso ao sistema (não faz login):
-                        aparece na agenda, nos orçamentos e na produção/repasse,
-                        sem precisar de e-mail nem senha.
-                      </small>
                     </span>
                   </label>
                 )}
@@ -2844,9 +2825,6 @@ function Usuarios() {
                     Registro profissional
                   </legend>
 
-                  <p className="users-professional-intro">
-                    Esses dados serão utilizados nos documentos clínicos e nas assinaturas profissionais.
-                  </p>
 
                   <div className="users-form-grid">
                     <label>
@@ -2999,9 +2977,6 @@ function Usuarios() {
                   Áreas permitidas
                 </legend>
 
-                <p>
-                  O usuário verá apenas os ambientes liberados aqui. A área ativa é individual para cada sessão.
-                </p>
 
                 <div className="users-area-options">
                   {todasAreas.map(
@@ -3090,9 +3065,6 @@ function Usuarios() {
                     Módulos de acesso
                   </legend>
 
-                  <p className="users-modules-intro">
-                    Escolha exatamente quais módulos este profissional poderá utilizar. Inteligência de marketing contém dados gerenciais e só ficará disponível quando for liberado pelo administrador.
-                  </p>
 
                   <div className="users-modules-grid">
                     {modulosDisponiveisFormulario.map(
@@ -3144,9 +3116,6 @@ function Usuarios() {
                                 {modulo.titulo}
                               </strong>
 
-                              <small>
-                                {modulo.descricao}
-                              </small>
                             </span>
                           </label>
                         );
@@ -3156,11 +3125,6 @@ function Usuarios() {
                 </fieldset>
               )}
 
-              {possuiAreaNaoHabilitada && (
-                <div className="users-form-warning">
-                  As áreas de acesso são individuais. Cada usuário pode trabalhar no próprio ambiente sem alterar a sessão dos demais profissionais.
-                </div>
-              )}
 
               <div className="users-form-grid">
                 <label>

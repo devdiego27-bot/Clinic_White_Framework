@@ -560,3 +560,46 @@
     box-sizing: border-box;
   }
 }
+
+.edit-account-desfazer-fechamento {
+  align-self: flex-start;
+  min-height: 35px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border: 1px solid #d9d1c5;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #6c6459;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.edit-account-desfazer-fechamento:hover:not(:disabled) {
+  border-color: #b84242;
+  color: #a33d3d;
+}
+
+.edit-account-desfazer-fechamento:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.edit-account-feedback-desfazer {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.edit-account-feedback-desfazer.sucesso {
+  border: 1px solid #cfe2d4;
+  background: #edf7f0;
+  color: #326546;
+}
+
+.edit-account-feedback-desfazer.erro {
+  border: 1px solid #edc4c4;
+  background: #fff0f0;
+  color: #a33d3d;
+}

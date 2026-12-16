@@ -83,6 +83,7 @@ const ACOES_POR_SUBROTA = [
   [/\/acoes\/estornar-movimentacao$/, "ESTORNO_ESTOQUE", "estornou a movimentação de estoque de"],
   [/\/recebimentos\/[^/]+\/estornar$/, "ESTORNAR_RECEBIMENTO", "estornou o recebimento de"],
   [/\/liberar$/, "LIBERAR", "liberou o repasse de"],
+  [/\/fechamentos\/[^/]+\/desfazer$/, "DESFAZER_FECHAMENTO", "desfez"],
   // Pedido de compra: enviar/aprovar/receber são operações distintas
   // na auditoria (antes as três viravam "cadastrou").
   [/\/enviar$/, "ENVIAR", "enviou para aprovação"],
@@ -116,6 +117,13 @@ const ACOES_POR_SUBROTA = [
 // registrarAuditoria garante uma entrada mesmo se outro middleware
 // ou o controller também registrar.
 const ROTAS_AUDITORIA_PADRAO = [
+  // Contas vivem aninhadas em /api/financeiro/... (varredura 16):
+  // o prefixo genérico /api/financeiro gravava FINANCEIRO/
+  // "movimentação financeira" e o filtro específico Contas pagar/
+  // Contas receber retornava 0. Específico antes do genérico,
+  // sempre — mesma fonte para gravar, exibir e filtrar.
+  [/^\/api\/financeiro\/(contas-pagar|parcelas-pagar|pagamentos-pagar)(?:\/|$)/, "CONTAS_PAGAR", "conta a pagar"],
+  [/^\/api\/financeiro\/(contas-receber|parcelas-receber|pagamentos-receber)(?:\/|$)/, "CONTAS_RECEBER", "conta a receber"],
   [/^\/api\/pacientes\/[^/]+\/orcamentos(?:\/|$)/, "ORCAMENTOS", "orçamento"],
   [/^\/api\/pacientes\/[^/]+\/contas-receber(?:\/|$)/, "CONTAS_RECEBER", "conta a receber"],
   [/^\/api\/parcelas-receber(?:\/|$)/, "CONTAS_RECEBER", "parcela a receber"],
@@ -186,7 +194,13 @@ function nomeDeObjeto(objeto) {
 // devolvidos) ou do corpo enviado. Nunca um ID interno e nunca o
 // nome do profissional como se fosse o objeto.
 export function extrairNomeRegistroAuditoria({ corpoResposta, corpoRequisicao } = {}) {
+  if (typeof corpoResposta?.nomeRegistro === "string"
+    && corpoResposta.nomeRegistro.trim()) {
+    return corpoResposta.nomeRegistro.trim().slice(0, 160);
+  }
   const candidatos = [
+    corpoResposta?.contaPagar,
+    corpoResposta?.contaPagarCancelada,
     corpoResposta?.item,
     corpoResposta?.recibo,
     corpoResposta?.pedido,
@@ -357,6 +371,172 @@ export function resumirEstoqueEvolucaoAuditoria(corpoResposta) {
   return resumirEstoqueAuditoria(corpoResposta);
 }
 
+// Detalhe financeiro nomeado (varredura 16): ação de dinheiro na
+// auditoria nomeia valores e motivo na descrição e em campos
+// planos de dadosNovos — nunca só "cadastrou produção e repasse" /
+// "registrou pagamento em movimentação financeira" com o detalhe
+// virando objeto genérico na tela. Uma entrada por ação.
+function fmtBRLAuditoria(valor) {
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return null;
+  return numero.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
+
+function numeroAuditoria(valor) {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : null;
+}
+
+function motivoAuditoria(corpoRequisicao, corpoResposta) {
+  const candidatos = [
+    corpoRequisicao?.motivo,
+    corpoRequisicao?.motivoEstorno,
+    corpoRequisicao?.motivoCancelamento,
+    corpoRequisicao?.justificativa,
+    corpoResposta?.pagamento?.motivoEstorno,
+    corpoResposta?.desfazimentoFechamentoRepasse?.motivo,
+  ];
+  for (const candidato of candidatos) {
+    if (typeof candidato === "string" && candidato.trim()) {
+      return candidato.trim().slice(0, 300);
+    }
+  }
+  return null;
+}
+
+export function resumirFinanceiroAuditoria({
+  caminho, acao, modulo, corpoResposta, corpoRequisicao,
+} = {}) {
+  const partes = [];
+  const dados = {};
+  const motivo = motivoAuditoria(corpoRequisicao, corpoResposta);
+  const caminhoTexto = String(caminho || "");
+
+  const desfazimento = corpoResposta?.desfazimentoFechamentoRepasse;
+  if (desfazimento) {
+    partes.push(
+      `Fechamento #${desfazimento.fechamentoNumero} de ${desfazimento.profissionalNome} desfeito: `
+      + `${desfazimento.quantidadeProducoes} produção(ões) de ${fmtBRLAuditoria(desfazimento.valorProducao)}, `
+      + `repasse de ${fmtBRLAuditoria(desfazimento.valorRepasse)} liberado do fechamento, `
+      + `conta a pagar de ${fmtBRLAuditoria(desfazimento.valorContaPagarCancelada)} cancelada.`,
+    );
+    Object.assign(dados, {
+      fechamentoNumero: desfazimento.fechamentoNumero,
+      profissionalNome: desfazimento.profissionalNome,
+      quantidadeProducoes: desfazimento.quantidadeProducoes,
+      valorProducao: numeroAuditoria(desfazimento.valorProducao),
+      valorRepasse: numeroAuditoria(desfazimento.valorRepasse),
+      valorPagar: numeroAuditoria(desfazimento.valorPagar),
+      valorContaPagarCancelada: numeroAuditoria(
+        desfazimento.valorContaPagarCancelada,
+      ),
+    });
+  }
+
+  const fechamento = corpoResposta?.fechamento;
+  if (fechamento && /\/producao-profissional\/fechamentos$/.test(caminhoTexto)) {
+    const valorProducao = Array.isArray(fechamento.producoes)
+      ? fechamento.producoes.reduce(
+        (total, producao) => total + (numeroAuditoria(producao.valorCobrado) || 0),
+        0,
+      )
+      : null;
+    partes.push(
+      `Fechamento #${fechamento.numero} de ${fechamento.profissionalNome}: `
+      + `${fechamento.quantidadeProducoes} produção(ões)`
+      + (valorProducao !== null
+        ? ` de ${fmtBRLAuditoria(valorProducao)}`
+        : "")
+      + `, repasse de ${fmtBRLAuditoria(fechamento.valorRepasseBruto)}, `
+      + `a pagar ${fmtBRLAuditoria(fechamento.valorPagar)}`
+      + (fechamento.status === "AGUARDANDO_PAGAMENTO"
+        ? " aguardando pagamento."
+        : "."),
+    );
+    Object.assign(dados, {
+      fechamentoNumero: fechamento.numero,
+      profissionalNome: fechamento.profissionalNome,
+      quantidadeProducoes: fechamento.quantidadeProducoes,
+      valorProducao: valorProducao !== null
+        ? Math.round(valorProducao * 100) / 100
+        : null,
+      valorRepasse: numeroAuditoria(fechamento.valorRepasseBruto),
+      valorPagar: numeroAuditoria(fechamento.valorPagar),
+      statusFechamento: fechamento.status || null,
+    });
+  }
+
+  const producao = corpoResposta?.producao;
+  if (producao && acao === "LIBERAR") {
+    partes.push(
+      `Produção de ${fmtBRLAuditoria(producao.valorCobrado ?? producao.valorRepasse)}`
+      + (producao.pacienteNome ? ` de ${producao.pacienteNome}` : "")
+      + `, repasse liberado de ${fmtBRLAuditoria(producao.valorRepasseLiquido ?? producao.valorRepasse)}.`,
+    );
+    Object.assign(dados, {
+      pacienteNome: producao.pacienteNome || null,
+      procedimentoNome: producao.procedimentoNome || null,
+      valorProducao: numeroAuditoria(producao.valorCobrado),
+      valorRepasse: numeroAuditoria(producao.valorRepasse),
+    });
+  }
+
+  if (modulo === "CONTAS_PAGAR" || modulo === "CONTAS_RECEBER") {
+    const conta = corpoResposta?.conta
+      || corpoResposta?.contaReceber
+      || corpoResposta?.contaPagar
+      || (numeroAuditoria(corpoResposta?.valorTotal) !== null
+        ? corpoResposta
+        : null);
+    const pagamento = corpoResposta?.pagamento
+      || corpoResposta?.recebimento
+      || null;
+    const valorConta = numeroAuditoria(conta?.valorTotal);
+    const valorPagamento = numeroAuditoria(
+      pagamento?.valor ?? corpoRequisicao?.valor,
+    );
+    const rotuloConta = modulo === "CONTAS_PAGAR"
+      ? "Conta a pagar"
+      : "Conta a receber";
+    if (valorConta !== null) {
+      partes.push(
+        `${rotuloConta}${conta?.descricao ? ` “${String(conta.descricao).slice(0, 120)}”` : ""} de ${fmtBRLAuditoria(valorConta)}`
+        + (conta?.status ? ` (${String(conta.status).toLowerCase()})` : "")
+        + ".",
+      );
+      dados.valorConta = valorConta;
+      dados.statusConta = conta?.status || null;
+      if (conta?.origem) dados.origemConta = conta.origem;
+      if (conta?.pacienteNome) dados.pacienteNome = conta.pacienteNome;
+    }
+    if (valorPagamento !== null && ["PAGAR", "RECEBER", "ESTORNAR"].includes(acao)) {
+      const rotuloValor = acao === "ESTORNAR"
+        ? "Valor estornado"
+        : modulo === "CONTAS_PAGAR"
+          ? "Valor pago"
+          : "Valor recebido";
+      partes.push(`${rotuloValor}: ${fmtBRLAuditoria(valorPagamento)}.`);
+      if (acao === "ESTORNAR") dados.valorEstorno = valorPagamento;
+      else dados.valorPagamento = valorPagamento;
+      const forma = pagamento?.formaPagamentoNome
+        || pagamento?.formaPagamento
+        || corpoRequisicao?.formaPagamento
+        || null;
+      if (forma) dados.formaPagamento = String(forma);
+    }
+  }
+
+  if (motivo) {
+    partes.push(`Motivo: ${motivo}.`);
+    dados.motivo = motivo;
+  }
+  return { detalhe: partes.join(" ") || null, dados };
+}
+
 export function montarDescricaoAuditoriaGeral({
   caminho, metodo, corpoResposta, corpoRequisicao, usuarioNome,
 } = {}) {
@@ -387,7 +567,15 @@ export function montarDescricaoAuditoriaGeral({
     }[statusFinal];
     if (porStatus && acao === "EDITAR") [acao, verbo] = porStatus;
   }
+  if (String(metodo || "").toUpperCase() === "POST"
+    && /\/producao-profissional\/fechamentos$/.test(String(caminho || ""))) {
+    acao = "FECHAR";
+    verbo = "fechou";
+  }
   let entidade = rota.entidade;
+  if (acao === "FECHAR" || acao === "DESFAZER_FECHAMENTO") {
+    entidade = "fechamento de repasse";
+  }
   if (["PRESCRICOES", "DOCUMENTOS_PACIENTE"].includes(rota.modulo)) {
     entidade = entidadeDocumento(corpoResposta, corpoRequisicao, entidade);
   }
@@ -424,6 +612,16 @@ export function montarDescricaoAuditoriaGeral({
     if (estoque.detalhe) descricao = `${descricao} ${estoque.detalhe}`;
     dadosResumo = { ...dadosResumo, ...estoque.dados };
   }
+  // Detalhe financeiro nomeado (varredura 16): fechamento,
+  // desfazer, liberação e contas nomeiam valores/motivo na mesma
+  // entrada única.
+  if (["PRODUCAO_REPASSE", "CONTAS_PAGAR", "CONTAS_RECEBER"].includes(rota.modulo)) {
+    const financeiro = resumirFinanceiroAuditoria({
+      caminho, acao, modulo: rota.modulo, corpoResposta, corpoRequisicao,
+    });
+    if (financeiro.detalhe) descricao = `${descricao} ${financeiro.detalhe}`;
+    dadosResumo = { ...dadosResumo, ...financeiro.dados };
+  }
   // Cancelar conta revertendo produção/repasse (varredura 14):
   // UMA entrada nomeando a reversão com valores, nunca entrada
   // separada por produção nem cancelamento silencioso do repasse.
@@ -444,6 +642,11 @@ export function montarDescricaoAuditoriaGeral({
         valorProducao: revertidas.valorProducao,
         valorRepasse: revertidas.valorRepasse,
       },
+      // Campos planos: o detalhe da tela mostra valores, nunca
+      // objeto genérico (varredura 16).
+      quantidadeProducoesRevertidas: revertidas.quantidade,
+      valorProducaoRevertida: revertidas.valorProducao,
+      valorRepasseRevertido: revertidas.valorRepasse,
     };
   }
   const idempotente = Boolean(

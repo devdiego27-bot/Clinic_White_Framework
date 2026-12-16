@@ -415,7 +415,7 @@ for (const statusRepasse of ["EM_FECHAMENTO", "COMPENSADO", "PAGO"]) {
       }),
       (erro) => erro.statusCode === 409
         && erro.codigo === "ESTORNO_COM_REPASSE_FECHADO_OU_PAGO"
-        && /Desfaça ou cancele o fechamento de repasse/.test(erro.message)
+        && /Desfaça o fechamento de repasse do profissional em Produção\/repasse > Fechamentos/.test(erro.message)
         && /nada foi alterado/.test(erro.message),
     );
     assert.equal(producao.statusRepasse, statusRepasse);

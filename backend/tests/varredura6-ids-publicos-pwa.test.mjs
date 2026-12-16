@@ -330,14 +330,16 @@ test("PWA selo Agora: futuro 18h às 10h não é agora; janela real é", async (
 
 test("PWA textos: Minha agenda clara em Meu dia/Agenda/Perfil/navegação", () => {
   const hoje = ler("../../agenda-pwa/src/pages/Hoje.tsx");
-  assert.match(hoje, /Minha agenda — só os/);
+  // Varredura 16 (decisão de Diego): sem parágrafo explicativo na tela;
+  // fica só o rótulo curto.
+  assert.doesNotMatch(hoje, /Minha agenda — só os/);
   assert.match(hoje, /Minha agenda de hoje/);
   assert.match(hoje, /agendamentoAcontecendoAgora/);
   const agenda = ler("../../agenda-pwa/src/pages/Agenda.tsx");
   assert.match(agenda, /Minha agenda/);
-  assert.match(agenda, /não é a agenda de/);
+  assert.doesNotMatch(agenda, /não é a agenda de/);
   const perfil = ler("../../agenda-pwa/src/pages/Perfil.tsx");
-  assert.match(perfil, /Só os seus atendimentos/);
+  assert.match(perfil, /Minha agenda/);
   const nav = ler("../../agenda-pwa/src/components/BottomNav.tsx");
   assert.match(nav, /Minha agenda/);
   // Sem marca de letra genérica (A/M) nas telas de entrada.

@@ -805,10 +805,6 @@ function PlanoPublicacao({
             Plano de publicação
           </h2>
 
-          <p>
-            Verifique arquivos, integrações e conflitos
-            antes de permitir alterações no sistema.
-          </p>
         </div>
 
         <button

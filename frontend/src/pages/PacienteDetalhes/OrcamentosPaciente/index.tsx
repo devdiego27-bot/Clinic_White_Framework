@@ -53,6 +53,7 @@ import {
   rotuloParcelamento,
   totalComDescontoCentavos,
   totalItemCentavos,
+  textoInputMoedaPtBr,
 } from "../../../utils/moeda-centavos";
 import {
   useAlteracoesNaoSalvas,
@@ -591,7 +592,7 @@ function OrcamentosPaciente({
               procedimentoId: encontrado.id,
               duracaoMinutos: encontrado.duracaoMinutos,
               valorUnitario:
-                contextoFluxo.valor || String(encontrado.valorPadrao),
+                contextoFluxo.valor || textoInputMoedaPtBr(encontrado.valorPadrao),
             };
             setProcedimentosItens((mapa) => ({
               ...mapa,
@@ -1886,7 +1887,7 @@ function OrcamentosPaciente({
                                         duracaoMinutos:
                                           procedimento?.duracaoMinutos ?? null,
                                         valorUnitario: procedimento
-                                          ? String(procedimento.valorPadrao)
+                                          ? textoInputMoedaPtBr(procedimento.valorPadrao)
                                           : linha.valorUnitario,
                                       }
                                     : linha,
@@ -1907,10 +1908,6 @@ function OrcamentosPaciente({
                                 }
                                 placeholder="Ex.: Pacote promocional de avaliação"
                               />
-                              <small>
-                                Aceito sem cadastro: o nome livre vai completo
-                                no orçamento e na cobrança.
-                              </small>
                             </label>
                           ) : null}
                         </div>
@@ -2527,9 +2524,6 @@ function OrcamentosPaciente({
                       Nenhum ponto selecionado
                     </strong>
 
-                    <p>
-                      Clique na ilustração para adicionar um ponto ou selecione um marcador existente.
-                    </p>
                   </div>
                 )}
               </aside>
@@ -2674,9 +2668,6 @@ function OrcamentosPaciente({
               Orçamentos do paciente
             </h2>
 
-            <p>
-              Consulte, edite ou gere o PDF dos planejamentos anteriores.
-            </p>
           </div>
 
           <strong className="budget-history-count">
@@ -2963,7 +2954,6 @@ function OrcamentosPaciente({
       {ultimoAprovado && (
         <ProximoPasso
           titulo="Próximo passo"
-          descricao="Orçamento aprovado e conta gerada. Acompanhe o recebimento na Gestão Financeira ou no financeiro do paciente."
           acoes={[
             {
               rotulo: "Ir para Receber",

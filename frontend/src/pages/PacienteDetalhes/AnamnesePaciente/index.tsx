@@ -1747,9 +1747,6 @@ function AnamnesePaciente({
             Anamnese Clínica
           </h2>
 
-          <p>
-            Registre as condições de saúde e a avaliação facial do paciente.
-          </p>
         </div>
 
         <div className="anamnese-v2__resumo">
@@ -1803,9 +1800,6 @@ function AnamnesePaciente({
                   : "Nova anamnese"}
               </h3>
 
-              <p>
-                O registro será salvo inicialmente como rascunho.
-              </p>
             </div>
 
             {anamneseEditada && (
@@ -1846,9 +1840,6 @@ function AnamnesePaciente({
                 Condições de saúde
               </legend>
 
-              <p>
-                Marque todas as condições relatadas pelo paciente.
-              </p>
 
               <div className="anamnese-v2__opcoes">
                 {condicoesSaude.map(
@@ -1978,9 +1969,6 @@ function AnamnesePaciente({
                 Avaliação facial
               </legend>
 
-              <p>
-                Selecione as regiões avaliadas ou com indicação de tratamento.
-              </p>
 
               <div className="anamnese-v2__opcoes">
                 {regioesFaciais.map(
@@ -2188,9 +2176,6 @@ function AnamnesePaciente({
                   Histórico
                 </h3>
 
-                <p>
-                  Registros preservados no prontuário.
-                </p>
               </div>
             </div>
           </header>
@@ -2496,9 +2481,6 @@ function AnamnesePaciente({
                   )}
                 </h3>
 
-                <p>
-                  Conteúdo completo do registro selecionado.
-                </p>
               </div>
             </div>
 

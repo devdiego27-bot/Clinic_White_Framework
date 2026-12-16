@@ -668,9 +668,6 @@ function DashboardFinanceiro() {
             Dashboard financeiro
           </h1>
 
-          <p>
-            Recebimentos e contratado do período filtrado; a receber/atrasado são o saldo atual em aberto nesta área.
-          </p>
         </div>
 
         <form
@@ -768,7 +765,7 @@ function DashboardFinanceiro() {
       <section className="dashboard-kpi-grid dashboard-stock-alerts" aria-label="Alertas de estoque">
         <Link className="dashboard-kpi stock-low" to="/produto-estoque">
           <div className="dashboard-kpi-icon"><FiAlertTriangle /></div>
-          <div><span>Estoque baixo</span><strong>{alertasEstoque?.estoqueBaixo.quantidade ?? 0}</strong><small>produtos da área ativa com saldo ≤ mínimo de Produtos</small></div>
+          <div><span>Estoque baixo</span><strong>{alertasEstoque?.estoqueBaixo.quantidade ?? 0}</strong></div>
         </Link>
         <Link className="dashboard-kpi stock-expired" to="/produto-lote">
           <div className="dashboard-kpi-icon"><FiAlertTriangle /></div>
@@ -907,9 +904,6 @@ function DashboardFinanceiro() {
                 Contratado x recebido
               </h2>
 
-              <p>
-                Comparativo dos últimos seis meses.
-              </p>
             </div>
 
             <div className="dashboard-chart-badge">
@@ -965,9 +959,7 @@ function DashboardFinanceiro() {
                     0}
                 </strong>
                 <small>
-                  {dashboard?.resumo.parcelasAbertas || 0} parcelas em
-                  aberto — uma conta pode ter várias parcelas, por isso
-                  os dois números diferem.
+                  {dashboard?.resumo.parcelasAbertas || 0} parcelas em aberto
                 </small>
               </div>
             </div>
@@ -988,8 +980,7 @@ function DashboardFinanceiro() {
                     0}
                 </strong>
                 <small>
-                  {dashboard?.resumo.parcelasAtrasadas || 0} parcelas
-                  vencidas e não pagas nesta área.
+                  {dashboard?.resumo.parcelasAtrasadas || 0} parcelas vencidas
                 </small>
               </div>
             </div>
@@ -1062,9 +1053,6 @@ function DashboardFinanceiro() {
                 Próximos vencimentos
               </h2>
 
-              <p>
-                Parcelas que ainda irão vencer.
-              </p>
             </div>
 
             <span className="dashboard-count-badge">
@@ -1122,9 +1110,6 @@ function DashboardFinanceiro() {
                 Parcelas atrasadas
               </h2>
 
-              <p>
-                Valores que precisam de acompanhamento.
-              </p>
             </div>
 
             <span className="dashboard-count-badge danger">
@@ -1181,9 +1166,6 @@ function DashboardFinanceiro() {
               Pagamentos recentes
             </h2>
 
-            <p>
-              Últimos recebimentos registrados no sistema.
-            </p>
           </div>
 
           <span className="dashboard-count-badge">

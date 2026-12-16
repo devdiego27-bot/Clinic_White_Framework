@@ -1706,6 +1706,14 @@ function DocumentosPaciente({
     setErro,
   ] = useState("");
 
+  // Feedback da assinatura junto ao card do histórico (varredura
+  // 16): erro/sucesso ao lado do botão, não só no topo da tela.
+  const [feedbackAssinar, setFeedbackAssinar] = useState<{
+    id: string;
+    tipo: "sucesso" | "erro";
+    texto: string;
+  } | null>(null);
+
   // Camada clínica absorvida do Prescritor (unificação 2026-12-15).
   const [contextoClinico, setContextoClinico] =
     useState<ContextoPrescritorOdontologico | null>(null);
@@ -1964,7 +1972,7 @@ function DocumentosPaciente({
             "________________________________________",
         };
       },
-      [paciente, profissionais, profissionalId, identidadeClinica, areaTela],
+      [paciente, profissionais, profissionalId, identidadeClinica, contextoTenant, areaTela],
     );
 
   const parametrosPendentes = useMemo(
@@ -3422,6 +3430,7 @@ function DocumentosPaciente({
     try {
       setProcessandoId(documento.id);
       setErro("");
+      setFeedbackAssinar(null);
       const configuracao = await obterConfiguracaoAssinadorWindows();
       const statusAssinador = await verificarAssinadorWindows(configuracao);
       if (
@@ -3479,13 +3488,17 @@ function DocumentosPaciente({
         { ...certificado, ...assinatura.certificado },
       );
       await carregarDados(true);
-      await Swal.fire({
-        icon: "success",
-        title: "Documento assinado",
-        text: "O selo Assinado já aparece no histórico; baixe o PDF assinado pelo botão PDF.",
+      setFeedbackAssinar({
+        id: documento.id,
+        tipo: "sucesso",
+        texto: "Documento assinado.",
       });
     } catch (erroAssinatura) {
-      setErro(obterMensagemErro(erroAssinatura));
+      setFeedbackAssinar({
+        id: documento.id,
+        tipo: "erro",
+        texto: obterMensagemErro(erroAssinatura),
+      });
     } finally {
       setProcessandoId(null);
     }
@@ -3585,12 +3598,6 @@ function DocumentosPaciente({
 
           <h2>Documentos do paciente</h2>
 
-          <p>
-            Única tela de emissão: receita, fórmula, exames, atestado,
-            termos, contratos, declaração de comparecimento e
-            consentimento, usando os dados de{" "}
-            <strong>{paciente.nome || "Paciente sem nome"}</strong>.
-          </p>
         </div>
 
         <button
@@ -3632,11 +3639,6 @@ function DocumentosPaciente({
             <div>
               <h3>Emitir novo documento</h3>
 
-              <p>
-                Escolha o modelo: documento clínico abre o editor
-                estruturado; os demais usam o texto do modelo. Os dados
-                do paciente serão preenchidos automaticamente.
-              </p>
             </div>
           </header>
 
@@ -3759,11 +3761,6 @@ function DocumentosPaciente({
                 <FiAlertTriangle />
                 <strong>Modelos clínicos padrão não carregaram</strong>
               </header>
-              <p>
-                Receita, fórmula, exames e atestado continuam disponíveis
-                pelo editor estruturado abaixo. Confira os modelos em
-                Modelos de Documentos e clique em Atualizar.
-              </p>
               <div className="documentos-paciente__contadores">
                 {(Object.keys(ROTULOS_TIPO_CLINICO) as TipoClinicoDocumento[]).map(
                   (tipo) => (
@@ -3864,11 +3861,6 @@ function DocumentosPaciente({
                 />
               )}
               <MensagemAcao sucesso={mensagemSucessoDocumentos} />
-              <p className="documentos-paciente__nota-estruturado">
-                Confira a prévia abaixo: ela mostra o conteúdo real do
-                modelo escolhido, igual ao PDF. Emita direto nos botões
-                abaixo ou salve como rascunho no editor para emitir depois.
-              </p>
             </section>
           )}
 
@@ -3876,11 +3868,6 @@ function DocumentosPaciente({
             <section className="documentos-paciente__adicionais documentos-paciente__estruturado">
               <header>
                 <h4>Medicamentos da receita</h4>
-                <p>
-                  Busque no catálogo (dipirona, paracetamol, amoxicilina…)
-                  ou digite em texto livre. Um item por medicamento, com
-                  posologia.
-                </p>
               </header>
               <label>
                 <span>Buscar no catálogo de medicamentos</span>
@@ -4053,7 +4040,6 @@ function DocumentosPaciente({
             <section className="documentos-paciente__adicionais documentos-paciente__estruturado">
               <header>
                 <h4>Exames solicitados</h4>
-                <p>Um item por exame, com instruções quando houver.</p>
               </header>
               {itensExame.map((item, indice) => (
                 <div key={indice} className="documentos-paciente__item-estruturado">
@@ -4120,7 +4106,6 @@ function DocumentosPaciente({
             <section className="documentos-paciente__adicionais documentos-paciente__estruturado">
               <header>
                 <h4>Dados do atestado</h4>
-                <p>Finalidade, período e texto entram no modelo selecionado.</p>
               </header>
               <div>
                 <label>
@@ -4176,7 +4161,6 @@ function DocumentosPaciente({
             <section className="documentos-paciente__adicionais documentos-paciente__estruturado">
               <header>
                 <h4>Composição da fórmula</h4>
-                <p>Composição, modo de uso e observações no mesmo campo do modelo.</p>
               </header>
               <div>
                 <label>
@@ -4204,9 +4188,6 @@ function DocumentosPaciente({
                   Informações adicionais
                 </h4>
 
-                <p>
-                  Preencha os dados que não estão no cadastro do paciente.
-                </p>
               </header>
 
               <div>
@@ -4256,11 +4237,7 @@ function DocumentosPaciente({
                     Pré-visualização
                   </h4>
 
-                  <p>
-                    {assinaturaPendente
-                      ? "Confira abaixo o PDF já assinado antes de emitir."
-                      : "Confira o conteúdo: é o mesmo texto do PDF. Você pode emitir sem assinatura ou assinar com o certificado."}
-                  </p>
+                  {assinaturaPendente && <p>PDF já assinado.</p>}
                   {variaveisFaltantes.length > 0 && !assinaturaPendente && (
                     <p role="alert">
                       Falta para emitir:{" "}
@@ -4405,6 +4382,16 @@ function DocumentosPaciente({
                 PDF assinado pronto para emissão
               </span>
             )}
+            {!modeloSelecionado && !usaEditorEstruturadoServidor && (
+              <span className="documentos-paciente__assinatura-pronta" role="status">
+                Selecione um modelo para assinar/emitir.
+              </span>
+            )}
+            {erroModeloClinico && (
+              <span className="documentos-paciente__assinatura-pronta" role="alert">
+                {erroModeloClinico}
+              </span>
+            )}
           </footer>
         </form>
       )}
@@ -4417,10 +4404,6 @@ function DocumentosPaciente({
               <h3>
                 Rascunhos ({rascunhosPrescricao.length + rascunhosLocais.length})
               </h3>
-              <p>
-                Rascunho não é documento emitido: abra, edite, emita ou
-                exclua. Rascunhos antigos continuam legíveis aqui até zerar.
-              </p>
             </div>
           </header>
           <div className="documentos-paciente__lista">
@@ -4541,10 +4524,6 @@ function DocumentosPaciente({
           <FiFileText />
           <div>
             <h3>Histórico único de documentos</h3>
-            <p>
-              Emitidos e assinados de todos os tipos, inclusive os antigos
-              do Prescritor. Cada emissão preserva conteúdo e versão.
-            </p>
           </div>
         </header>
 
@@ -4689,7 +4668,10 @@ function DocumentosPaciente({
                         disabled={processandoId === documento.id}
                         onClick={() => void assinarDocumentoHistorico(documento)}
                       >
-                        <FiShieldAssinatura /> Assinar
+                        <FiShieldAssinatura />{" "}
+                        {processandoId === documento.id
+                          ? "Assinando..."
+                          : "Assinar"}
                       </button>
                     )}
 
@@ -4704,6 +4686,14 @@ function DocumentosPaciente({
                     </button>
                   )}
                 </footer>
+                {feedbackAssinar?.id === documento.id && (
+                  <p
+                    role={feedbackAssinar.tipo === "erro" ? "alert" : "status"}
+                    className={`documentos-feedback-assinar ${feedbackAssinar.tipo}`}
+                  >
+                    {feedbackAssinar.texto}
+                  </p>
+                )}
               </article>
             ))}
           </div>

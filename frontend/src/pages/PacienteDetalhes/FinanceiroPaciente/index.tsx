@@ -1596,7 +1596,6 @@ function FinanceiroPaciente({
 
       <ProximoPasso
         titulo="Receber na Gestão Financeira"
-        descricao="Os mesmos dados desta aba estão na Gestão Financeira, aba Receber, com filtro por paciente, vencimento e status."
         acoes={[
           {
             rotulo: "Ir para Receber",
@@ -1736,9 +1735,6 @@ function FinanceiroPaciente({
                 Criar conta a receber
               </h2>
 
-              <p>
-                Cadastre um tratamento manualmente ou utilize um orçamento já existente.
-              </p>
             </div>
           </div>
 
@@ -1794,9 +1790,6 @@ function FinanceiroPaciente({
                   )}
                 </select>
 
-                <small className="finance-field-help">
-                  Orçamentos já vinculados a outra conta não aparecem nesta lista.
-                </small>
               </label>
 
               <label className="profile-field finance-full-field">
@@ -2062,7 +2055,7 @@ function FinanceiroPaciente({
                     .proximoVencimento
                     .numero
                 }
-                . O saldo restante é o da conta inteira (total menos o já recebido), não só o desta parcela.
+
               </p>
             </div>
           ) : (
@@ -2126,9 +2119,6 @@ function FinanceiroPaciente({
               Contas do paciente
             </h2>
 
-            <p>
-              Consulte parcelas, recebimentos, atrasos e o saldo de cada tratamento.
-            </p>
           </div>
 
           <label className="finance-status-filter">
@@ -2872,11 +2862,6 @@ function FinanceiroPaciente({
                 Fechar
               </button>
             </div>
-            <p>
-              PDF e assinatura são os mesmos da aba Recibos. Para
-              cancelar ou vincular este recibo, use a aba Recibos —
-              é o lugar único dessas ações.
-            </p>
           </div>
         </div>
       )}

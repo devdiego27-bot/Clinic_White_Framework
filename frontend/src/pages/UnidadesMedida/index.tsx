@@ -8,7 +8,6 @@ import type {
 
 const configuracao = {
   "titulo": "Unidades de Medida",
-  "descricao": "Cadastro das unidades utilizadas para controlar produtos, materiais, medicamentos e insumos da clínica.",
   "rota": "unidades-medida",
   "secao": "CLINICA",
   "campos": [

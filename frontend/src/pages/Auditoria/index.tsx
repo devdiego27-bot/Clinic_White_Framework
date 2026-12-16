@@ -1056,9 +1056,6 @@ function Auditoria() {
             Auditoria e histórico
           </h1>
 
-          <p>
-            Acompanhe acessos, alterações e operações realizadas dentro do sistema.
-          </p>
         </div>
 
         <button
@@ -1189,9 +1186,6 @@ function Auditoria() {
               Filtros do histórico
             </strong>
 
-            <span>
-              Refine os registros por operação, usuário ou período.
-            </span>
           </div>
         </div>
 
@@ -1236,15 +1230,6 @@ function Auditoria() {
               <option value="HARMONIZACAO">Somente Harmonização</option>
               <option value="AMBAS">Ambas as áreas</option>
             </select>
-            <small>
-              Mostrando:{" "}
-              {(filtros.area || areaAtiva) === "ODONTOLOGIA"
-                ? "somente Odontologia"
-                : (filtros.area || areaAtiva) === "HARMONIZACAO"
-                  ? "somente Harmonização"
-                  : "ambas as áreas"}
-              . Registros da outra área não aparecem neste filtro.
-            </small>
           </label>
 
           <label>
@@ -1895,9 +1880,6 @@ function Auditoria() {
                           Alterações detectadas
                         </h3>
 
-                        <p>
-                          Campos que apresentaram diferença entre o estado anterior e o novo.
-                        </p>
                       </div>
                     </header>
 

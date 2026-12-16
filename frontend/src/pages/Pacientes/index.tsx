@@ -859,10 +859,6 @@ dataUltimoContato:
 
           <h1>Pacientes</h1>
 
-          <p>
-            Cadastro clínico, relacionamento,
-            origem e fidelização dos pacientes.
-          </p>
         </div>
 
         <button
@@ -892,7 +888,6 @@ dataUltimoContato:
       {pacienteRecemCriado && (
         <ProximoPasso
           titulo="Próximo passo"
-          descricao={`Paciente ${pacienteRecemCriado.nome} cadastrado. Agende a primeira consulta já com o paciente pré-selecionado.`}
           acoes={[
             {
               rotulo: "Agendar",
@@ -967,10 +962,6 @@ dataUltimoContato:
                 : "Novo paciente"}
             </h2>
 
-            <p>
-              Os campos podem ser preenchidos
-              conforme as informações disponíveis.
-            </p>
           </div>
 
           {pacienteEmEdicao && (
@@ -1018,11 +1009,6 @@ dataUltimoContato:
         >
           {cadastroRapido && !pacienteEmEdicao && (
             <div className="patient-form-section cadastro-rapido-campos">
-              <p>
-                Só o essencial agora: nome, telefone (copia para o
-                WhatsApp), CPF e nascimento. O complemento pode ser
-                preenchido depois na ficha ou no cadastro completo.
-              </p>
               <div className="form-grid">
                 <label className="field field-large">
                   <span>Nome *</span>
@@ -1078,9 +1064,6 @@ dataUltimoContato:
                   Dados pessoais
                 </h3>
 
-                <p>
-                  Identificacao principal do paciente.
-                </p>
               </div>
             </div>
 
@@ -1275,9 +1258,6 @@ dataUltimoContato:
                   Relacionamento e CRM
                 </h3>
 
-                <p>
-                  Dados utilizados no Dashboard de Pacientes.
-                </p>
               </div>
             </div>
 
@@ -1291,9 +1271,6 @@ dataUltimoContato:
                   Áreas de atendimento
                 </strong>
 
-                <p>
-                  Defina em quais ambientes este paciente deve aparecer.
-                </p>
               </div>
 
               <div className="patient-area-editor-v12-options">
@@ -1370,9 +1347,6 @@ dataUltimoContato:
                   </label>
                 </div>
 
-              <small className="patient-area-editor-v12-help">
-                Selecione Odontologia, Harmonização ou as duas áreas. Se nenhuma for selecionada, será utilizado o ambiente atual.
-              </small>
             </div>
 
             <div className="form-grid">
@@ -1619,9 +1593,6 @@ dataUltimoContato:
                   Origem do paciente
                 </h3>
 
-                <p>
-                  Canal, indicacao ou campanha de aquisicao.
-                </p>
               </div>
             </div>
 
@@ -1742,9 +1713,6 @@ dataUltimoContato:
                   Contato
                 </h3>
 
-                <p>
-                  Canais permitidos e preferencia do paciente.
-                </p>
               </div>
             </div>
 
@@ -1927,9 +1895,6 @@ dataUltimoContato:
                   Endereco
                 </h3>
 
-                <p>
-                  Localizacao utilizada nos indicadores por cidade.
-                </p>
               </div>
             </div>
 
@@ -2233,9 +2198,6 @@ dataUltimoContato:
               Pacientes cadastrados
             </h2>
 
-            <p>
-              Pesquise e filtre os dados de relacionamento.
-            </p>
           </div>
         </div>
 

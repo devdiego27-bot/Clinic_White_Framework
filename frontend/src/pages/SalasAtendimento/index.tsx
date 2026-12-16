@@ -8,7 +8,6 @@ import type {
 
 const configuracao = {
   "titulo": "Salas de Atendimento",
-  "descricao": "Cadastro das salas, consultórios e ambientes utilizados nos atendimentos, procedimentos, avaliações e atividades administrativas da clínica.",
   "rota": "salas-atendimento",
   "secao": "ADMINISTRACAO",
   "campos": [

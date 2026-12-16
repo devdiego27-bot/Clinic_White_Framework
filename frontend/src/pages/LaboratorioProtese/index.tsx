@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { textoInputMoedaPtBr } from "../../utils/moeda-centavos";
 
 import axios from "axios";
 
@@ -700,7 +701,7 @@ function PaginaLaboratorioProtese() {
     setEdicaoCusto(
       detalhe.custoLaboratorio === null
         ? ""
-        : String(detalhe.custoLaboratorio).replace(".", ","),
+        : textoInputMoedaPtBr(detalhe.custoLaboratorio),
     );
     setEdicaoObservacoes(detalhe.observacoes || "");
     setEditando(true);
@@ -958,10 +959,6 @@ function PaginaLaboratorioProtese() {
         <div>
           <span className="protese-eyebrow">ODONTOLOGIA</span>
           <h1>Laboratório de Prótese</h1>
-          <p>
-            Pedidos de trabalhos protéticos enviados ao laboratório, com
-            prazos, custo, status e histórico por paciente.
-          </p>
         </div>
 
         <button
@@ -1313,7 +1310,6 @@ function PaginaLaboratorioProtese() {
             <article className="protese-summary-card">
               <span>Aguardando envio</span>
               <strong>{resumo.aguardandoEnvio}</strong>
-              <small>Pedidos criados que ainda estão na clínica, sem enviar ao laboratório.</small>
             </article>
             <article className="protese-summary-card">
               <span>No laboratório</span>
@@ -1445,10 +1441,6 @@ function PaginaLaboratorioProtese() {
           {formularioAberto && (
             <section className="protese-section">
               <h2>Novo pedido de prótese</h2>
-              <p className="protese-section-hint">
-                O pedido nasce aguardando envio ou já enviado ao laboratório.
-                O prazo prometido alimenta o alerta de atraso.
-              </p>
 
               <div className="protese-form-grid">
                 <label className="protese-field-wide">

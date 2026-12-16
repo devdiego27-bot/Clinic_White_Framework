@@ -388,9 +388,6 @@ export default function EditorFormulaOdontologica({
               : "Cadastrar Fórmula Odontológica"}
           </h3>
 
-          <p>
-            Registre a composição, as orientações de uso e as observações clínicas.
-          </p>
         </div>
       </header>
 

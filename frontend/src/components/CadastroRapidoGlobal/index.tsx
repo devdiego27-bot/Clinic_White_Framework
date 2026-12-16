@@ -2846,9 +2846,6 @@ function CadastroRapidoGlobal() {
               {configuracao.titulo}
             </h2>
 
-            <p>
-              Cadastre sem perder os dados preenchidos na tela atual.
-            </p>
           </div>
 
           <button

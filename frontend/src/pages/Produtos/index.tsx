@@ -1322,10 +1322,6 @@ function Produtos() {
             Produtos e materiais
           </h1>
 
-          <p>
-            Cadastre produtos relacionados às categorias, marcas,
-            fornecedores e unidades de medida da clínica.
-          </p>
         </div>
 
         <button
@@ -1493,10 +1489,6 @@ function Produtos() {
               )}
               <option value="AMBAS">Ambas (compartilhado)</option>
             </select>
-            <small>
-              Produto de uma área só não aparece na outra. O saldo é
-              sempre separado por área.
-            </small>
           </label>
 
           <label>
@@ -1755,11 +1747,6 @@ function Produtos() {
               inputMode="decimal"
               placeholder="0"
             />
-            <small>
-              Fonte única do mínimo: vale para as áreas do produto e
-              alimenta o alerta de estoque baixo. Em Estoque por Área
-              ele só é exibido, não editado.
-            </small>
           </label>
 
           <label>
@@ -1924,7 +1911,7 @@ function Produtos() {
               </h2>
 
               <p>
-                {`${produtosVisiveis.length} ${produtosVisiveis.length === 1 ? "produto exibido" : "produtos exibidos"} nesta página, de ${total} ${total === 1 ? "registro encontrado" : "registros encontrados"} na busca. Item “Ambas” é compartilhado entre Odontologia e Harmonização.`}
+                {`${produtosVisiveis.length} ${produtosVisiveis.length === 1 ? "produto exibido" : "produtos exibidos"} nesta página, de ${total} ${total === 1 ? "registro encontrado" : "registros encontrados"} na busca.`}
               </p>
             </div>
           </div>

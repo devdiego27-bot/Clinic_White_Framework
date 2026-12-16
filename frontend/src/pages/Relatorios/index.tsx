@@ -83,7 +83,7 @@ interface FiltrosRelatorio {
 interface CardResumoProps {
   titulo: string;
   valor: string;
-  descricao: string;
+  descricao?: string;
   Icone: IconType;
   destaque?: boolean;
 }
@@ -268,9 +268,7 @@ function CardResumo({
           {valor}
         </strong>
 
-        <small>
-          {descricao}
-        </small>
+          {descricao ? <small>{descricao}</small> : null}
       </div>
     </article>
   );
@@ -966,10 +964,6 @@ function Relatorios() {
             Relatórios Gerenciais
           </h1>
 
-          <p>
-            Visão integrada das finanças, pacientes,
-            agenda, orçamentos, procedimentos e estoque.
-          </p>
         </div>
 
         <div className="management-reports-header-actions">
@@ -1432,7 +1426,6 @@ function Relatorios() {
               relatorio.resumo.receitas,
             )
           }
-          descricao="Pagamentos recebidos no período"
           Icone={
             FiDollarSign
           }
@@ -1446,7 +1439,6 @@ function Relatorios() {
               relatorio.resumo.despesas,
             )
           }
-          descricao={relatorio.filtros.pacienteId ? "Despesas gerais fora com filtro de paciente" : "Pagamentos realizados no período"}
           Icone={
             FiClipboard
           }
@@ -1459,7 +1451,6 @@ function Relatorios() {
               relatorio.resumo.resultado,
             )
           }
-          descricao={relatorio.filtros.pacienteId ? "Receitas do paciente no período (despesas gerais fora)" : "Receitas menos despesas no período"}
           Icone={
             FiTrendingUp
           }
@@ -1475,7 +1466,6 @@ function Relatorios() {
                 .contasReceberAbertas,
             )
           }
-          descricao="Parcelas em aberto vencendo até o fim do período (sem vencimentos futuros)"
           Icone={
             FiFileText
           }
@@ -1490,7 +1480,6 @@ function Relatorios() {
                 .novosPacientes,
             )
           }
-          descricao="Cadastros realizados no período"
           Icone={
             FiUsers
           }
@@ -1566,9 +1555,6 @@ function Relatorios() {
                 Receitas, despesas e resultado
               </h2>
 
-              <p>
-                Comparativo mensal dentro do período selecionado.
-              </p>
             </div>
 
             <FiTrendingUp />

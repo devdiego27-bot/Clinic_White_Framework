@@ -20,7 +20,7 @@ import {
   centavosOuZero,
   centavosParaNumero,
   formatarCentavos,
-  paraCentavos,
+  textoInputMoedaPtBr,
   previaParcelasCentavos,
   rotuloParcelamento,
 } from "../../utils/moeda-centavos";
@@ -81,7 +81,7 @@ function AprovacaoOrcamentoModal({
     const totalSeguro = Number(orcamento.total);
     setValorTotal(
       Number.isFinite(totalSeguro) && totalSeguro >= 0
-        ? ((paraCentavos(totalSeguro) ?? 0) / 100).toFixed(2)
+        ? textoInputMoedaPtBr(totalSeguro, { zero: true })
         : "",
     );
     const parcelasSeguras = Math.trunc(Number(orcamento.parcelas));
@@ -166,9 +166,7 @@ function AprovacaoOrcamentoModal({
         <h3>Aprovar orçamento e gerar conta</h3>
         <p>
           {orcamento.titulo || "Orçamento"}
-          {orcamento.pacienteNome ? ` — ${orcamento.pacienteNome}` : ""}.
-          Confira e ajuste os valores antes de confirmar. Se já existir
-          conta deste orçamento, ela é sincronizada, sem duplicar.
+          {orcamento.pacienteNome ? ` — ${orcamento.pacienteNome}` : ""}
         </p>
 
 
@@ -233,9 +231,9 @@ function AprovacaoOrcamentoModal({
               <label>
                 Valor total (R$)
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0,00"
                   value={valorTotal}
                   onChange={(evento) => setValorTotal(evento.target.value)}
                 />

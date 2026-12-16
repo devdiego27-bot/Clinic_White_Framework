@@ -897,9 +897,6 @@ function OdontogramaAnatomico({
             Visão completa das arcadas
           </strong>
 
-          <small>
-            Clique no dente para registrar diagnóstico, tratamento e faces.
-          </small>
         </div>
 
         {possuiPermanentes &&
@@ -1348,9 +1345,6 @@ function OdontogramaAnatomico({
           Ausente
         </span>
 
-        <small>
-          Direito e esquerdo correspondem aos lados do paciente.
-        </small>
       </footer>
     </section>
   );

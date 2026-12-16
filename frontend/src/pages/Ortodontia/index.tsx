@@ -962,11 +962,6 @@ function PaginaOrtodontia() {
         <div>
           <span className="ortodontia-eyebrow">ODONTOLOGIA</span>
           <h1>Acompanhamento Ortodôntico</h1>
-          <p>
-            Manutenções mensais do aparelho ou dos alinhadores, trocas de
-            alinhador, previsão de alta e lembretes de retorno ligados à
-            agenda.
-          </p>
         </div>
 
         <button
@@ -1200,10 +1195,6 @@ function PaginaOrtodontia() {
 
               <section className="ortodontia-section">
                 <h2>Agendar retorno</h2>
-                <p className="ortodontia-section-hint">
-                  Cria o agendamento na agenda e já registra a manutenção
-                  correspondente neste tratamento.
-                </p>
                 <div className="ortodontia-form-grid">
                   <label>
                     Data e hora

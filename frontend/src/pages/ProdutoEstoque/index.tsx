@@ -6,7 +6,6 @@ import type {
 
 const configuracao = {
   "titulo": "Estoque por Área",
-  "descricao": "Saldo operacional dos produtos na área ativa (Odontologia ou Harmonização). Troque o ambiente no topo para ver a outra área; os saldos não se misturam.",
   "rota": "produto-estoque",
   "secao": "GESTAO",
   "campos": [

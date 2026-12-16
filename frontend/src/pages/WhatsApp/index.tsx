@@ -982,10 +982,6 @@ function PaginaWhatsApp() {
 
           <h1>WhatsApp</h1>
 
-          <p>
-            Confirmações e lembretes de consultas, modelos de mensagem e
-            histórico por paciente — tudo em um só lugar.
-          </p>
         </div>
 
         <button
@@ -1130,11 +1126,6 @@ function PaginaWhatsApp() {
                 </label>
               </div>
 
-              <p className="whatsapp-section-hint">
-                Consultas dos próximos 7 dias. O envio abre a conversa
-                pronta no WhatsApp — a mensagem só é registrada como
-                enviada depois da confirmação da recepção.
-              </p>
 
               {confirmacoesFiltradas.length > 0 ? (
                 <div className="whatsapp-confirmations-list">
@@ -1156,11 +1147,6 @@ function PaginaWhatsApp() {
           {aba === "modelos" && (
             <section>
               <div className="whatsapp-models-header">
-                <p>
-                  Use variáveis como {"{{nome}}"}, {"{{data}}"},{" "}
-                  {"{{hora}}"} e {"{{procedimento}}"} — elas são preenchidas
-                  com os dados da consulta na hora do envio.
-                </p>
 
                 <button
                   type="button"
@@ -1429,10 +1415,6 @@ function PaginaWhatsApp() {
                 <div className="whatsapp-empty">
                   <FiMessageCircle />
                   <strong>Nenhuma mensagem no histórico</strong>
-                  <p>
-                    As mensagens enviadas pela aba Confirmações aparecem aqui,
-                    com o status de cada envio.
-                  </p>
                 </div>
               )}
             </section>
@@ -1530,10 +1512,6 @@ function PaginaWhatsApp() {
               ) : null;
             })()}
 
-            <p className="whatsapp-modal-note">
-              O envio é manual: a conversa abre pronta no WhatsApp e a
-              mensagem fica como pendente até você confirmar o envio aqui.
-            </p>
 
             <div className="whatsapp-modal-actions">
               <button

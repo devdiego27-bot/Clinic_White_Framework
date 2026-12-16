@@ -144,7 +144,8 @@ test("recibo: Financeiro reusa ações completas e atalho para aba Recibos", () 
 test("saldo restante exibido é o da conta nas duas áreas (ficha compartilhada)", () => {
   const ficha = ler("../pages/PacienteDetalhes/FinanceiroPaciente/index.tsx");
   assert.match(ficha, /Saldo restante da conta/);
-  assert.match(ficha, /saldo restante é o da conta inteira/);
+  // Varredura 16: parágrafo didático fora; rótulo já diz "da conta".
+  assert.doesNotMatch(ficha, /saldo restante é o da conta inteira/);
 });
 
 test("nascimento futuro: mensagem existe e erro renderiza dentro do drawer", () => {
@@ -246,6 +247,7 @@ test("cancelar com recebido continua bloqueado no diálogo (provado)", () => {
 
 test("estoque mínimo: fonte única dita na tela de Produtos", () => {
   const produtos = ler("../pages/Produtos/index.tsx");
-  assert.match(produtos, /Fonte única do mínimo/);
-  assert.match(produtos, /alerta de estoque baixo/);
+  // Varredura 16: subtítulo didático fora; campo Estoque mínimo fica.
+  assert.doesNotMatch(produtos, /Fonte única do mínimo/);
+  assert.match(produtos, /Estoque mínimo/);
 });

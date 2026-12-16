@@ -51,6 +51,11 @@ import {
   type OpcaoFormaPagamentoArea,
 } from "../../../services/area-e-forma-pagamento";
 import { tituloLegivel } from "../../../utils/texto-legivel";
+import {
+  centavosOuZero,
+  centavosParaTextoInput,
+  textoInputMoedaPtBr,
+} from "../../../utils/moeda-centavos";
 import type { ContaReceber } from "../../../types/financeiro";
 
 import {
@@ -225,7 +230,6 @@ function extrairErro(
 
 function RecibosPaciente({
   pacienteId,
-  pacienteNome,
   area,
 }: RecibosPacienteProps) {
   const {
@@ -397,7 +401,7 @@ function RecibosPaciente({
     setFormulario((atual) => ({
       ...atual,
       vinculoPagamentoId: pagamentoId,
-      valor: vinculo ? String(vinculo.pagamento.valor) : atual.valor,
+      valor: vinculo ? textoInputMoedaPtBr(vinculo.pagamento.valor) : atual.valor,
       dataPagamento: vinculo ? String(vinculo.pagamento.dataPagamento).slice(0, 10) : atual.dataPagamento,
       // Forma pelo NOME cadastrado do pagamento (ou da conta):
       // pelo enum, forma customizada tipo OUTRO não casava com
@@ -583,8 +587,9 @@ function RecibosPaciente({
         await criarReciboManual({
           pacienteId,
 
-          valor:
-            formulario.valor,
+          valor: centavosParaTextoInput(
+            centavosOuZero(formulario.valor),
+          ),
 
           dataPagamento:
             formulario
@@ -855,12 +860,6 @@ function RecibosPaciente({
             Recibos
           </h2>
 
-          <p>
-            Emissão e histórico de recibos
-            {pacienteNome
-              ? ` de ${pacienteNome}`
-              : " do paciente"}.
-          </p>
         </div>
 
         <div className="recibos-paciente__acoes-cabecalho">
@@ -1196,9 +1195,6 @@ function RecibosPaciente({
                   Recibo manual
                 </h3>
 
-                <p>
-                  Informe os dados do pagamento recebido.
-                </p>
               </div>
 
               <button
@@ -1228,9 +1224,8 @@ function RecibosPaciente({
                   </span>
 
                   <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
                     required
                     value={
                       formulario.valor
@@ -1345,7 +1340,6 @@ function RecibosPaciente({
                       );
                     })}
                   </select>
-                  <small>Ao vincular, valor, data e forma vêm do pagamento da parcela. Parcela que já tem recibo mostra o existente, sem criar outro.</small>
                 </label>
 
                 <label className="recibos-form-grid__completo">
@@ -1671,12 +1665,6 @@ function RecibosPaciente({
                 <h3 id="titulo-vincular-recibo">
                   Vincular recibo a parcela paga
                 </h3>
-                <p>
-                  Recibo {vinculando.numero || "em rascunho"} de{" "}
-                  {formatarMoeda(vinculando.valor)} — ao vincular, a forma
-                  de pagamento vem do pagamento da parcela e nenhum recibo
-                  novo é criado.
-                </p>
               </div>
               <button
                 type="button"

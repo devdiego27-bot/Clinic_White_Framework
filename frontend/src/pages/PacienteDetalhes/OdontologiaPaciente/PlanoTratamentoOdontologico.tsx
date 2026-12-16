@@ -552,7 +552,6 @@ function preencherFormularioPlano(
 
 function PlanoTratamentoOdontologicoView({
   pacienteId,
-  pacienteNome,
 }: PlanoTratamentoOdontologicoProps) {
   const {
     usuario,
@@ -2100,14 +2099,6 @@ function PlanoTratamentoOdontologicoView({
             Plano de tratamento
           </h2>
 
-          <p>
-            Planejamento clínico de{" "}
-            <strong>
-              {pacienteNome ||
-                "paciente selecionado"}
-            </strong>
-            .
-          </p>
         </div>
 
         <div className="plano-tratamento-cabecalho-acoes">
@@ -2183,9 +2174,6 @@ function PlanoTratamentoOdontologicoView({
               </strong>
             </div>
 
-            <p>
-              Planos cadastrados para este paciente.
-            </p>
           </div>
 
           {planos.length ===
@@ -2986,12 +2974,6 @@ function PlanoTratamentoOdontologicoView({
                       />
                     </label>
 
-                    <p className="plano-tratamento-campo">
-                      Vínculo com dente/face é opcional. Ordem: escolha o
-                      odontograma, depois o dente e então a face (a face só
-                      habilita após o dente). “Não vincular” = procedimento
-                      geral, sem dente/face específico.
-                    </p>
 
                     <label className="plano-tratamento-campo">
                       <span>
@@ -3445,9 +3427,6 @@ function PlanoTratamentoOdontologicoView({
                         Nenhum procedimento adicionado
                       </strong>
 
-                      <span>
-                        Use o formulário acima para montar o planejamento.
-                      </span>
                     </div>
                   ) : (
                     <div className="plano-tratamento-procedimentos-lista">

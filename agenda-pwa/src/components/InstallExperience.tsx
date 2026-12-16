@@ -465,12 +465,6 @@ export default function InstallExperience() {
           sempre com você.
         </h2>
 
-        <p className="install-sheet-description">
-          Adicione a Agenda à
-          tela inicial do celular
-          e acesse como um
-          aplicativo.
-        </p>
 
         {plataforma ===
           "android" && (
@@ -490,11 +484,6 @@ export default function InstallExperience() {
                 : "Adicionar aplicativo"}
             </button>
 
-            <span className="install-sheet-note">
-              O Android solicitará
-              apenas a confirmação
-              da instalação.
-            </span>
           </>
         )}
 
@@ -551,19 +540,10 @@ export default function InstallExperience() {
                     Toque em Adicionar
                   </strong>
 
-                  <span>
-                    O ícone da Agenda
-                    aparecerá na sua
-                    tela inicial.
-                  </span>
                 </div>
               </div>
             </div>
 
-            <div className="ios-install-tip">
-              Depois, abra a Agenda
-              pelo novo ícone.
-            </div>
           </>
         )}
 

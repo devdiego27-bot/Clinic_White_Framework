@@ -181,41 +181,18 @@ const ROTULOS_STATUS: Record<StatusTenant, string> = {
 const OPCOES_MODELO: {
   valor: ModoClinica;
   titulo: string;
-  descricao: string;
-  itens: string[];
 }[] = [
   {
     valor: "HARMONIZACAO",
     titulo: "Somente Harmonização",
-    descricao:
-      "Mantém o sistema direcionado exclusivamente aos atendimentos de harmonização facial e estética.",
-    itens: [
-      "Módulos atuais preservados",
-      "Usuários de harmonização mantêm acesso",
-      "Seletor de ambiente permanece oculto",
-    ],
   },
   {
     valor: "ODONTOLOGIA",
     titulo: "Somente Odontologia",
-    descricao:
-      "Configura a clínica para utilizar somente o ambiente odontológico.",
-    itens: [
-      "Somente usuários com permissão odontológica",
-      "Harmonização deixa de ser o ambiente ativo",
-      "Novos módulos em lista: ortodontia, prótese e radiografias",
-    ],
   },
   {
     valor: "AMBOS",
     titulo: "Odontologia + Harmonização",
-    descricao:
-      "Habilita os dois ambientes no mesmo sistema, respeitando as permissões individuais de cada usuário.",
-    itens: [
-      "Seletor de ambiente habilitado",
-      "Pacientes e gestão compartilhados",
-      "Registros clínicos separados por área",
-    ],
   },
 ];
 
@@ -338,11 +315,6 @@ function LoginPainel({
           <div>
             <span>PAINEL DO DIEGO</span>
             <h1>Super-admin do framework</h1>
-            <p>
-              Gerencie as clínicas do framework multi-clínica: criação,
-              identidade visual, módulos, domínios e migrations. Este acesso
-              é separado do login das clínicas.
-            </p>
           </div>
         </header>
 
@@ -513,11 +485,6 @@ function ListaTenants({
           <div>
             <span className="painel-dono-eyebrow">Painel do Diego</span>
             <h1>Clínicas do framework</h1>
-            <p>
-              Cada clínica tem banco de dados próprio, domínio próprio,
-              identidade visual e módulos próprios. Criar uma clínica
-              provisiona um banco novo com migrations e um administrador.
-            </p>
           </div>
 
           <div className="painel-dono-header-actions">
@@ -583,10 +550,6 @@ function ListaTenants({
         {resultadoTodasBases && (
           <section className="painel-dono-card">
             <h2>Atualização das bases</h2>
-            <p className="painel-dono-muted">
-              Resultado por clínica (base atualizada, já em dia ou com
-              falha). A falha de uma clínica não impede as outras.
-            </p>
 
             <ul className="painel-dono-migration-report">
               {resultadoTodasBases.map((item) => (
@@ -799,11 +762,6 @@ function CriarTenant({
           <div>
             <span className="painel-dono-eyebrow">Nova clínica</span>
             <h1>Criar uma clínica no framework</h1>
-            <p>
-              O provisionamento cria um banco de dados novo só para essa
-              clínica, roda as migrations e cria o administrador. Pode levar
-              alguns segundos — não feche a página até concluir.
-            </p>
           </div>
         </header>
 
@@ -817,10 +775,6 @@ function CriarTenant({
         <form onSubmit={criar} className="painel-dono-form">
           <section className="painel-dono-card">
             <h2>1. Identificação</h2>
-            <p className="painel-dono-muted">
-              O nome aparece para você aqui no painel. O slug identifica a
-              clínica internamente e vira o nome do banco de dados.
-            </p>
 
             <label className="painel-dono-field">
               <span>Nome da clínica</span>
@@ -878,13 +832,6 @@ function CriarTenant({
 
           <section className="painel-dono-card">
             <h2>2. Domínio inicial</h2>
-            <p className="painel-dono-muted">
-              É por esse endereço que a clínica vai acessar o sistema. Outros
-              domínios podem ser adicionados depois, no detalhe da clínica.
-              Pode colar com porta ou com http:// — só o endereço é guardado
-              (ex.: <code>marcella.localhost:8080</code> vira{" "}
-              <code>marcella.localhost</code>).
-            </p>
 
             <label className="painel-dono-field">
               <span>Domínio (host)</span>
@@ -922,11 +869,6 @@ function CriarTenant({
 
           <section className="painel-dono-card">
             <h2>3. Administrador da clínica</h2>
-            <p className="painel-dono-muted">
-              Primeira conta de acesso da clínica. A senha é temporária: no
-              primeiro acesso o administrador é obrigado a criar uma senha
-              pessoal.
-            </p>
 
             <label className="painel-dono-field">
               <span>Nome do administrador</span>
@@ -988,13 +930,6 @@ function CriarTenant({
 
           <section className="painel-dono-card">
             <h2>4. Módulos opcionais</h2>
-            <p className="painel-dono-muted">
-              Os 11 módulos base (Dashboard, Pacientes, Agenda, Confirmações,
-              Prontuário, Orçamentos, Financeiro, Usuários, Auditoria,
-              Configuração da clínica e Procedimentos) são sempre ativos em
-              toda clínica. Abaixo, escolha os opcionais — alguns dependem de
-              outros, e o sistema avisa se a combinação for inválida.
-            </p>
 
             <div className="painel-dono-modulos-grid">
               {MODULOS_OPCIONAIS.map((modulo) => {
@@ -1030,11 +965,6 @@ function CriarTenant({
 
           <div className="painel-dono-warning">
             <FiAlertTriangle />
-            <span>
-              Ao criar, um banco de dados novo é provisionado para essa
-              clínica e as migrations são aplicadas. O processo pode levar
-              alguns segundos.
-            </span>
           </div>
 
           <button
@@ -1756,10 +1686,6 @@ function DetalheTenant({ id }: { id: string }) {
 
         <section className="painel-dono-card">
           <h2>Status da clínica</h2>
-          <p className="painel-dono-muted">
-            Suspender ou desativar bloqueia o acesso da clínica imediatamente;
-            os dados ficam preservados e a clínica pode ser reativada.
-          </p>
 
           <div className="painel-dono-actions-row">
             {tenant.status !== "ATIVO" && tenant.status !== "PROVISIONANDO" && (
@@ -1818,12 +1744,6 @@ function DetalheTenant({ id }: { id: string }) {
 
         <section className="painel-dono-card">
           <h2>Modelo da clínica</h2>
-          <p className="painel-dono-muted">
-            Somente você define o modelo: somente Odontologia, somente
-            Harmonização ou os dois ambientes. A clínica não vê nem altera
-            esta configuração — a página &ldquo;Configuração da
-            clínica&rdquo; não existe mais no menu dela.
-          </p>
 
           {erroModelo && (
             <div className="painel-dono-alert erro" role="alert">
@@ -1869,11 +1789,6 @@ function DetalheTenant({ id }: { id: string }) {
                 </div>
               </label>
 
-              <p className="painel-dono-muted">
-                Identidade nos documentos (atestado, receituário): nome
-                real da clínica e contato. Campo vazio é omitido no
-                documento — nada é presumido.
-              </p>
               {(
                 [
                   ["nomeClinica", "Nome da clínica nos documentos", 120],
@@ -1918,10 +1833,6 @@ function DetalheTenant({ id }: { id: string }) {
                     >
                       <span>
                         <strong>{opcao.titulo}</strong>
-                        <small>{opcao.descricao}</small>
-                        {opcao.itens.map((item) => (
-                          <small key={item}>• {item}</small>
-                        ))}
                       </span>
                     </button>
                   );
@@ -1931,13 +1842,7 @@ function DetalheTenant({ id }: { id: string }) {
               {modoSelecionado !== "HARMONIZACAO" && (
                 <div className="painel-dono-alert erro" role="alert">
                   <FiAlertTriangle />
-                  <span>
-                    Novos módulos odontológicos definidos (ortodontia,
-                    laboratório de prótese e radiografias). Usuários sem
-                    permissão para Odontologia poderão perder o acesso
-                    efetivo quando a clínica funcionar somente nesse
-                    ambiente.
-                  </span>
+                  <span>Usuários sem permissão para Odontologia perdem o acesso efetivo neste modelo.</span>
                 </div>
               )}
 
@@ -1971,12 +1876,6 @@ function DetalheTenant({ id }: { id: string }) {
 
         <section className="painel-dono-card">
           <h2>Acesso</h2>
-          <p className="painel-dono-muted">
-            Venda como assinatura (você define o período) ou vitalício
-            (nunca expira). Se a assinatura expirar, o sistema da clínica
-            fica suspenso até você liberar: estender o período, trocar para
-            vitalício ou reativar a clínica.
-          </p>
 
           <p className="painel-dono-muted">
             Estado atual:{" "}
@@ -2001,11 +1900,6 @@ function DetalheTenant({ id }: { id: string }) {
               >
                 <span>
                   <strong>Vitalício</strong>
-                  <small>
-                    Acesso permanente, sem data de expiração. Para suspender,
-                    troque para assinatura sem período válido ou suspenda a
-                    clínica.
-                  </small>
                 </span>
               </button>
 
@@ -2018,10 +1912,6 @@ function DetalheTenant({ id }: { id: string }) {
               >
                 <span>
                   <strong>Assinatura</strong>
-                  <small>
-                    Acesso válido só dentro do período abaixo. Depois do fim,
-                    o sistema fica suspenso até você liberar.
-                  </small>
                 </span>
               </button>
             </div>
@@ -2062,10 +1952,7 @@ function DetalheTenant({ id }: { id: string }) {
               (!assinaturaInicio || !assinaturaFim) && (
                 <div className="painel-dono-alert erro" role="alert">
                   <FiAlertTriangle />
-                  <span>
-                    Sem período válido, a clínica fica suspensa. Preencha
-                    início e fim para liberar o acesso por assinatura.
-                  </span>
+                  <span>Informe início e fim da assinatura.</span>
                 </div>
               )}
 
@@ -2084,11 +1971,6 @@ function DetalheTenant({ id }: { id: string }) {
           <div className="painel-dono-section-header">
             <div>
               <h2>Atualização da base</h2>
-              <p className="painel-dono-muted">
-                Estrutura do banco de dados desta clínica. Quando o sistema
-                ganha tabelas ou campos novos, eles são aplicados aqui, só
-                na base desta clínica.
-              </p>
             </div>
 
             <button
@@ -2156,11 +2038,6 @@ function DetalheTenant({ id }: { id: string }) {
           <div className="painel-dono-section-header">
             <div>
               <h2>Backup</h2>
-              <p className="painel-dono-muted">
-                Backup diário desta clínica no Google Drive (banco de dados
-                e arquivos, em pasta separada por clínica). Restaurar volta
-                a clínica ao estado do último backup.
-              </p>
             </div>
 
             <button
@@ -2218,11 +2095,6 @@ function DetalheTenant({ id }: { id: string }) {
 
         <section className="painel-dono-card">
           <h2>Identidade visual</h2>
-          <p className="painel-dono-muted">
-            Nome de exibição, cores, fontes e logo usados na tela de login e
-            no sistema da clínica. O nome do sistema ({tenant.nomeSistema})
-            não muda aqui — ele foi definido na criação.
-          </p>
 
           <div className="painel-dono-tema-grid">
             <form onSubmit={salvarTema} className="painel-dono-form">
@@ -2399,11 +2271,6 @@ function DetalheTenant({ id }: { id: string }) {
 
         <section className="painel-dono-card">
           <h2>Módulos da clínica</h2>
-          <p className="painel-dono-muted">
-            Os módulos base são sempre ativos e não podem ser desligados. Os
-            opcionais podem ser ligados e desligados por clínica, respeitando
-            as dependências (o sistema recusa combinações inválidas).
-          </p>
 
           <form onSubmit={salvarModulos}>
             <h3 className="painel-dono-subtitulo">Sempre ativos (base)</h3>
@@ -2476,10 +2343,6 @@ function DetalheTenant({ id }: { id: string }) {
 
         <section className="painel-dono-card">
           <h2>Domínios</h2>
-          <p className="painel-dono-muted">
-            Endereços pelos quais a clínica acessa o sistema. O domínio
-            principal é o endereço padrão da clínica.
-          </p>
 
           <ul className="painel-dono-dominio-list">
             {tenant.dominios.map((dominio) => (
@@ -2603,10 +2466,6 @@ function DetalheTenant({ id }: { id: string }) {
           <div className="painel-dono-section-header">
             <div>
               <h2>Logs de provisionamento</h2>
-              <p className="painel-dono-muted">
-                Histórico da criação e das migrations desta clínica (últimos
-                100 registros).
-              </p>
             </div>
 
             <button

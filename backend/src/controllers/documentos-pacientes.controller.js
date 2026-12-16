@@ -493,6 +493,12 @@ export function montarPreviaDocumento({
     camposAdicionais: adicionais,
   });
   return {
+    // Identidade/valores da MESMA fonte da emissão (varredura 16):
+    // a prévia da tela usa clinica.nome daqui em vez de reconstruir
+    // do contexto do tenant, que podia vir sem o nome real
+    // (declaração prévia sem clínica, PDF com clínica).
+    identidadeClinica: identidadeClinicaExibicaoDocumento(identidadeClinica),
+    valoresAutomaticos,
     modeloId: modelo.id,
     modeloNome: modelo.nome,
     modeloVersao: modelo.versaoAtual,

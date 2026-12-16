@@ -9,7 +9,6 @@ import type {
 
 const configuracao = {
   "titulo": "Marcas de Produtos",
-  "descricao": "Cadastro das marcas e fabricantes dos produtos, materiais, medicamentos e insumos utilizados pela clínica.",
   "rota": "marcas-produtos",
   "secao": "CLINICA",
   "campos": [

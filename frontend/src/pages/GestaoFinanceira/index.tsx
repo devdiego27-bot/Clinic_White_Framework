@@ -35,7 +35,6 @@ import {
   FiFilter,
   FiLayers,
   FiLoader,
-  FiPackage,
   FiPlus,
   FiRefreshCw,
   FiRotateCcw,
@@ -166,37 +165,31 @@ const abas = [
   {
     id: "CONTAS_RECEBER" as const,
     titulo: "Contas a receber",
-    descricao: "Recebimentos de pacientes e baixas",
     icone: <FiDollarSign />,
   },
   {
     id: "CONTAS_PAGAR" as const,
     titulo: "Contas a pagar",
-    descricao: "Despesas, vencimentos e pagamentos",
     icone: <FiCreditCard />,
   },
   {
     id: "CATEGORIAS" as const,
     titulo: "Categorias",
-    descricao: "Classificação das movimentações",
     icone: <FiLayers />,
   },
   {
     id: "FORNECEDORES" as const,
     titulo: "Fornecedores",
-    descricao: "Empresas e prestadores de serviço",
     icone: <FiTruck />,
   },
   {
     id: "FLUXO_CAIXA" as const,
     titulo: "Fluxo de caixa",
-    descricao: "Entradas, saídas e saldo do período",
     icone: <FiTrendingUp />,
   },
   {
     id: "DRE" as const,
     titulo: "DRE gerencial",
-    descricao: "Receitas, despesas e resultado",
     icone: <FiPieChart />,
   },
 ];
@@ -975,10 +968,6 @@ function GestaoFinanceira() {
               Contas a pagar
             </h2>
 
-            <p>
-              Consulte despesas, vencimentos,
-              parcelas e pagamentos da clínica.
-            </p>
           </div>
 
           <div className="accounts-header-actions">
@@ -1817,11 +1806,6 @@ function GestaoFinanceira() {
             Gestão Financeira
           </h1>
 
-          <p>
-            Contas a receber e a pagar, recebimentos,
-            despesas, fornecedores e categorias
-            financeiras da clínica.
-          </p>
         </div>
 
         <div className="financial-header-badge">
@@ -2000,9 +1984,6 @@ function GestaoFinanceira() {
                       {aba.titulo}
                     </strong>
 
-                    <small>
-                      {aba.descricao}
-                    </small>
                   </span>
                 </button>
               );
@@ -2013,22 +1994,6 @@ function GestaoFinanceira() {
 
       {renderizarConteudo()}
 
-      <section className="financial-next-modules">
-        <article>
-          <FiPackage />
-
-          <div>
-            <strong>
-              Estoque
-            </strong>
-
-            <span>
-              Será integrado às compras e custos.
-            </span>
-          </div>
-        </article>
-
-      </section>
 
       <NovaContaPagarModal
         aberto={

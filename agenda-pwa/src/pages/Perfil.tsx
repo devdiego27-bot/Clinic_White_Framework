@@ -190,11 +190,6 @@ export default function Perfil() {
           Instale a Minha agenda
         </h2>
 
-        <p>
-          Adicione o aplicativo à
-          tela inicial para acessar
-          sua agenda com um toque.
-        </p>
 
         {installPrompt ? (
           <button

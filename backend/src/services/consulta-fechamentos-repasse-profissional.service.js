@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { avaliarDesfazimentoFechamentoRepasse } from "./fechamento-repasse-profissional.service.js";
 
 /*
  * HISTORICO_FECHAMENTO_REPASSE_PROFISSIONAL
@@ -386,6 +387,16 @@ function serializarFechamento(
     status:
       fechamento.status,
 
+    // Desfazer (varredura 16): a tela só oferece a ação quando o
+    // backend aceita; bloqueado nomeia o motivo (já pago etc.).
+    ...(() => {
+      const avaliacao = avaliarDesfazimentoFechamentoRepasse(fechamento);
+      return {
+        podeDesfazer: avaliacao.podeDesfazer,
+        motivoBloqueioDesfazimento: avaliacao.motivoBloqueio,
+      };
+    })(),
+
     fechadoEm:
       fechamento.fechadoEm,
 
@@ -609,7 +620,12 @@ export async function listarFechamentosRepasseProfissional({
       prisma
         .fechamentoRepasseProfissional
         .aggregate({
-          where,
+          // Resumo de valores nunca soma fechamento desfeito
+          // (CANCELADO) como a pagar; só entra quando o filtro é
+          // explicitamente o histórico de cancelados.
+          where: status
+            ? where
+            : { ...where, status: { not: "CANCELADO" } },
 
           _sum: {
             valorRepasseBruto:

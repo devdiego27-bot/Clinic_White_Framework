@@ -231,11 +231,6 @@ function AssistenteCriacaoIa({
             O que você deseja criar?
           </h2>
 
-          <p>
-            Descreva o módulo com suas palavras. A IA criará a
-            especificação técnica e o sistema fará a validação
-            antes de permitir qualquer publicação.
-          </p>
         </div>
 
         <div className="assistente-criacao-ia__selo">
@@ -279,9 +274,6 @@ function AssistenteCriacaoIa({
       />
 
       <div className="assistente-criacao-ia__contador">
-        <span>
-          Explique os campos, regras e quem poderá acessar.
-        </span>
 
         <strong>
           {prompt.length}/6000
@@ -346,9 +338,6 @@ function AssistenteCriacaoIa({
             Nenhuma alteração será publicada automaticamente.
           </strong>
 
-          <span>
-            Primeiro será criado e validado apenas o ModuleSpec.
-          </span>
         </div>
 
         <button

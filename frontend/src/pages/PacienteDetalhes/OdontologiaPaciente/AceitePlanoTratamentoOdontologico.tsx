@@ -238,9 +238,6 @@ function AceitePlanoTratamentoOdontologico({
               Aceite do paciente registrado
             </h3>
 
-            <p>
-              A composição clínica e os valores deste plano foram preservados no momento do aceite.
-            </p>
           </div>
         </header>
 
@@ -504,9 +501,6 @@ function AceitePlanoTratamentoOdontologico({
             Aceite do paciente
           </h3>
 
-          <p>
-            Confirme a apresentação dos procedimentos, etapas e valores antes de proteger definitivamente o plano.
-          </p>
         </div>
       </header>
 

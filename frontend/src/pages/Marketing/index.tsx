@@ -1753,9 +1753,6 @@ function Marketing() {
             Marketing
           </h1>
 
-          <p>
-            Análise completa de campanhas, conjuntos e anúncios da Meta.
-          </p>
         </div>
 
         <div className="marketing-header-actions">
@@ -1856,50 +1853,18 @@ function Marketing() {
             <div>
               <span className="marketing-eyebrow">Meta Ads</span>
               <h2>Conectar a conta de anúncios da clínica</h2>
-              <p>
-                O Marketing lê campanhas, investimento, resultados e leads
-                direto da Meta — é por ela que o tráfego pago é controlado.
-                Cada clínica conecta a própria conta; o token fica guardado
-                criptografado no banco da clínica e nunca aparece na tela.
-              </p>
               {!statusMeta.configurado && (
                 <p role="alert">
-                  O botão “Conectar Meta” (login OAuth) está desabilitado
-                  porque faltam configurações no servidor:{" "}
+                  OAuth indisponível no servidor:{" "}
                   {(statusMeta.requisitos?.faltantes || []).join(", ") ||
                     "configuração do app da Meta"}
-                  . Enquanto isso, conecte pelo token de usuário de sistema
-                  abaixo, que não depende do OAuth.
+                  . Conecte pelo token abaixo.
                 </p>
               )}
-              <ol>
-                <li>
-                  No Gerenciador de Negócios da Meta (business.facebook.com),
-                  em Configurações do negócio → Usuários de sistema, crie ou
-                  abra o usuário de sistema e atribua a conta de anúncios da
-                  clínica com acesso de leitura.
-                </li>
-                <li>
-                  Gere um token para esse usuário com as permissões
-                  ads_read e leads_retrieval (sem expiração, se disponível).
-                </li>
-                <li>
-                  Cole abaixo o ID da conta de anúncios (só números, ex.:
-                  somente números, do Gerenciador de Anúncios) e o token, e clique em Conectar conta.
-                  Não envie o token por chat ou e-mail.
-                </li>
-                <li>
-                  Depois clique em Sincronizar Meta: campanhas, investimento,
-                  resultados/leads e status aparecem nesta tela.
-                </li>
-              </ol>
+              <p role="alert">Não envie o token por chat ou e-mail.</p>
             </div>
           </div>
           <div className="marketing-checklist-meta">
-            <p className="marketing-checklist-titulo">
-              Checklist de conexão — complete na ordem; nada é salvo
-              antes do teste passar.
-            </p>
 
             <label className="marketing-checklist-item">
               <input
@@ -1910,8 +1875,7 @@ function Marketing() {
                 }
               />
               <span>
-                1. Criei/abri o usuário de sistema no Gerenciador de
-                Negócios e atribuí a conta de anúncios da clínica a ele.
+                1. Usuário de sistema com a conta de anúncios atribuída.
               </span>
             </label>
 
@@ -1924,8 +1888,7 @@ function Marketing() {
                 }
               />
               <span>
-                2. Gerei o token desse usuário com as permissões
-                ads_read e leads_retrieval.
+                2. Token com ads_read e leads_retrieval.
               </span>
             </label>
 
@@ -3101,11 +3064,6 @@ function Marketing() {
                     Relatório de Inteligência de Tráfego
                   </h2>
 
-                  <p>
-                    Análise baseada nos dados reais da Meta,
-                    comparando eficiência, custo, volume,
-                    tendências e desperdícios.
-                  </p>
                 </div>
 
                 <div

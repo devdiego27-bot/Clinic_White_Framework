@@ -589,9 +589,6 @@ function Login() {
             Gestão completa para uma clínica extraordinária.
           </h1>
 
-          <p>
-            Pacientes, agenda, prontuário, orçamentos, financeiro e comunicação reunidos em um único sistema.
-          </p>
 
           <div className="login-feature-list">
             <div>
@@ -648,9 +645,6 @@ function Login() {
                     : "Carregando…")}
               </h2>
 
-              <p>
-                Entre com seu e-mail e senha para continuar.
-              </p>
             </div>
           </header>
 
@@ -819,13 +813,6 @@ function Login() {
             </button>
           </form>
 
-          <footer className="login-card-footer">
-            <FiShield />
-
-            <span>
-              Suas credenciais são protegidas e não ficam visíveis no sistema.
-            </span>
-          </footer>
         </div>
       </section>
     </main>

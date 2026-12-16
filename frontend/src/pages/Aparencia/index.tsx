@@ -88,12 +88,12 @@ export default function Aparencia() {
   }
 
   return <main className="appearance-page">
-    <header><span><FiSliders /> Configurações</span><h1>Aparência</h1><p>Escolha a cor do sistema para o seu usuário.</p></header>
+    <header><span><FiSliders /> Configurações</span><h1>Aparência</h1></header>
     <section className="appearance-card" aria-labelledby="cor-sistema">
-      <div><h2 id="cor-sistema">Cor do sistema</h2><p>A prévia é imediata, mas só vale depois de clicar em Salvar aparência. Cancelar volta à cor anterior.</p></div>
+      <div><h2 id="cor-sistema">Cor do sistema</h2></div>
       <div className="appearance-origem">
-        <div><span className="appearance-origem-cor" style={{ backgroundColor: corSalva }} /><strong>Sua preferência (seu usuário)</strong><small>{corSalva} — vale só para você, em qualquer aparelho em que entrar com a sua conta. Salvar aqui não muda a cor da clínica nem a dos outros usuários.</small></div>
-        <div><span className="appearance-origem-cor" style={{ backgroundColor: contextoTenant?.tema.corPrimaria || COR_PRINCIPAL_PADRAO }} /><strong>Cor da clínica</strong><small>{contextoTenant?.tema.corPrimaria || COR_PRINCIPAL_PADRAO} — identidade da clínica, definida na configuração dela (painel do dono) e vista antes do login. Ela só aparece para você se você nunca salvou uma preferência própria: a sua preferência salva sempre vence a cor da clínica.</small></div>
+        <div><span className="appearance-origem-cor" style={{ backgroundColor: corSalva }} /><strong>Sua preferência (seu usuário)</strong></div>
+        <div><span className="appearance-origem-cor" style={{ backgroundColor: contextoTenant?.tema.corPrimaria || COR_PRINCIPAL_PADRAO }} /><strong>Cor da clínica</strong></div>
       </div>
       <div className="appearance-presets">
         {presets.map(([nome, valor]) => <button key={valor} type="button" className={cor === valor ? "selected" : ""} onClick={() => visualizar(valor)} aria-label={`Usar ${nome}`}>

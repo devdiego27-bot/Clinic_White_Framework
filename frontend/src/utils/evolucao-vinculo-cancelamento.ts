@@ -313,8 +313,29 @@ export function detalhesCancelamentoEvolucao(evolucaoBruta: unknown): string[] {
     );
   };
 
-  if (contasPrevia.length > 0) {
-    const recebidoTotal = contasPrevia.reduce(
+  // Cortesia (varredura 16): produção com valor cobrado zero não
+  // gerou conta desta evolução — o modal não cita a conta do
+  // orçamento parcial como se fosse dela. Só conta que será
+  // cancelada (gerada pela evolução, valor > 0) ou recebimento
+  // real que bloqueia são citados.
+  const producaoPrevia = comoRegistro(previa.producao);
+  const cortesia =
+    (producaoPrevia !== null &&
+      paraCentavos(producaoPrevia.valorCobrado) === 0) ||
+    /cortesia/i.test(texto(financeiro?.mensagem));
+  const contasCitaveis = cortesia
+    ? contasPrevia.filter(
+        (conta) =>
+          (conta.seraCancelada === true &&
+            (paraCentavos(conta.valorTotal ?? conta.valor) ?? 0) > 0) ||
+          (paraCentavos(
+            conta.recebido ?? conta.valorPago ?? conta.valorRecebido,
+          ) ?? 0) > 0,
+      )
+    : contasPrevia;
+
+  if (contasCitaveis.length > 0) {
+    const recebidoTotal = contasCitaveis.reduce(
       (total, conta) =>
         total +
         Math.max(
@@ -333,7 +354,7 @@ export function detalhesCancelamentoEvolucao(evolucaoBruta: unknown): string[] {
           "enquanto houver recebimento.",
       );
     } else {
-      for (const conta of contasPrevia) {
+      for (const conta of contasCitaveis) {
         const origem = texto(conta.origem).toUpperCase() || "EVOLUCAO";
         const partes = [
           moeda(conta.valorTotal ?? conta.valor)
@@ -351,6 +372,8 @@ export function detalhesCancelamentoEvolucao(evolucaoBruta: unknown): string[] {
         }
       }
     }
+  } else if (cortesia) {
+    linhas.push("Cortesia: sem conta a receber desta evolução.");
   } else if (vinculadoOrcamento || vinculadoPlano) {
     // Sem prévia detalhada, mas com vínculo conhecido: a conta da
     // origem é preservada — dizer isso em vez de prometer estorno.

@@ -1338,9 +1338,6 @@ function CentralConfirmacoes() {
             Central de confirmações
           </h1>
 
-          <p>
-            Acompanhe os atendimentos de hoje e amanhã e envie mensagens pelo WhatsApp.
-          </p>
         </div>
 
         <button
@@ -1440,11 +1437,6 @@ function CentralConfirmacoes() {
             {estatisticas.semMensagem}
           </strong>
 
-          <small>
-            Mesma conta do WhatsApp e da Agenda (hoje e amanhã):
-            agendamentos ainda “Agendado” e sem confirmação/lembrete
-            enviado. Confirmado, cancelado e falta não entram.
-          </small>
         </article>
 
         <article className="central-summary-card confirmed">

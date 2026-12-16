@@ -9,7 +9,6 @@ import type {
 
 const configuracao = {
   "titulo": "Categorias de Produtos",
-  "descricao": "Cadastro das categorias utilizadas para organizar produtos, materiais, medicamentos e insumos da clínica.",
   "rota": "categorias-produtos",
   "secao": "CLINICA",
   "campos": [

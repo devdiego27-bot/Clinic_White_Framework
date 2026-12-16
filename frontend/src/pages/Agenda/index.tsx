@@ -1,4 +1,5 @@
 import { criarControladorAvisos } from "../../utils/avisos";
+import { textoInputMoedaPtBr } from "../../utils/moeda-centavos";
 import {
   useEffect,
   useMemo,
@@ -1960,7 +1961,7 @@ function Agenda() {
             undefined,
           valor:
             salvo.procedimentoCadastro?.valorPadrao != null
-              ? String(salvo.procedimentoCadastro.valorPadrao)
+              ? textoInputMoedaPtBr(salvo.procedimentoCadastro.valorPadrao)
               : undefined,
           data: salvo.inicio?.slice(0, 10),
           profissionalId: salvo.profissionalId || undefined,
@@ -2211,7 +2212,7 @@ function Agenda() {
             undefined,
           valor:
             agendamento.procedimentoCadastro?.valorPadrao != null
-              ? String(agendamento.procedimentoCadastro.valorPadrao)
+              ? textoInputMoedaPtBr(agendamento.procedimentoCadastro.valorPadrao)
               : undefined,
           data: agendamento.inicio?.slice(0, 10),
           profissionalId: agendamento.profissionalId || undefined,
@@ -2616,9 +2617,6 @@ function Agenda() {
             Agenda clínica
           </h1>
 
-          <p>
-            Gerencie avaliações, procedimentos, retornos e bloqueios de horário.
-          </p>
         </div>
 
         <div className="agenda-header-actions">
@@ -2654,7 +2652,6 @@ function Agenda() {
       {proximoPassoAgenda && (
         <ProximoPasso
           titulo="Próximo passo"
-          descricao="Agendamento registrado. Ao concluir o atendimento, registre a evolução já pré-preenchida com paciente, procedimento e data."
           acoes={[
             {
               rotulo: "Registrar evolução",
@@ -3072,9 +3069,7 @@ function Agenda() {
                 {rotuloPeriodoExibido
                   ? ` (${rotuloPeriodoExibido})`
                   : ""}
-                , com os filtros atuais. Agendamentos fora desse
-                período não aparecem aqui — navegue para outra
-                semana ou mês para vê-los.
+.
               </p>
             </div>
           ) : (
@@ -3420,10 +3415,6 @@ function Agenda() {
                           )
                         }
                       />
-                      <small>
-                        Vem do cadastro do procedimento; mudar aqui
-                        recalcula o término.
-                      </small>
                     </label>
                   </div>
 

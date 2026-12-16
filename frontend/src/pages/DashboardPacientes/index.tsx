@@ -61,7 +61,7 @@ interface FiltroPeriodo {
 interface CardKpiProps {
   titulo: string;
   valor: string;
-  descricao: string;
+  descricao?: string;
   Icone: IconType;
   destaque?: boolean;
 }
@@ -207,9 +207,7 @@ function CardKpi({
           {valor}
         </strong>
 
-        <small>
-          {descricao}
-        </small>
+        {descricao ? <small>{descricao}</small> : null}
       </div>
     </article>
   );
@@ -738,11 +736,6 @@ function DashboardPacientes() {
             Dashboard de Pacientes
           </h1>
 
-          <p>
-            {
-              "Vis\u00e3o completa da base de pacientes, fideliza\u00e7\u00e3o, origem, agenda e receita."
-            }
-          </p>
         </div>
 
         <Link
@@ -857,7 +850,6 @@ function DashboardPacientes() {
                 .totalPacientes,
             )
           }
-          descricao="Cadastrados nesta área, sem o filtro de período (mesma base e mesmo corte da lista de pacientes)"
           Icone={
             FiUsers
           }
@@ -873,7 +865,6 @@ function DashboardPacientes() {
                 .pacientesAtivos,
             )
           }
-          descricao="Status ativo nesta área (subconjunto do total cadastrado)"
           Icone={
             FiUserCheck
           }
@@ -939,7 +930,6 @@ function DashboardPacientes() {
                 .receitaPeriodo,
             )
           }
-          descricao="Pagamentos não estornados no período filtrado, nesta área"
           Icone={
             FiDollarSign
           }
@@ -955,7 +945,6 @@ function DashboardPacientes() {
                 .ticketMedioPaciente,
             )
           }
-          descricao="Por paciente pagante"
           Icone={
             FiTrendingUp
           }
@@ -970,7 +959,6 @@ function DashboardPacientes() {
                 .taxaComparecimento,
             )
           }
-          descricao="No período filtrado: atendidos sobre atendidos + faltas (cancelados fora)"
           Icone={
             FiCheckCircle
           }
@@ -985,7 +973,6 @@ function DashboardPacientes() {
                 .taxaRetorno,
             )
           }
-          descricao="Pacientes desta área com dois ou mais atendimentos no período"
           Icone={
             FiActivity
           }
@@ -1004,9 +991,6 @@ function DashboardPacientes() {
                 {"Novos pacientes por m\u00eas"}
               </h2>
 
-              <p>
-                Últimos doze meses com base na data de cadastro.
-              </p>
             </div>
 
             <div
@@ -1535,7 +1519,7 @@ function DashboardPacientes() {
                 Aniversariantes
               </h2>
               <p>
-                {dashboard.listas.aniversariantes.length} aniversariantes exibidos (lista completa devolvida para o período)
+                {dashboard.listas.aniversariantes.length} aniversariantes
               </p>
             </div>
 
@@ -1611,7 +1595,7 @@ function DashboardPacientes() {
                 Retornos previstos
               </h2>
               <p>
-                {dashboard.listas.retornosProximos.length} retornos exibidos nos próximos 30 dias
+                {dashboard.listas.retornosProximos.length} retornos
               </p>
             </div>
 
@@ -1694,7 +1678,7 @@ function DashboardPacientes() {
                 Retornos atrasados
               </h2>
               <p>
-                {dashboard.listas.retornosAtrasados.length} retornos atrasados exibidos
+                {dashboard.listas.retornosAtrasados.length} retornos atrasados
               </p>
             </div>
 
@@ -1773,7 +1757,7 @@ function DashboardPacientes() {
                 Ranking de pacientes
               </h2>
               <p>
-                {dashboard.listas.rankingPacientes.length} pacientes exibidos no ranking do período filtrado
+                {dashboard.listas.rankingPacientes.length} pacientes
               </p>
             </div>
 
@@ -1851,7 +1835,7 @@ function DashboardPacientes() {
                 Novos pacientes
               </h2>
               <p>
-                {dashboard.listas.novosPacientes.length} novos pacientes exibidos no período filtrado (o card “Novos no período” usa o mesmo período)
+                {dashboard.listas.novosPacientes.length} novos pacientes
               </p>
             </div>
 

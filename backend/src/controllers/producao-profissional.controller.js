@@ -1,4 +1,5 @@
 import {
+  desfazerFechamentoRepasseProfissional,
   fecharRepasseProfissional,
   simularFechamentoRepasseProfissional,
 } from "../services/fechamento-repasse-profissional.service.js";
@@ -165,6 +166,43 @@ export async function fecharRepasse(
       .json(
         resultado,
       );
+  }
+  catch (
+    error
+  ) {
+    return responderErro(
+      error,
+      response,
+    );
+  }
+}
+
+// Desfazer fechamento de repasse (varredura 16): saída completa do
+// fechamento aguardando pagamento/compensado. A auditoria é a
+// entrada única do middleware geral (módulo Produção repasse,
+// valores e motivo nomeados a partir desta resposta).
+export async function desfazerFechamentoRepasse(
+  request,
+  response,
+) {
+  try {
+    const resultado =
+      await desfazerFechamentoRepasseProfissional({
+        fechamentoId:
+          request.params.id,
+
+        motivo:
+          request.body?.motivo
+          ?? request.body?.motivoCancelamento
+          ?? null,
+
+        usuario:
+          request.usuario,
+      });
+
+    return response.json(
+      resultado,
+    );
   }
   catch (
     error

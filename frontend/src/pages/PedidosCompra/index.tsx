@@ -466,7 +466,6 @@ export default function PedidosCompra() {
         <div>
           <span className="compras-eyebrow">Estoque e compras</span>
           <h1>Pedidos de Compra</h1>
-          <p>Reposição e recebimentos da área {rotuloArea}</p>
         </div>
         <div className="compras-actions">
           <button className="compras-button compras-button--secondary" onClick={usarSugestao} disabled={!sugestoes.length}>
@@ -720,10 +719,6 @@ export default function PedidosCompra() {
         <div className="compra-modal-fundo" role="dialog" aria-modal="true" aria-label="Receber pedido">
           <section className="compra-modal">
             <h2>Receber {rotuloPedidoCompra(recebimento.pedido.numero, recebimento.pedido.dataPedido).toLowerCase()}</h2>
-            <p>
-              Confira a quantidade de cada produto. Lote e validade entram no
-              estoque da área {rotuloArea}.
-            </p>
             {recebimento.linhas.map((linha, idx) => (
               <fieldset key={linha.pedidoCompraItemId}>
                 <legend>{linha.produtoNome}</legend>
