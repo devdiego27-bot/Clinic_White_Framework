@@ -285,15 +285,21 @@ function totalOrcamentoSeguroCentavos(orcamento) {
   }
 }
 
-function totalPlanoSeguroCentavos(plano) {
-  const gravado = paraCentavos(plano.valorTotal);
-  if (gravado !== null && gravado > 0) return gravado;
+export function totalPlanoSeguroCentavos(plano) {
+  // Varredura 15: mesmo total canônico da lista/detalhe/conta
+  // (subtotal dos itens - desconto geral + acréscimo geral).
+  // Cortesia 500-500 = 0 (antes valorTotal 0 caía no calculado
+  // sobre item já líquido do fechamento e a fatia saía -500).
+  // Legado com desconto duplo (calculado negativo) resgata o
+  // total gravado do detalhe, nunca fatia negativa.
   const subtotal = (plano.itens || [])
     .filter((item) => item.status !== "CANCELADO")
     .reduce((total, item) => total + (paraCentavos(item.valorTotal) ?? 0), 0);
-  return subtotal
+  const calculado = subtotal
     - (paraCentavos(plano.desconto) ?? 0)
     + (paraCentavos(plano.acrescimo) ?? 0);
+  if (calculado >= 0) return calculado;
+  return Math.max(0, paraCentavos(plano.valorTotal) ?? 0);
 }
 
 async function consumoAnteriorItens(cliente, { evolucao, areaSistema }) {
@@ -765,6 +771,8 @@ export async function registrarFinanceiroEProducaoEvolucao({
     const snap = atual.dadosSnapshot || {};
     return {
       ...atual,
+      cortesia: snap.cortesia === true
+        || ((paraCentavos(atual.valorCobrado) ?? 0) === 0 && !atual.contaReceberId),
       orcamentoVinculadoId: snap.orcamentoId || null,
       planoVinculadoId: snap.planoId || null,
       vinculoCobranca: snap.vinculoTipo
@@ -894,10 +902,11 @@ export async function registrarFinanceiroEProducaoEvolucao({
       evolucao, procedimento, areaSistema, quantidade,
     })).filter((candidato) => candidato.quantidadeRestante >= quantidade);
     if (candidatos.length === 1
-      && candidatos[0].contaReceber
+      && (candidatos[0].contaReceber || candidatos[0].valorEfetivoCentavos === 0)
       && ["APROVADO", "CONCLUIDO", "EM_EXECUCAO"].includes(candidatos[0].statusOrigem)) {
-      // Inequívoco e já cobrado na aprovação: consome o item sem
-      // gerar segunda conta (comportamento preservado), avisando.
+      // Inequívoco e já cobrado na aprovação (ou cortesia aprovada
+      // sem conta, varredura 15): consome o item sem gerar segunda
+      // conta — nem conta de R$ 0,00 — avisando.
       [vinculo] = candidatos;
     } else if (candidatos.length > 0) {
       throw erroConflitoVinculo(candidatos);
@@ -907,12 +916,22 @@ export async function registrarFinanceiroEProducaoEvolucao({
   const valorCobrado = vinculo
     ? deCentavos(vinculo.valorEfetivoCentavos)
     : valorTabela;
-  const repasse = calcularRepasse({
+  const repasseCalculado = calcularRepasse({
     procedimento, quantidade, valorTabela, valorCobrado,
   });
   const agora = new Date();
+  // Varredura 15 (MÉDIA evolução cortesia): valor cobrado zero
+  // sem conta reaproveitada é cortesia — NUNCA cria conta de
+  // R$ 0,00 (que exibia PAGA) em nenhuma origem/área, e repasse
+  // não nasce previsto sem cobrança (mesma regra da aprovação
+  // cortesia que reverte produção/repasse).
+  const cortesia = (paraCentavos(valorCobrado) ?? 0) === 0
+    && !vinculo?.contaReceber;
+  const repasse = cortesia
+    ? { ...repasseCalculado, valorBase: 0, valorRepasse: 0 }
+    : repasseCalculado;
 
-  const contasManuais = vinculo
+  const contasManuais = vinculo || cortesia
     ? []
     : await buscarContasManuaisCompativeis(cliente, {
       pacienteId: evolucao.pacienteId,
@@ -937,8 +956,10 @@ export async function registrarFinanceiroEProducaoEvolucao({
     throw erro;
   }
   const contaManual = contasManuais.length === 1 ? contasManuais[0] : null;
-  const contaGeradaPelaEvolucao = !vinculo?.contaReceber && !contaManual;
-  const contaReceber = vinculo?.contaReceber
+  const contaGeradaPelaEvolucao = !cortesia && !vinculo?.contaReceber && !contaManual;
+  const contaReceber = cortesia
+    ? null
+    : vinculo?.contaReceber
     ? vinculo.contaReceber
     : contaManual
       ? contaManual
@@ -986,7 +1007,7 @@ export async function registrarFinanceiroEProducaoEvolucao({
       procedimentoNome: procedimento.nome,
       origem: origemEvolucao,
       origemRegistroId: evolucao.id,
-      contaReceberId: contaReceber.id,
+      contaReceberId: contaReceber?.id ?? null,
       valorTabela,
       valorCobrado,
       tipoRepasseAplicado: repasse.tipo,
@@ -997,10 +1018,15 @@ export async function registrarFinanceiroEProducaoEvolucao({
       valorRepasse: repasse.valorRepasse,
       valorCustosProfissionais: 0,
       valorRepasseLiquido: repasse.valorRepasse,
-      statusRepasse: "PREVISTO",
+      statusRepasse: cortesia ? "CANCELADO" : "PREVISTO",
       produzidoEm: agora,
+      canceladoEm: cortesia ? agora : null,
+      observacoes: cortesia
+        ? "Cortesia (valor zero): nenhuma conta a receber foi gerada e não há repasse."
+        : null,
       dadosSnapshot: {
         origem: origemEvolucao,
+        cortesia,
         evolucaoId: evolucao.id,
         quantidade,
         valorTabela,
@@ -1010,7 +1036,7 @@ export async function registrarFinanceiroEProducaoEvolucao({
         orcamentoItemId: vinculo?.orcamentoItemId || null,
         planoId: vinculo?.planoId || null,
         planoItemId: vinculo?.planoItemId || null,
-        contaReceberId: contaReceber.id,
+        contaReceberId: contaReceber?.id ?? null,
         contaReutilizada: Boolean(vinculo?.contaReceber || contaManual),
         contaManualReutilizada: Boolean(contaManual),
         contaGeradaPelaEvolucao,
@@ -1020,7 +1046,7 @@ export async function registrarFinanceiroEProducaoEvolucao({
     include: { contaReceber: true },
   });
   let producaoFinal = producao;
-  if (contaReceber.status === "PAGA") {
+  if (contaReceber?.status === "PAGA") {
     const liberadas = await liberarProducoesDaContaQuitada(
       cliente,
       contaReceber.id,
@@ -1035,6 +1061,8 @@ export async function registrarFinanceiroEProducaoEvolucao({
   }
   return {
     ...producaoFinal,
+    cortesia,
+    contaReceberId: contaReceber?.id ?? null,
     orcamentoVinculadoId: vinculo?.orcamentoId || null,
     planoVinculadoId: vinculo?.planoId || null,
     vinculoCobranca: vinculoCobrancaPublico(vinculo),
@@ -1044,7 +1072,9 @@ export async function registrarFinanceiroEProducaoEvolucao({
       : contaManual
         ? "MANUAL"
         : null,
-    avisoCobrancaUnica: vinculo?.contaReceber
+    avisoCobrancaUnica: cortesia
+      ? "Cortesia (valor zero): nenhuma conta a receber foi gerada."
+      : vinculo?.contaReceber
       ? avisoReutilizacaoConta(
         vinculo.tipo === "ORCAMENTO_ITEM" ? "ORCAMENTO" : "PLANO_TRATAMENTO",
       )
@@ -1958,8 +1988,12 @@ export async function registrarProducaoOdontologiaPlanoItem({
     );
 
   const valorCobrado = valorCobradoEfetivo;
-
-  const repasse =
+  // Varredura 15: item de plano cortesia (fatia zero, sem conta
+  // ativa) não cria conta nem repasse previsto fantasma.
+  const cortesiaPlanoItem = (paraCentavos(valorCobrado) ?? 0) === 0
+    && !(item.contaReceber && item.contaReceber.status !== "CANCELADA")
+    && !(contaPlano && contaPlano.status !== "CANCELADA");
+  const repasseCalculado =
     calcularRepasse({
       procedimento:
         procedimentoCadastro,
@@ -1970,6 +2004,9 @@ export async function registrarProducaoOdontologiaPlanoItem({
 
       valorCobrado,
     });
+  const repasse = cortesiaPlanoItem
+    ? { ...repasseCalculado, valorBase: 0, valorRepasse: 0 }
+    : repasseCalculado;
   /* CUSTOS_PROFISSIONAIS_PREVIOS_INTEGRADOS */
   const custosProfissionais =
     await cliente
@@ -2081,11 +2118,19 @@ export async function registrarProducaoOdontologiaPlanoItem({
         valorRepasseLiquido,
 
         statusRepasse:
-          "PREVISTO",
+          cortesiaPlanoItem ? "CANCELADO" : "PREVISTO",
 
         produzidoEm:
           item.concluidoEm ??
           new Date(),
+
+        canceladoEm:
+          cortesiaPlanoItem ? new Date() : null,
+
+        observacoes:
+          cortesiaPlanoItem
+            ? "Cortesia (valor zero): nenhuma conta a receber foi gerada e não há repasse."
+            : null,
 
         dadosSnapshot: {
           origem:
@@ -2096,6 +2141,9 @@ export async function registrarProducaoOdontologiaPlanoItem({
 
           itemId:
             item.id,
+
+          cortesia:
+            cortesiaPlanoItem,
 
           contaReceberId:
             item.contaReceber

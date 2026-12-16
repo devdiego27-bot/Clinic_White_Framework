@@ -2990,11 +2990,21 @@ function OrcamentosPaciente({
         orcamento={orcamentoParaAprovar}
         onFechar={() => setOrcamentoParaAprovar(null)}
         onAprovado={(resultado) => {
-          setUltimoAprovado({
-            orcamentoId: orcamentoParaAprovar?.id || "",
-            contaId: resultado.contaReceberGerada?.id,
-          });
-          setMensagem("Orçamento aprovado e conta sincronizada.");
+          // Cortesia (valor zero) não gera conta: sem próximo
+          // passo de recebimento nem mensagem de conta gerada.
+          setUltimoAprovado(
+            resultado.contaReceberGerada
+              ? {
+                  orcamentoId: orcamentoParaAprovar?.id || "",
+                  contaId: resultado.contaReceberGerada.id,
+                }
+              : null,
+          );
+          setMensagem(
+            resultado.contaReceberGerada
+              ? "Orçamento aprovado e conta sincronizada."
+              : "Orçamento aprovado como cortesia (valor zero): nenhuma conta a receber foi gerada.",
+          );
           void carregarOrcamentos(false);
         }}
       />

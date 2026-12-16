@@ -663,3 +663,252 @@ export function ehModeloClinicoPadrao(
 ): boolean {
   return NOMES_MODELOS_CLINICOS_PADRAO.has(String(modelo?.nome || "").trim());
 }
+
+// --- Prévia = PDF de verdade (varredura 15) ---
+//
+// Causa raiz da prévia sem finalidade/texto (atestado), sem
+// posologia (receita Harmonização) e sem procedimento (termo), com
+// o PDF correto: existiam DOIS caminhos de montagem e DOIS
+// renderizadores. O backend tinha o renderizador único provado na
+// varredura 13, mas a tela nunca chamava a prévia dele: montava a
+// própria cópia dos campos (texto composto sincronizado à mão em
+// camposAdicionais na Harmonização, payload via efeito na
+// Odontologia, campos do termo derivados só da lista `parametros`
+// gravada) e preenchia o modelo com função própria. Qualquer
+// caminho que mexia no estado estruturado sem passar pela
+// sincronização manual (reabrir rascunho, trocar de modelo,
+// parâmetros gravados velhos) deixava a prévia atrás do conteúdo
+// que a emissão compunha.
+//
+// Contrato único a partir daqui: os campos do documento são
+// DERIVADOS do estado estruturado vivo a cada render
+// (montarCamposDocumento) — a mesma derivação alimenta prévia,
+// validação, rascunho local e payload de emissão — e a prévia é
+// renderizada pela função espelho do renderizador do backend
+// (renderizarPreviaDocumento × renderizarModeloDocumento), com
+// igualdade de conteúdo provada em teste nos 5 tipos × 2 áreas.
+
+export const PARAMETROS_ESTRUTURADOS_DOCUMENTO = new Set([
+  "receituario.prescricao",
+  "formula.composicao",
+  "solicitacao.itens",
+  "atestado.finalidade",
+  "atestado.periodo",
+  "atestado.texto",
+]);
+
+const PREFIXOS_CLINICOS_DOCUMENTO = [
+  "receituario.",
+  "formula.",
+  "solicitacao.",
+  "atestado.",
+];
+
+// Parâmetros reais do modelo: marcadores do HTML ∪ lista gravada.
+// Lista gravada velha/incompleta (modelo editado, legado) nunca
+// esconde campo que o corpo do documento pede — era assim que o
+// termo abria sem campo de procedimento para preencher.
+export function parametrosDocumento(
+  modelo: ModeloClassificavel | null | undefined,
+): string[] {
+  if (!modelo) return [];
+  return [
+    ...new Set([
+      ...extrairMarcadoresModelo(modelo.conteudoHtml),
+      ...(modelo.parametros || []),
+    ]),
+  ].sort();
+}
+
+// Campos que a tela pede em "Informações adicionais": todo
+// parâmetro não automático que o editor estruturado não preenche.
+export function parametrosPendentesDocumento({
+  modelo,
+  valoresAutomaticos,
+  tipoClinico,
+}: {
+  modelo: ModeloClassificavel | null | undefined;
+  valoresAutomaticos: Record<string, string>;
+  tipoClinico: TipoClinicoDocumento | null;
+}): string[] {
+  if (!modelo) return [];
+  return parametrosDocumento(modelo).filter(
+    (chave) =>
+      !Object.prototype.hasOwnProperty.call(valoresAutomaticos, chave) &&
+      !(tipoClinico && PARAMETROS_ESTRUTURADOS_DOCUMENTO.has(chave)),
+  );
+}
+
+const ROTULOS_PARAMETRO_DOCUMENTO: Record<string, string> = {
+  "procedimento.nome": "Nome do procedimento",
+  "procedimento.descricao": "Descrição do procedimento",
+  "procedimento.valor": "Valor do procedimento",
+  "consentimento.procedimento": "Procedimento do termo de consentimento",
+  "orcamento.titulo": "Título do orçamento",
+  "orcamento.valor_total": "Valor total do orçamento",
+  "orcamento.entrada": "Valor de entrada",
+  "orcamento.parcelas": "Número de parcelas",
+  "orcamento.forma_pagamento": "Forma de pagamento",
+  "campo.regiao_tratada": "Região tratada",
+  "campo.produto_utilizado": "Produto utilizado",
+  "campo.lote": "Lote do produto",
+  "campo.quantidade_sessoes": "Quantidade de sessões",
+};
+
+export function rotuloParametroDocumento(chave: string): string {
+  if (ROTULOS_PARAMETRO_DOCUMENTO[chave]) {
+    return ROTULOS_PARAMETRO_DOCUMENTO[chave];
+  }
+  return chave
+    .replace(/\./g, " — ")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (letra) => letra.toUpperCase());
+}
+
+// Montagem única dos campos que entram no modelo, derivada do
+// estado vivo — nunca de cópia sincronizada à mão:
+// - Odontologia estruturada: campos compostos do payload do
+//   editor; chave clínica velha/vazia de camposAdicionais (ex.:
+//   atestado.finalidade="" inicializada ao selecionar o modelo)
+//   nunca compete nem entra como complemento.
+// - Harmonização receita/exames: texto composto derivado dos
+//   itens na hora (nome, posologia, frequência, duração,
+//   quantidade e identificação do catálogo); reabrir rascunho,
+//   escolher do catálogo ou remover item reflete na prévia e na
+//   emissão sem depender de sincronização. Rascunho antigo só com
+//   texto composto (sem itens) preserva o texto gravado.
+// - Atestado/fórmula Harmonização, declaração, termo e
+//   customizados: campos adicionais da tela.
+// Variável automática nunca entra como campo adicional.
+export function montarCamposDocumento({
+  tipoClinico,
+  usaEditorEstruturadoServidor,
+  dadosEditorEstruturado,
+  itensReceita = [],
+  itensExame = [],
+  camposAdicionais = {},
+  valoresAutomaticos = {},
+}: {
+  tipoClinico: TipoClinicoDocumento | null;
+  usaEditorEstruturadoServidor: boolean;
+  dadosEditorEstruturado?: PayloadEstruturadoDocumento | null;
+  itensReceita?: ItemReceitaEstruturado[];
+  itensExame?: ItemExameEstruturado[];
+  camposAdicionais?: Record<string, string>;
+  valoresAutomaticos?: Record<string, string>;
+}): Record<string, string> {
+  const automaticas = new Set(Object.keys(valoresAutomaticos));
+  const adicionais = Object.fromEntries(
+    Object.entries(camposAdicionais).filter(
+      ([chave]) => chave && !automaticas.has(chave),
+    ),
+  );
+  if (usaEditorEstruturadoServidor && tipoClinico) {
+    const semClinicos = Object.fromEntries(
+      Object.entries(adicionais).filter(
+        ([chave]) =>
+          !PREFIXOS_CLINICOS_DOCUMENTO.some((prefixo) =>
+            chave.startsWith(prefixo),
+          ),
+      ),
+    );
+    const estruturados =
+      dadosEditorEstruturado?.tipo === tipoClinico
+        ? comporCamposEstruturados(dadosEditorEstruturado)
+        : {};
+    return { ...semClinicos, ...estruturados };
+  }
+  if (tipoClinico === "RECEITA") {
+    const composto = comporTextoReceita(itensReceita);
+    return {
+      ...adicionais,
+      "receituario.prescricao":
+        composto.trim() || adicionais["receituario.prescricao"] || "",
+    };
+  }
+  if (tipoClinico === "EXAME_CIRURGIA") {
+    const composto = comporTextoExames(itensExame);
+    return {
+      ...adicionais,
+      "solicitacao.itens":
+        composto.trim() || adicionais["solicitacao.itens"] || "",
+    };
+  }
+  return adicionais;
+}
+
+function escaparHtmlDocumento(valor: unknown): string {
+  return String(valor ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;")
+    .replace(/\r?\n/g, "<br>");
+}
+
+// Mesmo saneamento do backend (sanitizarHtmlDocumento): a tela
+// ainda passa o resultado pelo DOMParser, sem mudar o texto.
+function sanitizarHtmlDocumentoEspelho(html: string): string {
+  return String(html ?? "")
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
+    .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, "")
+    .replace(/<object[\s\S]*?>[\s\S]*?<\/object>/gi, "")
+    .replace(/<embed[\s\S]*?>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*"[^"]*"/gi, "")
+    .replace(/\son[a-z]+\s*=\s*'[^']*'/gi, "")
+    .replace(/\son[a-z]+\s*=\s*[^\s>]+/gi, "")
+    .replace(/(href|src)\s*=\s*["']javascript:[^"']*["']/gi, '$1="#"');
+}
+
+function rotuloComplementoDocumento(chave: string): string {
+  return chave
+    .replace(/\./g, " — ")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (letra) => letra.toUpperCase());
+}
+
+// Renderizador da prévia: espelho exato de
+// renderizarModeloDocumento do backend — mesmo preenchimento,
+// mesmo período opcional omitido, mesmo complemento "Texto
+// informado" para campo preenchido sem marcador no modelo.
+// Igualdade de conteúdo provada em teste (varredura 15).
+export function renderizarPreviaDocumento({
+  modelo,
+  valoresAutomaticos,
+  camposAdicionais = {},
+}: {
+  modelo: ModeloClassificavel | null | undefined;
+  valoresAutomaticos: Record<string, string>;
+  camposAdicionais?: Record<string, string>;
+}): string {
+  const automaticas = new Set(Object.keys(valoresAutomaticos));
+  const adicionais: Record<string, string> = Object.fromEntries(
+    Object.entries(camposAdicionais)
+      .map(([chave, valor]) => [String(chave).trim(), String(valor ?? "").trim()])
+      .filter(([chave]) => chave && !automaticas.has(chave)),
+  );
+  const valores = { ...adicionais, ...valoresAutomaticos };
+  const preenchido = sanitizarHtmlDocumentoEspelho(
+    String(modelo?.conteudoHtml || ""),
+  ).replace(/\{\{([a-zA-Z0-9_.-]+)\}\}/g, (marcador, chave: string) => {
+    if (Object.prototype.hasOwnProperty.call(valores, chave)) {
+      return escaparHtmlDocumento(valores[chave]);
+    }
+    return chave === "atestado.periodo" ? "" : marcador;
+  });
+  const naoExibidos = Object.entries(adicionais).filter(
+    ([chave, valor]) =>
+      valor.trim() &&
+      !String(modelo?.conteudoHtml || "").includes(`{{${chave}}}`),
+  );
+  const complemento = naoExibidos.length
+    ? `<hr><p><strong>Texto informado:</strong></p>${naoExibidos
+        .map(
+          ([chave, valor]) =>
+            `<p><strong>${escaparHtmlDocumento(rotuloComplementoDocumento(chave))}:</strong> ${escaparHtmlDocumento(valor)}</p>`,
+        )
+        .join("")}`
+    : "";
+  return preenchido + complemento;
+}

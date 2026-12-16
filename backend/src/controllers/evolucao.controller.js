@@ -1057,8 +1057,10 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
         areaSistema: evolucao.areaSistema,
         ...opcoesCobranca,
       });
+      const contaReceberIdEvolucao = producao?.contaReceberId || producao?.contaReceber?.id || null;
       financeiro = {
-        contaReceberId: producao?.contaReceberId || producao?.contaReceber?.id || null,
+        contaReceberId: contaReceberIdEvolucao,
+        cortesia: Boolean(producao?.cortesia) || !contaReceberIdEvolucao,
         orcamentoId: producao?.orcamentoVinculadoId || null,
         planoId: producao?.planoVinculadoId || null,
         vinculoCobranca: producao?.vinculoCobranca || null,
@@ -1067,7 +1069,11 @@ async function finalizarEvolucaoInterno(cliente, evolucaoId, request, dadosSalva
         contaReutilizada: Boolean(producao?.contaReutilizada),
         origemContaReutilizada: producao?.origemContaReutilizada || null,
         avisoCobrancaUnica: producao?.avisoCobrancaUnica || null,
-        mensagem: producao?.contaReutilizada
+        // Varredura 15: mensagem de conta só quando conta existe;
+        // cortesia (valor zero) não gera conta nem diz que gerou.
+        mensagem: !contaReceberIdEvolucao
+          ? "Evolução finalizada como cortesia (valor zero): nenhuma conta a receber foi gerada."
+          : producao?.contaReutilizada
           ? producao?.origemContaReutilizada === "MANUAL"
             ? "Evolução vinculada à conta manual já lançada: nenhuma cobrança duplicada foi gerada."
             : producao?.origemContaReutilizada === "PLANO_TRATAMENTO"

@@ -1592,9 +1592,14 @@ function ProducaoRepasse() {
                             "HARMONIZACAO_EVOLUCAO"
                               ? "Evolução clínica"
                               : producao.origem ===
-                                  "ODONTOLOGIA_PLANO_ITEM"
-                                ? "Item do plano odontológico"
-                                : "Lançamento manual"}
+                                  "ODONTOLOGIA_EVOLUCAO"
+                                ? "Evolução odontológica"
+                                : producao.origem ===
+                                    "ODONTOLOGIA_PLANO_ITEM"
+                                  ? "Item do plano odontológico"
+                                  : producao.origem === "MANUAL"
+                                    ? "Lançamento manual"
+                                    : "Origem não registrada"}
                             {producao.liberacaoRepasse
                               ?.contaReceberId
                               ? ` • Conta do paciente: ${formatarMoeda(
@@ -1604,7 +1609,9 @@ function ProducaoRepasse() {
                                   producao.liberacaoRepasse
                                     .valorContaReceber,
                                 )}${producao.liberacaoRepasse.contaQuitada ? " (quitada)" : ""}`
-                              : " • Sem conta vinculada"}
+                              : Number(producao.valorCobrado) === 0
+                                ? " • Cortesia (valor zero) — sem conta a receber"
+                                : " • Sem conta vinculada"}
                           </small>
 
                           {producao.denteNumero && (

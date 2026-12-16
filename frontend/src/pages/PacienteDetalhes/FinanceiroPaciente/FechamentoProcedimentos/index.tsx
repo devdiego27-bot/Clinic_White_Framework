@@ -292,25 +292,31 @@ function criarFormulario(
       item.plano.profissionalResponsavelId ??
       "",
 
+    // Desconto/acréscimo geral do plano herdados (varredura 15):
+    // pré-preenchidos, sem redigitar 50/500 no fechamento.
     desconto:
       String(
         numero(
-          item.desconto,
+          item.descontoHerdadoFechamento ?? item.desconto,
         ),
       ),
 
     justificativaDesconto:
-      "",
+      numero(item.fatiaDescontoGeralPlano) > 0
+        ? "Desconto geral do plano herdado no fechamento."
+        : "",
 
     acrescimo:
       String(
         numero(
-          item.acrescimo,
+          item.acrescimoHerdadoFechamento ?? item.acrescimo,
         ),
       ),
 
     justificativaAcrescimo:
-      "",
+      numero(item.fatiaAcrescimoGeralPlano) > 0
+        ? "Acréscimo geral do plano herdado no fechamento."
+        : "",
 
     formaPagamento: "",
 

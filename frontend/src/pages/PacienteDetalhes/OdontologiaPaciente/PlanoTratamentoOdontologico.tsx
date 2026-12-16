@@ -1070,6 +1070,14 @@ function PlanoTratamentoOdontologicoView({
       return;
     }
 
+    // Novo plano nasce limpo (varredura 15): nada do plano
+    // anterior vaza para a tela — nem aceite/assinatura (seções
+    // guardadas por !modoNovoPlano abaixo), nem mensagem de
+    // aceite registrado, nem fluxo financeiro de conclusão.
+    setFluxoFinanceiroConclusao(
+      null,
+    );
+
     setPlanoSelecionado(
       null,
     );
@@ -2305,6 +2313,14 @@ function PlanoTratamentoOdontologicoView({
 
         <main className="plano-tratamento-conteudo">
           <form
+            // Remonta ao trocar de plano / entrar em novo plano:
+            // estado de DOM do plano anterior (aceite incluso)
+            // não sobrevive na tela do novo plano (varredura 15).
+            key={
+              modoNovoPlano
+                ? "novo-plano"
+                : planoSelecionado?.id || "sem-plano"
+            }
             className="plano-tratamento-formulario"
             onSubmit={
               salvarPlano

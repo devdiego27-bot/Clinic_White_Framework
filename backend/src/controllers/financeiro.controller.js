@@ -20,6 +20,7 @@ import {
   origemContaReceber,
 } from "../services/cobranca-unica.service.js";
 import {
+  garantirEstornoSemRepasseFechado,
   liberarProducoesDaContaQuitada,
   reverterLiberacaoProducoesDaConta,
   reverterProducoesAoCancelarConta,
@@ -1009,6 +1010,10 @@ function tratarErro(
       .json({
         erro:
           error.message,
+        ...(error.codigo ? { codigo: error.codigo } : {}),
+        ...(error.producoesFechadasOuPagas
+          ? { producoesFechadasOuPagas: error.producoesFechadasOuPagas }
+          : {}),
       });
   }
 
@@ -2367,6 +2372,14 @@ export async function estornarPagamento(
       async (
         transaction,
       ) => {
+        // Varredura 15: repasse em fechamento/pago bloqueia o
+        // estorno que desquita a conta, antes de qualquer escrita
+        // (nada pela metade, nada muda no bloqueio).
+        await garantirEstornoSemRepasseFechado(transaction, {
+          contaReceberId: pagamento.contaReceberId,
+          valorEstornoCentavos: paraCentavos(pagamento.valor) ?? 0,
+        });
+
         await transaction.pagamentoReceber.update({
           where: {
             id,

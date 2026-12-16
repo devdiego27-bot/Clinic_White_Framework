@@ -21,6 +21,9 @@ import {
   resolverChaveEmissao,
   respostaEhMaisRecente,
   mesclarPorId,
+  montarCamposDocumento,
+  parametrosPendentesDocumento,
+  renderizarPreviaDocumento,
   nomeModeloHistorico,
   nomeProfissionalHistorico,
   prescritorComRegistroCompleto,
@@ -455,4 +458,100 @@ test("varredura14 retry: emissão estruturada já emitida é reconhecida, cancel
   );
   assert.match(tela, /emissaoEmAndamentoRef\.current\) return/);
   assert.match(tela, /chaveEmissao: chaveEmissaoPara\(/);
+});
+
+test("varredura15 prévia: campos derivados do estado vivo, cópia velha não compete", () => {
+  // Receita Harmonização reaberta do rascunho: itens restaurados,
+  // cópia composta velha sem posologia — a montagem deriva dos itens.
+  const receita = montarCamposDocumento({
+    tipoClinico: "RECEITA",
+    usaEditorEstruturadoServidor: false,
+    itensReceita: [
+      {
+        nome: "Dipirona 500 mg",
+        quantidade: "1 caixa",
+        viaAdministracao: "Via oral",
+        frequencia: "de 6/6 horas",
+        duracao: "por 3 dias",
+        posologia: "Tomar 1 comprimido de 6/6h",
+      },
+    ],
+    camposAdicionais: { "receituario.prescricao": "1. Dipirona 500 mg" },
+    valoresAutomaticos: { "paciente.nome": "Paciente" },
+  });
+  assert.match(receita["receituario.prescricao"], /Tomar 1 comprimido de 6\/6h/);
+  assert.match(receita["receituario.prescricao"], /Frequência: de 6\/6 horas/);
+  assert.match(receita["receituario.prescricao"], /Duração: por 3 dias/);
+  assert.match(receita["receituario.prescricao"], /Quantidade: 1 caixa/);
+
+  // Atestado Odontologia: finalidade/texto do payload do editor
+  // vencem as chaves vazias inicializadas ao selecionar o modelo.
+  const atestado = montarCamposDocumento({
+    tipoClinico: "ATESTADO",
+    usaEditorEstruturadoServidor: true,
+    dadosEditorEstruturado: {
+      tipo: "ATESTADO",
+      conteudoLivre: "Necessita repouso domiciliar.",
+      itens: [
+        { tipo: "ATESTADO", nome: "Afastamento de atividades", instrucoes: "3 dias" },
+      ],
+    },
+    camposAdicionais: {
+      "atestado.finalidade": "",
+      "atestado.texto": "",
+      "campo.regiao_tratada": "Face",
+    },
+    valoresAutomaticos: {},
+  });
+  assert.equal(atestado["atestado.finalidade"], "Afastamento de atividades");
+  assert.equal(atestado["atestado.texto"], "Necessita repouso domiciliar.");
+  assert.equal(atestado["campo.regiao_tratada"], "Face");
+
+  // Rascunho antigo só com texto composto (sem itens) preserva o texto.
+  const legado = montarCamposDocumento({
+    tipoClinico: "RECEITA",
+    usaEditorEstruturadoServidor: false,
+    itensReceita: [{ nome: "", posologia: "", quantidade: "" }],
+    camposAdicionais: { "receituario.prescricao": "1. Texto composto antigo" },
+    valoresAutomaticos: {},
+  });
+  assert.equal(legado["receituario.prescricao"], "1. Texto composto antigo");
+});
+
+test("varredura15 prévia: termo pede procedimento pelo marcador do HTML, parametros velhos não escondem", () => {
+  const modelo = {
+    conteudoHtml: "<p>procedimento {{consentimento.procedimento}} de {{paciente.nome}}</p>",
+    parametros: [],
+  };
+  assert.deepEqual(
+    parametrosPendentesDocumento({
+      modelo,
+      valoresAutomaticos: { "paciente.nome": "Paciente" },
+      tipoClinico: null,
+    }),
+    ["consentimento.procedimento"],
+  );
+  const previa = renderizarPreviaDocumento({
+    modelo,
+    valoresAutomaticos: { "paciente.nome": "Paciente Teste" },
+    camposAdicionais: { "consentimento.procedimento": "Implante dentário" },
+  });
+  assert.match(previa, /Implante dentário/);
+  assert.doesNotMatch(previa, /\{\{/);
+});
+
+test("varredura15 prévia: tela usa montagem e renderizador únicos, sem cópia sincronizada", () => {
+  const tela = ler("./index.tsx");
+  assert.match(tela, /montarCamposDocumento\(\{/);
+  assert.match(tela, /renderizarPreviaDocumento\(\{/);
+  assert.match(tela, /parametrosPendentesDocumento\(\{/);
+  // Sem preenchimento próprio nem cópia do texto composto em
+  // camposAdicionais (dois caminhos de montagem da falha).
+  assert.doesNotMatch(tela, /function preencherConteudo/);
+  assert.doesNotMatch(tela, /"receituario\.prescricao": comporTextoReceita/);
+  assert.doesNotMatch(tela, /"solicitacao\.itens": comporTextoExames/);
+  // Via/frequência/duração coletados na receita da Harmonização.
+  assert.match(tela, /viaAdministracao: evento\.target\.value/);
+  assert.match(tela, /frequencia: evento\.target\.value/);
+  assert.match(tela, /duracao: evento\.target\.value/);
 });

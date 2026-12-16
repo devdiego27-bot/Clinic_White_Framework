@@ -1924,16 +1924,15 @@ export async function obterRelatoriosGerenciais(
           );
       }
 
+      // Mesma fórmula da lista/detalhe (varredura 15): sem clamp
+      // silencioso, cortesia 500-500 soma 0 no relatório.
       const totalCentavos =
-        Math.max(
-          0,
-          subtotalCentavos -
-            decimalParaCentavos(
-              orcamento.desconto,
-            ) +
-            decimalParaCentavos(
-              orcamento.acrescimo,
-            ),
+        subtotalCentavos -
+        decimalParaCentavos(
+          orcamento.desconto,
+        ) +
+        decimalParaCentavos(
+          orcamento.acrescimo,
         );
 
       valorTotalOrcadoCentavos +=
@@ -3043,15 +3042,12 @@ export async function obterRelatoriosGerenciais(
                 }
 
                 const totalCentavos =
-                  Math.max(
-                    0,
-                    subtotalCentavos -
-                      decimalParaCentavos(
-                        orcamento.desconto,
-                      ) +
-                      decimalParaCentavos(
-                        orcamento.acrescimo,
-                      ),
+                  subtotalCentavos -
+                  decimalParaCentavos(
+                    orcamento.desconto,
+                  ) +
+                  decimalParaCentavos(
+                    orcamento.acrescimo,
                   );
 
                 return {

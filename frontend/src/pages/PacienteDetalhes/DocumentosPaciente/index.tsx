@@ -65,9 +65,11 @@ import "../OdontologiaPaciente/PrescritorOdontologico/EditorAtestadoOdontologico
 import {
   ROTULOS_TIPO_CLINICO,
   classeStatusDocumento,
-  comporCamposEstruturados,
-  comporTextoExames,
-  comporTextoReceita,
+  montarCamposDocumento,
+  parametrosDocumento,
+  parametrosPendentesDocumento,
+  renderizarPreviaDocumento,
+  rotuloParametroDocumento,
   erroModeloClinicoSemCampo,
   itensExameDoTextoComposto,
   itensReceitaDoTextoComposto,
@@ -459,92 +461,6 @@ function montarEndereco(
     .filter(Boolean)
     .join(" - ") ||
     "Não informado";
-}
-
-function preencherConteudo(
-  conteudo: string,
-  valores:
-    Record<string, string>,
-) {
-  return conteudo.replace(
-    /\{\{([a-zA-Z0-9_.-]+)\}\}/g,
-    (
-      marcador,
-      chave: string,
-    ) => {
-      if (
-        !Object.prototype
-          .hasOwnProperty
-          .call(
-            valores,
-            chave,
-          )
-      ) {
-        // Período do atestado opcional vazio some, igual ao PDF.
-        return chave === "atestado.periodo" ? "" : marcador;
-      }
-
-      return escaparHtml(
-        valores[chave],
-      );
-    },
-  );
-}
-
-function rotuloParametro(
-  chave: string,
-) {
-  const rotulos:
-    Record<string, string> = {
-      "procedimento.nome":
-        "Nome do procedimento",
-
-      "procedimento.descricao":
-        "Descrição do procedimento",
-
-      "procedimento.valor":
-        "Valor do procedimento",
-
-      "orcamento.titulo":
-        "Título do orçamento",
-
-      "orcamento.valor_total":
-        "Valor total do orçamento",
-
-      "orcamento.entrada":
-        "Valor de entrada",
-
-      "orcamento.parcelas":
-        "Número de parcelas",
-
-      "orcamento.forma_pagamento":
-        "Forma de pagamento",
-
-      "campo.regiao_tratada":
-        "Região tratada",
-
-      "campo.produto_utilizado":
-        "Produto utilizado",
-
-      "campo.lote":
-        "Lote do produto",
-
-      "campo.quantidade_sessoes":
-        "Quantidade de sessões",
-    };
-
-  if (rotulos[chave]) {
-    return rotulos[chave];
-  }
-
-  return chave
-    .replace(/\./g, " — ")
-    .replace(/_/g, " ")
-    .replace(
-      /\b\w/g,
-      (letra) =>
-        letra.toUpperCase(),
-    );
 }
 
 function nomeArquivoSeguro(
@@ -1898,14 +1814,6 @@ function DocumentosPaciente({
     Boolean(tipoClinicoSelecionado) &&
     (Boolean(modeloSelecionado) || Boolean(tipoClinicoFallback));
   const erroModeloClinico = erroModeloClinicoSemCampo(modeloSelecionado);
-  const camposEditorEstruturado = useMemo(
-    () =>
-      usaEditorEstruturadoServidor &&
-      dadosEditorEstruturado?.tipo === tipoClinicoSelecionado
-        ? comporCamposEstruturados(dadosEditorEstruturado)
-        : {},
-    [usaEditorEstruturadoServidor, dadosEditorEstruturado, tipoClinicoSelecionado],
-  );
   const profissionalSelecionado = profissionais.find(
     (item) => item.id === profissionalId,
   );
@@ -2059,56 +1967,43 @@ function DocumentosPaciente({
       [paciente, profissionais, profissionalId, identidadeClinica, areaTela],
     );
 
-  const parametrosPendentes =
-    useMemo(
-      () => {
-        if (!modeloSelecionado) {
-          return [];
-        }
-
-        const parametrosDoEditorEstruturado = new Set([
-          "receituario.prescricao",
-          "formula.composicao",
-          "solicitacao.itens",
-          "atestado.finalidade",
-          "atestado.periodo",
-          "atestado.texto",
-        ]);
-        return modeloSelecionado
-          .parametros
-          .filter(
-            (chave) =>
-              !Object.prototype
-                .hasOwnProperty
-                .call(
-                  valoresAutomaticos,
-                  chave,
-                ) &&
-              // Editor estruturado (servidor na Odonto, campos
-              // estruturados na Harmonização) preenche estes
-              // parâmetros: sem textarea duplicado do mesmo campo.
-              !(tipoClinicoSelecionado && parametrosDoEditorEstruturado.has(chave)),
-          );
-      },
-      [
-        modeloSelecionado,
+  const parametrosPendentes = useMemo(
+    () =>
+      parametrosPendentesDocumento({
+        modelo: modeloSelecionado,
         valoresAutomaticos,
-        tipoClinicoSelecionado,
-      ],
-    );
+        tipoClinico: tipoClinicoSelecionado,
+      }),
+    [modeloSelecionado, valoresAutomaticos, tipoClinicoSelecionado],
+  );
 
-  // Campos que entram no modelo: adicionais da tela + estruturados
-  // do editor. Automática sempre vence (rascunho antigo com
-  // "clinica.nome" vazio apagava a clínica da declaração).
-  const camposParaModelo = useMemo(() => {
-    const automaticas = new Set(Object.keys(valoresAutomaticos));
-    const adicionais = Object.fromEntries(
-      Object.entries(camposAdicionais).filter(
-        ([chave]) => !automaticas.has(chave),
-      ),
-    );
-    return { ...adicionais, ...camposEditorEstruturado };
-  }, [camposAdicionais, camposEditorEstruturado, valoresAutomaticos]);
+  // Campos que entram no modelo: DERIVADOS do estado estruturado
+  // vivo a cada render (varredura 15) — a mesma montagem alimenta
+  // prévia, validação, rascunho local e payload de emissão. Sem
+  // cópia sincronizada à mão: reabrir rascunho, escolher do
+  // catálogo ou trocar de modelo nunca deixa a prévia atrás do
+  // conteúdo emitido. Automática sempre vence.
+  const camposParaModelo = useMemo(
+    () =>
+      montarCamposDocumento({
+        tipoClinico: tipoClinicoSelecionado,
+        usaEditorEstruturadoServidor,
+        dadosEditorEstruturado,
+        itensReceita,
+        itensExame,
+        camposAdicionais,
+        valoresAutomaticos,
+      }),
+    [
+      tipoClinicoSelecionado,
+      usaEditorEstruturadoServidor,
+      dadosEditorEstruturado,
+      itensReceita,
+      itensExame,
+      camposAdicionais,
+      valoresAutomaticos,
+    ],
+  );
 
   const variaveisFaltantes = useMemo(
     () =>
@@ -2138,30 +2033,16 @@ function DocumentosPaciente({
             "<p><strong>Este modelo está sem conteúdo.</strong> Edite o modelo em Modelos de Documentos antes de emitir.</p>",
           );
         }
-        // Prévia = conteúdo real do modelo selecionado com os
-        // campos estruturados compostos: o mesmo texto do PDF
-        // (varredura 13, sem placeholder).
-        const preenchido = preencherConteudo(
-          modeloSelecionado.conteudoHtml,
-          {
-            ...camposParaModelo,
-            ...valoresAutomaticos,
-          },
+        // Prévia = renderizador único espelho do backend
+        // (varredura 15): mesmo preenchimento, mesmo complemento,
+        // campo a campo igual ao conteúdo emitido/PDF.
+        return sanitizarHtml(
+          renderizarPreviaDocumento({
+            modelo: modeloSelecionado,
+            valoresAutomaticos,
+            camposAdicionais: camposParaModelo,
+          }),
         );
-        const naoExibidos = Object.entries(camposParaModelo).filter(
-          ([chave, valor]) =>
-            valor.trim() &&
-            !modeloSelecionado.conteudoHtml.includes(`{{${chave}}}`),
-        );
-        const complemento = naoExibidos.length
-          ? `<hr><p><strong>Texto informado:</strong></p>${naoExibidos
-              .map(
-                ([chave, valor]) =>
-                  `<p><strong>${escaparHtml(rotuloParametro(chave))}:</strong> ${escaparHtml(valor)}</p>`,
-              )
-              .join("")}`
-          : "";
-        return sanitizarHtml(preenchido + complemento);
       },
       [
         modeloSelecionado,
@@ -2349,7 +2230,7 @@ function DocumentosPaciente({
 
     const novosCampos =
       Object.fromEntries(
-        modelo.parametros
+        parametrosDocumento(modelo)
           .filter(
             (chave) =>
               !Object.prototype
@@ -2383,20 +2264,14 @@ function DocumentosPaciente({
     limparAssinaturaPendente();
   }
 
-  // Itens estruturados da Harmonização compõem o parâmetro do modelo.
+  // Itens estruturados da Harmonização: o texto do modelo é
+  // derivado destes itens na montagem única (varredura 15), sem
+  // cópia sincronizada em camposAdicionais para ficar velha.
   function sincronizarItensReceita(itens: ItemReceitaEstruturado[]) {
     setItensReceita(itens);
-    setCamposAdicionais((atuais) => ({
-      ...atuais,
-      "receituario.prescricao": comporTextoReceita(itens),
-    }));
   }
   function sincronizarItensExame(itens: ItemExameEstruturado[]) {
     setItensExame(itens);
-    setCamposAdicionais((atuais) => ({
-      ...atuais,
-      "solicitacao.itens": comporTextoExames(itens),
-    }));
   }
 
   /* FLUXO_ASSINATURA_EMISSAO_V5_FUNCOES */
@@ -2502,7 +2377,7 @@ function DocumentosPaciente({
     );
     const faltantes = [
       ...faltantesEstruturados,
-      ...camposFaltantes.map(rotuloParametro),
+      ...camposFaltantes.map(rotuloParametroDocumento),
     ];
     if (faltantes.length > 0) {
       setErro(`Preencha: ${faltantes.join(", ")}.`);
@@ -4081,6 +3956,54 @@ function DocumentosPaciente({
                     />
                   </label>
                   <label>
+                    <span>Via de administração</span>
+                    <input
+                      value={item.viaAdministracao || ""}
+                      onChange={(evento) =>
+                        sincronizarItensReceita(
+                          itensReceita.map((atual, i) =>
+                            i === indice
+                              ? { ...atual, viaAdministracao: evento.target.value }
+                              : atual,
+                          ),
+                        )
+                      }
+                      placeholder="Ex.: Via oral"
+                    />
+                  </label>
+                  <label>
+                    <span>Frequência</span>
+                    <input
+                      value={item.frequencia || ""}
+                      onChange={(evento) =>
+                        sincronizarItensReceita(
+                          itensReceita.map((atual, i) =>
+                            i === indice
+                              ? { ...atual, frequencia: evento.target.value }
+                              : atual,
+                          ),
+                        )
+                      }
+                      placeholder="Ex.: de 8/8 horas"
+                    />
+                  </label>
+                  <label>
+                    <span>Duração</span>
+                    <input
+                      value={item.duracao || ""}
+                      onChange={(evento) =>
+                        sincronizarItensReceita(
+                          itensReceita.map((atual, i) =>
+                            i === indice
+                              ? { ...atual, duracao: evento.target.value }
+                              : atual,
+                          ),
+                        )
+                      }
+                      placeholder="Ex.: por 5 dias"
+                    />
+                  </label>
+                  <label>
                     <span>Posologia *</span>
                     <input
                       value={item.posologia}
@@ -4291,7 +4214,7 @@ function DocumentosPaciente({
                   (chave) => (
                     <label key={chave}>
                       <span>
-                        {rotuloParametro(
+                        {rotuloParametroDocumento(
                           chave,
                         )} *
                       </span>

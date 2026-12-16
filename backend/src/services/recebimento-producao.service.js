@@ -497,11 +497,16 @@ export async function garantirContaReceberPlanoOdontologico({
     valorTotal <=
     0
   ) {
-    throw criarErroIntegracao(
-      "O valor da conta a receber deve ser maior que zero.",
-      422,
-      "VALOR_CONTA_RECEBER_INVALIDO",
-    );
+    // Varredura 15: plano cortesia (total zero) conclui SEM
+    // conta a receber — nunca conta de R$ 0,00 nem erro que
+    // trava a conclusão clínica.
+    return {
+      criada: false,
+      conta: null,
+      producoes,
+      motivo: "CORTESIA_SEM_CONTA",
+      cortesia: true,
+    };
   }
 
   // Orçamento aprovado (multi-item) já gerou a conta destes

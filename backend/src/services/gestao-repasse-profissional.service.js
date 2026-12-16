@@ -866,6 +866,72 @@ export async function liberarProducoesDaContaQuitada(cliente, contaReceberId) {
   return liberadas;
 }
 
+// Varredura 15 (MÉDIA estorno com repasse em fechamento): estornar
+// pagamento que desquita a conta enquanto o repasse vinculado já
+// está EM_FECHAMENTO/COMPENSADO/PAGO criava estado contraditório
+// (conta pendente, repasse a pagar/pago) e revertia só o LIBERADO
+// sem fechamento — nada pela metade. Regra: bloqueia 409
+// orientando desfazer/cancelar o fechamento de repasse antes do
+// estorno; nenhuma escrita acontece. Estorno que NÃO desquita
+// (recebido restante ainda cobre o total) segue permitido.
+export async function garantirEstornoSemRepasseFechado(cliente, {
+  contaReceberId,
+  valorEstornoCentavos = null,
+} = {}) {
+  if (!cliente?.producaoProfissional?.findMany || !contaReceberId) return;
+  const conta = cliente.contaReceber?.findUnique
+    ? await cliente.contaReceber.findUnique({
+      where: { id: contaReceberId },
+      select: {
+        ...SELECT_VINCULOS_CONTA,
+        valorTotal: true,
+        pagamentos: { select: { valor: true, estornado: true } },
+      },
+    }).catch(() => null)
+    : null;
+  if (conta && valorEstornoCentavos !== null) {
+    const recebidoCentavos = (conta.pagamentos || [])
+      .filter((pagamento) => !pagamento.estornado)
+      .reduce((total, pagamento) => total + (paraCentavos(pagamento.valor) ?? 0), 0);
+    const totalCentavos = paraCentavos(conta.valorTotal) ?? 0;
+    if (totalCentavos > 0
+      && recebidoCentavos - Math.trunc(Number(valorEstornoCentavos) || 0) >= totalCentavos) {
+      return;
+    }
+  }
+  const producoes = await cliente.producaoProfissional.findMany({
+    where: {
+      statusRepasse: { not: "CANCELADO" },
+      OR: conta
+        ? condicoesProducoesDaConta(conta, contaReceberId)
+        : [{ contaReceberId }],
+    },
+  });
+  const fechadasOuPagas = (producoes || []).filter(
+    (producao) => STATUS_REPASSE_FECHADO_OU_PAGO.has(producao.statusRepasse)
+      || producao.fechamentoRepasseId,
+  );
+  if (!fechadasOuPagas.length) return;
+  const valorRepasseCentavos = fechadasOuPagas.reduce(
+    (total, producao) => total + (paraCentavos(producao.valorRepasseLiquido ?? producao.valorRepasse) ?? 0),
+    0,
+  );
+  const erro = criarErro(
+    `Não é possível estornar: o repasse vinculado já está em fechamento ou pago (${deCentavos(valorRepasseCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Desfaça ou cancele o fechamento de repasse do profissional antes de estornar o pagamento; nada foi alterado.`,
+    409,
+    "ESTORNO_COM_REPASSE_FECHADO_OU_PAGO",
+  );
+  erro.producoesFechadasOuPagas = fechadasOuPagas.map((producao) => ({
+    id: producao.id,
+    profissionalNome: producao.profissionalNome ?? null,
+    procedimentoNome: producao.procedimentoNome ?? null,
+    statusRepasse: producao.statusRepasse,
+    valorCobrado: deCentavos(paraCentavos(producao.valorCobrado) ?? 0),
+    valorRepasse: deCentavos(paraCentavos(producao.valorRepasse) ?? 0),
+  }));
+  throw erro;
+}
+
 // Estorno que desquita a conta devolve produções ainda não fechadas
 // para PREVISTO (não mexe em EM_FECHAMENTO/PAGO/COMPENSADO).
 export async function reverterLiberacaoProducoesDaConta(cliente, contaReceberId) {

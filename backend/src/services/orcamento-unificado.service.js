@@ -694,6 +694,39 @@ function validarValorAprovacao(valorTotalCentavos, rotulo) {
   return valorTotalCentavos === 0;
 }
 
+// Varredura 15 (ALTA cortesia exibindo errado): a edição manual do
+// valor na aprovação (modal sempre envia valorTotal; cortesia = 0)
+// valia para a conta, mas NÃO era gravada no orçamento/plano — a
+// lista continuava exibindo o total sem o desconto aprovado
+// (aprovado 0, lista R$ 500; aprovado 450, lista R$ 500). Regra
+// única: desconto/acréscimo gravados são ajustados para
+// subtotal - desconto + acréscimo == valor aprovado, fechando a
+// invariante lista == detalhe == conta (ou ausência, na cortesia)
+// em desconto 0, parcial e 100%, nas duas áreas.
+export function ajustarDescontoAcrescimoParaTotal({
+  subtotalCentavos,
+  descontoCentavos = 0,
+  acrescimoCentavos = 0,
+  valorTotalCentavos,
+}) {
+  const subtotal = Math.trunc(Number(subtotalCentavos) || 0);
+  const acrescimoAtual = Math.max(0, Math.trunc(Number(acrescimoCentavos) || 0));
+  const valor = Math.trunc(Number(valorTotalCentavos) || 0);
+  const descontoNecessario = subtotal + acrescimoAtual - valor;
+  if (descontoNecessario >= 0) {
+    return {
+      descontoCentavos: descontoNecessario,
+      acrescimoCentavos: acrescimoAtual,
+    };
+  }
+  // Valor aprovado acima de subtotal + acréscimo: o excedente é
+  // acréscimo (desconto zera), nunca desconto negativo.
+  return {
+    descontoCentavos: 0,
+    acrescimoCentavos: valor - subtotal,
+  };
+}
+
 // Aprova o orçamento unificado e gera/sincroniza a conta. Edição manual
 // enviada na aprovação (valorTotal, numeroParcelas, primeiroVencimento,
 // formaPagamento) vale sobre os valores do orçamento e fica gravada nele.
@@ -717,6 +750,14 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
   const valorTotalCentavos = edicao.valorTotalCentavos
     ?? totalOrcamentoCentavos({ itens: orcamento.itens, desconto: orcamento.desconto, acrescimo: orcamento.acrescimo });
   const cortesia = validarValorAprovacao(valorTotalCentavos, "orçamento");
+  // Total exibido = total aprovado (varredura 15): desconto/
+  // acréscimo gravados acompanham a edição manual do valor.
+  const ajusteTotal = ajustarDescontoAcrescimoParaTotal({
+    subtotalCentavos: subtotalOrcamentoCentavos(orcamento.itens),
+    descontoCentavos: paraCentavos(orcamento.desconto) ?? 0,
+    acrescimoCentavos: paraCentavos(orcamento.acrescimo) ?? 0,
+    valorTotalCentavos,
+  });
   const numeroParcelas = Number(edicao.numeroParcelas ?? orcamento.parcelas) || 1;
   const primeiroVencimento = edicao.primeiroVencimento ?? orcamento.primeiroVencimento ?? new Date();
   let conta = null;
@@ -792,17 +833,29 @@ export async function aprovarOrcamentoUnificado({ cliente, orcamentoId, usuario 
     }
   }
 
+  // Profissional gravado só com id (legado) não pode exibir em
+  // branco na prévia/lista: resolve o nome do cadastro.
+  let profissionalNome = orcamento.profissionalNome || null;
+  if (!profissionalNome && orcamento.profissionalId && cliente.usuario?.findFirst) {
+    const profissional = await cliente.usuario.findFirst({
+      where: { id: orcamento.profissionalId },
+      select: { nome: true },
+    }).catch(() => null);
+    profissionalNome = profissional?.nome || null;
+  }
   const atualizado = await cliente.orcamento.update({
     where: { id: orcamento.id },
     data: {
       status: orcamento.status === "CONCLUIDO" ? "CONCLUIDO" : "APROVADO",
       aprovadoEm: orcamento.aprovadoEm || new Date(),
+      desconto: deCentavos(ajusteTotal.descontoCentavos),
+      acrescimo: deCentavos(ajusteTotal.acrescimoCentavos),
       parcelas: numeroParcelas,
       primeiroVencimento: converterDataCalendario(primeiroVencimento),
       formaPagamento: forma?.nome || orcamento.formaPagamento,
       // Aprovador não vira profissional do orçamento (varredura 6).
       profissionalId: orcamento.profissionalId || null,
-      profissionalNome: orcamento.profissionalNome || null,
+      profissionalNome,
     },
   });
 
@@ -841,6 +894,9 @@ export function mapearPlanoLegado(plano) {
     descricao: item.descricao,
     quantidade: numeroSeguro(item.quantidade) || 1,
     valorUnitario: numeroMonetario(item.valorUnitario) ?? 0,
+    desconto: numeroMonetario(item.desconto) ?? 0,
+    acrescimo: numeroMonetario(item.acrescimo) ?? 0,
+    valorTotal: numeroMonetario(item.valorTotal),
     duracaoMinutos: item.procedimento?.duracaoMinutos ?? null,
     status: item.status,
   }));
@@ -858,9 +914,23 @@ export function mapearPlanoLegado(plano) {
       - (paraCentavos(item.desconto) ?? 0)
       + (paraCentavos(item.acrescimo) ?? 0);
   }, 0);
-  const totalCentavos = paraCentavos(plano.valorTotal)
-    || (subtotalCentavos - descontoCentavos + acrescimoCentavos);
-  const desconto = deCentavos(descontoCentavos);
+  // Varredura 15: total canônico é subtotal - desconto geral +
+  // acréscimo geral (o mesmo do detalhe recalculado e da conta).
+  // O `valorTotal || calculado` anterior tratava cortesia (0)
+  // como ausência e recalculava sobre item já líquido do
+  // fechamento com desconto redigitado: lista -R$ 500, detalhe 0.
+  // Legado com desconto duplo (calculado negativo) exibe o total
+  // gravado do detalhe e o desconto exibido fecha a aritmética;
+  // a aprovação/fechamento novos não criam mais esse estado.
+  const calculadoCentavos = subtotalCentavos - descontoCentavos + acrescimoCentavos;
+  const gravadoCentavos = paraCentavos(plano.valorTotal);
+  const totalCentavos = calculadoCentavos >= 0
+    ? calculadoCentavos
+    : Math.max(0, gravadoCentavos ?? 0);
+  const descontoExibidoCentavos = calculadoCentavos >= 0
+    ? descontoCentavos
+    : Math.max(0, subtotalCentavos + acrescimoCentavos - totalCentavos);
+  const desconto = deCentavos(descontoExibidoCentavos);
   const acrescimo = deCentavos(acrescimoCentavos);
   const subtotal = deCentavos(subtotalCentavos);
   const total = deCentavos(totalCentavos);
@@ -931,9 +1001,21 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
     - (paraCentavos(plano.desconto) ?? 0)
     + (paraCentavos(plano.acrescimo) ?? 0);
   const valorGravadoCentavos = paraCentavos(plano.valorTotal) ?? 0;
+  // Varredura 15: total calculado é o canônico (lista/detalhe/
+  // conta); valorTotal gravado só resgata legado com desconto
+  // duplo (calculado negativo, detalhe 0). Edição manual do valor
+  // ajusta desconto/acréscimo gravados, como no orçamento.
   const valorTotalCentavos = edicao.valorTotalCentavos
-    ?? (valorGravadoCentavos !== 0 ? valorGravadoCentavos : totalCalculadoCentavos);
+    ?? (totalCalculadoCentavos >= 0
+      ? totalCalculadoCentavos
+      : Math.max(0, valorGravadoCentavos));
   const cortesia = validarValorAprovacao(valorTotalCentavos, "plano");
+  const ajusteTotal = ajustarDescontoAcrescimoParaTotal({
+    subtotalCentavos: subtotalPlanoCentavos,
+    descontoCentavos: paraCentavos(plano.desconto) ?? 0,
+    acrescimoCentavos: paraCentavos(plano.acrescimo) ?? 0,
+    valorTotalCentavos,
+  });
   const numeroParcelas = Number(edicao.numeroParcelas) || 1;
   const primeiroVencimento = edicao.primeiroVencimento ?? new Date();
   const forma = cortesia
@@ -1049,6 +1131,9 @@ export async function aprovarPlanoLegadoUnificado({ cliente, planoId, usuario = 
     data: {
       status: plano.status === "EM_EXECUCAO" ? "EM_EXECUCAO" : "APROVADO",
       aprovadoEm: plano.aprovadoEm || new Date(),
+      desconto: deCentavos(ajusteTotal.descontoCentavos),
+      acrescimo: deCentavos(ajusteTotal.acrescimoCentavos),
+      valorTotal: deCentavos(valorTotalCentavos),
       profissionalResponsavelId: plano.profissionalResponsavelId || usuario?.id || null,
     },
     include: {

@@ -18,6 +18,7 @@ import {
   escopoVisivelNaArea,
 } from "../lib/escopo-area.js";
 import {
+  camposEstruturadosDaPrescricao,
   construirValoresAutomaticosDocumento,
   identidadeClinicaExibicaoDocumento,
   normalizarCamposAdicionaisDocumento,
@@ -451,6 +452,7 @@ export function montarPreviaDocumento({
   paciente,
   profissional = null,
   camposAdicionais = {},
+  prescricaoEstruturada = null,
   identidadeClinica = null,
   data = new Date(),
   codigo = "PRÉVIA",
@@ -464,7 +466,19 @@ export function montarPreviaDocumento({
     nomeClinica: identidadeClinica?.nome,
     identidadeClinica,
   });
-  const adicionais = normalizarCamposAdicionaisDocumento(camposAdicionais);
+  // Campo estruturado entra na prévia pela MESMA composição da
+  // emissão (varredura 15): prescrição estruturada compõe
+  // finalidade/texto, posologia/frequência/duração/quantidade e
+  // itens por camposEstruturadosDaPrescricao, vencendo qualquer
+  // cópia velha em camposAdicionais.
+  const adicionais = normalizarCamposAdicionaisDocumento({
+    ...(camposAdicionais && typeof camposAdicionais === "object"
+      ? camposAdicionais
+      : {}),
+    ...(prescricaoEstruturada
+      ? camposEstruturadosDaPrescricao(prescricaoEstruturada)
+      : {}),
+  });
   const parametros = Array.isArray(modelo.parametros)
     ? modelo.parametros
     : [];
@@ -510,6 +524,11 @@ export async function previaDocumentoPaciente(request, response) {
       paciente,
       profissional,
       camposAdicionais: request.body?.camposAdicionais,
+      prescricaoEstruturada:
+        request.body?.prescricaoEstruturada &&
+        typeof request.body.prescricaoEstruturada === "object"
+          ? request.body.prescricaoEstruturada
+          : null,
       identidadeClinica: identidadeClinicaDeContexto(request),
     });
     return response.json({ previa });

@@ -1106,3 +1106,65 @@ main select {
 main label {
   min-width: 0;
 }
+
+/* ---------- Varredura 15: título/nome em cartão nunca corta ----------
+   Nome do paciente sobreposto/truncado em cartão e títulos de
+   cartões cortados: várias telas declaravam nowrap+ellipsis no
+   nome/título do cartão (agenda, confirmações, dashboard de
+   pacientes, cartão do plano). Padrão único: título de cartão e
+   nome de paciente quebram entre palavras, sem ellipsis, sem
+   altura fixa cortando a segunda linha e sem sobrepor o vizinho
+   (o contêiner encolhe com min-width:0, o texto quebra). Vale
+   para o cartão inteiro do sistema, não tela a tela — a vizinha
+   não despadroniza. Tabela e campo mantêm o padrão próprio. */
+main :is(h2, h3, h4) {
+  min-width: 0;
+  max-width: 100%;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  white-space: normal !important;
+  text-overflow: clip !important;
+  overflow-wrap: break-word;
+  line-height: 1.3;
+}
+main :is(
+  [class*="-card"], [class*="-cartao"], [class*="__card"],
+  [class*="-item"], [class*="-header"]
+) :is(h2, h3, h4) {
+  overflow-wrap: break-word;
+}
+main :is(
+  .agenda-upcoming-description strong,
+  .agenda-upcoming-description span,
+  .confirmation-patient-header a,
+  .confirmation-patient-header > div > div > span,
+  .patients-dashboard-list-item strong,
+  .patients-dashboard-list-item span,
+  .patients-ranking-item strong,
+  .patients-person-copy strong,
+  .patients-person-copy small,
+  .plano-tratamento-cartao > div > strong,
+  .plano-tratamento-cartao-abrir > strong
+) {
+  min-width: 0;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  white-space: normal !important;
+  text-overflow: clip !important;
+  overflow-wrap: break-word;
+  line-height: 1.35;
+}
+main :is(
+  .agenda-upcoming-description,
+  .confirmation-patient-header > div,
+  .confirmation-patient-header > div > div,
+  .patients-dashboard-list-item,
+  .patients-ranking-item,
+  .patients-person-copy,
+  .plano-tratamento-cartao-abrir
+) {
+  min-width: 0;
+}

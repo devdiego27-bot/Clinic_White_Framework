@@ -61,6 +61,31 @@ export function modulosFiltroAuditoria(modulo) {
   const normalizado = String(modulo || "").trim().toUpperCase();
   return MODULOS_PAI_AUDITORIA[normalizado] || [normalizado];
 }
+
+// Reversão de produção/repasse ao cancelar conta (varredura 15):
+// a ação é UMA entrada, gravada no módulo da conta
+// (CONTAS_RECEBER/FINANCEIRO) com o detalhe completo na descrição
+// e em dadosNovos.producoesRevertidas. Filtrar por
+// PRODUCAO_REPASSE precisa encontrar essa entrada — antes a busca
+// por módulo retornava 0 e a reversão parecia não auditada.
+export function registroAuditoriaTemReversaoProducaoRepasse(registro) {
+  const revertidas = registro?.dadosNovos?.producoesRevertidas
+    || registro?.dadosNovos?.producoesRevertidasCortesia;
+  if (revertidas && Number(revertidas.quantidade) > 0) return true;
+  return /produ[cç][aã]o\/repasse revertidos/i.test(
+    String(registro?.descricao || ""),
+  );
+}
+
+export function registroAuditoriaCorrespondeModulo(registro, modulo) {
+  const normalizado = String(modulo || "").trim().toUpperCase();
+  if (!normalizado) return true;
+  if (modulosFiltroAuditoria(normalizado).includes(
+    String(registro?.modulo || "").toUpperCase(),
+  )) return true;
+  return normalizado === "PRODUCAO_REPASSE"
+    && registroAuditoriaTemReversaoProducaoRepasse(registro);
+}
 export function modulosAuditoriaDaArea(areaSistema) {
   const exclusivosOutra = Object.entries(MODULOS_EXCLUSIVOS_AREA)
     .filter(([area]) => area !== areaSistema)
@@ -427,7 +452,14 @@ export async function listarAuditorias(
           paginacao: { pagina, limite, total: 0, totalPaginas: 1 },
         });
       }
-      where.modulo = { in: modulosFiltroAuditoria(moduloNormalizado) };
+      // PRODUCAO_REPASSE também casa a entrada única do
+      // cancelamento de conta com reversão (módulo da conta,
+      // detalhe em dadosNovos/descricao — varredura 15): não
+      // restringe no banco, filtra em memória abaixo. Os demais
+      // módulos seguem restringindo no banco como antes.
+      if (moduloNormalizado !== "PRODUCAO_REPASSE") {
+        where.modulo = { in: modulosFiltroAuditoria(moduloNormalizado) };
+      }
     }
 
     if (acao) {
@@ -468,9 +500,24 @@ export async function listarAuditorias(
     let filtradas = encontradas.filter(
       (registro) => auditoriaVisivelNaArea(registro, areaSistema),
     );
+    if (modulo) {
+      filtradas = filtradas.filter(
+        (registro) => registroAuditoriaCorrespondeModulo(registro, modulo),
+      );
+    }
     if (busca) {
       filtradas = filtrarPorBuscaSemAcento(filtradas, busca, [
         "usuarioNome", "usuarioEmail", "descricao", "modulo", "acao", "entidade",
+        // Texto da reversão também pelo detalhe gravado: buscar
+        // "producao repasse", "450" ou "180" encontra a entrada
+        // única mesmo se a descrição legada for genérica.
+        (registro) => (registroAuditoriaTemReversaoProducaoRepasse(registro)
+          ? `producao repasse revertidos ${JSON.stringify(
+            registro.dadosNovos?.producoesRevertidas
+            || registro.dadosNovos?.producoesRevertidasCortesia
+            || {},
+          )}`
+          : ""),
       ]);
     }
     const total = filtradas.length;

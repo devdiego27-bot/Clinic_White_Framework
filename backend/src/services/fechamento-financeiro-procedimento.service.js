@@ -15,6 +15,7 @@ import {
   multiplicarCentavos,
   paraCentavos,
   percentualCentavos,
+  ratearCentavos,
 } from "../utils/dinheiro.js";
 import { valorEfetivoItemPlanoCentavos } from "./producao-profissional.service.js";
 import { valorEfetivoItemCentavos } from "./cobranca-unica.service.js";
@@ -331,6 +332,27 @@ async function buscarItem({
 
               titulo:
                 true,
+
+              desconto:
+                true,
+
+              acrescimo:
+                true,
+
+              valorTotal:
+                true,
+
+              itens: {
+                select: {
+                  id: true,
+                  status: true,
+                  quantidade: true,
+                  valorUnitario: true,
+                  desconto: true,
+                  acrescimo: true,
+                  valorTotal: true,
+                },
+              },
 
               profissionalResponsavelId:
                 true,
@@ -672,6 +694,66 @@ export function calcularRepasseFechamento({
   };
 }
 
+// Varredura 15 (MÉDIA desconto geral não herdado no fechamento):
+// plano 500 com desconto geral 50 (total 450) fechava o item
+// pedindo redigitar 50 — sem redigitar, cobrava 500 divergente do
+// plano/conta; redigitando 500 na cortesia, o item líquido 0 +
+// desconto geral 500 fazia a lista exibir -500 (desconto duplo).
+// Herança única: a fatia do desconto/acréscimo GERAL do plano é
+// rateada pelos itens (peso = líquido do item) e somada ao
+// desconto/acréscimo do item no fechamento. O item gravado
+// preserva desconto/valorTotal originais (pré-geral), então
+// subtotal dos itens - desconto geral + acréscimo geral continua
+// sendo o total do plano em lista, detalhe e conta.
+export function calcularHerancaFechamentoPlano({ plano, item }) {
+  const itens = (plano?.itens || []).filter(
+    (atual) => atual && atual.status !== "CANCELADO",
+  );
+  const pesoItem = (atual) => {
+    const gravado = paraCentavos(atual.valorTotal);
+    if (gravado !== null) return Math.max(0, gravado);
+    return Math.max(
+      0,
+      (multiplicarCentavos(atual.quantidade ?? 1, atual.valorUnitario ?? 0) ?? 0)
+        - (paraCentavos(atual.desconto) ?? 0)
+        + (paraCentavos(atual.acrescimo) ?? 0),
+    );
+  };
+  const pesos = itens.map(pesoItem);
+  const indice = itens.findIndex((atual) => atual.id === item?.id);
+  const descontoGeralCentavos = Math.max(0, paraCentavos(plano?.desconto) ?? 0);
+  const acrescimoGeralCentavos = Math.max(0, paraCentavos(plano?.acrescimo) ?? 0);
+  const fatiaDescontoGeralCentavos = indice >= 0
+    ? (ratearCentavos(descontoGeralCentavos, pesos)[indice] ?? 0)
+    : 0;
+  const fatiaAcrescimoGeralCentavos = indice >= 0
+    ? (ratearCentavos(acrescimoGeralCentavos, pesos)[indice] ?? 0)
+    : 0;
+  const descontoItemCentavos = Math.max(0, paraCentavos(item?.desconto) ?? 0);
+  const acrescimoItemCentavos = Math.max(0, paraCentavos(item?.acrescimo) ?? 0);
+  const descontoHerdadoCentavos = descontoItemCentavos + fatiaDescontoGeralCentavos;
+  const acrescimoHerdadoCentavos = acrescimoItemCentavos + fatiaAcrescimoGeralCentavos;
+  const subtotalCentavos = multiplicarCentavos(
+    item?.quantidade ?? 1,
+    item?.valorUnitario ?? 0,
+  ) ?? 0;
+  return {
+    descontoGeralCentavos,
+    acrescimoGeralCentavos,
+    fatiaDescontoGeralCentavos,
+    fatiaAcrescimoGeralCentavos,
+    descontoItemCentavos,
+    acrescimoItemCentavos,
+    descontoHerdadoCentavos,
+    acrescimoHerdadoCentavos,
+    subtotalCentavos,
+    valorFinalHerdadoCentavos: subtotalCentavos
+      - descontoHerdadoCentavos
+      + acrescimoHerdadoCentavos,
+    temAjusteGeral: descontoGeralCentavos > 0 || acrescimoGeralCentavos > 0,
+  };
+}
+
 export async function listarFechamentosProcedimentos({
   pacienteId,
 }) {
@@ -730,6 +812,27 @@ export async function listarFechamentosProcedimentos({
 
               status:
                 true,
+
+              desconto:
+                true,
+
+              acrescimo:
+                true,
+
+              valorTotal:
+                true,
+
+              itens: {
+                select: {
+                  id: true,
+                  status: true,
+                  quantidade: true,
+                  valorUnitario: true,
+                  desconto: true,
+                  acrescimo: true,
+                  valorTotal: true,
+                },
+              },
 
               profissionalResponsavelId:
                 true,
@@ -837,8 +940,23 @@ export async function listarFechamentosProcedimentos({
       itens.map(
         (
           item,
-        ) => ({
+        ) => {
+          const heranca = calcularHerancaFechamentoPlano({
+            plano: item.plano,
+            item,
+          });
+          return {
           ...item,
+
+          // Desconto/acréscimo herdados do plano (varredura 15):
+          // a tela pré-preenche o fechamento sem redigitar.
+          descontoGeralPlano: deCentavos(heranca.descontoGeralCentavos),
+          acrescimoGeralPlano: deCentavos(heranca.acrescimoGeralCentavos),
+          fatiaDescontoGeralPlano: deCentavos(heranca.fatiaDescontoGeralCentavos),
+          fatiaAcrescimoGeralPlano: deCentavos(heranca.fatiaAcrescimoGeralCentavos),
+          descontoHerdadoFechamento: deCentavos(heranca.descontoHerdadoCentavos),
+          acrescimoHerdadoFechamento: deCentavos(heranca.acrescimoHerdadoCentavos),
+          valorFinalHerdadoFechamento: deCentavos(heranca.valorFinalHerdadoCentavos),
 
           profissionalResponsavelNome:
             item.profissionalResponsavelNome ??
@@ -857,8 +975,8 @@ export async function listarFechamentosProcedimentos({
               item.id,
             ) ??
             null,
+          };
         }),
-      ),
   };
 }
 
@@ -926,6 +1044,12 @@ export async function fecharFinanceiroProcedimento({
     profissional,
   });
 
+  // Herança do desconto/acréscimo geral do plano (varredura 15):
+  // padrão do fechamento é o herdado, sem redigitar.
+  const heranca = calcularHerancaFechamentoPlano({
+    plano: itemInicial.plano,
+    item: itemInicial,
+  });
   const desconto =
     normalizarValor({
       valor:
@@ -935,9 +1059,7 @@ export async function fecharFinanceiroProcedimento({
         "desconto",
 
       padrao:
-        Number(
-          itemInicial.desconto,
-        ),
+        deCentavos(heranca.descontoHerdadoCentavos),
     });
 
   const acrescimo =
@@ -949,20 +1071,24 @@ export async function fecharFinanceiroProcedimento({
         "acrescimo",
 
       padrao:
-        Number(
-          itemInicial.acrescimo,
-        ),
+        deCentavos(heranca.acrescimoHerdadoCentavos),
     });
 
   const justificativaDesconto =
     textoOpcional(
       dados.justificativaDesconto,
-    );
+    ) || (heranca.fatiaDescontoGeralCentavos > 0
+      && (paraCentavos(desconto) ?? 0) === heranca.descontoHerdadoCentavos
+      ? `Desconto geral do plano herdado no fechamento (fatia de ${deCentavos(heranca.fatiaDescontoGeralCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}).`
+      : textoOpcional(itemInicial.justificativaDesconto));
 
   const justificativaAcrescimo =
     textoOpcional(
       dados.justificativaAcrescimo,
-    );
+    ) || (heranca.fatiaAcrescimoGeralCentavos > 0
+      && (paraCentavos(acrescimo) ?? 0) === heranca.acrescimoHerdadoCentavos
+      ? `Acréscimo geral do plano herdado no fechamento (fatia de ${deCentavos(heranca.fatiaAcrescimoGeralCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}).`
+      : textoOpcional(itemInicial.justificativaAcrescimo));
 
   if (
     desconto >
@@ -1011,9 +1137,19 @@ export async function fecharFinanceiroProcedimento({
     );
   }
   const subtotal = deCentavos(subtotalCentavos);
-  const valorFinal = deCentavos(
-    subtotalCentavos - descontoCentavos + acrescimoCentavos,
-  );
+  const valorFinalCentavos = subtotalCentavos - descontoCentavos + acrescimoCentavos;
+  const valorFinal = deCentavos(valorFinalCentavos);
+  // Divergência do desconto geral nunca cobra em silêncio: com
+  // ajuste geral no plano, o fechamento vale a fatia herdada;
+  // mudar o valor exige ajustar o plano antes (orientando).
+  if (heranca.temAjusteGeral
+    && valorFinalCentavos !== heranca.valorFinalHerdadoCentavos) {
+    throw criarErro(
+      `O plano já tem desconto/acréscimo geral: este item fecha por ${deCentavos(heranca.valorFinalHerdadoCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} (desconto herdado de ${deCentavos(heranca.descontoHerdadoCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Informe o desconto herdado ou ajuste o desconto geral do plano antes de fechar; cobrar ${valorFinal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} divergiria do total do plano e da conta.`,
+      422,
+      "DESCONTO_GERAL_PLANO_NAO_HERDADO",
+    );
+  }
 
   const numeroParcelas =
     normalizarInteiro({
@@ -1504,9 +1640,18 @@ export async function fecharFinanceiroProcedimento({
             },
 
             data: {
-              desconto,
+              // Com ajuste geral herdado, o item preserva
+              // desconto/acréscimo/valorTotal pré-geral: gravar o
+              // líquido aqui descontava o geral duas vezes na
+              // lista (cortesia -500). Sem ajuste geral, o
+              // desconto livre do fechamento é do item.
+              desconto: heranca.temAjusteGeral
+                ? deCentavos(heranca.descontoItemCentavos)
+                : desconto,
 
-              acrescimo,
+              acrescimo: heranca.temAjusteGeral
+                ? deCentavos(heranca.acrescimoItemCentavos)
+                : acrescimo,
 
               profissionalResponsavelId:
                 profissional.id,
@@ -1514,8 +1659,13 @@ export async function fecharFinanceiroProcedimento({
               profissionalResponsavelNome:
                 profissional.nome,
 
-              valorTotal:
-                valorFinal,
+              valorTotal: heranca.temAjusteGeral
+                ? deCentavos(
+                  subtotalCentavos
+                    - heranca.descontoItemCentavos
+                    + heranca.acrescimoItemCentavos,
+                )
+                : valorFinal,
 
               justificativaDesconto,
 
@@ -1561,6 +1711,35 @@ export async function fecharFinanceiroProcedimento({
                 ),
             },
           });
+
+      // Total gravado do plano acompanha o fechamento (antes
+      // ficava defasado e detalhe divergia de lista/conta).
+      if (cliente.planoTratamentoOdontologico?.findFirst
+        && cliente.planoTratamentoOdontologico?.update) {
+        const planoAtual = await cliente.planoTratamentoOdontologico.findFirst({
+          where: { id: itemInicial.plano.id },
+          select: {
+            desconto: true,
+            acrescimo: true,
+            itens: {
+              select: { status: true, valorTotal: true },
+            },
+          },
+        }).catch(() => null);
+        if (planoAtual) {
+          const subtotalPlanoCentavos = (planoAtual.itens || [])
+            .reduce((total, itemPlano) => total + (paraCentavos(itemPlano.valorTotal) ?? 0), 0);
+          const totalPlanoCentavos = subtotalPlanoCentavos
+            - (paraCentavos(planoAtual.desconto) ?? 0)
+            + (paraCentavos(planoAtual.acrescimo) ?? 0);
+          if (totalPlanoCentavos >= 0) {
+            await cliente.planoTratamentoOdontologico.update({
+              where: { id: itemInicial.plano.id },
+              data: { valorTotal: deCentavos(totalPlanoCentavos) },
+            });
+          }
+        }
+      }
 
       if (
         custos.length >
@@ -1706,21 +1885,27 @@ export async function fecharFinanceiroProcedimento({
             : null,
         }).catch(() => null);
       }
-      const valorFinalCentavos = paraCentavos(valorFinal) ?? 0;
+      const valorFinalFechamentoCentavos = paraCentavos(valorFinal) ?? 0;
       const valorCobradoEfetivo = fatiaEfetivaCentavos !== null
-        && fatiaEfetivaCentavos < valorFinalCentavos
+        && fatiaEfetivaCentavos < valorFinalFechamentoCentavos
         ? deCentavos(fatiaEfetivaCentavos)
         : valorFinal;
 
       const itemConcluido = itemAtual.status === "CONCLUIDO";
+      // Cortesia no fechamento (valor final zero, sem conta):
+      // produção não nasce prevista sem cobrança (varredura 15).
+      const cortesiaFechamento = valorFinalFechamentoCentavos === 0 && !contaReceber;
       if (!producao && itemConcluido) {
-        const repasseNovo = calcularRepasseFechamento({
+        const repasseCalculado = calcularRepasseFechamento({
           producao: null,
           procedimento: procedimentoCadastro,
           valorCobrado: valorCobradoEfetivo,
           quantidade: quantidadeItem,
           valorTabela,
         });
+        const repasseNovo = cortesiaFechamento
+          ? { ...repasseCalculado, valorBaseRepasse: 0, valorRepasse: 0 }
+          : repasseCalculado;
         producaoAtualizada = await cliente.producaoProfissional.create({
           data: {
             areaSistema: AREA_ODONTOLOGIA,
@@ -1740,12 +1925,17 @@ export async function fecharFinanceiroProcedimento({
             valorRepasseLiquido: arredondarMoeda(
               repasseNovo.valorRepasse - totalCustos,
             ),
-            statusRepasse: "PREVISTO",
+            statusRepasse: cortesiaFechamento ? "CANCELADO" : "PREVISTO",
             produzidoEm: agora,
+            canceladoEm: cortesiaFechamento ? agora : null,
+            observacoes: cortesiaFechamento
+              ? "Cortesia (valor zero): nenhuma conta a receber foi gerada e não há repasse."
+              : null,
             dadosSnapshot: {
               origem: ORIGEM_ODONTOLOGIA,
               planoId: itemInicial.plano.id,
               itemId,
+              cortesia: cortesiaFechamento,
               contaReceberId: contaReceber?.id ?? null,
               pacienteId,
               profissionalId: profissional.id,
@@ -1846,7 +2036,22 @@ export async function fecharFinanceiroProcedimento({
                 valorCustosProfissionais:
                   totalCustos,
 
-                valorRepasseLiquido,
+                valorRepasseLiquido: cortesiaFechamento
+                  && producao.statusRepasse === "PREVISTO"
+                  ? 0
+                  : valorRepasseLiquido,
+
+                ...(cortesiaFechamento && producao.statusRepasse === "PREVISTO"
+                  ? {
+                    statusRepasse: "CANCELADO",
+                    canceladoEm: agora,
+                    liberadoEm: null,
+                    valorRepasse: 0,
+                    valorBaseRepasse: 0,
+                    observacoes:
+                      "Cortesia (valor zero): nenhuma conta a receber foi gerada e não há repasse.",
+                  }
+                  : {}),
               },
             });
 
@@ -1891,9 +2096,15 @@ export async function fecharFinanceiroProcedimento({
       }
 
       return {
+        cortesia: cortesiaFechamento,
+        mensagemConta: contaReceber
+          ? null
+          : "Fechamento como cortesia (valor zero): nenhuma conta a receber foi gerada.",
         contaReutilizada: Boolean(origemContaReutilizada),
         origemContaReutilizada,
-        avisoCobrancaUnica: origemContaReutilizada
+        avisoCobrancaUnica: cortesiaFechamento
+          ? "Cortesia (valor zero): nenhuma conta a receber foi gerada."
+          : origemContaReutilizada
           ? avisoReutilizacaoConta(origemContaReutilizada)
           : null,
 
@@ -1922,6 +2133,12 @@ export async function fecharFinanceiroProcedimento({
           desconto,
 
           acrescimo,
+
+          descontoHerdado: deCentavos(heranca.descontoHerdadoCentavos),
+
+          acrescimoHerdado: deCentavos(heranca.acrescimoHerdadoCentavos),
+
+          fatiaDescontoGeralPlano: deCentavos(heranca.fatiaDescontoGeralCentavos),
 
           valorFinal,
 

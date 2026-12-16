@@ -79,6 +79,14 @@ export interface ItemFechamentoFinanceiroProcedimento {
   desconto: number | string;
   acrescimo: number | string;
   valorTotal: number | string;
+  // Herança do desconto/acréscimo geral do plano (varredura 15).
+  descontoGeralPlano?: number;
+  acrescimoGeralPlano?: number;
+  fatiaDescontoGeralPlano?: number;
+  fatiaAcrescimoGeralPlano?: number;
+  descontoHerdadoFechamento?: number;
+  acrescimoHerdadoFechamento?: number;
+  valorFinalHerdadoFechamento?: number;
 
   status: string;
 

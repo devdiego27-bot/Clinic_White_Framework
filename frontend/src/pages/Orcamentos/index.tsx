@@ -761,19 +761,32 @@ function Orcamentos() {
       <AprovacaoOrcamentoModal
         orcamento={orcamentoParaAprovar}
         onFechar={() => setOrcamentoParaAprovar(null)}
-        onAprovado={() => {
+        onAprovado={(resultado) => {
           // Atualiza a linha na hora (não fica "Rascunho" esperando a
-          // recarga) e depois reconcilia com a API.
+          // recarga) e depois reconcilia com a API. Total aprovado
+          // (cortesia 0 inclusive) substitui o exibido na hora.
           if (orcamentoParaAprovar) {
             setOrcamentos((atuais) =>
               atuais.map((item) =>
                 item.id === orcamentoParaAprovar.id
-                  ? { ...item, status: "APROVADO" as StatusOrcamento, updatedAt: new Date().toISOString() }
+                  ? {
+                      ...item,
+                      status: "APROVADO" as StatusOrcamento,
+                      total:
+                        typeof resultado.total === "number"
+                          ? resultado.total
+                          : item.total,
+                      updatedAt: new Date().toISOString(),
+                    }
                   : item,
               ),
             );
           }
-          mostrarMensagem("Orçamento aprovado e conta sincronizada.");
+          mostrarMensagem(
+            resultado.contaReceberGerada
+              ? "Orçamento aprovado e conta sincronizada."
+              : "Orçamento aprovado como cortesia (valor zero): nenhuma conta a receber foi gerada.",
+          );
           void carregarOrcamentos(paginacao.pagina);
         }}
       />

@@ -127,7 +127,12 @@ export function traduzirEntidadeAuditoria(
 function descricaoTecnica(descricao: string): boolean {
   return (
     /\b(GET|POST|PUT|PATCH|DELETE)\b/.test(descricao) ||
-    /\/[a-z0-9/_-]+/i.test(descricao) ||
+    // Rota de verdade começa com barra após espaço/início
+    // ("/api/..."). Barra colada em palavra é linguagem da
+    // clínica ("Produção/repasse revertidos", varredura 15):
+    // tratar como rota reconstruía a descrição genérica e
+    // escondia produção/repasse e os valores revertidos.
+    /(^|\s)\/[a-z0-9/_-]+/i.test(descricao) ||
     /\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/i.test(descricao) ||
     /\b(api|endpoint|request|payload)\b/i.test(descricao)
   );
