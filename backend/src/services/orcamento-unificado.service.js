@@ -649,9 +649,10 @@ async function garantirSemContaParaCortesia(cliente, vinculo, rotulo) {
 // vinculada antes do desconto de 100%): aprovar sem conta NÃO pode
 // deixar produção/repasse previstos fantasmas sem cobrança para
 // liberar (varredura 14). Produção com outra conta ativa bloqueia
-// orientando cancelar a conta; sem conta ativa, a produção é
-// revertida na mesma transação da aprovação (repasse fechado/pago
-// bloqueia 409 no núcleo de reversão).
+// orientando cancelar a conta; sem conta ativa, a produção
+// concluída é convertida para CORTESIA na mesma transação da
+// aprovação, valor/repasse zerados (varredura 18; repasse
+// fechado/pago bloqueia 409 no núcleo de reversão).
 async function reverterProducoesParaCortesia(cliente, {
   pacienteId, areaSistema, rotulo, condicoes,
 }) {
@@ -661,7 +662,7 @@ async function reverterProducoesParaCortesia(cliente, {
     where: {
       pacienteId,
       areaSistema,
-      statusRepasse: { not: "CANCELADO" },
+      statusRepasse: { notIn: ["CANCELADO", "CORTESIA"] },
       OR: condicoes,
     },
     include: { contaReceber: { select: { id: true, status: true } } },
@@ -679,7 +680,8 @@ async function reverterProducoesParaCortesia(cliente, {
     );
   }
   return reverterProducoesVinculadas(cliente, producoes, {
-    motivo: `Produção/repasse cancelados pela aprovação como cortesia (desconto de 100%, sem conta a receber) deste ${rotulo}.`,
+    destinoCortesia: true,
+    motivo: "Cortesia (valor zero): nenhuma conta a receber foi gerada e não há repasse.",
   });
 }
 

@@ -52,6 +52,7 @@ const STATUS_REPASSE = [
   "EM_FECHAMENTO",
   "COMPENSADO",
   "PAGO",
+  "CORTESIA",
   "CANCELADO",
 ] as const;
 

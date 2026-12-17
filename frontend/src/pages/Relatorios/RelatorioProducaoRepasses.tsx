@@ -1,6 +1,7 @@
 ﻿import type {
   RelatorioProducaoRepasses,
 } from "../../types/relatorios-gerenciais";
+import { nomeStatusRepasse } from "../../utils/status-repasse";
 
 interface Props {
   dados: RelatorioProducaoRepasses;
@@ -46,17 +47,7 @@ function data(valor: string | null | undefined) {
 }
 
 function status(valor: string | null | undefined) {
-  return (valor || "SEM_STATUS")
-    .replaceAll(
-      "_",
-      " ",
-    )
-    .toLowerCase()
-    .replace(
-      /^./,
-      (letra) =>
-        letra.toUpperCase(),
-    );
+  return nomeStatusRepasse(valor);
 }
 
 export default function RelatorioProducaoRepasses({
@@ -82,6 +73,10 @@ export default function RelatorioProducaoRepasses({
     [
       "COMPENSADO",
       "Compensado",
+    ],
+    [
+      "CORTESIA",
+      "Cortesia",
     ],
     [
       "CANCELADO",
@@ -200,6 +195,21 @@ export default function RelatorioProducaoRepasses({
             <small>
               {numero(dados.resumo.cancelados?.quantidade || 0)} produção(ões)
               cancelada(s)
+            </small>
+          </div>
+
+          <div>
+            <span>
+              Cortesias (sem repasse)
+            </span>
+            <strong>
+              {moeda(
+                dados.resumo.cortesias?.valorCobrado || 0,
+              )}
+            </strong>
+            <small>
+              {numero(dados.resumo.cortesias?.quantidade || 0)} produção(ões)
+              em cortesia
             </small>
           </div>
 

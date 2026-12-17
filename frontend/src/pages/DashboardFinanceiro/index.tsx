@@ -50,6 +50,7 @@ import type {
 } from "../../types/dashboard-financeiro";
 
 
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./dashboard-financeiro.css";
 import { rotuloFormaPagamento } from "../../services/area-e-forma-pagamento";
 import { aoAtualizarFinanceiro } from "../../utils/atualizacao-financeira";
@@ -1390,14 +1391,7 @@ function PagamentoRecenteLinha({
           to={`/pacientes/${pagamento.paciente.id}`}
           className="dashboard-patient-cell"
         >
-          <span>
-            {obterNomePaciente(
-              pagamento
-                .paciente.nome,
-            )
-              .charAt(0)
-              .toUpperCase()}
-          </span>
+          <AvatarIniciais nome={obterNomePaciente(pagamento.paciente.nome)} fallback="Paciente" />
 
           <div>
             <strong>

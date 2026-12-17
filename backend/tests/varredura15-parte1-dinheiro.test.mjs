@@ -528,7 +528,7 @@ for (const areaSistema of ["HARMONIZACAO", "ODONTOLOGIA"]) {
     assert.equal(cliente.estado.contasCriadas, 0);
     assert.equal(Number(resultado.valorCobrado), 0);
     assert.equal(Number(resultado.valorRepasse), 0);
-    assert.equal(resultado.statusRepasse, "CANCELADO");
+    assert.equal(resultado.statusRepasse, "CORTESIA");
     assert.match(resultado.avisoCobrancaUnica, /nenhuma conta a receber foi gerada/);
   });
 }

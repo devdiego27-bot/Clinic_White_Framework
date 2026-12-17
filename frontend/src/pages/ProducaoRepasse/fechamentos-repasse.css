@@ -406,12 +406,19 @@
 
 .fechamento-repasse-admin-status {
   display: inline-flex;
+  max-width: 100%;
   min-height: 24px;
   align-items: center;
-  padding: 0 8px;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 3px 8px;
   border-radius: 999px;
   font-size: 8px;
   font-weight: 850;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .fechamento-repasse-admin-status.status-aguardando-pagamento {
@@ -438,7 +445,7 @@
 
 .fechamento-repasse-admin-conta {
   display: flex;
-  min-width: 108px;
+  min-width: 0;
   flex-direction: column;
   gap: 2px;
 }
@@ -680,6 +687,18 @@
 .fechamento-repasse-admin-desfazer:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+
+.fechamento-repasse-admin-desfeito small {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.fechamento-repasse-admin-desfeito small:first-child {
+  margin-top: 0;
+  font-weight: 850;
 }
 
 .fechamento-repasse-admin-feedback {

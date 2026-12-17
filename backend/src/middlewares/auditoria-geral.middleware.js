@@ -643,13 +643,17 @@ export function montarDescricaoAuditoriaGeral({
       style: "currency",
       currency: "BRL",
     });
-    descricao = `${descricao} Produção/repasse revertidos junto: ${revertidas.quantidade} produção(ões) de ${fmt(revertidas.valorProducao)}, repasse de ${fmt(revertidas.valorRepasse)} cancelado(s) (fora dos totais).`;
+    descricao = revertidas.destinoCortesia
+      ? `${descricao} Produção concluída como cortesia: ${revertidas.quantidade} produção(ões) de ${fmt(revertidas.valorProducao)}, repasse de ${fmt(revertidas.valorRepasse)} zerado(s), sem conta a receber (fora dos totais de dinheiro).`
+      : `${descricao} Produção/repasse revertidos junto: ${revertidas.quantidade} produção(ões) de ${fmt(revertidas.valorProducao)}, repasse de ${fmt(revertidas.valorRepasse)} cancelado(s) (fora dos totais).`;
     dadosResumo = {
       ...dadosResumo,
       producoesRevertidas: {
         quantidade: revertidas.quantidade,
         valorProducao: revertidas.valorProducao,
         valorRepasse: revertidas.valorRepasse,
+        destinoCortesia: revertidas.destinoCortesia === true,
+        statusDestino: revertidas.statusDestino || null,
       },
       // Campos planos: o detalhe da tela mostra valores, nunca
       // objeto genérico (varredura 16).

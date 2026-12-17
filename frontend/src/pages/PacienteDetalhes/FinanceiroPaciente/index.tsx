@@ -75,6 +75,7 @@ import BaixaParcelaReceberModal, {
   type DadosBaixaParcela,
 } from "../../../components/FluxoModulos/BaixaParcelaReceberModal";
 import ReciboDocumentoAcoes from "../RecibosPaciente/ReciboDocumentoAcoes";
+import { escolherProfissionalPdfRecibo } from "../../../utils/recibo-pdf";
 import MensagemAcao from "../../../components/MensagemAcao";
 import { aoAtualizarFinanceiro, notificarAtualizacaoFinanceira, saldoExibidoContaCancelada } from "../../../utils/atualizacao-financeira";
 import "./financeiro-paciente.css";
@@ -433,6 +434,11 @@ function FinanceiroPaciente({
     useState<
       ReciboPagamento | null
     >(null);
+  const [reciboParaBaixarPdf, setReciboParaBaixarPdf] = useState("");
+  const [profissionalPdf, setProfissionalPdf] = useState<{
+    reciboId: string;
+    profissionalId: string;
+  } | null>(null);
 
   const [
     mensagem,
@@ -1198,7 +1204,16 @@ function FinanceiroPaciente({
        *
        * Assim o usuário já recebe o número
        * REC-AAAA-NNNNNN.
+       *
+       * Varredura 18: profissional do PDF é opcional — sem
+       * profissional/lista vazia o PDF sai só com a clínica.
+       * Nunca bloqueia emitir/baixar.
        */
+      const profissionalEscolhido =
+        criado.status === "RASCUNHO"
+          ? await escolherProfissionalPdfRecibo(usuario?.id)
+          : null;
+
       const resultado =
         criado.status ===
         "RASCUNHO"
@@ -1209,6 +1224,14 @@ function FinanceiroPaciente({
               recibo:
                 criado,
             };
+
+      if (profissionalEscolhido !== null) {
+        setProfissionalPdf({
+          reciboId: resultado.recibo.id,
+          profissionalId: profissionalEscolhido,
+        });
+        setReciboParaBaixarPdf(resultado.recibo.id);
+      }
 
       atualizarReciboLocal(
         resultado.recibo,
@@ -1296,10 +1319,19 @@ function FinanceiroPaciente({
 
       limparAvisos();
 
+      const profissionalEscolhido =
+        await escolherProfissionalPdfRecibo(usuario?.id);
+
       const resultado =
         await emitirRecibo(
           recibo.id,
         );
+
+      setProfissionalPdf({
+        reciboId: resultado.recibo.id,
+        profissionalId: profissionalEscolhido,
+      });
+      setReciboParaBaixarPdf(resultado.recibo.id);
 
       atualizarReciboLocal(
         resultado.recibo,
@@ -2873,6 +2905,13 @@ function FinanceiroPaciente({
               <ReciboDocumentoAcoes
                 recibo={reciboVisualizado}
                 onAtualizado={atualizarReciboLocal}
+                baixarPdfAoEmitir={reciboParaBaixarPdf === reciboVisualizado.id}
+                profissionalIdInicial={
+                  profissionalPdf?.reciboId === reciboVisualizado.id
+                    ? profissionalPdf.profissionalId || null
+                    : undefined
+                }
+                onPdfProcessado={() => setReciboParaBaixarPdf("")}
               />
               {reciboVisualizado.status === "RASCUNHO" && (
                 <button

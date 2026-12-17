@@ -53,6 +53,7 @@ import {
   usuarioPodeAcessarIndividual,
 } from "../utils/permissoes-usuario";
 
+import AvatarIniciais from "./AvatarIniciais";
 import "./sidebar.css";
 
 interface SidebarProps {
@@ -89,53 +90,6 @@ const nomesArea:
     ODONTOLOGIA:
       "Odontologia",
   };
-
-function obterIniciais(
-  nome:
-    string |
-    null |
-    undefined,
-) {
-  const palavras =
-    String(
-      nome ||
-        "Usu\u00e1rio",
-    )
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean);
-
-  if (
-    palavras.length ===
-    1
-  ) {
-    return palavras[0]
-      .slice(
-        0,
-        2,
-      )
-      .toUpperCase();
-  }
-
-  return (
-    `${palavras[0]?.charAt(0) || ""}${
-      palavras[
-        palavras.length - 1
-      ]?.charAt(0) || ""
-    }`
-  ).toUpperCase();
-}
-
-// Iniciais da marca da clínica (primeiras duas palavras), igual ao
-// monograma da tela de login: "Clínica Sorriso Validação" -> "CS".
-function iniciaisDaMarca(nome: string): string {
-  const palavras = nome.split(/\s+/).filter(Boolean);
-
-  return palavras
-    .slice(0, 2)
-    .map((palavra) => palavra[0]?.toUpperCase() || "")
-    .join("");
-}
 
 function ItemModuloPublicado({
   modulo,
@@ -389,11 +343,7 @@ function Sidebar({
       }`}
     >
       <div className="sidebar-brand">
-        <div className="sidebar-logo">
-          {iniciaisDaMarca(
-            nomeClinicaExibicao(contextoTenant),
-          )}
-        </div>
+        <AvatarIniciais nome={nomeClinicaExibicao(contextoTenant)} tipo="marca" tamanho="marca" />
 
         <div>
           <strong>
@@ -437,6 +387,7 @@ function Sidebar({
         </div>
       </div>
 
+      <div className="sidebar-scroll">
       <div className="sidebar-section">
         <span className="sidebar-section-title">
           {"Gest\u00e3o"}
@@ -966,6 +917,8 @@ function Sidebar({
         </div>
       )}
 
+      </div>
+
       <div className="sidebar-footer">
         <NavLink
           to="/configuracoes/aparencia"
@@ -977,11 +930,7 @@ function Sidebar({
         </NavLink>
 
         <div className="sidebar-user-card">
-          <div className="sidebar-user-avatar">
-            {obterIniciais(
-              usuario.nome,
-            )}
-          </div>
+          <AvatarIniciais nome={usuario.nome} tamanho="rodape" fallback="Usuário" />
 
           <div className="sidebar-user-info">
             <strong>

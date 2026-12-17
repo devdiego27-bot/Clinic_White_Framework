@@ -90,17 +90,16 @@ export default function Perfil() {
     );
   }
 
+  // Mesmo padrão do AvatarIniciais do sistema: primeira + última
+  // palavra (app separado, sem import compartilhado).
+  const palavrasIniciais = (usuario?.nome || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
   const iniciais =
-    usuario?.nome
-      ?.split(/\s+/)
-      .slice(0, 2)
-      .map(
-        (parte) =>
-          parte.charAt(0),
-      )
-      .join("")
-      .toUpperCase() ||
-    "M";
+    palavrasIniciais.length > 1
+      ? `${palavrasIniciais[0].charAt(0)}${palavrasIniciais[palavrasIniciais.length - 1].charAt(0)}`.toUpperCase()
+      : palavrasIniciais[0]?.slice(0, 2).toUpperCase() || "M";
 
   return (
     <div className="page">

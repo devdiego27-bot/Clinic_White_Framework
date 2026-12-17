@@ -40,6 +40,7 @@ import PlanoTratamentoOdontologico
 
 import { abaLegadaEhDocumentos } from "../DocumentosPaciente/documentos-unificados";
 
+import AvatarIniciais from "../../../components/AvatarIniciais";
 import "./navegacao-odontologia.css";
 
 interface OdontologiaPacienteProps {
@@ -150,31 +151,6 @@ function calcularIdade(
 
   // Nascimento futuro/absurdo legado: nunca idade negativa.
   return idade >= 0 && idade <= 130 ? idade : null;
-}
-
-function obterIniciais(
-  nome: string | null | undefined,
-) {
-  const partes =
-    String(nome || "P")
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean);
-
-  if (!partes.length) {
-    return "P";
-  }
-
-  if (partes.length === 1) {
-    return partes[0]
-      .slice(0, 2)
-      .toUpperCase();
-  }
-
-  return (
-    partes[0][0] +
-    partes[partes.length - 1][0]
-  ).toUpperCase();
 }
 
 /* AJUSTES_PERFIL_ODONTO_V21 */
@@ -332,11 +308,7 @@ function OdontologiaPaciente({
 
           <header className="odonto-profile-header">
             <div className="odonto-profile-main">
-              <div className="odonto-profile-avatar">
-                {obterIniciais(
-                  paciente.nome,
-                )}
-              </div>
+              <AvatarIniciais nome={paciente.nome} tamanho="perfil" fallback="Paciente" />
 
               <div className="odonto-profile-copy">
                 <span className="odonto-profile-eyebrow">

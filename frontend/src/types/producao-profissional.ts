@@ -8,6 +8,7 @@ export type StatusRepasseProfissional =
   | "EM_FECHAMENTO"
   | "COMPENSADO"
   | "PAGO"
+  | "CORTESIA"
   | "CANCELADO";
 
 export type OrigemProducaoProfissional =
@@ -31,6 +32,7 @@ export type BloqueioLiberacaoRepasse =
   | "SEM_CONTA_RECEBER"
   | "PACIENTE_NAO_QUITOU"
   | "STATUS_NAO_PREVISTO"
+  | "CORTESIA_SEM_REPASSE"
   | null;
 
 export interface ElegibilidadeLiberacaoRepasse {
@@ -140,6 +142,9 @@ export interface ProducaoProfissional {
   statusRepasse:
     StatusRepasseProfissional;
 
+  cortesia?:
+    boolean;
+
   liberacaoRepasse:
     ElegibilidadeLiberacaoRepasse;
 
@@ -194,6 +199,9 @@ export interface ResumoProducaoProfissional {
     number;
 
   cancelados:
+    ResumoStatusRepasse;
+
+  cortesias?:
     ResumoStatusRepasse;
 
   definicaoTotais:

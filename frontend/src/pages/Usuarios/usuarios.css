@@ -274,11 +274,16 @@
   position: absolute;
   top: 50%;
   left: 13px;
+  width: 16px;
+  height: 16px;
   transform: translateY(-50%);
   color: #8c948e;
+  pointer-events: none;
 }
 
-.users-search-field input {
+/* Especificidade maior que `.users-filters input:not(...)`
+   (padding: 0 12px): sem isto o ícone cobria a 1ª letra. */
+.users-filters .users-search-field input {
   padding-left: 38px;
 }
 
@@ -366,24 +371,6 @@
   display: flex;
   align-items: center;
   gap: 11px;
-}
-
-.users-avatar {
-  width: 39px;
-  height: 39px;
-  flex: 0 0 39px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  color: #ffffff;
-  background:
-    linear-gradient(
-      135deg,
-      #6f7a72,
-      #929b94
-    );
-  font-size: 0.78rem;
-  font-weight: 850;
 }
 
 .users-user-cell strong,

@@ -591,7 +591,7 @@ for (const areaSistema of ["HARMONIZACAO", "ODONTOLOGIA"]) {
     assert.equal(resultado.conta, null);
     assert.equal(cliente.estado.contasCriadas, 0);
     assert.equal(resultado.producoesRevertidasCortesia.quantidade, 1);
-    assert.equal(producao.statusRepasse, "CANCELADO");
+    assert.equal(producao.statusRepasse, "CORTESIA");
     assert.equal(resumirTotaisProducao([producao]).valorCobrado, 0);
   });
 }
@@ -612,7 +612,7 @@ test("cortesia 100% plano: sem conta e produção do item revertida; com conta a
   assert.equal(resultado.cortesia, true);
   assert.equal(resultado.conta, null);
   assert.equal(cliente.estado.contasCriadas, 0);
-  assert.equal(producao.statusRepasse, "CANCELADO");
+  assert.equal(producao.statusRepasse, "CORTESIA");
 
   const contaAtiva = conta450({ id: "conta-ativa", evolucaoClinicaId: null });
   const producaoComConta = producao450({

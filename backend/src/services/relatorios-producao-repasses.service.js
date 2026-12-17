@@ -11,6 +11,7 @@ const STATUS_PRODUCAO = [
   "COMPENSADO",
   "PAGO",
   "CANCELADO",
+  "CORTESIA",
 ];
 
 function decimalParaCentavos(valor) {
@@ -99,11 +100,11 @@ function serializarAcumulador(acumulador) {
   };
 }
 
-// Totais do relatório sem canceladas (varredura 13): total geral,
-// por profissional e por procedimento somam só produções válidas;
-// canceladas ficam separadas em porStatus.CANCELADO e no resumo.
-// Antes o relatório incluía o repasse cancelado nos totais, igual
-// à tela de Produção/Repasse — os dois agora usam a mesma regra.
+// Totais do relatório (varreduras 13/18): dinheiro soma só
+// produções com cobrança/repasse; canceladas e cortesias ficam
+// separadas (porStatus.CANCELADO/CORTESIA e resumo). A quantidade
+// conta as concluídas válidas, incluindo cortesia. Mesma regra da
+// tela de Produção/Repasse.
 export function agregarProducoesRelatorio(producoes = []) {
   const total = novoAcumulador();
   const porStatus = Object.fromEntries(
@@ -122,6 +123,7 @@ export function agregarProducoesRelatorio(producoes = []) {
         profissionalNome: producao.profissionalNome,
         ...novoAcumulador(),
         cancelados: novoAcumulador(),
+        cortesias: novoAcumulador(),
         status: Object.fromEntries(STATUS_PRODUCAO.map((status) => [status, 0])),
       };
       porProfissional.set(producao.profissionalId, profissional);
@@ -137,12 +139,20 @@ export function agregarProducoesRelatorio(producoes = []) {
         procedimentoNome: producao.procedimentoNome || "Procedimento nao informado",
         ...novoAcumulador(),
         cancelados: novoAcumulador(),
+        cortesias: novoAcumulador(),
       };
       porProcedimento.set(chaveProcedimento, procedimentoItem);
     }
     if (producao.statusRepasse === "CANCELADO") {
       acumular(profissional.cancelados, producao);
       acumular(procedimentoItem.cancelados, producao);
+    } else if (producao.statusRepasse === "CORTESIA") {
+      // Concluída: conta na quantidade, fora do dinheiro.
+      total.quantidade += 1;
+      profissional.quantidade += 1;
+      procedimentoItem.quantidade += 1;
+      acumular(profissional.cortesias, producao);
+      acumular(procedimentoItem.cortesias, producao);
     } else {
       acumular(total, producao);
       acumular(profissional, producao);
@@ -213,6 +223,9 @@ function serializarProducao(producao) {
 
     statusRepasse:
       producao.statusRepasse,
+
+    cortesia:
+      producao.statusRepasse === "CORTESIA",
 
     produzidoEm:
       producao.produzidoEm,
@@ -512,6 +525,8 @@ export async function obterRelatorioProducaoRepasses({
 
         cancelados: serializarAcumulador(item.cancelados),
 
+        cortesias: serializarAcumulador(item.cortesias),
+
         status:
           item.status,
       }),
@@ -533,6 +548,8 @@ export async function obterRelatorioProducaoRepasses({
         ),
 
         cancelados: serializarAcumulador(item.cancelados),
+
+        cortesias: serializarAcumulador(item.cortesias),
       }),
     );
 
@@ -579,8 +596,10 @@ export async function obterRelatorioProducaoRepasses({
 
       cancelados: statusSerializados.CANCELADO,
 
+      cortesias: statusSerializados.CORTESIA,
+
       definicaoTotais:
-        "Totais líquidos excluem produções canceladas; canceladas aparecem separadas em Cancelados (fora dos totais).",
+        "Totais de dinheiro excluem produções canceladas e cortesias (valor zero, sem repasse); canceladas e cortesias aparecem separadas, e a quantidade inclui as cortesias concluídas.",
 
       valorPago,
 

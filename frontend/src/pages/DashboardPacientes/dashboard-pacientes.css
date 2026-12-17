@@ -464,24 +464,6 @@
   background: #f7f0e3;
 }
 
-.patients-list-avatar {
-  display: flex;
-  width: 38px;
-  height: 38px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  background:
-    linear-gradient(
-      135deg,
-      var(--primary),
-      #b39454
-    );
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 850;
-}
-
 .patients-dashboard-list-item > div:nth-child(2) {
   min-width: 0;
 }
@@ -495,7 +477,7 @@
   white-space: nowrap;
 }
 
-.patients-dashboard-list-item span {
+.patients-dashboard-list-item > div > span {
   display: block;
   margin-top: 4px;
   overflow: hidden;

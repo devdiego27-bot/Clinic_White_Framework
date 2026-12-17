@@ -1254,3 +1254,25 @@ html body main .marketing-kpi {
 html body main .marketing-dashboard-columns {
   align-items: start !important;
 }
+
+/* ---------- Varredura 18: badge de status em tabela ----------
+   "Aguardando pagamento" cortava/sobrepunha na tabela de
+   fechamentos (12 colunas, layout fixo a 1257px): badge com
+   nowrap/min-width estourava a coluna. Padrão único: badge cabe
+   na coluna, quebra entre palavras, texto centrado, nada
+   sobrepõe a vizinha. */
+html body main table:not(.fc table):not(.budget-document table)
+  :is(td, th)
+  :is(
+    [class*="-status"],
+    [class*="status-"],
+    [class*="-badge"],
+    [class*="badge-"]
+  ) {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  white-space: normal !important;
+  overflow-wrap: break-word !important;
+  text-align: center !important;
+  line-height: 1.2 !important;
+}

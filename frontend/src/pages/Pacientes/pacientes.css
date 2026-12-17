@@ -626,7 +626,6 @@
   }
 }
 
-
 /* ==========================================================
    REDESIGN_PACIENTES_HOMOLOGACAO_V3
    ========================================================== */
@@ -897,7 +896,6 @@
   }
 }
 
-
 /* ==========================================================
    PACIENTES_LISTA_PREMIUM_V4
    ========================================================== */
@@ -995,7 +993,6 @@
     );
 }
 
-
 /* ----------------------------------------------------------
    FILTROS
    ---------------------------------------------------------- */
@@ -1090,36 +1087,15 @@ input:focus {
     );
 }
 
-
 /* ----------------------------------------------------------
    PACIENTE / AVATAR
    ---------------------------------------------------------- */
 
 .patients-person-cell {
   display: flex;
-  min-width: 220px;
+  min-width: 0;
   align-items: center;
   gap: 11px;
-}
-
-.patients-person-avatar {
-  display: inline-flex;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #dfd3c0;
-  border-radius: 12px;
-  background:
-    linear-gradient(
-      135deg,
-      #f6efdf,
-      #eadbc0
-    );
-  color: #8a6530;
-  font-size: 12px;
-  font-weight: 900;
 }
 
 .patients-person-copy {
@@ -1139,7 +1115,6 @@ input:focus {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 
 /* ----------------------------------------------------------
    ACOES
@@ -1186,7 +1161,6 @@ input:focus {
   color: #a14d4d;
 }
 
-
 /* ----------------------------------------------------------
    TABELA
    ---------------------------------------------------------- */
@@ -1219,7 +1193,6 @@ thead {
 tbody tr:hover {
   background: #fbfaf7;
 }
-
 
 /* ----------------------------------------------------------
    RESPONSIVO
@@ -1279,7 +1252,6 @@ tbody tr:hover {
     min-width: 180px;
   }
 }
-
 
 /* ==========================================================
    PACIENTE_MULTIAREA_INTERFACE_V12

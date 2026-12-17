@@ -53,7 +53,7 @@ import type {
 
 import { exemplosPorArea } from "../../utils/area-sistema";
 import {
-  substituirMarcadorTamanhoFonte,
+  quebrasPreservadas,
   TAMANHOS_FONTE_DOCUMENTO,
 } from "../../utils/tamanho-fonte-editor";
 import {
@@ -621,17 +621,167 @@ function ModelosDocumentos() {
     }
   }, []);
 
+  // Envolve cada nó de texto da seleção num elemento novo, sem
+  // tocar em blocos/<br>/espaços: formatação nunca junta frases
+  // removendo quebra (varredura 18, "PDF.TESTE"). Se todos os nós
+  // já estão dentro da mesma tag, desembrulha (liga/desliga).
+  function envolverSelecao(
+    criarElemento: () => HTMLElement,
+    tagDesembrulhar?: string,
+  ): boolean {
+    const editor = editorRef.current;
+    const selecao = window.getSelection();
+
+    if (
+      !editor ||
+      !selecao ||
+      selecao.rangeCount === 0 ||
+      selecao.isCollapsed ||
+      !editor.contains(selecao.anchorNode)
+    ) {
+      return false;
+    }
+
+    const range = selecao.getRangeAt(0);
+
+    // Parte os nós de texto nas bordas da seleção (fim primeiro
+    // para não deslocar o início).
+    if (
+      range.endContainer.nodeType === Node.TEXT_NODE &&
+      range.endOffset > 0 &&
+      range.endOffset <
+        (range.endContainer.textContent || "").length
+    ) {
+      (range.endContainer as Text).splitText(range.endOffset);
+    }
+    if (
+      range.startContainer.nodeType === Node.TEXT_NODE &&
+      range.startOffset > 0 &&
+      range.startOffset <
+        (range.startContainer.textContent || "").length
+    ) {
+      const restante = (range.startContainer as Text).splitText(
+        range.startOffset,
+      );
+      range.setStart(restante, 0);
+    }
+
+    const nos: Text[] = [];
+    const caminhante = document.createTreeWalker(
+      editor,
+      NodeFilter.SHOW_TEXT,
+    );
+    let noAtual = caminhante.nextNode();
+    while (noAtual) {
+      const texto = noAtual as Text;
+      if (
+        range.intersectsNode(texto) &&
+        (texto.textContent || "").trim()
+      ) {
+        nos.push(texto);
+      }
+      noAtual = caminhante.nextNode();
+    }
+
+    if (nos.length === 0) {
+      return false;
+    }
+
+    const ancestrais = tagDesembrulhar
+      ? nos.map((no) => {
+          let atual: Node | null = no.parentNode;
+          while (atual && atual !== editor) {
+            if (
+              atual instanceof HTMLElement &&
+              atual.tagName === tagDesembrulhar
+            ) {
+              return atual;
+            }
+            atual = atual.parentNode;
+          }
+          return null;
+        })
+      : [];
+
+    if (
+      tagDesembrulhar &&
+      ancestrais.every((ancestral) => ancestral !== null)
+    ) {
+      for (const ancestral of new Set(ancestrais)) {
+        const pai = ancestral?.parentNode;
+        if (!ancestral || !pai) continue;
+        while (ancestral.firstChild) {
+          pai.insertBefore(ancestral.firstChild, ancestral);
+        }
+        pai.removeChild(ancestral);
+      }
+      salvarSelecaoEditor();
+      return true;
+    }
+
+    const envolvidos: HTMLElement[] = [];
+    for (const no of nos) {
+      const elemento = criarElemento();
+      no.parentNode?.insertBefore(elemento, no);
+      elemento.appendChild(no);
+      envolvidos.push(elemento);
+    }
+
+    const novoRange = document.createRange();
+    novoRange.setStartBefore(envolvidos[0]);
+    novoRange.setEndAfter(envolvidos[envolvidos.length - 1]);
+    selecao.removeAllRanges();
+    selecao.addRange(novoRange);
+    salvarSelecaoEditor();
+    return true;
+  }
+
   function executarComando(
     comando: string,
     valor?: string,
   ) {
-    editorRef.current?.focus();
+    const editor = editorRef.current;
+    if (!editor) {
+      return;
+    }
+    editor.focus();
 
+    // Formatação inline manual (sem execCommand): preserva
+    // quebra/espaço entre frases por construção.
+    const tagsInline: Record<string, string> = {
+      bold: "STRONG",
+      italic: "EM",
+      underline: "U",
+    };
+    const tag = tagsInline[comando];
+    if (tag) {
+      const htmlAntes = editor.innerHTML;
+      if (
+        envolverSelecao(
+          () => document.createElement(tag),
+          tag,
+        )
+      ) {
+        if (!quebrasPreservadas(htmlAntes, editor.innerHTML)) {
+          editor.innerHTML = htmlAntes;
+        }
+        return;
+      }
+      // Sem seleção: cai no execCommand (estilo de digitação).
+    }
+
+    const htmlAntes = editor.innerHTML;
     document.execCommand(
       comando,
       false,
       valor,
     );
+    // Guarda: comando de bloco que juntar frases é desfeito —
+    // preservar o texto vale mais que aplicar a formatação.
+    if (!quebrasPreservadas(htmlAntes, editor.innerHTML)) {
+      editor.innerHTML = htmlAntes;
+    }
+    salvarSelecaoEditor();
   }
 
   function salvarSelecaoEditor() {
@@ -706,37 +856,19 @@ function ModelosDocumentos() {
       return;
     }
 
-    document.execCommand(
-      "styleWithCSS",
-      false,
-      "false",
-    );
-    document.execCommand(
-      "fontSize",
-      false,
-      "7",
-    );
+    // Wrap manual por nó de texto (varredura 18): o caminho antigo
+    // (execCommand fontSize + reescrever innerHTML) podia remover
+    // a quebra entre frases ("PDF.TESTE"). Blocos, <br> e espaços
+    // ficam intactos; só o texto selecionado ganha o tamanho.
+    const htmlAntes = editor.innerHTML;
+    const aplicado = envolverSelecao(() => {
+      const span = document.createElement("span");
+      span.style.fontSize = `${tamanhoPt}pt`;
+      return span;
+    });
 
-    editor.innerHTML =
-      substituirMarcadorTamanhoFonte(
-        editor.innerHTML,
-        tamanhoPt,
-      );
-
-    const aplicado =
-      editor.querySelector<HTMLElement>(
-        "[data-tamanho-fonte-aplicado]",
-      );
-
-    if (aplicado) {
-      aplicado.removeAttribute(
-        "data-tamanho-fonte-aplicado",
-      );
-
-      const range = document.createRange();
-      range.selectNodeContents(aplicado);
-      selecao.removeAllRanges();
-      selecao.addRange(range);
+    if (aplicado && !quebrasPreservadas(htmlAntes, editor.innerHTML)) {
+      editor.innerHTML = htmlAntes;
     }
 
     salvarSelecaoEditor();

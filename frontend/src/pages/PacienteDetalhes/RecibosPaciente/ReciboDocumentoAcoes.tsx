@@ -45,6 +45,11 @@ interface ProfissionalRecibo {
   numeroRegistroProfissional?: string | null;
   ufRegistroProfissional?: string | null;
   especialidadeProfissional?: string | null;
+  // Contrato varredura 18: incompleto/sem acesso vem na lista,
+  // nunca bloqueia o PDF.
+  registroCompleto?: boolean;
+  camposFaltantes?: string[];
+  semLogin?: boolean;
 }
 
 interface DocumentoRecibo {
@@ -74,6 +79,9 @@ interface Props {
   // o pai liga esta flag logo após emitir.
   baixarPdfAoEmitir?: boolean;
   onPdfProcessado?: () => void;
+  // Profissional escolhido ao emitir: id = assina; null = só com
+  // a clínica (decidido); undefined = ainda não decidido.
+  profissionalIdInicial?: string | null;
 }
 
 function documentoDoRecibo(
@@ -600,6 +608,7 @@ export default function ReciboDocumentoAcoes({
   onAtualizado,
   baixarPdfAoEmitir = false,
   onPdfProcessado,
+  profissionalIdInicial,
 }: Props) {
   const {
     usuario,
@@ -644,7 +653,7 @@ export default function ReciboDocumentoAcoes({
     setProfissionalId,
   ] =
     useState(
-      "",
+      profissionalIdInicial || "",
     );
 
   const [
@@ -664,6 +673,7 @@ export default function ReciboDocumentoAcoes({
     );
 
   const [sucesso, setSucesso] = useState("");
+  const [avisoCadastro, setAvisoCadastro] = useState("");
   const [profissionaisCarregados, setProfissionaisCarregados] =
     useState(false);
 
@@ -775,43 +785,32 @@ export default function ReciboDocumentoAcoes({
     return atualizado;
   }
 
-  async function prepararDocumento(profissionalEscolhido = profissionalId) {
-    if (!profissionalEscolhido) {
-      setSucesso("");
-      setErro(
-        profissionaisCarregados && profissionais.length === 0
-          ? "Não foi possível gerar o PDF: nenhum profissional com profissão e registro profissional completo (conselho, número e UF) está cadastrado para esta área. Complete o cadastro do profissional em Usuários e tente novamente."
-          : "Selecione o profissional responsável pelo recibo para gerar o PDF.",
-      );
-
-      return;
-    }
-
+  async function prepararDocumento(
+    profissionalEscolhido: string | null = profissionalId || null,
+  ) {
     try {
-      setErro(
-        "",
+      setErro("");
+      setAvisoCadastro("");
+      setProcessando("preparar");
+
+      // Profissional opcional (varredura 18): sem seleção — ou sem
+      // nenhum profissional na área — gera só com a clínica.
+      const resposta = await api.post(
+        `/recibos/${encodeURIComponent(recibo.id)}/documento`,
+        profissionalEscolhido
+          ? { profissionalId: profissionalEscolhido }
+          : {},
       );
 
-      setProcessando(
-        "preparar",
-      );
+      const aviso = (
+        resposta.data as { avisoCadastroProfissional?: string | null }
+      )?.avisoCadastroProfissional;
+      if (aviso) {
+        setAvisoCadastro(aviso);
+      }
 
-      await api.post(
-        `/recibos/${encodeURIComponent(
-          recibo.id,
-        )}/documento`,
-        {
-          profissionalId: profissionalEscolhido,
-        },
-      );
-
-      const atualizado =
-        await atualizar();
-
-      const documentoPreparado =
-        documentoDoRecibo(
-          atualizado,
-        );
+      const atualizado = await atualizar();
+      const documentoPreparado = documentoDoRecibo(atualizado);
 
       if (!documentoPreparado) {
         throw new Error(
@@ -819,26 +818,17 @@ export default function ReciboDocumentoAcoes({
         );
       }
 
-      // "Gerar PDF" baixa o PDF na mesma ação (antes só preparava o
-      // documento e o usuário precisava clicar de novo em Baixar).
       const pdf = await gerarPdfRecibo(documentoPreparado);
       baixarBlob(pdf, nomeArquivo);
       setSucesso(
         `PDF do recibo ${recibo.numero || ""} gerado e baixado com sucesso.`.replace("  ", " "),
       );
-    }
-    catch (falha) {
+    } catch (falha) {
       setErro(
-        mensagemErro(
-          falha,
-          "Não foi possível preparar o PDF do recibo.",
-        ),
+        mensagemErro(falha, "Não foi possível preparar o PDF do recibo."),
       );
-    }
-    finally {
-      setProcessando(
-        "",
-      );
+    } finally {
+      setProcessando("");
     }
   }
 
@@ -887,9 +877,8 @@ export default function ReciboDocumentoAcoes({
 
   const tentouBaixarAoEmitir = useRef(false);
 
-  // Emitiu -> gera e baixa o PDF sem segundo clique. Se houver mais
-  // de um profissional elegível e nenhum selecionado, orienta a
-  // escolher no seletor (o recibo já está emitido).
+  // Emitiu -> gera e baixa o PDF sem segundo clique, com o
+  // profissional escolhido ou só com a clínica (opcional).
   useEffect(() => {
     if (
       !baixarPdfAoEmitir ||
@@ -904,24 +893,22 @@ export default function ReciboDocumentoAcoes({
       void baixarPdf().finally(() => onPdfProcessado?.());
       return;
     }
-    if (!profissionaisCarregados) return;
+    if (profissionalIdInicial === undefined && !profissionaisCarregados) {
+      return;
+    }
     tentouBaixarAoEmitir.current = true;
     const escolhido =
-      profissionalId ||
-      (profissionais.length === 1 ? profissionais[0].id : "") ||
-      profissionais.find((profissional) => profissional.id === usuario?.id)?.id ||
-      "";
+      profissionalIdInicial !== undefined
+        ? profissionalIdInicial
+        : profissionalId ||
+          (profissionais.length === 1 ? profissionais[0].id : "") ||
+          profissionais.find((profissional) => profissional.id === usuario?.id)
+            ?.id ||
+          null;
     if (escolhido) {
       setProfissionalId(escolhido);
-      void prepararDocumento(escolhido).finally(() => onPdfProcessado?.());
-    } else {
-      setErro(
-        profissionais.length === 0
-          ? "Recibo emitido. Para baixar o PDF, complete o cadastro do profissional (profissão e registro completo) em Usuários e clique em Gerar PDF."
-          : "Recibo emitido. Selecione o profissional responsável ao lado e clique em Gerar PDF para baixar.",
-      );
-      onPdfProcessado?.();
     }
+    void prepararDocumento(escolhido).finally(() => onPdfProcessado?.());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     baixarPdfAoEmitir,
@@ -1154,7 +1141,7 @@ export default function ReciboDocumentoAcoes({
               className="recibos-profissional-select"
             >
               <option value="">
-                Profissional
+                Só com a clínica
               </option>
 
               {profissionais.map(
@@ -1173,18 +1160,15 @@ export default function ReciboDocumentoAcoes({
                       profissional.nome
                     }
                     {
-                      profissional
-                        .numeroRegistroProfissional
-                        ? ` - ${
-                            profissional
-                              .conselhoProfissional ||
-                            ""
-                          } ${
-                            profissional
-                              .numeroRegistroProfissional
-                          }`
+                      profissional.numeroRegistroProfissional
+                        ? ` - ${profissional.conselhoProfissional || ""} ${profissional.numeroRegistroProfissional}`
                         : ""
                     }
+                    {profissional.registroCompleto === false
+                      ? " · registro incompleto"
+                      : profissional.semLogin
+                        ? " · sem acesso"
+                        : ""}
                   </option>
                 ),
               )}
@@ -1215,7 +1199,7 @@ export default function ReciboDocumentoAcoes({
           "EMITIDO" &&
         !podePreparar && (
           <small>
-            PDF aguardando preparação.
+            PDF pendente: peça à recepção/financeiro para gerar.
           </small>
         )}
 
@@ -1302,25 +1286,21 @@ export default function ReciboDocumentoAcoes({
           </button>
         )}
 
-      {!documento &&
-        recibo.status === "EMITIDO" &&
-        podePreparar &&
-        profissionaisCarregados &&
-        profissionais.length === 0 && (
-          <small style={{ width: "100%", color: "#9f2d2d" }} role="alert">
-            Nenhum profissional com profissão e registro profissional
-            completo (conselho, número e UF) cadastrado para esta área:
-            o PDF do recibo não pode ser gerado até completar o cadastro
-            em Usuários.
-          </small>
-        )}
-
       {sucesso && (
         <small
           style={{ width: "100%", color: "#1e6b3a" }}
           role="status"
         >
           {sucesso}
+        </small>
+      )}
+
+      {avisoCadastro && (
+        <small
+          style={{ width: "100%", color: "#82612c" }}
+          role="status"
+        >
+          {avisoCadastro}
         </small>
       )}
 

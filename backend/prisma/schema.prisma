@@ -1394,6 +1394,10 @@ enum StatusRepasseProfissional {
   COMPENSADO
   PAGO
   CANCELADO
+  // Varredura 18: procedimento concluído como cortesia (valor zero,
+  // sem conta a receber e sem repasse). Terminal e distinto de
+  // CANCELADO (cancelamento real do ato/conta).
+  CORTESIA
 }
 
 enum StatusFechamentoRepasseProfissional {

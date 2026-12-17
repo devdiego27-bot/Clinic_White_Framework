@@ -73,6 +73,7 @@ import type {
 import { formatarDataPura } from "../../utils/busca-e-datas";
 import { confirmarInterno } from "../../utils/dialogo-interno";
 import AvisoSemProfissionais from "../../components/AvisoSemProfissionais";
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./laboratorio-protese.css";
 
 interface AvisoTela {
@@ -1014,11 +1015,7 @@ function PaginaLaboratorioProtese() {
               >
                 <div className="protese-detail-main">
                   <div className="protese-detail-patient">
-                    <span className="protese-patient-avatar">
-                      {(detalhe.paciente?.nome || "P")
-                        .charAt(0)
-                        .toUpperCase()}
-                    </span>
+                    <AvatarIniciais nome={detalhe.paciente?.nome} fallback="Paciente" />
                     <div>
                       <Link to={`/pacientes/${detalhe.pacienteId}`}>
                         {detalhe.paciente?.nome || "Paciente sem nome"}
@@ -1592,11 +1589,7 @@ function PaginaLaboratorioProtese() {
                   onClick={() => void abrirDetalhe(pedido)}
                 >
                   <span className="protese-card-main">
-                    <span className="protese-patient-avatar">
-                      {(pedido.paciente?.nome || "P")
-                        .charAt(0)
-                        .toUpperCase()}
-                    </span>
+                    <AvatarIniciais nome={pedido.paciente?.nome} fallback="Paciente" />
                     <span className="protese-card-info">
                       <strong>
                         {pedido.paciente?.nome || "Paciente sem nome"}

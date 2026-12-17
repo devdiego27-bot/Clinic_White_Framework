@@ -1,0 +1,62 @@
+/* Avatar único de iniciais (varredura 18): quadrado do tema,
+   iniciais centradas, sem corte nem vazamento em lista, tabela,
+   topo, rodapé ou perfil. Especificidade `html body` + !important
+   nas propriedades de caixa para nenhuma regra de célula de tela
+   (ex.: `.auditoria-user-cell span { display: block }`, causa do
+   "DE" vazando) nem a camada de tabelas do design system
+   (min-width: 0 / white-space: normal nos spans da tabela)
+   deformar o avatar. */
+html body main .avatar-iniciais,
+html body .avatar-iniciais {
+  --avatar-tamanho: 38px;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  width: var(--avatar-tamanho) !important;
+  height: var(--avatar-tamanho) !important;
+  min-width: var(--avatar-tamanho) !important;
+  max-width: var(--avatar-tamanho) !important;
+  flex: 0 0 var(--avatar-tamanho) !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border-radius: calc(var(--avatar-tamanho) * 0.32) !important;
+  background:
+    linear-gradient(
+      135deg,
+      var(--primary),
+      var(--primary-active)
+    ) !important;
+  color: var(--primary-foreground) !important;
+  font-size: calc(var(--avatar-tamanho) * 0.34) !important;
+  font-weight: 850 !important;
+  letter-spacing: 0 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  user-select: none;
+}
+
+html body .avatar-iniciais--lista {
+  --avatar-tamanho: 38px;
+}
+
+html body .avatar-iniciais--rodape {
+  --avatar-tamanho: 40px;
+}
+
+html body .avatar-iniciais--marca {
+  --avatar-tamanho: 48px;
+}
+
+html body .avatar-iniciais--perfil {
+  --avatar-tamanho: 68px;
+}
+
+@media (max-width: 700px) {
+  html body .avatar-iniciais--perfil {
+    --avatar-tamanho: 56px;
+  }
+}

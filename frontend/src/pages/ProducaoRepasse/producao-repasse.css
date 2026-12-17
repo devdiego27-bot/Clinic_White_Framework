@@ -151,7 +151,7 @@
   color: #a0998e;
 }
 
-.producao-repasse-busca input {
+.producao-repasse-filtros .producao-repasse-busca input {
   padding-left: 33px;
 }
 
@@ -334,6 +334,11 @@
 .icone.pago {
   background: #e2f1eb;
   color: #347257;
+}
+
+.icone.cortesia {
+  background: #e8e4f5;
+  color: #5b4a8a;
 }
 
 .producao-repasse-card {
@@ -530,7 +535,10 @@
   border-radius: 999px;
   font-size: 8px;
   font-weight: 850;
-  white-space: nowrap;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .producao-repasse-status.status-previsto {
@@ -546,6 +554,22 @@
 .producao-repasse-status.status-pago {
   background: #dfefe7;
   color: #2f7051;
+}
+
+.producao-repasse-status.status-em-fechamento {
+  background: #f3ead9;
+  color: #82612c;
+}
+
+.producao-repasse-status.status-compensado {
+  background: #e5f1e8;
+  color: #397650;
+}
+
+/* Cortesia concluída: badge próprio, nunca o de cancelado. */
+.producao-repasse-status.status-cortesia {
+  background: #e8e4f5;
+  color: #5b4a8a;
 }
 
 .producao-repasse-status.status-cancelado {

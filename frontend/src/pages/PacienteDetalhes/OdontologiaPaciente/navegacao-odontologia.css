@@ -174,7 +174,6 @@
   }
 }
 
-
 /* ==========================================================
    PERFIL_PREMIUM_PACIENTE_ODONTO_V11
    ========================================================== */
@@ -236,26 +235,6 @@
   min-width: 0;
   align-items: center;
   gap: 17px;
-}
-
-.odonto-profile-avatar {
-  display: inline-flex;
-  width: 68px;
-  height: 68px;
-  flex: 0 0 68px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #dcc9aa;
-  border-radius: 20px;
-  background:
-    linear-gradient(
-      135deg,
-      #f4ead8,
-      #e7d5b5
-    );
-  color: #87622f;
-  font-size: 21px;
-  font-weight: 900;
 }
 
 .odonto-profile-copy {
@@ -494,14 +473,6 @@
 @media (max-width: 700px) {
   .odonto-profile-header {
     padding: 17px;
-  }
-
-  .odonto-profile-avatar {
-    width: 54px;
-    height: 54px;
-    flex-basis: 54px;
-    border-radius: 16px;
-    font-size: 17px;
   }
 
   .odonto-profile-actions {

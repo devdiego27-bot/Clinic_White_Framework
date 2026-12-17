@@ -2017,7 +2017,7 @@ export async function excluirContaReceber(
       ? await prisma.producaoProfissional.count({
         where: {
           contaReceberId: id,
-          statusRepasse: { not: "CANCELADO" },
+          statusRepasse: { notIn: ["CANCELADO", "CORTESIA"] },
         },
       }).catch(() => 0)
       : 0;

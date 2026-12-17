@@ -74,6 +74,7 @@ import { identidadeClinicaExibicao } from "../../services/tenant-contexto";
 import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
 
 import { confirmarInterno } from "../../utils/dialogo-interno";
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./whatsapp.css";
 
 type AbaWhatsApp = "confirmacoes" | "modelos" | "historico";
@@ -757,9 +758,7 @@ function PaginaWhatsApp() {
 
         <div className="whatsapp-confirmation-main">
           <div className="whatsapp-confirmation-patient">
-            <span className="whatsapp-patient-avatar">
-              {(confirmacao.paciente?.nome || "P").charAt(0).toUpperCase()}
-            </span>
+            <AvatarIniciais nome={confirmacao.paciente?.nome} fallback="Paciente" />
 
             <div>
               <Link to={`/pacientes/${confirmacao.pacienteId}`}>

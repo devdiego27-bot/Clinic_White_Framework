@@ -418,7 +418,7 @@
 
 .auditoria-date-cell {
   display: flex;
-  min-width: 140px;
+  min-width: 0;
   align-items: center;
   gap: 7px;
   color: #70685d;
@@ -432,28 +432,9 @@
 
 .auditoria-user-cell {
   display: flex;
-  min-width: 170px;
+  min-width: 0;
   align-items: center;
   gap: 9px;
-}
-
-.auditoria-avatar {
-  display: flex;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 11px;
-  background:
-    linear-gradient(
-      135deg,
-      #a77cba,
-      #674477
-    );
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: 850;
 }
 
 .auditoria-user-cell strong {
@@ -462,7 +443,11 @@
   font-size: 10px;
 }
 
-.auditoria-user-cell span {
+.auditoria-user-cell > div {
+  min-width: 0;
+}
+
+.auditoria-user-cell > div > span {
   display: block;
   margin-top: 4px;
   color: #91887d;
@@ -521,8 +506,7 @@
 }
 
 .auditoria-description-cell {
-  min-width: 260px;
-  max-width: 430px;
+  min-width: 0;
 }
 
 .auditoria-description-cell strong {

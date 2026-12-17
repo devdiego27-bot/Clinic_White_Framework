@@ -153,24 +153,14 @@ export async function prepararDocumentoDoRecibo(
         });
     }
 
-    if (
-      !profissionalId
-    ) {
-      return response
-        .status(422)
-        .json({
-          erro:
-            "Selecione o profissional responsável pelo recibo.",
-        });
-    }
+    // Profissional opcional (varredura 18): sem seleção o PDF do
+    // recibo emitido sai com a identidade da clínica; cadastro
+    // incompleto/sem acesso também não bloqueia.
 
     if (
-      request.usuario
-        ?.perfil ===
-        "PROFISSIONAL" &&
-      request.usuario
-        ?.id !==
-        profissionalId
+      profissionalId &&
+      request.usuario?.perfil === "PROFISSIONAL" &&
+      request.usuario?.id !== profissionalId
     ) {
       return response
         .status(403)
@@ -221,7 +211,7 @@ export async function prepararDocumentoDoRecibo(
           reciboId,
           numero: resultado.recibo?.numero || null,
           documentoId: resultado.documento?.id || null,
-          profissionalId,
+          profissionalId: profissionalId || null,
         },
       });
     } else if (request && typeof request === "object") {
@@ -248,6 +238,9 @@ export async function prepararDocumentoDoRecibo(
 
         criado:
           resultado.criado,
+
+        avisoCadastroProfissional:
+          resultado.avisoCadastroProfissional || null,
       });
   } catch (
     error

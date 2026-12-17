@@ -40,6 +40,7 @@ import {
   formularioAlterado,
   useAlteracoesNaoSalvas,
 } from "../../utils/use-alteracoes-nao-salvas";
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./pacientes.css";
 
 const nomesStatus: Record<
@@ -2452,15 +2453,7 @@ dataUltimoContato:
                     >
                       <td>
                   <div className="patients-person-cell">
-                    <span
-                      className="patients-person-avatar"
-                      aria-hidden="true"
-                    >
-                      {(paciente.nome || "P")
-                        .trim()
-                        .charAt(0)
-                        .toUpperCase()}
-                    </span>
+                    <AvatarIniciais nome={paciente.nome} fallback="Paciente" />
 
                     <div className="patients-person-copy">
                         <strong>

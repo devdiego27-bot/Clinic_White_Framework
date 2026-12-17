@@ -3,6 +3,7 @@ import type {
 } from "jspdf";
 // Default genérico só sem clínica: quem chama passa o nome real
 // (nomeClinicaExibicao/identidadeClinicaExibicao do tenant).
+import { nomeStatusRepasse } from "./status-repasse";
 import { NOME_SISTEMA_GENERICO } from "./identidade-clinica";
 import { formatarDataHoraBrasilia } from "./busca-e-datas";
 import { formatarRotuloClinica } from "./rotulos-clinica";
@@ -1221,16 +1222,7 @@ export async function exportarRelatorioPdf(
     const dataProducaoRepasses =
       new Intl.DateTimeFormat("pt-BR");
 
-    const formatarStatusProducao =
-      (valor: string) =>
-        valor
-          .replaceAll("_", " ")
-          .toLowerCase()
-          .replace(
-            /^./,
-            (letra) =>
-              letra.toUpperCase(),
-          );
+    const formatarStatusProducao = nomeStatusRepasse;
 
     documento.addPage();
     documento.setFontSize(16);
@@ -1349,6 +1341,7 @@ export async function exportarRelatorioPdf(
       "EM_FECHAMENTO",
       "PAGO",
       "COMPENSADO",
+      "CORTESIA",
       "CANCELADO",
     ] as const;
 
@@ -2545,8 +2538,7 @@ export async function exportarRelatorioExcel(
         item.pacienteNome,
         item.profissionalNome,
         item.procedimentoNome,
-        item.statusRepasse
-          .replaceAll("_", " "),
+        nomeStatusRepasse(item.statusRepasse),
         item.valorCobrado,
         item.valorRepasse,
         item.valorCustosProfissionais,

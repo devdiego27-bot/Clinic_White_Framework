@@ -30,3 +30,32 @@ export function substituirMarcadorTamanhoFonte(
     `<span data-tamanho-fonte-aplicado="1" style="font-size: ${tamanhoPt}pt">$1</span>`,
   );
 }
+
+// Texto do HTML com as quebras de linha/parágrafo preservadas como
+// "\n" (varredura 18): aplicar formatação/tamanho juntava frases
+// ao remover a quebra ("PDF.TESTE"). A guarda compara antes/depois
+// e só aceita a formatação se nenhuma quebra sumiu.
+export function textoComQuebrasDoHtml(html: string): string {
+  return String(html ?? "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h1|h2|h3|h4|li|tr|blockquote)>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export function quebrasPreservadas(
+  htmlAntes: string,
+  htmlDepois: string,
+): boolean {
+  return (
+    textoComQuebrasDoHtml(htmlAntes) ===
+    textoComQuebrasDoHtml(htmlDepois)
+  );
+}

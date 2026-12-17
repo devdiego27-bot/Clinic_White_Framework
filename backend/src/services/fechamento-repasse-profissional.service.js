@@ -426,6 +426,12 @@ export function motivoExclusaoRepasse(producao, { inicio, fim }) {
       motivo: "Produção cancelada; não gera repasse.",
     };
   }
+  if (producao.statusRepasse === "CORTESIA") {
+    return {
+      codigo: "CORTESIA",
+      motivo: "Cortesia (valor zero, sem conta a receber); não gera repasse.",
+    };
+  }
   if (producao.statusRepasse === "PAGO") {
     return {
       codigo: "JA_PAGO",

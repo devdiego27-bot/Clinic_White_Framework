@@ -56,6 +56,7 @@ import "./producao-repasse.css";
 import FechamentosRepasseAdmin from "./FechamentosRepasseAdmin";
 import { formatarCentavos, paraCentavos } from "../../utils/moeda-centavos";
 import { aoAtualizarFinanceiro, notificarAtualizacaoFinanceira } from "../../utils/atualizacao-financeira";
+import { classeStatusRepasse, ehStatusCortesia } from "../../utils/status-repasse";
 
 interface FiltrosTela {
   busca:
@@ -96,6 +97,9 @@ const nomesStatus:
 
     PAGO:
       "Pago",
+
+    CORTESIA:
+      "Cortesia",
 
     CANCELADO:
       "Cancelado",
@@ -319,6 +323,7 @@ function ProducaoRepasse() {
         "EM_FECHAMENTO",
         "COMPENSADO",
         "PAGO",
+        "CORTESIA",
         "CANCELADO",
       ],
 
@@ -815,6 +820,8 @@ function ProducaoRepasse() {
 
   const emFechamento = resumo?.porStatus.EM_FECHAMENTO;
   const cancelado = resumo?.porStatus.CANCELADO;
+  const cortesia =
+    resumo?.cortesias || resumo?.porStatus.CORTESIA;
 
   return (
     <main className="producao-repasse-page">
@@ -1409,6 +1416,23 @@ function ProducaoRepasse() {
             </p>
           </div>
         </article>
+        <article>
+          <span className="icone cortesia">
+            <FiCheckCircle />
+          </span>
+
+          <div>
+            <small>Cortesias</small>
+
+            <strong>
+              {formatarMoeda(cortesia?.valorTabela || 0)}
+            </strong>
+
+            <p>
+              {contagemLegivel(cortesia?.quantidade, "produção em cortesia", "produções em cortesia")}
+            </p>
+          </div>
+        </article>
       </section>
       {podeGerenciarRepasse && (
         <FechamentosRepasseAdmin
@@ -1664,7 +1688,7 @@ function ProducaoRepasse() {
 
                       <td>
                         <span
-                          className={`producao-repasse-status status-${producao.statusRepasse.toLowerCase()}`}
+                          className={`producao-repasse-status ${classeStatusRepasse(producao.statusRepasse)}`}
                         >
                           {
                             nomesStatus[
@@ -1753,6 +1777,13 @@ function ProducaoRepasse() {
                               <span className="concluida">
                                 <FiDollarSign />
                                 Pago
+                              </span>
+                            ) : ehStatusCortesia(
+                                producao.statusRepasse,
+                              ) ? (
+                              <span className="concluida">
+                                <FiCheckCircle />
+                                Cortesia
                               </span>
                             ) : (
                               <span className="cancelada">

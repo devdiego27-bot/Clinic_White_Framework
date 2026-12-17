@@ -43,6 +43,7 @@ import type {
 import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
 import { obterResumoConfirmacoes } from "../../services/whatsapp";
 import type { ResumoConfirmacoes } from "../../types/whatsapp";
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./central-confirmacoes.css";
 
 type FiltroDia =
@@ -1058,13 +1059,7 @@ function CentralConfirmacoes() {
         <div className="confirmation-main-info">
           <div className="confirmation-patient-header">
             <div>
-              <span className="confirmation-patient-avatar">
-                {obterNomePaciente(
-                  agendamento,
-                )
-                  .charAt(0)
-                  .toUpperCase()}
-              </span>
+              <AvatarIniciais nome={obterNomePaciente(agendamento)} fallback="Paciente" />
 
               <div>
                 <Link

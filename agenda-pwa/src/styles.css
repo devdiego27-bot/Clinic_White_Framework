@@ -995,9 +995,15 @@ a {
   display: grid;
   place-items: center;
 
-  border-radius: 50%;
+  /* Mesmo desenho do AvatarIniciais do sistema (varredura 18). */
+  border-radius: 23px;
 
-  margin-bottom: 14px;
+  margin: 0 auto 14px;
+
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
 
   background:
     linear-gradient(

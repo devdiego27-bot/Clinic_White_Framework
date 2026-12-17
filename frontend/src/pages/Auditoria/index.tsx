@@ -54,6 +54,7 @@ import {
   traduzirValorAuditoria,
 } from "./traducao-auditoria";
 
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./auditoria.css";
 
 interface FiltrosAuditoria {
@@ -413,42 +414,6 @@ function formatarPerfil(
       perfil,
     )
   );
-}
-
-function obterIniciais(
-  nome:
-    string |
-    null |
-    undefined,
-) {
-  const palavras =
-    String(
-      nome ||
-        "Sistema",
-    )
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean);
-
-  if (
-    palavras.length ===
-    1
-  ) {
-    return palavras[0]
-      .slice(
-        0,
-        2,
-      )
-      .toUpperCase();
-  }
-
-  return (
-    `${palavras[0]?.charAt(0) || ""}${
-      palavras[
-        palavras.length - 1
-      ]?.charAt(0) || ""
-    }`
-  ).toUpperCase();
 }
 
 function converterDataInicial(
@@ -1588,11 +1553,7 @@ function Auditoria() {
 
                       <td data-label="Usuário">
                         <div className="auditoria-user-cell">
-                          <span className="auditoria-avatar">
-                            {obterIniciais(
-                              auditoria.usuarioNome,
-                            )}
-                          </span>
+                          <AvatarIniciais nome={auditoria.usuarioNome} fallback="Sistema" />
 
                           <div>
                             <strong>

@@ -39,6 +39,7 @@ import {
 import { aplicarTituloPagina } from "../../utils/titulo-pagina";
 import type { RespostaUsuarioAutenticado } from "../../types/auth";
 
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./login.css";
 
 interface EstadoNavegacao {
@@ -53,15 +54,6 @@ const chaveEmailLembrado =
 // não resolve — nenhum nome de marca é renderizado antes disso. Se o
 // contexto falhar, a tela mostra só "Acesso ao sistema", sem marca.
 const NOME_FALHA_CONTEXTO = "Acesso ao sistema";
-
-function iniciaisDoNome(nome: string): string {
-  const palavras = nome.split(/\s+/).filter(Boolean);
-
-  return palavras
-    .slice(0, 2)
-    .map((palavra) => palavra[0]?.toUpperCase() || "")
-    .join("");
-}
 
 // O backend devolve o código do erro (ex.: "tenant_inativo"); a tela
 // mostra o motivo em português, sem expor o código cru.
@@ -569,13 +561,13 @@ function Login() {
     <main className="login-page">
       <section className="login-brand-panel">
         <div className="login-brand-content">
-          <div className="login-brand-logo">
-            {nomeClinica ? (
-              iniciaisDoNome(nomeClinica)
-            ) : (
+          {nomeClinica ? (
+            <AvatarIniciais nome={nomeClinica} tipo="marca" tamanho="perfil" />
+          ) : (
+            <div className="login-brand-logo">
               <FiShield />
-            )}
-          </div>
+            </div>
+          )}
 
           {nomeClinica && (
             <span className="login-brand-eyebrow">

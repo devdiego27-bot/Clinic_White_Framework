@@ -1893,8 +1893,18 @@ export async function fecharFinanceiroProcedimento({
 
       const itemConcluido = itemAtual.status === "CONCLUIDO";
       // Cortesia no fechamento (valor final zero, sem conta):
-      // produção não nasce prevista sem cobrança (varredura 15).
+      // produção concluída nasce/converte para CORTESIA, nunca
+      // prevista sem cobrança nem cancelada (varreduras 15/18).
       const cortesiaFechamento = valorFinalFechamentoCentavos === 0 && !contaReceber;
+      if (cortesiaFechamento && producao && itemConcluido
+        && (["EM_FECHAMENTO", "COMPENSADO", "PAGO"].includes(producao.statusRepasse)
+          || producao.fechamentoRepasseId)) {
+        throw criarErro(
+          "Não é possível fechar como cortesia: o repasse deste procedimento já está em fechamento ou pago. Desfaça o fechamento de repasse do profissional em Produção/repasse > Fechamentos antes; nada foi alterado.",
+          409,
+          "REPASSE_FECHADO_OU_PAGO_NAO_CANCELAVEL",
+        );
+      }
       if (!producao && itemConcluido) {
         const repasseCalculado = calcularRepasseFechamento({
           producao: null,
@@ -1922,12 +1932,12 @@ export async function fecharFinanceiroProcedimento({
             valorCobrado: valorCobradoEfetivo,
             ...repasseNovo,
             valorCustosProfissionais: totalCustos,
-            valorRepasseLiquido: arredondarMoeda(
-              repasseNovo.valorRepasse - totalCustos,
-            ),
-            statusRepasse: cortesiaFechamento ? "CANCELADO" : "PREVISTO",
+            valorRepasseLiquido: cortesiaFechamento
+              ? 0
+              : arredondarMoeda(repasseNovo.valorRepasse - totalCustos),
+            statusRepasse: cortesiaFechamento ? "CORTESIA" : "PREVISTO",
             produzidoEm: agora,
-            canceladoEm: cortesiaFechamento ? agora : null,
+            canceladoEm: null,
             observacoes: cortesiaFechamento
               ? "Cortesia (valor zero): nenhuma conta a receber foi gerada e não há repasse."
               : null,
@@ -2037,19 +2047,32 @@ export async function fecharFinanceiroProcedimento({
                   totalCustos,
 
                 valorRepasseLiquido: cortesiaFechamento
-                  && producao.statusRepasse === "PREVISTO"
+                  && ["PREVISTO", "LIBERADO", "CORTESIA"].includes(producao.statusRepasse)
                   ? 0
                   : valorRepasseLiquido,
 
-                ...(cortesiaFechamento && producao.statusRepasse === "PREVISTO"
+                ...(cortesiaFechamento
+                  && ["PREVISTO", "LIBERADO", "CORTESIA"].includes(producao.statusRepasse)
                   ? {
-                    statusRepasse: "CANCELADO",
-                    canceladoEm: agora,
+                    statusRepasse: "CORTESIA",
+                    canceladoEm: null,
                     liberadoEm: null,
+                    contaReceberId: null,
+                    valorCobrado: 0,
                     valorRepasse: 0,
                     valorBaseRepasse: 0,
                     observacoes:
                       "Cortesia (valor zero): nenhuma conta a receber foi gerada e não há repasse.",
+                    dadosSnapshot: {
+                      ...(producao.dadosSnapshot || {}),
+                      cortesia: true,
+                      cortesiaConversao: {
+                        convertidoEm: agora.toISOString(),
+                        statusRepasseAnterior: producao.statusRepasse,
+                        valorCobradoAnterior: Number(producao.valorCobrado ?? 0),
+                        valorRepasseAnterior: Number(producao.valorRepasse ?? 0),
+                      },
+                    },
                   }
                   : {}),
               },
@@ -2081,7 +2104,7 @@ export async function fecharFinanceiroProcedimento({
       // 14: cobrança existente nunca é "sem conta vinculada").
       if (producao && !itemConcluido && contaReceber
         && !producao.contaReceberId
-        && producao.statusRepasse !== "CANCELADO") {
+        && !["CANCELADO", "CORTESIA"].includes(producao.statusRepasse)) {
         producaoAtualizada = await cliente.producaoProfissional.update({
           where: { id: producao.id },
           data: { contaReceberId: contaReceber.id },

@@ -428,25 +428,6 @@
   gap: 9px;
 }
 
-.confirmation-patient-avatar {
-  display: flex;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 11px;
-  background:
-    linear-gradient(
-      135deg,
-      #ceb276,
-      #916a30
-    );
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 850;
-}
-
 .confirmation-patient-header a {
   display: block;
   overflow: hidden;

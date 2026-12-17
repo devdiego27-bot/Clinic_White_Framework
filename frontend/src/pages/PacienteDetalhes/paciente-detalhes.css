@@ -65,27 +65,6 @@
     0 2px 8px rgba(67, 57, 40, 0.04);
 }
 
-.patient-avatar {
-  display: flex;
-  width: 76px;
-  height: 76px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border: 4px solid rgba(255, 255, 255, 0.88);
-  border-radius: 24px;
-  background:
-    linear-gradient(
-      135deg,
-      var(--primary),
-      #8f6a31
-    );
-  box-shadow: 0 13px 28px rgba(143, 106, 49, 0.25);
-  color: #ffffff;
-  font-size: 31px;
-  font-weight: 800;
-}
-
 .patient-profile-title {
   min-width: 0;
   flex: 1;
@@ -624,13 +603,6 @@
     padding: 19px;
   }
 
-  .patient-avatar {
-    width: 62px;
-    height: 62px;
-    border-radius: 19px;
-    font-size: 25px;
-  }
-
   .patient-profile-title {
     min-width: calc(100% - 90px);
   }
@@ -674,11 +646,6 @@
 
   .patient-profile-header {
     align-items: flex-start;
-  }
-
-  .patient-avatar {
-    width: 54px;
-    height: 54px;
   }
 
   .patient-profile-title {
@@ -1126,15 +1093,6 @@
   color: #a57f3d !important;
 }
 
-.patient-avatar {
-  background:
-    linear-gradient(
-      135deg,
-      var(--primary),
-      #a9874d
-    ) !important;
-}
-
 .patient-tabs button.active {
   border-color: rgba(var(--primary-rgb), 0.5) !important;
   background:
@@ -1147,7 +1105,6 @@
 }
 
 /* PERFIL_PALETA_FIM */
-
 
 /* ==========================================================
    PERFIL_PREMIUM_HARMONIZACAO_V1
@@ -1181,24 +1138,6 @@
 .patient-profile-header {
   padding: 22px;
   border-radius: 22px;
-}
-
-.patient-profile-page-premium
-.patient-avatar {
-  width: 68px;
-  height: 68px;
-  flex-basis: 68px;
-  border: 1px solid #dcc9aa;
-  border-radius: 20px;
-  background:
-    linear-gradient(
-      135deg,
-      #f4ead8,
-      #e7d5b5
-    );
-  box-shadow: none;
-  color: #87622f;
-  font-size: 21px;
 }
 
 .harm-profile-meta {
@@ -1387,7 +1326,6 @@
   }
 }
 
-
 /* ==========================================================
    HARMONIZACAO_LAYOUT_PREMIUM_V2
    ========================================================== */
@@ -1403,18 +1341,6 @@
   align-items: center;
   padding: 18px 20px 48px;
 }
-
-
-/* Avatar mais proporcional ao cabeçalho */
-
-.patient-profile-page-premium
-.patient-avatar {
-  width: 62px;
-  height: 62px;
-  flex-basis: 62px;
-  border-radius: 18px;
-}
-
 
 /* Contadores no canto superior direito */
 
@@ -1445,7 +1371,6 @@
   line-height: 1.25;
 }
 
-
 /*
  * Os botões continuam no mesmo ponto do DOM,
  * mas sobem visualmente para a região inferior
@@ -1464,7 +1389,6 @@
     auto;
   pointer-events: auto;
 }
-
 
 /* Botões um pouco mais elegantes */
 
@@ -1488,14 +1412,12 @@
     );
 }
 
-
 /* Cards começam logo abaixo do cabeçalho */
 
 .patient-profile-page-premium
 .harm-profile-summary-premium {
   margin-top: 0;
 }
-
 
 /* Navegação clínica mais enxuta */
 
@@ -1504,7 +1426,6 @@
   margin-top: 10px;
   margin-bottom: 14px;
 }
-
 
 /* Dados do paciente */
 
@@ -1517,7 +1438,6 @@
 .patient-information-section {
   margin-top: 16px;
 }
-
 
 /* ----------------------------------------------------------
    RESPONSIVO

@@ -83,6 +83,7 @@ import { formatarDataPura } from "../../utils/busca-e-datas";
 
 import { confirmarInterno } from "../../utils/dialogo-interno";
 import AvisoSemProfissionais from "../../components/AvisoSemProfissionais";
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./ortodontia.css";
 
 interface AvisoTela {
@@ -1009,11 +1010,7 @@ function PaginaOrtodontia() {
               <article className="ortodontia-detail-card">
                 <div className="ortodontia-detail-main">
                   <div className="ortodontia-detail-patient">
-                    <span className="ortodontia-patient-avatar">
-                      {(detalhe.paciente?.nome || "P")
-                        .charAt(0)
-                        .toUpperCase()}
-                    </span>
+                    <AvatarIniciais nome={detalhe.paciente?.nome} fallback="Paciente" />
                     <div>
                       <Link to={`/pacientes/${detalhe.pacienteId}`}>
                         {detalhe.paciente?.nome || "Paciente sem nome"}
@@ -1805,11 +1802,7 @@ function PaginaOrtodontia() {
                     className="ortodontia-card-main"
                     onClick={() => void abrirDetalhe(tratamento)}
                   >
-                    <span className="ortodontia-patient-avatar">
-                      {(tratamento.paciente?.nome || "P")
-                        .charAt(0)
-                        .toUpperCase()}
-                    </span>
+                    <AvatarIniciais nome={tratamento.paciente?.nome} fallback="Paciente" />
                     <span className="ortodontia-card-info">
                       <strong>
                         {tratamento.paciente?.nome || "Paciente sem nome"}

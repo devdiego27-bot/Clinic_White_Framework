@@ -385,6 +385,7 @@ export interface RelatorioProducaoRepasses {
   resumo: AcumuladoProducaoRepasse & {
     quantidadeRegistros: number;
     cancelados: AcumuladoProducaoRepasse;
+    cortesias?: AcumuladoProducaoRepasse;
     definicaoTotais: string;
     valorPago: number;
     valorPendente: number;
@@ -398,6 +399,7 @@ export interface RelatorioProducaoRepasses {
     | "EM_FECHAMENTO"
     | "COMPENSADO"
     | "PAGO"
+    | "CORTESIA"
     | "CANCELADO",
     AcumuladoProducaoRepasse
   >;

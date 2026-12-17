@@ -726,7 +726,7 @@ export async function registrarFinanceiroEProducaoEvolucao({
     // Legado reaproveitado sem contaReceberId: a conta do
     // orçamento/plano/evolução existe e passa a ser a conta da
     // produção (varredura 14 — nunca "Sem conta vinculada").
-    if (!atual.contaReceberId && atual.statusRepasse !== "CANCELADO") {
+    if (!atual.contaReceberId && !["CANCELADO", "CORTESIA"].includes(atual.statusRepasse)) {
       const contaResolvida = await resolverContaDaProducao(cliente, atual)
         .catch(() => null);
       if (contaResolvida && cliente.producaoProfissional.update) {
@@ -1018,9 +1018,12 @@ export async function registrarFinanceiroEProducaoEvolucao({
       valorRepasse: repasse.valorRepasse,
       valorCustosProfissionais: 0,
       valorRepasseLiquido: repasse.valorRepasse,
-      statusRepasse: cortesia ? "CANCELADO" : "PREVISTO",
+      // Varredura 18: cortesia concluída é CORTESIA (terminal, sem
+      // conta/sem repasse), nunca CANCELADO — cancelado é só o
+      // cancelamento real do ato/conta.
+      statusRepasse: cortesia ? "CORTESIA" : "PREVISTO",
       produzidoEm: agora,
-      canceladoEm: cortesia ? agora : null,
+      canceladoEm: null,
       observacoes: cortesia
         ? "Cortesia (valor zero): nenhuma conta a receber foi gerada e não há repasse."
         : null,
@@ -1292,11 +1295,11 @@ export async function preverCancelamentoEvolucao({
     evolucaoId: evolucao.id,
     areaSistema,
     podeCancelar: !bloqueadoPorRecebimento
-      && (!producao || ["PREVISTO", "CANCELADO"].includes(producao.statusRepasse)),
+      && (!producao || ["PREVISTO", "CANCELADO", "CORTESIA"].includes(producao.statusRepasse)),
     bloqueadoPorRecebimento,
     motivoBloqueio: bloqueadoPorRecebimento
       ? "Já existe valor recebido na conta vinculada a esta evolução. Estorne o pagamento no Financeiro e depois cancele a evolução."
-      : producao && !["PREVISTO", "CANCELADO"].includes(producao.statusRepasse)
+      : producao && !["PREVISTO", "CANCELADO", "CORTESIA"].includes(producao.statusRepasse)
         ? "A produção já participa do fluxo de repasse e não pode ser cancelada pela evolução."
         : null,
     recebido: {
@@ -1310,7 +1313,7 @@ export async function preverCancelamentoEvolucao({
         statusRepasse: producao.statusRepasse,
         valorCobrado: deCentavos(paraCentavos(producao.valorCobrado) ?? 0),
         valorTabela: deCentavos(paraCentavos(producao.valorTabela) ?? 0),
-        seraCancelada: producao.statusRepasse === "PREVISTO",
+        seraCancelada: ["PREVISTO", "CORTESIA"].includes(producao.statusRepasse),
       }
       : null,
     repasse: producao
@@ -1320,7 +1323,7 @@ export async function preverCancelamentoEvolucao({
         percentual: producao.percentualRepasseAplicado ?? null,
         tipo: producao.tipoRepasseAplicado ?? null,
         status: producao.statusRepasse,
-        seraCancelado: producao.statusRepasse === "PREVISTO",
+        seraCancelado: ["PREVISTO", "CORTESIA"].includes(producao.statusRepasse),
       }
       : null,
     estoque,
@@ -1383,7 +1386,7 @@ export async function cancelarFinanceiroEProducaoEvolucao({
     throw erro;
   }
 
-  if (producao && !["PREVISTO", "CANCELADO"].includes(producao.statusRepasse)) {
+  if (producao && !["PREVISTO", "CANCELADO", "CORTESIA"].includes(producao.statusRepasse)) {
     throw criarErroProducao(
       "A produção já participa do fluxo de repasse e não pode ser cancelada pela evolução.",
       409,
@@ -1523,7 +1526,7 @@ export async function cancelarFinanceiroEProducaoItemPlano({
     erro.contasComRecebimento = comRecebimento.map(resumirContaCancelamento);
     throw erro;
   }
-  if (producao && !["PREVISTO", "CANCELADO"].includes(producao.statusRepasse)) {
+  if (producao && !["PREVISTO", "CANCELADO", "CORTESIA"].includes(producao.statusRepasse)) {
     throw criarErroProducao(
       "A produção já participa do fluxo de repasse e não pode ser cancelada pelo item do plano.",
       409,
@@ -1550,7 +1553,10 @@ export async function cancelarFinanceiroEProducaoItemPlano({
     }
   }
   let producaoAtualizada = producao;
-  if (producao && producao.statusRepasse === "PREVISTO") {
+  const jaCancelado = producao?.statusRepasse === "CANCELADO";
+  // Cancelamento real da conclusão: PREVISTO e CORTESIA viram
+  // CANCELADO (distinto da cortesia concluída, varredura 18).
+  if (producao && ["PREVISTO", "CORTESIA"].includes(producao.statusRepasse)) {
     producaoAtualizada = await cliente.producaoProfissional.update({
       where: { id: producao.id },
       data: {
@@ -1564,7 +1570,7 @@ export async function cancelarFinanceiroEProducaoItemPlano({
     producao: producaoAtualizada,
     contasCanceladas,
     contasPreservadas,
-    jaCancelado: producao?.statusRepasse === "CANCELADO",
+    jaCancelado,
   };
 }
 
@@ -1924,10 +1930,12 @@ export async function registrarProducaoOdontologiaPlanoItem({
     // produção mesmo quando o repasse previsto não muda (antes o
     // vínculo só era gravado junto com a mudança de repasse e a
     // produção ficava "Sem conta vinculada" — varredura 14).
-    const contaVinculavelId = existente.contaReceberId
-      ?? item.contaReceber?.id
-      ?? (contaPlano?.status !== "CANCELADA" ? contaPlano?.id : null)
-      ?? null;
+    const contaVinculavelId = ["CANCELADO", "CORTESIA"].includes(existente.statusRepasse)
+      ? existente.contaReceberId ?? null
+      : existente.contaReceberId
+        ?? item.contaReceber?.id
+        ?? (contaPlano?.status !== "CANCELADA" ? contaPlano?.id : null)
+        ?? null;
     const precisaVincular = !existente.contaReceberId && contaVinculavelId;
     let atualizada = existente;
     if ((dados || precisaVincular) && cliente.producaoProfissional.update) {
@@ -1959,7 +1967,10 @@ export async function registrarProducaoOdontologiaPlanoItem({
         };
       }
     }
-    return atualizada;
+    return {
+      ...atualizada,
+      cortesia: atualizada.statusRepasse === "CORTESIA",
+    };
   }
 
   validarConfiguracaoRepasse(
@@ -2051,8 +2062,9 @@ export async function registrarProducaoOdontologiaPlanoItem({
       ),
     );
 
-  const valorRepasseLiquido =
-    arredondarMoeda(
+  const valorRepasseLiquido = cortesiaPlanoItem
+    ? 0
+    : arredondarMoeda(
       repasse.valorRepasse -
       valorCustosProfissionais,
     );
@@ -2089,11 +2101,14 @@ export async function registrarProducaoOdontologiaPlanoItem({
         origemRegistroId:
           item.id,
 
-        contaReceberId:
-          item.contaReceber
+        // Cortesia não aponta para conta (nem cancelada): sem
+        // conta a receber é parte da definição (varredura 18).
+        contaReceberId: cortesiaPlanoItem
+          ? null
+          : item.contaReceber
             ?.id ??
-          contaPlano?.id ??
-          null,
+            contaPlano?.id ??
+            null,
 
         valorTabela,
 
@@ -2123,14 +2138,13 @@ export async function registrarProducaoOdontologiaPlanoItem({
         valorRepasseLiquido,
 
         statusRepasse:
-          cortesiaPlanoItem ? "CANCELADO" : "PREVISTO",
+          cortesiaPlanoItem ? "CORTESIA" : "PREVISTO",
 
         produzidoEm:
           item.concluidoEm ??
           new Date(),
 
-        canceladoEm:
-          cortesiaPlanoItem ? new Date() : null,
+        canceladoEm: null,
 
         observacoes:
           cortesiaPlanoItem
@@ -2150,11 +2164,12 @@ export async function registrarProducaoOdontologiaPlanoItem({
           cortesia:
             cortesiaPlanoItem,
 
-          contaReceberId:
-            item.contaReceber
+          contaReceberId: cortesiaPlanoItem
+            ? null
+            : item.contaReceber
               ?.id ??
-            contaPlano?.id ??
-            null,
+              contaPlano?.id ??
+              null,
 
           pacienteId:
             paciente.id,
@@ -2264,5 +2279,8 @@ export async function registrarProducaoOdontologiaPlanoItem({
       });
   }
 
-  return producaoFinal;
+  return {
+    ...producaoFinal,
+    cortesia: cortesiaPlanoItem,
+  };
 }

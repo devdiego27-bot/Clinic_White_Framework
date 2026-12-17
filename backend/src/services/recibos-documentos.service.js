@@ -15,6 +15,8 @@ import {
   garantirEstruturaRecibo,
 } from "./seed-documentos-recibo.js";
 
+import { whereProfissionaisDaArea } from "../lib/profissionais-area.js";
+
 const PROFISSOES_ASSINANTES =
   new Set([
     "DENTISTA",
@@ -501,22 +503,49 @@ function nomeFormaPagamento(
 function registroProfissional(
   profissional,
 ) {
+  if (!profissional) return "";
   return [
-    profissional
-      .conselhoProfissional,
-
-    profissional
-      .numeroRegistroProfissional,
-
-    profissional
-      .ufRegistroProfissional,
+    profissional.conselhoProfissional,
+    profissional.numeroRegistroProfissional,
+    profissional.ufRegistroProfissional,
   ]
-    .filter(
-      Boolean,
-    )
-    .join(
-      " ",
-    );
+    .map((parte) => String(parte ?? "").trim())
+    .filter(Boolean)
+    .join(" ");
+}
+
+// Cadastro profissional para o recibo (varredura 18): incompleto
+// NÃO bloqueia o PDF de recibo emitido — o documento sai com os
+// dados que existem e omite o que falta, nunca inventa. A
+// avaliação só alimenta o aviso e a ordenação da lista.
+export function avaliarCadastroProfissionalRecibo(profissional) {
+  if (!profissional) {
+    return { completo: false, camposFaltantes: ["profissional"] };
+  }
+  const camposFaltantes = [];
+  if (!PROFISSOES_ASSINANTES.has(profissional.profissao)) {
+    camposFaltantes.push("profissão clínica");
+  }
+  if (!String(profissional.conselhoProfissional ?? "").trim()) {
+    camposFaltantes.push("conselho");
+  }
+  if (!String(profissional.numeroRegistroProfissional ?? "").trim()) {
+    camposFaltantes.push("número de registro");
+  }
+  if (!String(profissional.ufRegistroProfissional ?? "").trim()) {
+    camposFaltantes.push("UF do registro");
+  }
+  return { completo: camposFaltantes.length === 0, camposFaltantes };
+}
+
+function avisoCadastroProfissionalRecibo(profissional) {
+  if (!profissional) {
+    return "PDF gerado com a identidade da clínica, sem profissional responsável selecionado.";
+  }
+  const { completo, camposFaltantes } =
+    avaliarCadastroProfissionalRecibo(profissional);
+  if (completo) return null;
+  return `PDF gerado com os dados cadastrados do profissional; cadastro incompleto (faltam: ${camposFaltantes.join(", ")}). Complete em Usuários para os próximos recibos.`;
 }
 
 function normalizarReferenteARecibo(
@@ -830,19 +859,17 @@ export function montarHtmlRecibo({
       font-weight:600;
     ">
       ${escaparHtml(
-        profissional.nome,
+        profissional?.nome || nomeExibicao,
       )}
     </div>
-
+${registro ? `
     <div style="
       margin-top:3px;
       font-size:10px;
       color:#6f685f;
     ">
-      ${escaparHtml(
-        registro,
-      )}
-    </div>
+      ${escaparHtml(registro)}
+    </div>` : ""}
   </div>
 
   <footer style="
@@ -865,189 +892,73 @@ export function montarHtmlRecibo({
 `;
 }
 
-async function buscarProfissional(
-  profissionalId,
-  area,
-) {
-  const profissional =
-    await prisma.usuario.findFirst({
-      where: {
-        id:
-          profissionalId,
-
-        ativo:
-          true,
-
-        OR: [
-          {
-            areaInicial:
-              area,
-          },
-
-          {
-            areasPermitidas: {
-              has:
-                area,
-            },
-          },
-        ],
-      },
-
-      select: {
-        id:
-          true,
-
-        nome:
-          true,
-
-        email:
-          true,
-
-        perfil:
-          true,
-
-        profissao:
-          true,
-
-        conselhoProfissional:
-          true,
-
-        numeroRegistroProfissional:
-          true,
-
-        ufRegistroProfissional:
-          true,
-
-        especialidadeProfissional:
-          true,
-
-        areaInicial:
-          true,
-
-        areasPermitidas:
-          true,
-      },
-    });
-
-  if (
-    !profissional
-  ) {
+// Profissional do recibo (varredura 18): mesma regra única dos
+// seletores (ativo + perfil de atendimento + área, sem login
+// também entra). Profissão/registro incompletos NÃO bloqueiam:
+// recibo emitido sempre gera PDF com os dados existentes.
+async function buscarProfissional(profissionalId, area) {
+  const profissional = await prisma.usuario.findFirst({
+    where: {
+      id: profissionalId,
+      ...whereProfissionaisDaArea(area),
+    },
+    select: {
+      id: true,
+      nome: true,
+      email: true,
+      perfil: true,
+      profissao: true,
+      conselhoProfissional: true,
+      numeroRegistroProfissional: true,
+      ufRegistroProfissional: true,
+      especialidadeProfissional: true,
+      acessoSistema: true,
+      areaInicial: true,
+      areasPermitidas: true,
+    },
+  });
+  if (!profissional) {
     throw criarErro(
-      "Profissional não encontrado ou sem acesso ao ambiente clínico ativo.",
+      "Profissional não encontrado, inativo ou fora da área ativa. Selecione um profissional da lista ou gere o PDF só com a identidade da clínica.",
       404,
       "PROFISSIONAL_RECIBO_NAO_ENCONTRADO",
     );
   }
-
-  if (
-    !PROFISSOES_ASSINANTES
-      .has(
-        profissional
-          .profissao,
-      )
-  ) {
-    throw criarErro(
-      "O usuário selecionado não possui profissão habilitada para assinar o recibo.",
-      422,
-      "PROFISSAO_RECIBO_INVALIDA",
-    );
-  }
-
-  if (
-    !profissional
-      .conselhoProfissional ||
-    !profissional
-      .numeroRegistroProfissional ||
-    !profissional
-      .ufRegistroProfissional
-  ) {
-    throw criarErro(
-      "O profissional selecionado não possui registro profissional completo.",
-      422,
-      "REGISTRO_PROFISSIONAL_INCOMPLETO",
-    );
-  }
-
   return profissional;
 }
 
-export async function listarProfissionaisRecibo(
-  area,
-) {
-  const usuarios =
-    await prisma.usuario.findMany({
-      where: {
-        ativo:
-          true,
-
-        profissao: {
-          in: [
-            "DENTISTA",
-            "BIOMEDICO",
-            "HARMONIZADOR",
-          ],
-        },
-
-        conselhoProfissional: {
-          not:
-            null,
-        },
-
-        numeroRegistroProfissional: {
-          not:
-            null,
-        },
-
-        ufRegistroProfissional: {
-          not:
-            null,
-        },
-
-        OR: [
-          {
-            areaInicial:
-              area,
-          },
-
-          {
-            areasPermitidas: {
-              has:
-                area,
-            },
-          },
-        ],
-      },
-
-      select: {
-        id:
-          true,
-
-        nome:
-          true,
-
-        profissao:
-          true,
-
-        conselhoProfissional:
-          true,
-
-        numeroRegistroProfissional:
-          true,
-
-        ufRegistroProfissional:
-          true,
-
-        especialidadeProfissional:
-          true,
-      },
-
-      orderBy: {
-        nome:
-          "asc",
-      },
-    });
-
-  return usuarios;
+export async function listarProfissionaisRecibo(area) {
+  const usuarios = await prisma.usuario.findMany({
+    where: whereProfissionaisDaArea(area),
+    select: {
+      id: true,
+      nome: true,
+      perfil: true,
+      profissao: true,
+      conselhoProfissional: true,
+      numeroRegistroProfissional: true,
+      ufRegistroProfissional: true,
+      especialidadeProfissional: true,
+      acessoSistema: true,
+    },
+    orderBy: { nome: "asc" },
+  });
+  // Cadastro completo primeiro (preferência de assinatura);
+  // incompleto/sem acesso continua selecionável e gera PDF com
+  // os dados existentes — nunca lista vazia por incompletude.
+  return usuarios
+    .map((usuario) => {
+      const avaliacao = avaliarCadastroProfissionalRecibo(usuario);
+      return {
+        ...usuario,
+        semLogin: usuario.acessoSistema === false,
+        registroCompleto: avaliacao.completo,
+        camposFaltantes: avaliacao.camposFaltantes,
+      };
+    })
+    .sort((a, b) =>
+      Number(b.registroCompleto) - Number(a.registroCompleto)
+      || a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
 export async function prepararDocumentoRecibo({
@@ -1096,20 +1007,14 @@ export async function prepararDocumentoRecibo({
           include: {
             profissional: {
               select: {
-                id:
-                  true,
-
-                nome:
-                  true,
-
-                conselhoProfissional:
-                  true,
-
-                numeroRegistroProfissional:
-                  true,
-
-                ufRegistroProfissional:
-                  true,
+                id: true,
+                nome: true,
+                profissao: true,
+                conselhoProfissional: true,
+                numeroRegistroProfissional: true,
+                ufRegistroProfissional: true,
+                especialidadeProfissional: true,
+                acessoSistema: true,
               },
             },
           },
@@ -1180,13 +1085,9 @@ export async function prepararDocumentoRecibo({
     recibo.documentoEmitido
   ) {
     if (
-      recibo
-        .documentoEmitido
-        .profissionalId &&
-      recibo
-        .documentoEmitido
-        .profissionalId !==
-        profissionalId
+      profissionalId &&
+      recibo.documentoEmitido.profissionalId &&
+      recibo.documentoEmitido.profissionalId !== profissionalId
     ) {
       throw criarErro(
         "Este recibo já foi preparado para outro profissional.",
@@ -1207,7 +1108,6 @@ export async function prepararDocumentoRecibo({
       documentoAtual.dadosSnapshot?.organizacao || {};
     const divergiu =
       !documentoAtual.assinadoProfissionalEm &&
-      documentoAtual.profissional &&
       (snapshotRecibo.formaPagamentoNome !== formaAtual ||
         Number(snapshotRecibo.valor) !== Number(recibo.valor) ||
         snapshotRecibo.referenteA !== recibo.referenteA ||
@@ -1256,24 +1156,32 @@ export async function prepararDocumentoRecibo({
           },
         },
       });
-      return { recibo, documento, criado: false, regenerado: true };
+      return {
+        recibo,
+        documento,
+        criado: false,
+        regenerado: true,
+        avisoCadastroProfissional:
+          avisoCadastroProfissionalRecibo(documento.profissional),
+      };
     }
 
     return {
       recibo,
-      documento:
-        recibo.documentoEmitido,
-
-      criado:
-        false,
+      documento: recibo.documentoEmitido,
+      criado: false,
+      avisoCadastroProfissional: avisoCadastroProfissionalRecibo(
+        recibo.documentoEmitido.profissional,
+      ),
     };
   }
 
-  const profissional =
-    await buscarProfissional(
-      profissionalId,
-      area,
-    );
+  // Profissional é opcional (varredura 18): sem seleção — ou sem
+  // nenhum profissional na área — o PDF sai com a identidade da
+  // clínica. Recibo emitido nunca fica sem PDF por cadastro.
+  const profissional = profissionalId
+    ? await buscarProfissional(profissionalId, area)
+    : null;
 
   // Garante tipo + modelo padrão do recibo antes de procurar:
   // clínicas provisionadas sem esse seed falhavam aqui com 422
@@ -1372,7 +1280,7 @@ export async function prepararDocumentoRecibo({
                   recibo.pacienteId,
 
                 profissionalId:
-                  profissional.id,
+                  profissional?.id ?? null,
 
                 titulo:
                   `Recibo de Pagamento - ${recibo.numero}`,
@@ -1470,7 +1378,7 @@ export async function prepararDocumentoRecibo({
                   false,
 
                 exigeAssinaturaProfissional:
-                  true,
+                  Boolean(profissional),
 
                 emitidoEm:
                   recibo.emitidoEm ||
@@ -1540,5 +1448,8 @@ export async function prepararDocumentoRecibo({
 
     criado:
       true,
+
+    avisoCadastroProfissional:
+      avisoCadastroProfissionalRecibo(profissional),
   };
 }

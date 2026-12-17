@@ -62,6 +62,7 @@ import type { ContaReceber } from "../../../types/financeiro";
 import {
   confirmarInterno,
 } from "../../../utils/dialogo-interno";
+import { escolherProfissionalPdfRecibo } from "../../../utils/recibo-pdf";
 
 import "./recibos-paciente.css";
 
@@ -277,6 +278,12 @@ function RecibosPaciente({
     );
 
   const [reciboParaBaixarPdf, setReciboParaBaixarPdf] = useState("");
+  // Profissional do PDF escolhido ao emitir (varredura 18):
+  // "" = só com a clínica; nunca bloqueia emissão/download.
+  const [profissionalPdf, setProfissionalPdf] = useState<{
+    reciboId: string;
+    profissionalId: string;
+  } | null>(null);
 
   const [
     erro,
@@ -686,6 +693,12 @@ function RecibosPaciente({
       return;
     }
 
+    // Profissional do PDF é opcional (varredura 18): a escolha só
+    // define quem assina; sem profissional/lista vazia o PDF sai
+    // só com a clínica. Nunca bloqueia a emissão.
+    const profissionalEscolhido =
+      await escolherProfissionalPdfRecibo(usuario?.id);
+
     const confirmou = await confirmarInterno({
       titulo: "Emitir este recibo?",
       texto:
@@ -722,7 +735,12 @@ function RecibosPaciente({
       );
       notificarAtualizacaoFinanceira("recibo");
 
-      // Gera e baixa o PDF na mesma ação, nas duas áreas.
+      // Gera e baixa o PDF na mesma ação, nas duas áreas, com o
+      // profissional escolhido (ou só com a clínica).
+      setProfissionalPdf({
+        reciboId: resultado.recibo.id,
+        profissionalId: profissionalEscolhido,
+      });
       setReciboParaBaixarPdf(resultado.recibo.id);
 
       mostrarSucesso(
@@ -1093,6 +1111,11 @@ function RecibosPaciente({
                       recibo={recibo}
                       onAtualizado={substituirRecibo}
                       baixarPdfAoEmitir={reciboParaBaixarPdf === recibo.id}
+                      profissionalIdInicial={
+                        profissionalPdf?.reciboId === recibo.id
+                          ? profissionalPdf.profissionalId || null
+                          : undefined
+                      }
                       onPdfProcessado={() => setReciboParaBaixarPdf("")}
                     />
                       <button

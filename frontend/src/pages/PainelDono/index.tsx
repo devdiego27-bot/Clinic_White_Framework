@@ -121,6 +121,7 @@ import type {
 } from "../../types/configuracao-clinica";
 
 import { contagemLegivel, formatarValorClinica } from "../../utils/rotulos-clinica";
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./painel-dono.css";
 
 function formatarData(iso: string): string {
@@ -611,11 +612,7 @@ function ListaTenants({
                     }
                   >
                     <span className="painel-dono-tenant-top">
-                      <span className="painel-dono-tenant-monogram">
-                        {iniciaisDoNome(
-                          tenant.tema?.nomeExibicao || tenant.nome,
-                        )}
-                      </span>
+                      <AvatarIniciais nome={tenant.tema?.nomeExibicao || tenant.nome} tipo="marca" tamanho="marca" />
 
                       <span>
                         <strong>{tenant.nome}</strong>

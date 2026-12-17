@@ -39,6 +39,7 @@ import ProntuarioPaciente from "./ProntuarioPaciente";
 
 /* INTEGRACAO_ODONTOLOGIA_PACIENTE_IMPORT */
 import OdontologiaPaciente from "./OdontologiaPaciente";
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./paciente-detalhes.css";
 import "./prontuario.css";
 
@@ -85,38 +86,6 @@ const nomesPreferenciaContato: Record<
 };
 
 /* PERFIL_PREMIUM_HARMONIZACAO_V1 */
-
-function obterIniciaisPerfil(
-  nome:
-    | string
-    | null
-    | undefined,
-) {
-  const partes =
-    String(
-      nome || "P",
-    )
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean);
-
-  if (!partes.length) {
-    return "P";
-  }
-
-  if (partes.length === 1) {
-    return partes[0]
-      .slice(0, 2)
-      .toUpperCase();
-  }
-
-  return (
-    partes[0][0] +
-    partes[
-      partes.length - 1
-    ][0]
-  ).toUpperCase();
-}
 
 function calcularIdadePerfil(
   data:
@@ -550,11 +519,7 @@ function PacienteDetalhes() {
       </div>
 
       <header className="patient-profile-header">
-        <div className="patient-avatar">
-          {obterIniciaisPerfil(
-            paciente.nome,
-          )}
-        </div>
+        <AvatarIniciais nome={paciente.nome} tamanho="perfil" fallback="Paciente" />
 
         <div className="patient-profile-title">
           <span>
@@ -751,7 +716,6 @@ function PacienteDetalhes() {
           {erro}
         </div>
       )}
-
 
       {/* INTEGRACAO_SEPARACAO_VISUAL_ODONTOLOGIA_INICIO */}
       <nav className="patient-tabs">

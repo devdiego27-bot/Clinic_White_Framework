@@ -12,6 +12,7 @@ const STATUS_REPASSE_PERMITIDOS =
     "COMPENSADO",
     "PAGO",
     "CANCELADO",
+    "CORTESIA",
   ]);
 
 const ORIGENS_PERMITIDAS =
@@ -58,18 +59,27 @@ export function somarProducoesCentavos(producoes = []) {
 }
 
 export function resumirTotaisProducao(producoes = []) {
-  const validas = producoes.filter(
-    (item) => item?.statusRepasse !== "CANCELADO",
+  // Dinheiro: só produções com cobrança/repasse. Cancelada (ato
+  // cancelado) e cortesia (concluída, valor zero) ficam fora dos
+  // totais de dinheiro e separadas; a quantidade conta as
+  // concluídas válidas, incluindo cortesia (varredura 18).
+  const comDinheiro = producoes.filter(
+    (item) => !["CANCELADO", "CORTESIA"].includes(item?.statusRepasse),
   );
   const canceladas = producoes.filter(
     (item) => item?.statusRepasse === "CANCELADO",
   );
+  const cortesias = producoes.filter(
+    (item) => item?.statusRepasse === "CORTESIA",
+  );
   return {
-    ...somarProducoesCentavos(validas),
+    ...somarProducoesCentavos(comDinheiro),
+    quantidade: comDinheiro.length + cortesias.length,
     quantidadeRegistros: producoes.length,
     cancelados: somarProducoesCentavos(canceladas),
+    cortesias: somarProducoesCentavos(cortesias),
     definicaoTotais:
-      "Totais líquidos excluem produções canceladas; canceladas aparecem separadas em Cancelados (fora dos totais).",
+      "Totais de dinheiro excluem produções canceladas e cortesias (valor zero, sem repasse); canceladas e cortesias aparecem separadas, e a quantidade inclui as cortesias concluídas.",
   };
 }
 
@@ -460,10 +470,11 @@ function obterElegibilidadeLiberacaoRepasse(
         false,
 
       bloqueio:
-        producao.statusRepasse ===
-        "PREVISTO"
-          ? "SEM_CONTA_RECEBER"
-          : "STATUS_NAO_PREVISTO",
+        producao.statusRepasse === "CORTESIA"
+          ? "CORTESIA_SEM_REPASSE"
+          : producao.statusRepasse === "PREVISTO"
+            ? "SEM_CONTA_RECEBER"
+            : "STATUS_NAO_PREVISTO",
     };
   }
 
@@ -491,7 +502,10 @@ function obterElegibilidadeLiberacaoRepasse(
   let bloqueio =
     null;
 
-  if (
+  if (producao.statusRepasse === "CORTESIA") {
+    bloqueio = "CORTESIA_SEM_REPASSE";
+  }
+  else if (
     producao.statusRepasse !==
     "PREVISTO"
   ) {
@@ -666,6 +680,9 @@ function serializarProducao(
 
     statusRepasse:
       producao.statusRepasse,
+
+    cortesia:
+      producao.statusRepasse === "CORTESIA",
 
     liberacaoRepasse:
       obterElegibilidadeLiberacaoRepasse(
@@ -953,10 +970,14 @@ export async function listarProducoesProfissionais({
       }),
 
       prisma.producaoProfissional.aggregate({
-        // Totais líquidos excluem CANCELADO (varredura 13); a lista
-        // e a paginação continuam mostrando todos os registros do
-        // filtro, e canceladas vêm separadas no groupBy abaixo.
-        where: { ...where, statusRepasse: { not: "CANCELADO" } },
+        // Totais de dinheiro excluem CANCELADO e CORTESIA
+        // (varreduras 13/18); a lista e a paginação continuam
+        // mostrando todos os registros do filtro, e canceladas/
+        // cortesias vêm separadas no groupBy abaixo. Se o filtro
+        // já é um status, ele manda (where.statusRepasse).
+        where: where.statusRepasse
+          ? where
+          : { ...where, statusRepasse: { notIn: ["CANCELADO", "CORTESIA"] } },
 
         _sum: {
           valorTabela:
@@ -1039,6 +1060,7 @@ export async function listarProducoesProfissionais({
     };
   }
   const cancelados = porStatus.CANCELADO;
+  const cortesias = porStatus.CORTESIA;
 
   return {
     filtrosAplicados: {
@@ -1070,18 +1092,22 @@ export async function listarProducoesProfissionais({
     },
 
     resumo: {
-      // Quantidade e valores líquidos: só produções válidas
-      // (canceladas fora, separadas abaixo) — varredura 13.
-      quantidade:
-        total - cancelados.quantidade,
+      // Quantidade: concluídas válidas, incluindo cortesia;
+      // dinheiro: sem canceladas nem cortesias (varreduras 13/18).
+      // Com filtro de status, quantidade é a do filtro.
+      quantidade: status
+        ? total
+        : total - cancelados.quantidade,
 
       quantidadeRegistros:
         total,
 
       cancelados,
 
+      cortesias,
+
       definicaoTotais:
-        "Totais líquidos excluem produções canceladas; canceladas aparecem separadas em Cancelados (fora dos totais).",
+        "Totais de dinheiro excluem produções canceladas e cortesias (valor zero, sem repasse); canceladas e cortesias aparecem separadas, e a quantidade inclui as cortesias concluídas.",
 
       valorTabela:
         Number(
@@ -1189,6 +1215,7 @@ export async function listarOpcoesProducoesProfissionais({
     "COMPENSADO",
     "PAGO",
     "CANCELADO",
+    "CORTESIA",
   ];
 
   const origens = origensProducaoDaArea(areaSistema);

@@ -65,6 +65,7 @@ import {
   formularioAlterado,
   useAlteracoesNaoSalvas,
 } from "../../utils/use-alteracoes-nao-salvas";
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./usuarios.css";
 
 type FiltroPerfil =
@@ -557,29 +558,6 @@ function obterMensagemErro(
   }
 
   return mensagemPadrao;
-}
-
-function obterIniciais(
-  nome:
-    string,
-) {
-  return nome
-    .split(/\s+/)
-    .filter(
-      Boolean,
-    )
-    .slice(
-      0,
-      2,
-    )
-    .map(
-      (
-        parte,
-      ) =>
-        parte[0]
-          ?.toUpperCase(),
-    )
-    .join("");
 }
 
 function formatarData(
@@ -1119,7 +1097,6 @@ function Usuarios() {
                 area,
               ];
 
-
         const areasOrdenadas =
           todasAreas.filter(
             (
@@ -1423,7 +1400,6 @@ function Usuarios() {
         return;
       }
     }
-
 
     try {
       setSalvando(
@@ -1877,7 +1853,6 @@ function Usuarios() {
       : obterProfissoesPerfil(
           formulario.perfil,
         );
-
 
   const modulosDisponiveisFormulario = formulario.perfil
     ? obterModulosConfiguraveisUsuario(
@@ -2351,11 +2326,7 @@ function Usuarios() {
                     >
                       <td>
                         <div className="users-user-cell">
-                          <span className="users-avatar">
-                            {obterIniciais(
-                              usuario.nome,
-                            )}
-                          </span>
+                          <AvatarIniciais nome={usuario.nome} fallback="Usuário" />
 
                           <div>
                             <strong>
@@ -2827,7 +2798,6 @@ function Usuarios() {
                     Registro profissional
                   </legend>
 
-
                   <div className="users-form-grid">
                     <label>
                       <span>
@@ -2979,7 +2949,6 @@ function Usuarios() {
                   Áreas permitidas
                 </legend>
 
-
                 <div className="users-area-options">
                   {todasAreas.map(
                     (
@@ -3067,7 +3036,6 @@ function Usuarios() {
                     Módulos de acesso
                   </legend>
 
-
                   <div className="users-modules-grid">
                     {modulosDisponiveisFormulario.map(
                       (
@@ -3126,7 +3094,6 @@ function Usuarios() {
                   </div>
                 </fieldset>
               )}
-
 
               <div className="users-form-grid">
                 <label>

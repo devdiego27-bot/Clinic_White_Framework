@@ -51,6 +51,7 @@ import type {
   PacienteResumoDashboard,
 } from "../../types/dashboard-pacientes";
 
+import AvatarIniciais from "../../components/AvatarIniciais";
 import "./dashboard-pacientes.css";
 
 interface FiltroPeriodo {
@@ -1550,11 +1551,7 @@ function DashboardPacientes() {
                       to={`/pacientes/${aniversariante.id}`}
                       className="patients-dashboard-list-item"
                     >
-                      <div className="patients-list-avatar">
-                        {aniversariante.nome
-                          .charAt(0)
-                          .toUpperCase()}
-                      </div>
+                      <AvatarIniciais nome={aniversariante.nome} fallback="Paciente" />
 
                       <div>
                         <strong>
@@ -1628,13 +1625,7 @@ function DashboardPacientes() {
                       to={`/pacientes/${retorno.paciente.id}`}
                       className="patients-dashboard-list-item"
                     >
-                      <div className="patients-list-avatar">
-                        {retorno
-                          .paciente
-                          .nome
-                          .charAt(0)
-                          .toUpperCase()}
-                      </div>
+                      <AvatarIniciais nome={retorno.paciente.nome} fallback="Paciente" />
 
                       <div>
                         <strong>
@@ -1711,13 +1702,7 @@ function DashboardPacientes() {
                       to={`/pacientes/${retorno.paciente.id}`}
                       className="patients-dashboard-list-item patients-list-warning"
                     >
-                      <div className="patients-list-avatar">
-                        {retorno
-                          .paciente
-                          .nome
-                          .charAt(0)
-                          .toUpperCase()}
-                      </div>
+                      <AvatarIniciais nome={retorno.paciente.nome} fallback="Paciente" />
 
                       <div>
                         <strong>
@@ -1868,13 +1853,7 @@ function DashboardPacientes() {
                       to={`/pacientes/${item.paciente.id}`}
                       className="patients-dashboard-list-item"
                     >
-                      <div className="patients-list-avatar">
-                        {item
-                          .paciente
-                          .nome
-                          .charAt(0)
-                          .toUpperCase()}
-                      </div>
+                      <AvatarIniciais nome={item.paciente.nome} fallback="Paciente" />
 
                       <div>
                         <strong>

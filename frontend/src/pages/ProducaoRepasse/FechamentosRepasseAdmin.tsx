@@ -15,6 +15,7 @@ import {
   pedirMotivoInterno,
 } from "../../utils/dialogo-interno";
 import { aoAtualizarFinanceiro, notificarAtualizacaoFinanceira } from "../../utils/atualizacao-financeira";
+import { nomeStatusRepasse } from "../../utils/status-repasse";
 
 import {
   FiAlertTriangle,
@@ -2305,6 +2306,20 @@ export default function FechamentosRepasseAdmin({
 
               <div className="producao-repasse-tabela-wrapper">
                 <table className="producao-repasse-tabela fechamento-repasse-admin-tabela-historico">
+                  <colgroup>
+                    <col style={{ width: "4%" }} />
+                    <col style={{ width: "9%" }} />
+                    <col style={{ width: "11%" }} />
+                    <col style={{ width: "9%" }} />
+                    <col style={{ width: "6%" }} />
+                    <col style={{ width: "8%" }} />
+                    <col style={{ width: "8%" }} />
+                    <col style={{ width: "8%" }} />
+                    <col style={{ width: "10%" }} />
+                    <col style={{ width: "9%" }} />
+                    <col style={{ width: "9%" }} />
+                    <col style={{ width: "9%" }} />
+                  </colgroup>
                   <thead>
                     <tr>
                       <th>
@@ -2527,6 +2542,9 @@ export default function FechamentosRepasseAdmin({
                                       {" — "}
                                       {item.procedimentoNome}
                                       <small>
+                                        {item.statusRepasse
+                                          ? `${nomeStatusRepasse(item.statusRepasse)} • `
+                                          : ""}
                                         {descricaoOrigem(item)}
                                         {" • "}
                                         {descricaoContaItem(item)}
@@ -2557,7 +2575,7 @@ export default function FechamentosRepasseAdmin({
                                   : "Desfazer fechamento"}
                               </button>
                             ) : (
-                              <>
+                              <div className="fechamento-repasse-admin-desfeito">
                                 <small>Desfeito</small>
                                 {fechamento.motivoCancelamento && (
                                   <small>Motivo: {fechamento.motivoCancelamento}</small>
@@ -2565,7 +2583,7 @@ export default function FechamentosRepasseAdmin({
                                 {fechamento.canceladoPorNome && (
                                   <small>Por: {fechamento.canceladoPorNome}</small>
                                 )}
-                              </>
+                              </div>
                             )}
                             {feedbackDesfazer?.id === fechamento.id && (
                               <small

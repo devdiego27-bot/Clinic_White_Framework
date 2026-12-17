@@ -315,6 +315,13 @@ export async function liberarProducaoProfissional({
         );
       }
 
+      if (producao.statusRepasse === "CORTESIA") {
+        throw criarErro(
+          "Produção de cortesia (valor zero) não gera repasse para liberar.",
+          409,
+          "CORTESIA_SEM_REPASSE",
+        );
+      }
       if (
         producao.statusRepasse !==
         "PREVISTO"
@@ -601,7 +608,8 @@ export async function resolverContaDaProducao(cliente, producao) {
 // quitação/liberação.
 export async function resolverContasProducoesSemVinculo(cliente, producoes = []) {
   const semConta = (producoes || []).filter(
-    (producao) => producao && !producao.contaReceber && !producao.contaReceberId,
+    (producao) => producao && !producao.contaReceber && !producao.contaReceberId
+      && !["CANCELADO", "CORTESIA"].includes(producao.statusRepasse),
   );
   if (!semConta.length || !cliente?.contaReceber?.findMany) return producoes;
   const orcamentoIds = [...new Set(semConta.map((p) => p.dadosSnapshot?.orcamentoId).filter(Boolean))];
@@ -688,7 +696,7 @@ export async function vincularProducoesSemConta(cliente, {
   const resultado = await cliente.producaoProfissional.updateMany({
     where: {
       contaReceberId: null,
-      statusRepasse: { not: "CANCELADO" },
+      statusRepasse: { notIn: ["CANCELADO", "CORTESIA"] },
       ...(pacienteId ? { pacienteId } : {}),
       ...(areaSistema ? { areaSistema } : {}),
       OR: condicoes,
@@ -704,15 +712,21 @@ const STATUS_REPASSE_FECHADO_OU_PAGO = new Set([
   "PAGO",
 ]);
 
-// Núcleo da reversão (varredura 14): cancelar a conta (ou aprovar
-// cortesia sem conta) cancela a produção/repasse PREVISTO/LIBERADO
-// sem fechamento, na mesma transação e com o motivo gravado.
+// Núcleo da reversão (varredura 14): cancelar a conta cancela a
+// produção/repasse PREVISTO/LIBERADO sem fechamento, na mesma
+// transação e com o motivo gravado. Aprovar cortesia sem conta
+// (varredura 18) NÃO cancela: converte a produção concluída para
+// CORTESIA zerando valor/repasse (anteriores no snapshot).
 // Repasse EM_FECHAMENTO/COMPENSADO/PAGO ou com fechamento vinculado
 // NUNCA some em silêncio: bloqueia 409 orientando cancelar/ajustar
-// o fechamento antes. Produção já CANCELADA é idempotente.
-export async function reverterProducoesVinculadas(cliente, producoes, { motivo } = {}) {
+// o fechamento antes. Produção já CANCELADA/CORTESIA é idempotente
+// (cortesia não vira cancelada por reversão de conta).
+export async function reverterProducoesVinculadas(
+  cliente, producoes, { motivo, destinoCortesia = false } = {},
+) {
   const ativas = (producoes || []).filter(
-    (producao) => producao && producao.statusRepasse !== "CANCELADO",
+    (producao) => producao
+      && !["CANCELADO", "CORTESIA"].includes(producao.statusRepasse),
   );
   const fechadasOuPagas = ativas.filter(
     (producao) => STATUS_REPASSE_FECHADO_OU_PAGO.has(producao.statusRepasse)
@@ -724,7 +738,7 @@ export async function reverterProducoesVinculadas(cliente, producoes, { motivo }
       0,
     );
     const erro = criarErro(
-      `Não é possível cancelar: ${fechadasOuPagas.length} produção(ões) já está(ão) em fechamento de repasse ou com repasse pago (${deCentavos(valorRepasseCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Desfaça o fechamento de repasse do profissional em Produção/repasse > Fechamentos antes; repasse pago não é revertido em silêncio.`,
+      `Não é possível ${destinoCortesia ? "converter para cortesia" : "cancelar"}: ${fechadasOuPagas.length} produção(ões) já está(ão) em fechamento de repasse ou com repasse pago (${deCentavos(valorRepasseCentavos).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Desfaça o fechamento de repasse do profissional em Produção/repasse > Fechamentos antes; repasse pago não é revertido em silêncio.`,
       409,
       "REPASSE_FECHADO_OU_PAGO_NAO_CANCELAVEL",
     );
@@ -744,12 +758,24 @@ export async function reverterProducoesVinculadas(cliente, producoes, { motivo }
   for (const producao of ativas) {
     valorProducaoCentavos += paraCentavos(producao.valorCobrado) ?? 0;
     valorRepasseCentavos += paraCentavos(producao.valorRepasse) ?? 0;
-    const dados = {
-      statusRepasse: "CANCELADO",
-      canceladoEm: agora,
-      liberadoEm: null,
-      observacoes: motivo || producao.observacoes || null,
-    };
+    const dados = destinoCortesia
+      ? {
+        statusRepasse: "CORTESIA",
+        canceladoEm: null,
+        liberadoEm: null,
+        contaReceberId: null,
+        valorCobrado: 0,
+        valorBaseRepasse: 0,
+        valorRepasse: 0,
+        valorRepasseLiquido: 0,
+        observacoes: motivo || producao.observacoes || null,
+      }
+      : {
+        statusRepasse: "CANCELADO",
+        canceladoEm: agora,
+        liberadoEm: null,
+        observacoes: motivo || producao.observacoes || null,
+      };
     if (cliente.producaoProfissional.update) {
       await cliente.producaoProfissional.update({
         where: { id: producao.id },
@@ -757,17 +783,36 @@ export async function reverterProducoesVinculadas(cliente, producoes, { motivo }
           ...dados,
           dadosSnapshot: {
             ...(producao.dadosSnapshot || {}),
-            cancelamentoProducao: {
-              motivo: motivo || null,
-              canceladoEm: agora.toISOString(),
-              statusRepasseAnterior: producao.statusRepasse,
-            },
+            ...(destinoCortesia
+              ? {
+                cortesia: true,
+                cortesiaConversao: {
+                  motivo: motivo || null,
+                  convertidoEm: agora.toISOString(),
+                  statusRepasseAnterior: producao.statusRepasse,
+                  valorCobradoAnterior: deCentavos(paraCentavos(producao.valorCobrado) ?? 0),
+                  valorRepasseAnterior: deCentavos(paraCentavos(producao.valorRepasse) ?? 0),
+                  valorRepasseLiquidoAnterior: deCentavos(
+                    paraCentavos(producao.valorRepasseLiquido ?? producao.valorRepasse) ?? 0,
+                  ),
+                },
+              }
+              : {
+                cancelamentoProducao: {
+                  motivo: motivo || null,
+                  canceladoEm: agora.toISOString(),
+                  statusRepasseAnterior: producao.statusRepasse,
+                },
+              }),
           },
         },
       });
     } else if (cliente.producaoProfissional.updateMany) {
       await cliente.producaoProfissional.updateMany({
-        where: { id: producao.id, statusRepasse: { not: "CANCELADO" } },
+        where: {
+          id: producao.id,
+          statusRepasse: { notIn: ["CANCELADO", "CORTESIA"] },
+        },
         data: dados,
       });
     }
@@ -779,6 +824,8 @@ export async function reverterProducoesVinculadas(cliente, producoes, { motivo }
     valorProducaoCentavos,
     valorRepasse: deCentavos(valorRepasseCentavos),
     valorRepasseCentavos,
+    destinoCortesia: destinoCortesia === true,
+    statusDestino: destinoCortesia ? "CORTESIA" : "CANCELADO",
   };
 }
 
