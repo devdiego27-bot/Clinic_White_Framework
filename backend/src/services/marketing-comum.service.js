@@ -319,20 +319,148 @@ export function mascararDadosMarketing(dados, permissoes) {
 
     const copia = {};
     for (const [chave, item] of Object.entries(valor)) {
-      if (!permissoes?.investimento && PADRAO_CAMPO_INVESTIMENTO.test(chave)) {
-        copia[chave] = null;
-      } else if (
-        !permissoes?.leads &&
-        // CPL também entrega a contagem (leads = investimento / CPL).
-        (PADRAO_CAMPO_LEADS.test(chave) || /^cpl$/i.test(chave))
-      ) {
-        copia[chave] = null;
-      } else {
+      const mascarado =
+        (!permissoes?.investimento &&
+          PADRAO_CAMPO_INVESTIMENTO.test(chave)) ||
+        (!permissoes?.leads &&
+          // CPL também entrega a contagem (leads = investimento / CPL).
+          (PADRAO_CAMPO_LEADS.test(chave) || /cpl/i.test(chave)));
+      if (!mascarado) {
         copia[chave] = mascarar(item);
+      } else if (
+        item &&
+        typeof item === "object" &&
+        !Array.isArray(item) &&
+        ("atual" in item || "anterior" in item)
+      ) {
+        // Comparativo: mantém o formato {atual, anterior,
+        // variacaoPercentual}, tudo null (a tela mostra "—").
+        copia[chave] = {
+          ...mascarar(item),
+          atual: null,
+          anterior: null,
+          variacaoPercentual: null,
+        };
+      } else {
+        copia[chave] = null;
       }
     }
     return copia;
   };
 
   return mascarar(dados);
+}
+
+// ---------------------------------------------------------------------
+// Catálogo atual × histórico (fase 2).
+//
+// A sincronização manual grava o snapshot dos IDs que a Meta
+// devolveu (campanhas/conjuntos/anúncios). "Atual" = está no
+// snapshot; "histórico" = está no banco e fora do snapshot
+// (arquivado ou de conta anterior). Sem snapshot ainda, nada é
+// histórico provado: o padrão é "todos" e pedir "atual" também
+// mostra tudo (nunca esconde dado por falta de snapshot).
+// ---------------------------------------------------------------------
+export const FILTROS_CATALOGO = ["atual", "historico", "todos"];
+
+export function temSnapshotCatalogo(integracao) {
+  return Boolean(integracao?.snapshotCatalogoMetaEm);
+}
+
+export function resolverFiltroCatalogo(integracao, filtroPedido) {
+  const pedido = String(filtroPedido || "").trim().toLowerCase();
+  if (FILTROS_CATALOGO.includes(pedido)) return pedido;
+  return temSnapshotCatalogo(integracao) ? "atual" : "todos";
+}
+
+function conjuntoIds(valor) {
+  return new Set(
+    (Array.isArray(valor) ? valor : []).map((item) => String(item)),
+  );
+}
+
+export function idsAtuaisCatalogo(integracao) {
+  return {
+    campanhas: conjuntoIds(integracao?.campanhasAtuaisMetaIds),
+    conjuntos: conjuntoIds(integracao?.conjuntosAtuaisMetaIds),
+    anuncios: conjuntoIds(integracao?.anunciosAtuaisMetaIds),
+  };
+}
+
+// Um objeto (pelo metaId) pertence ao filtro? Sem snapshot, "atual"
+// e "todos" incluem tudo e "historico" não inclui nada.
+export function pertenceAoCatalogo(metaId, idsAtuais, filtro, snapshotExiste) {
+  if (filtro === "todos") return true;
+  if (!snapshotExiste) return filtro === "atual";
+  const atual = metaId != null && idsAtuais.has(String(metaId));
+  return filtro === "atual" ? atual : !atual;
+}
+
+export function filtrarPorCatalogo(itens, idsAtuais, filtro, snapshotExiste) {
+  return (itens || []).filter((item) =>
+    pertenceAoCatalogo(item?.metaId, idsAtuais, filtro, snapshotExiste),
+  );
+}
+
+// Bloco `catalogo` das respostas: filtro aplicado, quando o
+// snapshot foi tirado e os totais de campanhas atual × histórico
+// (contagens por nível vão em `contagens`, para a tela montar os
+// rótulos das três tabelas sem nova consulta).
+export function montarRespostaCatalogo({ integracao, filtro, estrutura }) {
+  const snapshotExiste = temSnapshotCatalogo(integracao);
+  const ids = idsAtuaisCatalogo(integracao);
+  const contar = (itens, conjunto) => {
+    const atual = filtrarPorCatalogo(itens, conjunto, "atual", snapshotExiste)
+      .length;
+    return { atual, historico: (itens || []).length - atual };
+  };
+  const campanhas = contar(estrutura?.campanhas, ids.campanhas);
+  const conjuntos = contar(estrutura?.conjuntos, ids.conjuntos);
+  const anuncios = contar(estrutura?.anuncios, ids.anuncios);
+
+  return {
+    filtro,
+    snapshotEm: integracao?.snapshotCatalogoMetaEm
+      ? new Date(integracao.snapshotCatalogoMetaEm).toISOString()
+      : null,
+    totais: { atual: campanhas.atual, historico: campanhas.historico },
+    contagens: {
+      atual: {
+        campanhas: campanhas.atual,
+        conjuntos: conjuntos.atual,
+        anuncios: anuncios.atual,
+      },
+      historico: {
+        campanhas: campanhas.historico,
+        conjuntos: conjuntos.historico,
+        anuncios: anuncios.historico,
+      },
+    },
+  };
+}
+
+// Dinheiro da fase 2 sai em centavos inteiros (sem quebrar os
+// campos antigos em reais). Sem dado ou divisão por zero: null,
+// nunca 0 inventado (a tela mostra "—").
+export function paraCentavos(valorReais) {
+  const numero = Number(valorReais ?? 0);
+  return Number.isFinite(numero) ? Math.round(numero * 100) : null;
+}
+
+export function centavosPorUnidade(totalCentavos, quantidade) {
+  if (totalCentavos == null || !quantidade) return null;
+  return Math.round(totalCentavos / quantidade);
+}
+
+export function variacaoPercentual(atual, anterior) {
+  if (atual == null || anterior == null || anterior === 0) return null;
+  return Math.round(((atual - anterior) / anterior) * 10000) / 100;
+}
+
+export function montarComparativoKpi(atual, anterior) {
+  return {
+    atual: atual ?? null,
+    anterior: anterior ?? null,
+    variacaoPercentual: variacaoPercentual(atual, anterior),
+  };
 }

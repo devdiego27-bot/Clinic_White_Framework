@@ -12,6 +12,27 @@ import {
 
 import ConfiguracaoMeta from "./ConfiguracaoMeta";
 
+import LeadsFunil from "./LeadsFunil";
+
+import {
+  OPCOES_CATALOGO,
+  formatarVariacao,
+  normalizarSerieDiaria,
+  ordenarPorCampo,
+  periodoParaDatas,
+  rotuloCatalogo,
+  variacaoKpi,
+} from "./marketing-fase2";
+
+import type {
+  CatalogoFiltro,
+  CatalogoInfo,
+  Comparativo,
+  DirecaoOrdenacao,
+  SerieDiariaBruta,
+  SerieDiariaPonto,
+} from "./marketing-fase2";
+
 import {
   extrairErroMeta,
   resumoSincronizacao,
@@ -35,21 +56,23 @@ type Aba =
   | "CAMPANHAS"
   | "CONJUNTOS"
   | "ANUNCIOS"
+  | "LEADS"
+  | "FUNIL"
   | "INTELIGENCIA"
   | "CONFIGURACAO";
 
 interface Metricas {
-  investimento: number;
-  leads: number;
-  mensagens: number;
-  impressoes: number;
-  alcance: number;
-  cliques: number;
-  cpl: number;
-  ctr: number;
-  cpc: number;
-  cpm: number;
-  frequencia: number;
+  investimento: number | null;
+  leads: number | null;
+  mensagens: number | null;
+  impressoes: number | null;
+  alcance: number | null;
+  cliques: number | null;
+  cpl: number | null;
+  ctr: number | null;
+  cpc: number | null;
+  cpm: number | null;
+  frequencia: number | null;
 }
 
 interface RankingItem
@@ -72,13 +95,17 @@ interface Dashboard {
 
   indicadores:
     Metricas & {
-      anuncios: number;
-      anunciosAtivos: number;
-      campanhas: number;
-      campanhasAtivas: number;
+      anuncios: number | null;
+      anunciosAtivos: number | null;
+      campanhas: number | null;
+      campanhasAtivas: number | null;
     };
 
-  comparacao: {
+  catalogo?: CatalogoInfo | null;
+
+  comparativo?: Comparativo | null;
+
+  comparacao?: {
     investimento: number | null;
     leads: number | null;
     mensagens: number | null;
@@ -87,11 +114,7 @@ interface Dashboard {
     cpl: number | null;
   };
 
-  serieDiaria: Array<
-    Metricas & {
-      data: string;
-    }
-  >;
+  serieDiaria: SerieDiariaBruta[];
 
   rankings: {
     campanhas: RankingItem[];
@@ -394,16 +417,16 @@ interface DetalheAnuncio {
 
   metricas: Metricas;
 
-  serieDiaria: Array<
-    Metricas & {
-      data: string;
-    }
-  >;
+  serieDiaria: SerieDiariaBruta[];
 }
 
 function brl(
-  valor: number,
+  valor?: number | null,
 ) {
+  if (valor === null || valor === undefined) {
+    return "—";
+  }
+
   return new Intl.NumberFormat(
     "pt-BR",
     {
@@ -424,8 +447,12 @@ function brl(
 }
 
 function inteiro(
-  valor: number,
+  valor?: number | null,
 ) {
+  if (valor === null || valor === undefined) {
+    return "—";
+  }
+
   return new Intl.NumberFormat(
     "pt-BR",
     {
@@ -440,9 +467,13 @@ function inteiro(
 }
 
 function decimal(
-  valor: number,
+  valor?: number | null,
   casas = 2,
 ) {
+  if (valor === null || valor === undefined) {
+    return "—";
+  }
+
   return new Intl.NumberFormat(
     "pt-BR",
     {
@@ -460,8 +491,12 @@ function decimal(
 }
 
 function percentual(
-  valor: number,
+  valor?: number | null,
 ) {
+  if (valor === null || valor === undefined) {
+    return "—";
+  }
+
   return `${decimal(
     valor,
     2,
@@ -561,7 +596,7 @@ function Variacao({
   ) {
     return (
       <span className="marketing-comparison neutral">
-        sem base anterior
+        —
       </span>
     );
   }
@@ -570,11 +605,6 @@ function Variacao({
     inverso
       ? valor <= 0
       : valor >= 0;
-
-  const sinal =
-    valor > 0
-      ? "+"
-      : "";
 
   return (
     <span
@@ -586,130 +616,61 @@ function Variacao({
         }`
       }
     >
-      {sinal}
-      {decimal(
-        valor,
-        1,
-      )}
-      % vs. período anterior
+      {formatarVariacao(valor)}
     </span>
   );
 }
 
+// Série diária investimento x leads: legenda em linha própria
+// acima, datas em linha própria abaixo, nenhum valor sobre o
+// desenho (máximos vão na legenda). Investimento null (sem
+// permissão) não desenha linha nem valor.
 function Grafico({
   serie,
   mostrarInvestimento = true,
 }: {
-  serie: Array<
-    Metricas & {
-      data: string;
-    }
-  >;
+  serie: SerieDiariaPonto[];
   mostrarInvestimento?: boolean;
 }) {
-  const pontos =
-    useMemo(
-      () => {
-        if (
-          serie.length ===
-          0
-        ) {
-          return {
-            investimento:
-              "",
+  const temInvestimento =
+    mostrarInvestimento &&
+    serie.some((item) => item.investimento !== null);
 
-            leads:
-              "",
-          };
-        }
+  const maxInvestimento = Math.max(
+    ...serie.map((item) => item.investimento ?? 0),
+    1,
+  );
 
-        const maxInvestimento =
-          Math.max(
-            ...serie.map(
-              (item) =>
-                item.investimento,
-            ),
-            1,
-          );
+  const maxLeads = Math.max(
+    ...serie.map((item) => item.leads),
+    1,
+  );
 
-        const maxLeads =
-          Math.max(
-            ...serie.map(
-              (item) =>
-                item.leads,
-            ),
-            1,
-          );
+  const xDe = (indice: number) =>
+    serie.length === 1
+      ? 500
+      : 45 + (indice / (serie.length - 1)) * 910;
 
-        const gerar =
-          (
-            campo:
-              | "investimento"
-              | "leads",
-            maximo:
-              number,
-          ) =>
-            serie
-              .map(
-                (
-                  item,
-                  indice,
-                ) => {
-                  const x =
-                    serie.length ===
-                    1
-                      ? 500
-                      : 45 +
-                        (
-                          indice /
-                          (
-                            serie.length -
-                            1
-                          )
-                        ) *
-                          910;
+  const yDe = (valor: number, maximo: number) =>
+    215 - (valor / maximo) * 165;
 
-                  const valor =
-                    Number(
-                      item[
-                        campo
-                      ] ||
-                        0,
-                    );
+  const pontosInvestimento = serie
+    .map((item, indice) =>
+      item.investimento === null
+        ? null
+        : `${xDe(indice)},${yDe(item.investimento, maxInvestimento)}`,
+    )
+    .filter(Boolean)
+    .join(" ");
 
-                  const y =
-                    215 -
-                    (
-                      valor /
-                      maximo
-                    ) *
-                      165;
+  const pontosLeads = serie
+    .map(
+      (item, indice) =>
+        `${xDe(indice)},${yDe(item.leads, maxLeads)}`,
+    )
+    .join(" ");
 
-                  return `${x},${y}`;
-                },
-              )
-              .join(" ");
-
-        return {
-          investimento:
-            gerar(
-              "investimento",
-              maxInvestimento,
-            ),
-
-          leads:
-            gerar(
-              "leads",
-              maxLeads,
-            ),
-        };
-      },
-      [serie],
-    );
-
-  if (
-    serie.length === 0
-  ) {
+  if (serie.length === 0) {
     return (
       <div className="marketing-empty">
         Nenhum dado para este período.
@@ -717,39 +678,27 @@ function Grafico({
     );
   }
 
-  const marcadores =
-    serie.length <= 10
-      ? serie
-      : serie.filter(
-          (
-            _,
-            indice,
-          ) =>
-            indice === 0 ||
-            indice ===
-              serie.length -
-                1 ||
-            indice %
-              Math.ceil(
-                serie.length /
-                  6,
-              ) ===
-              0,
-        );
+  const passo = Math.max(1, Math.ceil(serie.length / 6));
+  const marcadores = serie.filter(
+    (_, indice) =>
+      indice === 0 ||
+      indice === serie.length - 1 ||
+      indice % passo === 0,
+  );
 
   return (
     <div className="marketing-chart">
       <div className="marketing-chart-legend">
-        {mostrarInvestimento && (
+        {temInvestimento && (
           <span>
             <i className="legend-investimento" />
-            Investimento
+            Investimento (máx. {brl(maxInvestimento)})
           </span>
         )}
 
         <span>
           <i className="legend-leads" />
-          Leads
+          Leads (máx. {inteiro(maxLeads)})
         </span>
       </div>
 
@@ -757,115 +706,59 @@ function Grafico({
         viewBox="0 0 1000 260"
         preserveAspectRatio="none"
         role="img"
-        aria-label="Evolução diária"
+        aria-label="Investimento e leads por dia"
       >
-        {[50, 90, 130, 170, 210].map(
-          (y) => (
-            <line
-              key={y}
-              x1="40"
-              y1={y}
-              x2="960"
-              y2={y}
-              className="marketing-grid-line"
-            />
-          ),
-        )}
+        {[50, 90, 130, 170, 210].map((y) => (
+          <line
+            key={y}
+            x1="40"
+            y1={y}
+            x2="960"
+            y2={y}
+            className="marketing-grid-line"
+          />
+        ))}
 
-        {mostrarInvestimento && (
+        {temInvestimento && pontosInvestimento && (
           <polyline
-            points={
-              pontos.investimento
-            }
+            points={pontosInvestimento}
             fill="none"
             className="marketing-line-investimento"
           />
         )}
 
         <polyline
-          points={
-            pontos.leads
-          }
+          points={pontosLeads}
           fill="none"
           className="marketing-line-leads"
         />
 
-        {serie.map(
-          (
-            item,
-            indice,
-          ) => {
-            const x =
-              serie.length ===
-              1
-                ? 500
-                : 45 +
-                  (
-                    indice /
-                    (
-                      serie.length -
-                      1
-                    )
-                  ) *
-                    910;
-
-            const maxLeads =
-              Math.max(
-                ...serie.map(
-                  (linha) =>
-                    linha.leads,
-                ),
-                1,
-              );
-
-            const y =
-              215 -
-              (
-                item.leads /
-                maxLeads
-              ) *
-                165;
-
-            return (
-              <circle
-                key={
-                  item.data
-                }
-                cx={x}
-                cy={y}
-                r="4"
-                className="marketing-point-leads"
-              >
-                <title>
-                  {dataBr(
-                    item.data,
-                  )}
-                  {" — "}
-                  {item.leads} leads
-                  {mostrarInvestimento
-                    ? ` — ${brl(item.investimento)}`
-                    : ""}
-                </title>
-              </circle>
-            );
-          },
-        )}
+        {serie.map((item, indice) => (
+          <circle
+            key={`${item.data}-${indice}`}
+            cx={xDe(indice)}
+            cy={yDe(item.leads, maxLeads)}
+            r="4"
+            className="marketing-point-leads"
+          >
+            <title>
+              {dataBr(item.data)}
+              {" — "}
+              {inteiro(item.leads)} leads
+              {temInvestimento
+                ? ` — ${brl(item.investimento)}`
+                : ""}
+            </title>
+          </circle>
+        ))}
       </svg>
 
       <div className="marketing-chart-labels">
-        {marcadores.map(
-          (item) => (
-            <span
-              key={
-                item.data
-              }
-            >
-              {dataBr(
-                item.data,
-              )}
-            </span>
-          ),
-        )}
+        {marcadores.map((item, indice) => (
+          <span key={`${item.data}-${indice}`}>
+            {dataBr(item.data)}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -913,6 +806,43 @@ function Kpi({
   );
 }
 
+function CabecalhoOrdenavel({
+  rotulo,
+  campo,
+  ordenacao,
+  onOrdenar,
+}: {
+  rotulo: string;
+  campo: string;
+  ordenacao: { campo: string; direcao: DirecaoOrdenacao } | null;
+  onOrdenar: (campo: string) => void;
+}) {
+  const ativo = ordenacao?.campo === campo;
+  return (
+    <th
+      aria-sort={
+        ativo
+          ? ordenacao.direcao === "asc"
+            ? "ascending"
+            : "descending"
+          : undefined
+      }
+    >
+      <button
+        type="button"
+        className="marketing-sort-button"
+        aria-label={`Ordenar por ${rotulo}`}
+        onClick={() => onOrdenar(campo)}
+      >
+        {rotulo}
+        <span aria-hidden="true">
+          {ativo ? (ordenacao.direcao === "asc" ? " ↑" : " ↓") : ""}
+        </span>
+      </button>
+    </th>
+  );
+}
+
 function Marketing() {
   const {
     usuario,
@@ -931,11 +861,20 @@ function Marketing() {
   ] =
     useState<Aba>(
       permissoesLocais.visao ||
-        permissoesLocais.investimento ||
-        permissoesLocais.leads
+        permissoesLocais.investimento
         ? "GERAL"
-        : "CONFIGURACAO",
+        : permissoesLocais.leads
+          ? "LEADS"
+          : "CONFIGURACAO",
     );
+
+  const [catalogo, setCatalogo] =
+    useState<CatalogoFiltro>("atual");
+
+  const [ordenacao, setOrdenacao] = useState<{
+    campo: string;
+    direcao: DirecaoOrdenacao;
+  } | null>(null);
 
   const [
     periodo,
@@ -1173,6 +1112,8 @@ function Marketing() {
         objetivo;
     }
 
+    resultado.catalogo = catalogo;
+
     return resultado;
   }
 
@@ -1381,6 +1322,8 @@ function Marketing() {
   useEffect(
     () => {
       if (!temConexaoDados) return;
+      // Leads/Funil têm chamadas próprias, só com permissão.
+      if (aba === "LEADS" || aba === "FUNIL") return;
       const timer =
         window.setTimeout(
           () => {
@@ -1403,6 +1346,8 @@ function Marketing() {
       anuncioId,
       status,
       objetivo,
+      catalogo,
+      aba,
       temConexaoDados,
     ],
   );
@@ -1421,6 +1366,11 @@ function Marketing() {
       ) {
         setAba("GERAL");
       } else if (
+        (aba === "LEADS" || aba === "FUNIL") &&
+        !permissoes.leads
+      ) {
+        setAba("GERAL");
+      } else if (
         aba !== "CONFIGURACAO" &&
         !temPermissaoDados &&
         permissoes.configuracao
@@ -1432,6 +1382,7 @@ function Marketing() {
       aba,
       permissoes.configuracao,
       permissoes.investimento,
+      permissoes.leads,
       temPermissaoDados,
     ],
   );
@@ -1733,6 +1684,28 @@ function Marketing() {
     setStatus("");
     setObjetivo("");
     setBusca("");
+    setCatalogo("atual");
+    setOrdenacao(null);
+  }
+
+  function alternarOrdenacao(campo: string) {
+    setOrdenacao((atual) =>
+      atual?.campo === campo
+        ? {
+            campo,
+            direcao: atual.direcao === "asc" ? "desc" : "asc",
+          }
+        : { campo, direcao: "desc" },
+    );
+  }
+
+  function ordenarTabela(itens: RankingItem[]) {
+    if (!ordenacao) return itens;
+    return ordenarPorCampo(
+      itens as unknown as Array<Record<string, unknown>>,
+      ordenacao.campo,
+      ordenacao.direcao,
+    ) as unknown as RankingItem[];
   }
 
   const indicadores =
@@ -1756,29 +1729,32 @@ function Marketing() {
     );
   }
 
-  const campanhasTabela =
+  const campanhasTabela = ordenarTabela(
     filtrarBusca(
       dashboard
         ?.rankings
         ?.campanhas ||
         [],
-    );
+    ),
+  );
 
-  const conjuntosTabela =
+  const conjuntosTabela = ordenarTabela(
     filtrarBusca(
       dashboard
         ?.rankings
         ?.conjuntos ||
         [],
-    );
+    ),
+  );
 
-  const anunciosTabela =
+  const anunciosTabela = ordenarTabela(
     filtrarBusca(
       dashboard
         ?.rankings
         ?.anuncios ||
         [],
-    );
+    ),
+  );
 
   return (
     <div className="marketing-page marketing-v3">
@@ -1960,6 +1936,12 @@ function Marketing() {
                   ["ANUNCIOS", "Anúncios"],
                 ] as Array<[Aba, string]>)
               : []),
+            ...(permissoes.leads
+              ? ([
+                  ["LEADS", "Leads"],
+                  ["FUNIL", "Funil"],
+                ] as Array<[Aba, string]>)
+              : []),
             ...(temPermissaoDados && permissoes.investimento
               ? ([["INTELIGENCIA", "Inteligência"]] as Array<
                   [Aba, string]
@@ -2111,6 +2093,24 @@ function Marketing() {
             </>
           )}
 
+          <label>
+            <span>Catálogo</span>
+            <select
+              value={catalogo}
+              onChange={(event) =>
+                setCatalogo(event.target.value as CatalogoFiltro)
+              }
+            >
+              {OPCOES_CATALOGO.map((opcao) => (
+                <option key={opcao.valor} value={opcao.valor}>
+                  {opcao.rotulo}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {aba !== "LEADS" && aba !== "FUNIL" && (
+            <>
           <label>
             <span>
               Campanha
@@ -2329,10 +2329,14 @@ function Marketing() {
                 )}
             </select>
           </label>
+            </>
+          )}
         </div>
       </section>
 
-      {dashboard && (
+      {dashboard &&
+        aba !== "LEADS" &&
+        aba !== "FUNIL" && (
         <div className="marketing-period-line">
           Período analisado:
           {" "}
@@ -2352,6 +2356,41 @@ function Marketing() {
             )}
           </strong>
 
+          {dashboard.comparativo?.periodoAnterior?.inicio && (
+            <span className="marketing-period-anterior">
+              Anterior:{" "}
+              <strong>
+                {dataBr(dashboard.comparativo.periodoAnterior.inicio)}
+              </strong>
+              {" até "}
+              <strong>
+                {dataBr(dashboard.comparativo.periodoAnterior.fim)}
+              </strong>
+            </span>
+          )}
+
+          {dashboard.catalogo && (
+            <span className="marketing-period-anterior">
+              Catálogo:{" "}
+              <strong>
+                {rotuloCatalogo(dashboard.catalogo.filtro || catalogo)}
+              </strong>
+              {dashboard.catalogo.totais && (
+                <>
+                  {" "}• Atual {inteiro(dashboard.catalogo.totais.atual)}
+                  {" "}• Histórico{" "}
+                  {inteiro(dashboard.catalogo.totais.historico)}
+                </>
+              )}
+              {dashboard.catalogo.snapshotEm && (
+                <>
+                  {" "}• Snapshot{" "}
+                  {dataHora(dashboard.catalogo.snapshotEm)}
+                </>
+              )}
+            </span>
+          )}
+
           <span>
             Última sincronização Meta:
             {" "}
@@ -2367,11 +2406,25 @@ function Marketing() {
       )}
 
       {carregando &&
-      !dashboard ? (
+      !dashboard &&
+      aba !== "LEADS" &&
+      aba !== "FUNIL" ? (
         <div className="marketing-loading">
           Carregando dashboard...
         </div>
       ) : null}
+
+      {(aba === "LEADS" || aba === "FUNIL") &&
+        permissoes.leads && (
+          <LeadsFunil
+            modo={aba}
+            inicio={periodoParaDatas(periodo, inicio, fim).inicio}
+            fim={periodoParaDatas(periodo, inicio, fim).fim}
+            catalogo={catalogo}
+            campanhaMetaId={campanhaId}
+            mostrarInvestimento={permissoes.investimento}
+          />
+        )}
 
       {dashboard &&
         aba ===
@@ -2383,15 +2436,14 @@ function Marketing() {
                 titulo="Investimento"
                 valor={brl(
                   indicadores
-                    ?.investimento ||
-                    0,
+                    ?.investimento,
                 )}
                 detalhe="Valor investido no período"
-                variacao={
-                  dashboard
-                    .comparacao
-                    .investimento
-                }
+                variacao={variacaoKpi(
+                  dashboard.comparativo,
+                  ["investimento", "investimentoCentavos"],
+                  dashboard.comparacao?.investimento,
+                )}
               />
               )}
 
@@ -2399,15 +2451,14 @@ function Marketing() {
                 titulo="Leads"
                 valor={inteiro(
                   indicadores
-                    ?.leads ||
-                    0,
+                    ?.leads,
                 )}
                 detalhe="Leads atribuídos pela Meta"
-                variacao={
-                  dashboard
-                    .comparacao
-                    .leads
-                }
+                variacao={variacaoKpi(
+                  dashboard.comparativo,
+                  ["leads"],
+                  dashboard.comparacao?.leads,
+                )}
               />
 
               {permissoes.investimento && (
@@ -2415,15 +2466,14 @@ function Marketing() {
                 titulo="CPL"
                 valor={brl(
                   indicadores
-                    ?.cpl ||
-                    0,
+                    ?.cpl,
                 )}
                 detalhe="Custo médio por lead"
-                variacao={
-                  dashboard
-                    .comparacao
-                    .cpl
-                }
+                variacao={variacaoKpi(
+                  dashboard.comparativo,
+                  ["cpl", "cplCentavos"],
+                  dashboard.comparacao?.cpl,
+                )}
                 inverso
               />
               )}
@@ -2432,45 +2482,42 @@ function Marketing() {
                 titulo="Conversas"
                 valor={inteiro(
                   indicadores
-                    ?.mensagens ||
-                    0,
+                    ?.mensagens,
                 )}
                 detalhe="Conversas iniciadas"
-                variacao={
-                  dashboard
-                    .comparacao
-                    .mensagens
-                }
+                variacao={variacaoKpi(
+                  dashboard.comparativo,
+                  ["conversas", "mensagens"],
+                  dashboard.comparacao?.mensagens,
+                )}
               />
 
               <Kpi
                 titulo="Cliques"
                 valor={inteiro(
                   indicadores
-                    ?.cliques ||
-                    0,
+                    ?.cliques,
                 )}
                 detalhe="Cliques registrados"
-                variacao={
-                  dashboard
-                    .comparacao
-                    .cliques
-                }
+                variacao={variacaoKpi(
+                  dashboard.comparativo,
+                  ["cliques"],
+                  dashboard.comparacao?.cliques,
+                )}
               />
 
               <Kpi
                 titulo="CTR"
                 valor={percentual(
                   indicadores
-                    ?.ctr ||
-                    0,
+                    ?.ctr,
                 )}
                 detalhe="Taxa de cliques"
-                variacao={
-                  dashboard
-                    .comparacao
-                    .ctr
-                }
+                variacao={variacaoKpi(
+                  dashboard.comparativo,
+                  ["ctr"],
+                  dashboard.comparacao?.ctr,
+                )}
               />
 
               {permissoes.investimento && (
@@ -2478,8 +2525,7 @@ function Marketing() {
                 titulo="CPC"
                 valor={brl(
                   indicadores
-                    ?.cpc ||
-                    0,
+                    ?.cpc,
                 )}
                 detalhe="Custo por clique"
               />
@@ -2490,8 +2536,7 @@ function Marketing() {
                 titulo="CPM"
                 valor={brl(
                   indicadores
-                    ?.cpm ||
-                    0,
+                    ?.cpm,
                 )}
                 detalhe="Custo por mil impressões"
               />
@@ -2501,8 +2546,7 @@ function Marketing() {
                 titulo="Alcance"
                 valor={inteiro(
                   indicadores
-                    ?.alcance ||
-                    0,
+                    ?.alcance,
                 )}
                 detalhe="Pessoas alcançadas"
               />
@@ -2511,8 +2555,7 @@ function Marketing() {
                 titulo="Impressões"
                 valor={inteiro(
                   indicadores
-                    ?.impressoes ||
-                    0,
+                    ?.impressoes,
                 )}
                 detalhe="Exibições dos anúncios"
               />
@@ -2521,8 +2564,7 @@ function Marketing() {
                 titulo="Frequência"
                 valor={decimal(
                   indicadores
-                    ?.frequencia ||
-                    0,
+                    ?.frequencia,
                   2,
                 )}
                 detalhe="Média de exibições por pessoa"
@@ -2532,12 +2574,10 @@ function Marketing() {
                 titulo="Anúncios ativos"
                 valor={`${inteiro(
                   indicadores
-                    ?.anunciosAtivos ||
-                    0,
+                    ?.anunciosAtivos,
                 )} / ${inteiro(
                   indicadores
-                    ?.anuncios ||
-                    0,
+                    ?.anuncios,
                 )}`}
                 detalhe="Ativos no filtro atual"
               />
@@ -2564,10 +2604,9 @@ function Marketing() {
                 </div>
 
                 <Grafico
-                  serie={
-                    dashboard
-                      .serieDiaria
-                  }
+                  serie={normalizarSerieDiaria(
+                    dashboard.serieDiaria,
+                  )}
                   mostrarInvestimento={
                     permissoes.investimento
                   }
@@ -2602,13 +2641,13 @@ function Marketing() {
                         .inteligencia
                         .melhorAnuncio
                         ? permissoes.investimento
-                          ? `${dashboard.inteligencia.melhorAnuncio.leads} leads • CPL ${brl(
+                          ? `${inteiro(dashboard.inteligencia.melhorAnuncio.leads)} leads • CPL ${brl(
                               dashboard
                                 .inteligencia
                                 .melhorAnuncio
                                 .cpl,
                             )}`
-                          : `${dashboard.inteligencia.melhorAnuncio.leads} leads`
+                          : `${inteiro(dashboard.inteligencia.melhorAnuncio.leads)} leads`
                         : "Aguardando histórico"}
                     </small>
                   </div>
@@ -2688,7 +2727,7 @@ function Marketing() {
                       {dashboard
                         .inteligencia
                         .melhorCampanha
-                        ? `${dashboard.inteligencia.melhorCampanha.leads} leads`
+                        ? `${inteiro(dashboard.inteligencia.melhorCampanha.leads)} leads`
                         : "Aguardando histórico"}
                     </small>
                   </div>
@@ -2722,7 +2761,7 @@ function Marketing() {
                                 .melhorDia
                                 .cpl,
                             )}`
-                          : `${dashboard.inteligencia.melhorDia.leads} leads`
+                          : `${inteiro(dashboard.inteligencia.melhorDia.leads)} leads`
                         : "Aguardando histórico"}
                     </small>
                   </div>
@@ -2788,9 +2827,7 @@ function Marketing() {
                             </strong>
 
                             <small>
-                              {
-                                item.leads
-                              }{" "}
+                              {inteiro(item.leads)}{" "}
                               leads • CPL{" "}
                               {brl(
                                 item.cpl,
@@ -2872,9 +2909,7 @@ function Marketing() {
                             </strong>
 
                             <small>
-                              {
-                                item.leads
-                              }{" "}
+                              {inteiro(item.leads)}{" "}
                               leads • CTR{" "}
                               {percentual(
                                 item.ctr,
@@ -3369,6 +3404,29 @@ function Marketing() {
                 </h2>
               </div>
 
+              {(campanhaId || conjuntoId) && (
+                <span className="marketing-drill-chip">
+                  {campanhaId &&
+                    (dashboard.filtros?.campanhas?.find(
+                      (item) => item.metaId === campanhaId,
+                    )?.nome ||
+                      campanhaId)}
+                  {conjuntoId &&
+                    ` • ${
+                      dashboard.filtros?.conjuntos?.find(
+                        (item) => item.metaId === conjuntoId,
+                      )?.nome || conjuntoId
+                    }`}
+                  <button
+                    type="button"
+                    aria-label="Limpar filtro da campanha"
+                    onClick={() => selecionarCampanha("")}
+                  >
+                    ×
+                  </button>
+                </span>
+              )}
+
               <input
                 type="search"
                 placeholder="Buscar por nome..."
@@ -3391,76 +3449,45 @@ function Marketing() {
               <table className="marketing-data-table">
                 <thead>
                   <tr>
-                    <th>
-                      Nome
-                    </th>
-
-                    <th>
-                      Status
-                    </th>
-
+                    <CabecalhoOrdenavel rotulo="Nome" campo="nome" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
+                    <CabecalhoOrdenavel rotulo="Status" campo="status" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
                     {permissoes.investimento && (
-                    <th>
-                      Investimento
-                    </th>
+                    <CabecalhoOrdenavel rotulo="Investimento" campo="investimento" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
                     )}
-
-                    <th>
-                      Leads
-                    </th>
-
-                    <th>
-                      Conversas
-                    </th>
-
+                    <CabecalhoOrdenavel rotulo="Leads" campo="leads" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
+                    <CabecalhoOrdenavel rotulo="Conversas" campo="mensagens" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
                     {permissoes.investimento && (
-                    <th>
-                      CPL
-                    </th>
+                    <CabecalhoOrdenavel rotulo="CPL" campo="cpl" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
                     )}
-
-                    <th>
-                      Cliques
-                    </th>
-
-                    <th>
-                      CTR
-                    </th>
-
+                    <CabecalhoOrdenavel rotulo="Cliques" campo="cliques" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
+                    <CabecalhoOrdenavel rotulo="CTR" campo="ctr" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
                     {permissoes.investimento && (
-                    <th>
-                      CPC
-                    </th>
+                    <CabecalhoOrdenavel rotulo="CPC" campo="cpc" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
                     )}
-
                     {permissoes.investimento && (
-                    <th>
-                      CPM
-                    </th>
+                    <CabecalhoOrdenavel rotulo="CPM" campo="cpm" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
                     )}
-
-                    <th>
-                      Alcance
-                    </th>
-
-                    <th>
-                      Impressões
-                    </th>
-
-                    <th>
-                      Frequência
-                    </th>
-
+                    <CabecalhoOrdenavel rotulo="Alcance" campo="alcance" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
+                    <CabecalhoOrdenavel rotulo="Impressões" campo="impressoes" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
+                    <CabecalhoOrdenavel rotulo="Frequência" campo="frequencia" ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
                     <th />
                   </tr>
                 </thead>
-
                 <tbody>
-                  {(aba ===
-                    "CAMPANHAS"
+                  {(aba === "CAMPANHAS"
                     ? campanhasTabela
-                    : aba ===
-                        "CONJUNTOS"
+                    : aba === "CONJUNTOS"
+                      ? conjuntosTabela
+                      : anunciosTabela
+                  ).length === 0 && (
+                    <tr>
+                      <td colSpan={14}>Nenhum registro no período.</td>
+                    </tr>
+                  )}
+
+                  {(aba === "CAMPANHAS"
+                    ? campanhasTabela
+                    : aba === "CONJUNTOS"
                       ? conjuntosTabela
                       : anunciosTabela
                   ).map(
@@ -3523,12 +3550,9 @@ function Marketing() {
 
                         {permissoes.investimento && (
                         <td>
-                          {item.leads >
-                          0
-                            ? brl(
-                                item.cpl,
-                              )
-                            : "-"}
+                          {(item.leads ?? 0) > 0
+                            ? brl(item.cpl)
+                            : "—"}
                         </td>
                         )}
 
@@ -3580,52 +3604,55 @@ function Marketing() {
                         </td>
 
                         <td>
-                          {aba ===
-                          "ANUNCIOS" ? (
-                            <button
-                              type="button"
-                              className="marketing-detail-button"
-                              disabled={
-                                detalheCarregando
-                              }
-                              onClick={() =>
-                                abrirAnuncio(
-                                  item.metaId,
-                                )
-                              }
-                            >
-                              Detalhar
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="marketing-detail-button"
-                              onClick={() => {
-                                if (
-                                  aba ===
-                                  "CAMPANHAS"
-                                ) {
-                                  selecionarCampanha(
-                                    item.metaId,
-                                  );
-
-                                  setAba(
-                                    "GERAL",
-                                  );
-                                } else {
-                                  selecionarConjunto(
-                                    item.metaId,
-                                  );
-
-                                  setAba(
-                                    "ANUNCIOS",
-                                  );
-                                }
-                              }}
-                            >
-                              Analisar
-                            </button>
-                          )}
+                          <div className="marketing-row-actions">
+                            {aba === "ANUNCIOS" ? (
+                              <button
+                                type="button"
+                                className="marketing-detail-button"
+                                disabled={detalheCarregando}
+                                onClick={() => abrirAnuncio(item.metaId)}
+                              >
+                                Detalhar
+                              </button>
+                            ) : aba === "CAMPANHAS" ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="marketing-detail-button"
+                                  onClick={() => {
+                                    selecionarCampanha(item.metaId);
+                                    setAba("CONJUNTOS");
+                                  }}
+                                >
+                                  Conjuntos
+                                </button>
+                                <button
+                                  type="button"
+                                  className="marketing-detail-button"
+                                  onClick={() => {
+                                    selecionarCampanha(item.metaId);
+                                    setAba("ANUNCIOS");
+                                  }}
+                                >
+                                  Anúncios
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="marketing-detail-button"
+                                onClick={() => {
+                                  if (item.campanhaMetaId) {
+                                    setCampanhaId(item.campanhaMetaId);
+                                  }
+                                  selecionarConjunto(item.metaId);
+                                  setAba("ANUNCIOS");
+                                }}
+                              >
+                                Anúncios
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ),
@@ -3815,10 +3842,9 @@ function Marketing() {
               </div>
 
               <Grafico
-                serie={
-                  detalhe
-                    .serieDiaria
-                }
+                serie={normalizarSerieDiaria(
+                  detalhe.serieDiaria,
+                )}
                 mostrarInvestimento={
                   permissoes.investimento
                 }

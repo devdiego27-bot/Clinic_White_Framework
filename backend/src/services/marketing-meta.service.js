@@ -2273,6 +2273,30 @@ export async function sincronizarMeta() {
 
           ultimoErro:
             null,
+
+          // Catálogo atual (fase 2): snapshot dos IDs que a Meta
+          // devolveu nesta sincronização. O que está no banco e
+          // fora daqui é histórico e não soma no filtro "atual".
+          campanhasAtuaisMetaIds:
+            campanhasMeta
+              .map((item) => item.id)
+              .filter(Boolean)
+              .map(String),
+
+          conjuntosAtuaisMetaIds:
+            conjuntosMeta
+              .map((item) => item.id)
+              .filter(Boolean)
+              .map(String),
+
+          anunciosAtuaisMetaIds:
+            anunciosMeta
+              .map((item) => item.id)
+              .filter(Boolean)
+              .map(String),
+
+          snapshotCatalogoMetaEm:
+            finalizadoEm,
         },
       });
 

@@ -1,5 +1,16 @@
 import prisma from "../lib/prisma.js";
 
+import {
+  centavosPorUnidade,
+  filtrarPorCatalogo,
+  idsAtuaisCatalogo,
+  montarComparativoKpi,
+  montarRespostaCatalogo,
+  paraCentavos,
+  resolverFiltroCatalogo,
+  temSnapshotCatalogo,
+} from "./marketing-comum.service.js";
+
 const UM_DIA =
   24 * 60 * 60 * 1000;
 
@@ -250,12 +261,43 @@ function finalizar(
       valor.cliques,
     );
 
+  const investimentoCentavos =
+    paraCentavos(investimento);
+
   return {
     investimento,
+
+    // Fase 2: dinheiro também em centavos inteiros; custo por
+    // unidade sem denominador é null ("—"), nunca 0 inventado.
+    investimentoCentavos,
+
+    cplCentavos:
+      centavosPorUnidade(
+        investimentoCentavos,
+        leads,
+      ),
+
+    cpcCentavos:
+      centavosPorUnidade(
+        investimentoCentavos,
+        cliques,
+      ),
+
+    cpmCentavos:
+      impressoes > 0
+        ? Math.round(
+            (investimentoCentavos /
+              impressoes) *
+              1000,
+          )
+        : null,
 
     leads,
 
     mensagens,
+
+    conversas:
+      mensagens,
 
     impressoes,
 
@@ -744,6 +786,134 @@ async function carregarInsights({
     });
 }
 
+// Integração só com os campos do catálogo (snapshot da última
+// sincronização manual) e escopos salvos; nunca token.
+export async function carregarIntegracaoCatalogo() {
+  return prisma.marketingMetaIntegracao.findUnique({
+    where: { id: "principal" },
+    select: {
+      scopes: true,
+      campanhasAtuaisMetaIds: true,
+      conjuntosAtuaisMetaIds: true,
+      anunciosAtuaisMetaIds: true,
+      snapshotCatalogoMetaEm: true,
+    },
+  });
+}
+
+// Insights do período filtrados pelo catálogo pelo snapshot de
+// anúncios (atual = anuncioMetaId no snapshot; histórico = fora
+// dele). Sem snapshot, "atual"/"todos" somam tudo e "historico"
+// não soma nada — nada some por falta de snapshot.
+export async function carregarInsightsCatalogo({
+  integracao,
+  filtro,
+  inicio,
+  fim,
+}) {
+  const snapshotExiste = temSnapshotCatalogo(integracao);
+  if (filtro === "historico" && !snapshotExiste) return [];
+
+  const idsAtuais = [
+    ...idsAtuaisCatalogo(integracao).anuncios,
+  ];
+  const filtroObjeto =
+    snapshotExiste && filtro === "atual"
+      ? { objetoMetaId: { in: idsAtuais } }
+      : snapshotExiste && filtro === "historico"
+        ? { objetoMetaId: { notIn: idsAtuais } }
+        : {};
+
+  return prisma.marketingInsight.findMany({
+    where: {
+      integracaoId: "principal",
+      hora: null,
+      ...filtroObjeto,
+      data: { gte: inicioDia(inicio), lte: fimDia(fim) },
+    },
+    orderBy: { data: "asc" },
+    select: {
+      objetoMetaId: true,
+      data: true,
+      investimento: true,
+      leads: true,
+      mensagens: true,
+      impressoes: true,
+      alcance: true,
+      cliques: true,
+    },
+  });
+}
+
+export function periodoAnteriorDe(periodo) {
+  const fimAnterior = new Date(
+    inicioDia(periodo.inicio).getTime() - UM_DIA,
+  );
+  const inicioAnterior = new Date(
+    fimAnterior.getTime() - (periodo.dias - 1) * UM_DIA,
+  );
+  return { inicio: inicioAnterior, fim: fimDia(fimAnterior), dias: periodo.dias };
+}
+
+// Comparativo da fase 2: período anterior de mesmo tamanho, KPI a
+// KPI com {atual, anterior, variacaoPercentual}. Dinheiro em
+// centavos inteiros; sem dado/divisão por zero vira null.
+function montarComparativo({ metricas, metricasAnteriores, periodo }) {
+  const anterior = periodoAnteriorDe(periodo);
+  const ctr = (m) =>
+    m.impressoes > 0
+      ? Math.round((m.cliques / m.impressoes) * 10000) / 100
+      : null;
+
+  return {
+    periodoAnterior: {
+      inicio: chaveData(anterior.inicio),
+      fim: chaveData(anterior.fim),
+    },
+    kpis: {
+      investimentoCentavos: montarComparativoKpi(
+        metricas.investimentoCentavos,
+        metricasAnteriores.investimentoCentavos,
+      ),
+      impressoes: montarComparativoKpi(
+        metricas.impressoes,
+        metricasAnteriores.impressoes,
+      ),
+      alcance: montarComparativoKpi(
+        metricas.alcance,
+        metricasAnteriores.alcance,
+      ),
+      cliques: montarComparativoKpi(
+        metricas.cliques,
+        metricasAnteriores.cliques,
+      ),
+      ctr: montarComparativoKpi(ctr(metricas), ctr(metricasAnteriores)),
+      cpcCentavos: montarComparativoKpi(
+        metricas.cpcCentavos,
+        metricasAnteriores.cpcCentavos,
+      ),
+      cpmCentavos: montarComparativoKpi(
+        metricas.cpmCentavos,
+        metricasAnteriores.cpmCentavos,
+      ),
+      leads: montarComparativoKpi(metricas.leads, metricasAnteriores.leads),
+      conversas: montarComparativoKpi(
+        metricas.conversas,
+        metricasAnteriores.conversas,
+      ),
+      cplCentavos: montarComparativoKpi(
+        metricas.cplCentavos,
+        metricasAnteriores.cplCentavos,
+      ),
+    },
+  };
+}
+
+export { resolverPeriodo as resolverPeriodoMarketing };
+export { chaveData as chaveDataMarketing };
+export { inicioDia as inicioDiaMarketing };
+export { fimDia as fimDiaMarketing };
+
 function construirRankings({
   insights,
   anunciosFiltrados,
@@ -1079,6 +1249,7 @@ export async function obterDashboardGerencial({
   anuncioId,
   status,
   objetivo,
+  catalogo,
 } = {}) {
   const periodo =
     resolverPeriodo({
@@ -1087,12 +1258,49 @@ export async function obterDashboardGerencial({
       fim,
     });
 
-  const estrutura =
-    await carregarEstrutura();
+  const [estrutura, integracao] =
+    await Promise.all([
+      carregarEstrutura(),
+      carregarIntegracaoCatalogo(),
+    ]);
+
+  // Catálogo atual × histórico: campanhas/conjuntos/anúncios e as
+  // métricas (insights dos anúncios filtrados) seguem o snapshot
+  // da última sincronização. Mapas de nome continuam completos
+  // para não perder a campanha de um anúncio filtrado.
+  const filtroCatalogo =
+    resolverFiltroCatalogo(integracao, catalogo);
+  const snapshotExiste =
+    temSnapshotCatalogo(integracao);
+  const idsAtuais =
+    idsAtuaisCatalogo(integracao);
+  const estruturaCatalogo = {
+    campanhas: filtrarPorCatalogo(
+      estrutura.campanhas,
+      idsAtuais.campanhas,
+      filtroCatalogo,
+      snapshotExiste,
+    ),
+    conjuntos: filtrarPorCatalogo(
+      estrutura.conjuntos,
+      idsAtuais.conjuntos,
+      filtroCatalogo,
+      snapshotExiste,
+    ),
+    anuncios: filtrarPorCatalogo(
+      estrutura.anuncios,
+      idsAtuais.anuncios,
+      filtroCatalogo,
+      snapshotExiste,
+    ),
+  };
 
   const filtrado =
     aplicarFiltros({
-      estrutura,
+      estrutura: {
+        ...estrutura,
+        anuncios: estruturaCatalogo.anuncios,
+      },
       campanhaId,
       conjuntoId,
       anuncioId,
@@ -1212,7 +1420,7 @@ export async function obterDashboardGerencial({
   const objetivos =
     [
       ...new Set(
-        estrutura
+        estruturaCatalogo
           .campanhas
           .map(
             (item) =>
@@ -1346,6 +1554,19 @@ export async function obterDashboardGerencial({
         ),
     },
 
+    // Fase 2: comparativo KPI a KPI e catálogo aplicado.
+    comparativo: montarComparativo({
+      metricas,
+      metricasAnteriores,
+      periodo,
+    }),
+
+    catalogo: montarRespostaCatalogo({
+      integracao,
+      filtro: filtroCatalogo,
+      estrutura,
+    }),
+
     serieDiaria:
       serie,
 
@@ -1359,7 +1580,7 @@ export async function obterDashboardGerencial({
 
     filtros: {
       campanhas:
-        estrutura
+        estruturaCatalogo
           .campanhas
           .map(
             (item) => ({
@@ -1379,7 +1600,7 @@ export async function obterDashboardGerencial({
           ),
 
       conjuntos:
-        estrutura
+        estruturaCatalogo
           .conjuntos
           .map(
             (item) => {
@@ -1407,7 +1628,7 @@ export async function obterDashboardGerencial({
           ),
 
       anuncios:
-        estrutura
+        estruturaCatalogo
           .anuncios
           .map(
             (item) => {
@@ -1587,5 +1808,81 @@ export async function obterDetalheAnuncio({
         insights,
         periodo,
       ),
+  };
+}
+
+// Resumo do dashboard (fase 2): período inicio/fim (ou dias, padrão
+// 30 como antes), catálogo atual × histórico pelo snapshot,
+// comparativo contra o período anterior de mesmo tamanho e série
+// diária. Campos antigos (investimento/leads/custoPorLead/
+// mensagens em reais) continuam; dinheiro novo sai em centavos.
+export async function obterResumoDashboardMarketing({
+  dias,
+  inicio,
+  fim,
+  catalogo,
+} = {}) {
+  const periodo = resolverPeriodo({ dias, inicio, fim });
+  const anterior = periodoAnteriorDe(periodo);
+
+  const [estrutura, integracao] = await Promise.all([
+    carregarEstrutura(),
+    carregarIntegracaoCatalogo(),
+  ]);
+  const filtroCatalogo = resolverFiltroCatalogo(integracao, catalogo);
+
+  const [insights, insightsAnteriores] = await Promise.all([
+    carregarInsightsCatalogo({
+      integracao,
+      filtro: filtroCatalogo,
+      inicio: periodo.inicio,
+      fim: periodo.fim,
+    }),
+    carregarInsightsCatalogo({
+      integracao,
+      filtro: filtroCatalogo,
+      inicio: anterior.inicio,
+      fim: anterior.fim,
+    }),
+  ]);
+
+  const metricas = finalizar(
+    insights.reduce(adicionar, novoAcumulador()),
+  );
+  const metricasAnteriores = finalizar(
+    insightsAnteriores.reduce(adicionar, novoAcumulador()),
+  );
+
+  return {
+    periodo: {
+      inicio: chaveData(periodo.inicio),
+      fim: chaveData(periodo.fim),
+      dias: periodo.dias,
+    },
+    catalogo: montarRespostaCatalogo({
+      integracao,
+      filtro: filtroCatalogo,
+      estrutura,
+    }),
+    indicadores: {
+      ...metricas,
+      custoPorLead: metricas.cpl,
+      agendamentos: 0,
+      pacientesConvertidos: 0,
+      receitaAtribuida: 0,
+      retornoSobreInvestimento: 0,
+    },
+    comparativo: montarComparativo({
+      metricas,
+      metricasAnteriores,
+      periodo,
+    }),
+    serieDiaria: serieDiaria(insights, periodo),
+    inteligencia: {
+      melhorHorario: null,
+      melhorCriativo: null,
+      menorCpl: metricas.cpl > 0 ? metricas.cpl : null,
+      maiorRetorno: null,
+    },
   };
 }

@@ -2,8 +2,6 @@ import {
   Router,
 } from "express";
 
-import prisma from "../lib/prisma.js";
-
 import {
   concluirOAuthMeta,
   conectarMetaComToken,
@@ -20,7 +18,14 @@ import {
 import {
   obterDashboardGerencial,
   obterDetalheAnuncio,
+  obterResumoDashboardMarketing,
 } from "../services/marketing-dashboard.service.js";
+
+import {
+  atualizarLeadMarketing,
+  listarLeadsMarketing,
+  obterFunilMarketing,
+} from "../services/marketing-leads.service.js";
 
 import {
   obterRelatorioInteligenciaMarketing,
@@ -43,6 +48,11 @@ const marketingRoutes =
 // Legado MARKETING não concede configuração.
 const somenteConfiguracao =
   exigirPermissaoMarketing("configuracao");
+
+// Leads e funil (fase 2): só MARKETING_LEADS ou ADMIN (legado
+// MARKETING inclui leads). Sem a permissão, 403 — não mascara.
+const somenteLeads =
+  exigirPermissaoMarketing("leads");
 
 function erroResposta(
   response,
@@ -69,21 +79,6 @@ marketingRoutes.get(
     response,
   ) => {
     try {
-      const inicio =
-        new Date();
-
-      inicio.setUTCDate(
-        inicio.getUTCDate() -
-        29,
-      );
-
-      inicio.setUTCHours(
-        0,
-        0,
-        0,
-        0,
-      );
-
       const [
         meta,
         resumo,
@@ -91,120 +86,47 @@ marketingRoutes.get(
         await Promise.all([
           obterStatusMeta(),
 
-          prisma
-            .marketingInsight
-            .aggregate({
-              where: {
-                data: {
-                  gte:
-                    inicio,
-                },
-              },
+          obterResumoDashboardMarketing({
+            dias:
+              request.query
+                ?.dias,
 
-              _sum: {
-                investimento:
-                  true,
+            inicio:
+              request.query
+                ?.inicio,
 
-                leads:
-                  true,
+            fim:
+              request.query
+                ?.fim,
 
-                mensagens:
-                  true,
-              },
-            }),
+            catalogo:
+              request.query
+                ?.catalogo,
+          }),
         ]);
-
-      const investimento =
-        Number(
-          resumo
-            ._sum
-            .investimento ||
-          0,
-        );
-
-      const leads =
-        Number(
-          resumo
-            ._sum
-            .leads ||
-          0,
-        );
-
-      const custoPorLead =
-        leads > 0
-          ? investimento /
-            leads
-          : 0;
 
       return response.json(
         mascararDadosMarketing(
           {
-            periodo: {
-          dias:
-            30,
-        },
+            ...resumo,
 
-        integracaoMeta: {
-          conectado:
-            meta.conectado,
+            integracaoMeta: {
+              conectado:
+                meta.conectado,
 
-          status:
-            meta.estado,
+              status:
+                meta.estado,
 
-          contaAnuncios:
-            meta.integracao
-              ?.nomeConta ||
-            null,
+              contaAnuncios:
+                meta.integracao
+                  ?.nomeConta ||
+                null,
 
-          ultimaSincronizacao:
-            meta.integracao
-              ?.ultimaSincronizacao ||
-            null,
-        },
-
-        indicadores: {
-          investimento,
-
-          leads,
-
-          custoPorLead,
-
-          mensagens:
-            Number(
-              resumo
-                ._sum
-                .mensagens ||
-              0,
-            ),
-
-          agendamentos:
-            0,
-
-          pacientesConvertidos:
-            0,
-
-          receitaAtribuida:
-            0,
-
-          retornoSobreInvestimento:
-            0,
-        },
-
-        inteligencia: {
-          melhorHorario:
-            null,
-
-          melhorCriativo:
-            null,
-
-          menorCpl:
-            custoPorLead > 0
-              ? custoPorLead
-              : null,
-
-          maiorRetorno:
-            null,
-        },
+              ultimaSincronizacao:
+                meta.integracao
+                  ?.ultimaSincronizacao ||
+                null,
+            },
           },
           request.permissoesMarketing,
         ),
@@ -517,6 +439,10 @@ marketingRoutes.get(
           objetivo:
             request.query
               ?.objetivo,
+
+          catalogo:
+            request.query
+              ?.catalogo,
         });
 
       return response.json(
@@ -623,6 +549,119 @@ marketingRoutes.get(
 
       return response.json(
         resultado,
+      );
+    } catch (error) {
+      return erroResposta(
+        response,
+        error,
+      );
+    }
+  },
+);
+
+
+// Leads (fase 2): lista com origem e vínculos; sem investimento
+// aqui. leadsFormulario avisa quando o token salvo não tem
+// leads_retrieval (leads de formulário podem não vir).
+marketingRoutes.get(
+  "/leads",
+  somenteLeads,
+  async (
+    request,
+    response,
+  ) => {
+    try {
+      return response.json(
+        await listarLeadsMarketing({
+          inicio:
+            request.query
+              ?.inicio,
+
+          fim:
+            request.query
+              ?.fim,
+
+          status:
+            request.query
+              ?.status,
+
+          busca:
+            request.query
+              ?.busca,
+
+          campanhaMetaId:
+            request.query
+              ?.campanhaMetaId,
+        }),
+      );
+    } catch (error) {
+      return erroResposta(
+        response,
+        error,
+      );
+    }
+  },
+);
+
+marketingRoutes.patch(
+  "/leads/:id",
+  somenteLeads,
+  async (
+    request,
+    response,
+  ) => {
+    try {
+      return response.json(
+        await atualizarLeadMarketing({
+          id:
+            request.params.id,
+
+          corpo:
+            request.body || {},
+
+          request,
+        }),
+      );
+    } catch (error) {
+      return erroResposta(
+        response,
+        error,
+      );
+    }
+  },
+);
+
+// Funil (fase 2): etapas por fato registrado, atribuição de 30
+// dias. Investimento/receita só com MARKETING_INVESTIMENTO.
+marketingRoutes.get(
+  "/funil",
+  somenteLeads,
+  async (
+    request,
+    response,
+  ) => {
+    try {
+      return response.json(
+        await obterFunilMarketing({
+          inicio:
+            request.query
+              ?.inicio,
+
+          fim:
+            request.query
+              ?.fim,
+
+          dias:
+            request.query
+              ?.dias,
+
+          catalogo:
+            request.query
+              ?.catalogo,
+
+          permissoes:
+            request.permissoesMarketing,
+        }),
       );
     } catch (error) {
       return erroResposta(

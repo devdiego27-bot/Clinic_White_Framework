@@ -3018,6 +3018,17 @@ model MarketingMetaIntegracao {
   ultimaSincronizacao DateTime?
   ultimoErro          String? @db.Text
 
+  // Catálogo atual × histórico (Marketing fase 2): snapshot dos IDs
+  // que a Meta devolveu na última sincronização manual. O que está
+  // no banco e fora do snapshot é histórico (arquivado ou de conta
+  // anterior) e não soma no filtro "atual". Sem snapshot
+  // (snapshotCatalogoMetaEm nulo) nada é histórico provado: o
+  // padrão é mostrar tudo.
+  campanhasAtuaisMetaIds String[] @default([])
+  conjuntosAtuaisMetaIds String[] @default([])
+  anunciosAtuaisMetaIds  String[] @default([])
+  snapshotCatalogoMetaEm DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
