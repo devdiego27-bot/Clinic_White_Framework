@@ -1363,6 +1363,18 @@ export function autorizarAcessoPorModulo(
       );
 
     /*
+     * Marketing: autorização própria por subpermissão no router
+     * (marketing.routes.js). Aqui só delega; a guarda da rota
+     * responde 403 para quem não tem acesso.
+     */
+    if (
+      caminho === "/marketing" ||
+      caminho.startsWith("/marketing/")
+    ) {
+      return next();
+    }
+
+    /*
      * Recibos fazem parte do financeiro do paciente.
      *
      * Leitura:
@@ -1544,6 +1556,16 @@ export function autorizarAcessoIndividualPorModulo(
       normalizarCaminho(
         request.path,
       );
+
+    /*
+     * Marketing: subpermissões próprias no router; delega.
+     */
+    if (
+      caminho === "/marketing" ||
+      caminho.startsWith("/marketing/")
+    ) {
+      return next();
+    }
 
     const modulo =
       encontrarModuloIndividual(

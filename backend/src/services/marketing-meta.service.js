@@ -2,6 +2,14 @@ import crypto from "crypto";
 
 import prisma from "../lib/prisma.js";
 
+import {
+  ATRIBUICAO_DIAS,
+  ERROS_MARKETING,
+  ErroMarketing,
+  normalizarErroMarketing,
+  permissoesMarketingUsuario,
+} from "./marketing-comum.service.js";
+
 function config() {
   return {
     appId:
@@ -94,9 +102,7 @@ function chaveCriptografia() {
     config().encryptionKey;
 
   if (!segredo) {
-    throw new Error(
-      "A chave de proteção dos tokens não está configurada no servidor.",
-    );
+    throw ERROS_MARKETING.chaveCriptografiaAusente();
   }
 
   return crypto
@@ -138,9 +144,7 @@ function criptografarToken(token) {
 
 function descriptografarToken(valor) {
   if (!valor) {
-    throw new Error(
-      "A integração com a Meta ainda não tem token. Conecte a conta de anúncios.",
-    );
+    throw ERROS_MARKETING.naoConectado();
   }
 
   const [
@@ -156,46 +160,122 @@ function descriptografarToken(valor) {
     !tagTexto ||
     !dadosTexto
   ) {
-    throw new Error(
-      "Formato do token Meta inválido.",
+    throw ERROS_MARKETING.tokenIlegivel();
+  }
+
+  try {
+    const decipher =
+      crypto.createDecipheriv(
+        "aes-256-gcm",
+        chaveCriptografia(),
+        Buffer.from(
+          ivTexto,
+          "base64url",
+        ),
+      );
+
+    decipher.setAuthTag(
+      Buffer.from(
+        tagTexto,
+        "base64url",
+      ),
+    );
+
+    return Buffer.concat([
+      decipher.update(
+        Buffer.from(
+          dadosTexto,
+          "base64url",
+        ),
+      ),
+      decipher.final(),
+    ]).toString("utf8");
+  } catch (error) {
+    if (error instanceof ErroMarketing) throw error;
+    // Chave trocada, token corrompido ou formato antigo: a clínica só
+    // precisa saber que o token salvo não lê e que reconectar resolve.
+    throw ERROS_MARKETING.tokenIlegivel();
+  }
+}
+
+// O token salvo lê? Só descriptografa localmente, sem chamar a Meta:
+// é o que permite mostrar ERRO_DESCRIPTOGRAFIA no status/configuração
+// sem precisar sincronizar (e sem apagar nada).
+function tokenSalvoLegivel(integracao) {
+  if (!integracao?.tokenCriptografado) return false;
+  try {
+    descriptografarToken(integracao.tokenCriptografado);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Estado da conexão para a tela, derivado do que está salvo:
+// - sem token ou sem conta: DESCONECTADO
+// - token salvo que não descriptografa: ERRO_DESCRIPTOGRAFIA
+// - token recusado pela Meta na última sincronização: ERRO_TOKEN
+// - resto com token legível e conta: CONECTADO
+export function estadoConexaoMeta(integracao) {
+  if (!integracao?.tokenCriptografado || !integracao?.adAccountId) {
+    return "DESCONECTADO";
+  }
+  if (!tokenSalvoLegivel(integracao)) {
+    return "ERRO_DESCRIPTOGRAFIA";
+  }
+  if (integracao.status === "ERRO_TOKEN") {
+    return "ERRO_TOKEN";
+  }
+  return "CONECTADO";
+}
+
+// ultimoErro é guardado como JSON {codigo,mensagem,acao,quando} na
+// coluna de texto existente (sem migration). Registro antigo em texto
+// cru (inclusive inglês da Meta) nunca volta para a tela: vira aviso
+// genérico pt-BR.
+function serializarUltimoErro(erro, quando = new Date()) {
+  return JSON.stringify(normalizarErroMarketing(erro).paraRegistro(quando));
+}
+
+function interpretarUltimoErro(integracao, estado) {
+  if (estado === "ERRO_DESCRIPTOGRAFIA") {
+    return ERROS_MARKETING.tokenIlegivel().paraRegistro(
+      integracao?.updatedAt || new Date(),
     );
   }
 
-  const decipher =
-    crypto.createDecipheriv(
-      "aes-256-gcm",
-      chaveCriptografia(),
-      Buffer.from(
-        ivTexto,
-        "base64url",
-      ),
-    );
+  const bruto = integracao?.ultimoErro;
+  if (!bruto) return null;
 
-  decipher.setAuthTag(
-    Buffer.from(
-      tagTexto,
-      "base64url",
-    ),
-  );
+  try {
+    const dados = JSON.parse(bruto);
+    if (dados?.codigo && dados?.mensagem && dados?.acao) {
+      return {
+        codigo: String(dados.codigo),
+        mensagem: String(dados.mensagem),
+        acao: String(dados.acao),
+        quando: dados.quando || null,
+      };
+    }
+  } catch {
+    // texto legado: cai no aviso genérico abaixo
+  }
 
-  return Buffer.concat([
-    decipher.update(
-      Buffer.from(
-        dadosTexto,
-        "base64url",
-      ),
-    ),
-    decipher.final(),
-  ]).toString("utf8");
+  return {
+    codigo: "ERRO_ANTERIOR",
+    mensagem: "A última sincronização com a Meta falhou.",
+    acao: "Sincronize de novo; se repetir, reconecte a conta de anúncios.",
+    quando: integracao?.updatedAt
+      ? new Date(integracao.updatedAt).toISOString()
+      : null,
+  };
 }
 
 function criarState(usuarioId) {
   const c = config();
 
   if (!c.stateSecret) {
-    throw new Error(
-      "META_OAUTH_STATE_SECRET não configurado no servidor.",
-    );
+    throw ERROS_MARKETING.oauthNaoConfigurado();
   }
 
   const payload = {
@@ -241,9 +321,7 @@ function validarState(
     ).split(".");
 
   if (partes.length !== 2) {
-    throw new Error(
-      "State OAuth inválido.",
-    );
+    throw ERROS_MARKETING.oauthInvalido();
   }
 
   const [
@@ -279,9 +357,7 @@ function validarState(
       b,
     )
   ) {
-    throw new Error(
-      "Assinatura OAuth inválida.",
-    );
+    throw ERROS_MARKETING.oauthInvalido();
   }
 
   const payload =
@@ -298,9 +374,7 @@ function validarState(
     payload.usuarioId !==
     usuarioId
   ) {
-    throw new Error(
-      "Usuário OAuth divergente.",
-    );
+    throw ERROS_MARKETING.oauthInvalido();
   }
 
   if (
@@ -308,9 +382,7 @@ function validarState(
     payload.exp <
       Date.now()
   ) {
-    throw new Error(
-      "Autorização da Meta expirada. Tente conectar de novo.",
-    );
+    throw ERROS_MARKETING.oauthInvalido();
   }
 
   return payload;
@@ -328,37 +400,28 @@ async function respostaJson(response) {
         ? JSON.parse(texto)
         : {};
   } catch {
-    dados = {
-      raw: texto,
-    };
+    dados = {};
   }
 
   if (!response.ok) {
-    const mensagem =
-      dados?.error?.message ||
-      dados?.error_description ||
-      "Erro na comunicação com a Meta.";
-    const codigo = dados?.error?.code;
+    // Só o código numérico da Meta é usado, para traduzir o erro.
+    // A mensagem crua (em inglês) nunca vai para a tela nem para o log.
+    const codigo = Number(dados?.error?.code || 0);
 
     if (codigo === 190) {
-      throw new Error(
-        "Token da Meta expirado ou inválido. Gere um novo token de usuário de sistema na Meta e reconecte a conta de anúncios.",
-      );
+      throw ERROS_MARKETING.tokenInvalido();
     }
     if (codigo === 100 || codigo === 803 || codigo === 33) {
-      throw new Error(
-        "A Meta não encontrou essa conta de anúncios. Confira se o ID está certo (só números, sem o act_) e se é a conta da clínica.",
-      );
+      throw ERROS_MARKETING.contaNaoEncontrada();
     }
     if (codigo === 200 || codigo === 10 || codigo === 294) {
-      throw new Error(
-        "Sem permissão na conta de anúncios da Meta. Confira se o usuário de sistema tem acesso à conta e às permissões ads_read e leads_retrieval.",
-      );
+      throw ERROS_MARKETING.semPermissaoMeta();
+    }
+    if ([4, 17, 32, 613].includes(codigo)) {
+      throw ERROS_MARKETING.limiteMeta();
     }
 
-    throw new Error(
-      `A Meta recusou a conexão: ${mensagem}`,
-    );
+    throw ERROS_MARKETING.metaRecusou();
   }
 
   return dados;
@@ -393,131 +456,157 @@ async function graphGet(
     }
   }
 
-  const response =
-    await fetch(
-      url,
-      {
-        headers: {
-          Authorization:
-            `Bearer ${token}`,
+  let response;
+  try {
+    response =
+      await fetch(
+        url,
+        {
+          headers: {
+            Authorization:
+              `Bearer ${token}`,
+          },
         },
-      },
-    );
+      );
+  } catch {
+    throw ERROS_MARKETING.redeMeta();
+  }
 
   return respostaJson(
     response,
   );
 }
 
+const SELECAO_INTEGRACAO = {
+  id: true,
+  businessId: true,
+  adAccountId: true,
+  pageId: true,
+  instagramAccountId: true,
+  nomeConta: true,
+  moeda: true,
+  timezone: true,
+  status: true,
+  apiVersion: true,
+  scopes: true,
+  tokenExpiraEm: true,
+  ultimaSincronizacao: true,
+  ultimoErro: true,
+  createdAt: true,
+  updatedAt: true,
+  // Lido só para testar a descriptografia no servidor; nunca devolvido.
+  tokenCriptografado: true,
+};
+
+async function buscarIntegracao() {
+  return prisma.marketingMetaIntegracao.findUnique({
+    where: { id: "principal" },
+    select: SELECAO_INTEGRACAO,
+  });
+}
+
 export async function obterStatusMeta() {
-  const integracao =
-    await prisma
-      .marketingMetaIntegracao
-      .findUnique({
-        where: {
-          id: "principal",
-        },
-        select: {
-          id: true,
-          businessId: true,
-          adAccountId: true,
-          pageId: true,
-          instagramAccountId: true,
-          nomeConta: true,
-          moeda: true,
-          timezone: true,
-          status: true,
-          apiVersion: true,
-          scopes: true,
-          tokenExpiraEm: true,
-          ultimaSincronizacao: true,
-          ultimoErro: true,
-          createdAt: true,
-          updatedAt: true,
-          tokenCriptografado: true,
-        },
-      });
+  const integracao = await buscarIntegracao();
+  const estado = estadoConexaoMeta(integracao);
 
   return {
-    configurado:
-      configurado(),
-
-    requisitos:
-      requisitosMeta(),
-
-    conectado:
-      Boolean(
-        integracao
-          ?.tokenCriptografado &&
-        integracao
-          ?.adAccountId,
-      ),
-
-    autorizado:
-      Boolean(
-        integracao
-          ?.tokenCriptografado,
-      ),
-
-    integracao:
-      integracao
-        ? {
-            id:
-              integracao.id,
-
-            businessId:
-              integracao.businessId,
-
-            adAccountId:
-              integracao.adAccountId,
-
-            pageId:
-              integracao.pageId,
-
-            instagramAccountId:
-              integracao.instagramAccountId,
-
-            nomeConta:
-              integracao.nomeConta,
-
-            moeda:
-              integracao.moeda,
-
-            timezone:
-              integracao.timezone,
-
-            status:
-              integracao.status,
-
-            apiVersion:
-              integracao.apiVersion,
-
-            scopes:
-              integracao.scopes,
-
-            tokenExpiraEm:
-              integracao.tokenExpiraEm,
-
-            ultimaSincronizacao:
-              integracao.ultimaSincronizacao,
-
-            ultimoErro:
-              integracao.ultimoErro,
-
-            updatedAt:
-              integracao.updatedAt,
-          }
-        : null,
+    configurado: configurado(),
+    requisitos: requisitosMeta(),
+    estado,
+    conectado: estado === "CONECTADO",
+    autorizado: Boolean(integracao?.tokenCriptografado),
+    integracao: integracao
+      ? {
+          id: integracao.id,
+          businessId: integracao.businessId,
+          adAccountId: integracao.adAccountId,
+          pageId: integracao.pageId,
+          instagramAccountId: integracao.instagramAccountId,
+          nomeConta: integracao.nomeConta,
+          moeda: integracao.moeda,
+          timezone: integracao.timezone,
+          status: integracao.status,
+          estado,
+          apiVersion: integracao.apiVersion,
+          scopes: integracao.scopes,
+          tokenExpiraEm: integracao.tokenExpiraEm,
+          ultimaSincronizacao: integracao.ultimaSincronizacao,
+          ultimoErro: interpretarUltimoErro(integracao, estado),
+          updatedAt: integracao.updatedAt,
+        }
+      : null,
   };
+}
+
+// Painel de configuração do Marketing (contrato da primeira entrega).
+// Não chama a Meta: o estado sai do que está salvo, inclusive
+// ERRO_DESCRIPTOGRAFIA, detectável sem sincronizar.
+export async function obterConfiguracaoMarketing(usuario) {
+  const [integracao, sincronizacoes] = await Promise.all([
+    buscarIntegracao(),
+    prisma.marketingSincronizacao.findMany({
+      where: { integracaoId: "principal" },
+      orderBy: { iniciadoEm: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        iniciadoEm: true,
+        finalizadoEm: true,
+        status: true,
+        registrosGravados: true,
+        erro: true,
+      },
+    }),
+  ]);
+
+  const estado = estadoConexaoMeta(integracao);
+
+  return {
+    conexao: {
+      estado,
+      conectado: estado === "CONECTADO",
+      contaAnunciosId: integracao?.adAccountId || null,
+      nomeConta: integracao?.nomeConta || null,
+      moeda: integracao?.moeda || null,
+      fuso: integracao?.timezone || null,
+      paginaId: integracao?.pageId || null,
+      instagramId: integracao?.instagramAccountId || null,
+      ultimaSincronizacao: integracao?.ultimaSincronizacao || null,
+      ultimoErro: interpretarUltimoErro(integracao, estado),
+    },
+    sincronizacoes: sincronizacoes.map((item) => ({
+      id: item.id,
+      inicio: item.iniciadoEm,
+      fim: item.finalizadoEm,
+      status: item.status,
+      mensagem: mensagemSincronizacao(item),
+      registros: item.registrosGravados,
+    })),
+    permissoesUsuario: permissoesMarketingUsuario(usuario),
+    atribuicaoDias: ATRIBUICAO_DIAS,
+  };
+}
+
+// Mensagem do histórico em pt-BR: sucesso e andamento são texto fixo;
+// erro guardado em JSON entrega a mensagem traduzida; erro legado em
+// texto cru nunca volta para a tela.
+function mensagemSincronizacao(item) {
+  if (item.status === "SUCESSO") return "Sincronização concluída.";
+  if (item.status === "EXECUTANDO") return "Sincronização em andamento.";
+  try {
+    const dados = JSON.parse(item.erro || "");
+    if (dados?.mensagem) return String(dados.mensagem);
+  } catch {
+    // registro antigo em texto cru: aviso genérico abaixo
+  }
+  return "A sincronização falhou.";
 }
 
 export function criarUrlAutorizacaoMeta(
   usuarioId,
 ) {
   if (!configurado()) {
-    throw new Error(
-      "A integração com a Meta ainda não foi configurada no servidor.",
-    );
+    throw ERROS_MARKETING.oauthNaoConfigurado();
   }
 
   const c =
@@ -678,9 +767,7 @@ export async function concluirOAuthMeta({
   usuarioId,
 }) {
   if (!configurado()) {
-    throw new Error(
-      "A integração com a Meta ainda não foi configurada.",
-    );
+    throw ERROS_MARKETING.oauthNaoConfigurado();
   }
 
   validarState(
@@ -689,9 +776,7 @@ export async function concluirOAuthMeta({
   );
 
   if (!code) {
-    throw new Error(
-      "Código OAuth não informado.",
-    );
+    throw ERROS_MARKETING.oauthInvalido();
   }
 
   const curto =
@@ -700,9 +785,7 @@ export async function concluirOAuthMeta({
     );
 
   if (!curto.access_token) {
-    throw new Error(
-      "A Meta não retornou o token de acesso.",
-    );
+    throw ERROS_MARKETING.oauthInvalido();
   }
 
   const longo =
@@ -939,9 +1022,7 @@ async function obterTokenSalvo() {
     !integracao
       ?.tokenCriptografado
   ) {
-    throw new Error(
-      "A Meta ainda não foi autorizada.",
-    );
+    throw ERROS_MARKETING.naoConectado();
   }
 
   return {
@@ -999,9 +1080,7 @@ export async function selecionarContaMeta(
     );
 
   if (!conta) {
-    throw new Error(
-      "Conta de anúncios não encontrada ou sem permissão. Confira o ID e o acesso do usuário de sistema.",
-    );
+    throw ERROS_MARKETING.contaNaoEncontrada();
   }
 
   const atualizada =
@@ -1071,29 +1150,39 @@ export function validarFormatoConexaoMeta({ adAccountId, token } = {}) {
   const contaId = String(adAccountId || "").trim().replace(/^act_/, "");
   const tokenLimpo = String(token || "").trim();
   if (!contaId) {
-    throw new Error("Informe o ID da conta de anúncios da Meta.");
+    throw ERROS_MARKETING.dadosConexaoInvalidos(
+      "Informe o ID da conta de anúncios da Meta.",
+      "Cole o ID numérico da conta de anúncios da clínica.",
+    );
   }
   if (!/^\d+$/.test(contaId)) {
-    throw new Error(
-      "O ID da conta de anúncios deve ter só números (ex.: 123456789012345). Não cole o nome da conta nem o ID do Gerenciador de Negócios.",
+    throw ERROS_MARKETING.dadosConexaoInvalidos(
+      "O ID da conta de anúncios deve ter só números (ex.: 123456789012345).",
+      "Não cole o nome da conta nem o ID do Gerenciador de Negócios.",
     );
   }
   if (contaId.length < 5 || contaId.length > 20) {
-    throw new Error(
-      "Esse ID não parece ser de uma conta de anúncios da Meta: confira se copiou o número completo, sem faltar dígito.",
+    throw ERROS_MARKETING.dadosConexaoInvalidos(
+      "Esse ID não parece ser de uma conta de anúncios da Meta.",
+      "Confira se copiou o número completo, sem faltar dígito.",
     );
   }
   if (!tokenLimpo) {
-    throw new Error("Cole o token de usuário de sistema gerado na Meta.");
+    throw ERROS_MARKETING.dadosConexaoInvalidos(
+      "Cole o token de usuário de sistema gerado na Meta.",
+      "Gere o token no Gerenciador de Negócios, em Usuários do sistema.",
+    );
   }
   if (/\s/.test(tokenLimpo)) {
-    throw new Error(
-      "O token colado tem espaços no meio: copie de novo, inteiro, sem quebrar a linha.",
+    throw ERROS_MARKETING.dadosConexaoInvalidos(
+      "O token colado tem espaços no meio.",
+      "Copie de novo, inteiro, sem quebrar a linha.",
     );
   }
   if (tokenLimpo.length < 20) {
-    throw new Error(
-      "Esse token está curto demais para ser da Meta: gere um novo token de usuário de sistema e cole inteiro.",
+    throw ERROS_MARKETING.dadosConexaoInvalidos(
+      "Esse token está curto demais para ser da Meta.",
+      "Gere um novo token de usuário de sistema e cole inteiro.",
     );
   }
   return { contaId, tokenLimpo };
@@ -1107,19 +1196,9 @@ export async function testarConexaoMeta({ adAccountId, token } = {}) {
     adAccountId,
     token,
   });
-  let conta;
-  try {
-    conta = await graphGet(`act_${contaId}`, tokenLimpo, {
-      fields: "id,name,currency,timezone_name,account_status",
-    });
-  } catch (error) {
-    if (error instanceof TypeError) {
-      throw new Error(
-        "Não foi possível falar com a Meta agora (rede). Tente de novo em alguns minutos; nada foi salvo.",
-      );
-    }
-    throw error;
-  }
+  const conta = await graphGet(`act_${contaId}`, tokenLimpo, {
+    fields: "id,name,currency,timezone_name,account_status",
+  });
   return {
     ok: true,
     conta: {
@@ -1131,12 +1210,15 @@ export async function testarConexaoMeta({ adAccountId, token } = {}) {
   };
 }
 
+// Conectar, reconectar e rotacionar são o mesmo caminho: valida na
+// Meta e substitui o token criptografado. Histórico de sincronização,
+// campanhas, insights e leads já gravados são preservados; página e
+// Instagram salvos também. Se a validação falhar, o token anterior
+// continua como estava (nada é substituído pela metade).
 export async function conectarMetaComToken({ adAccountId, token } = {}) {
   const requisitos = requisitosMeta();
   if (!requisitos.tokenSistemaDisponivel) {
-    throw new Error(
-      "META_TOKEN_ENCRYPTION_KEY não configurada no servidor: sem ela o token da Meta não pode ser guardado com segurança.",
-    );
+    throw ERROS_MARKETING.chaveCriptografiaAusente();
   }
   const { contaId, tokenLimpo } = validarFormatoConexaoMeta({
     adAccountId,
@@ -1173,64 +1255,32 @@ export async function conectarMetaComToken({ adAccountId, token } = {}) {
     },
   });
 
-  return { integracao };
+  return { sucesso: true, estado: "CONECTADO", conectado: true, integracao };
 }
 
 export async function desconectarMeta() {
-  return prisma
-    .marketingMetaIntegracao
-    .update({
-      where: {
-        id:
-          "principal",
-      },
+  const integracao = await prisma.marketingMetaIntegracao.findUnique({
+    where: { id: "principal" },
+    select: { id: true },
+  });
 
-      data: {
-        metaUserId:
-          null,
+  if (!integracao) {
+    return { sucesso: true, estado: "DESCONECTADO" };
+  }
 
-        businessId:
-          null,
+  await prisma.marketingMetaIntegracao.update({
+    where: { id: "principal" },
+    data: {
+      status: "DESCONECTADO",
+      scopes: [],
+      tokenCriptografado: null,
+      tokenExpiraEm: null,
+      ultimoErro: null,
+    },
+  });
 
-        adAccountId:
-          null,
-
-        pageId:
-          null,
-
-        instagramAccountId:
-          null,
-
-        nomeConta:
-          null,
-
-        moeda:
-          null,
-
-        timezone:
-          null,
-
-        status:
-          "DESCONECTADO",
-
-        scopes:
-          [],
-
-        tokenCriptografado:
-          null,
-
-        tokenExpiraEm:
-          null,
-
-        ultimaSincronizacao:
-          null,
-
-        ultimoErro:
-          null,
-      },
-    });
+  return { sucesso: true, estado: "DESCONECTADO" };
 }
-
 
 // ============================================================
 // SINCRONIZACAO META ADS
@@ -1422,18 +1472,23 @@ async function listarTudoMeta(
       ?.paging
       ?.next
   ) {
-    const proxima =
-      await fetch(
-        resposta
-          .paging
-          .next,
-        {
-          headers: {
-            Authorization:
-              `Bearer ${token}`,
+    let proxima;
+    try {
+      proxima =
+        await fetch(
+          resposta
+            .paging
+            .next,
+          {
+            headers: {
+              Authorization:
+                `Bearer ${token}`,
+            },
           },
-        },
-      );
+        );
+    } catch {
+      throw ERROS_MARKETING.redeMeta();
+    }
 
     resposta =
       await respostaJson(
@@ -1455,19 +1510,14 @@ async function listarTudoMeta(
 }
 
 export async function sincronizarMeta() {
-  const {
-    integracao,
-    token,
-  } =
-    await obterTokenSalvo();
+  const existente =
+    await prisma.marketingMetaIntegracao.findUnique({
+      where: { id: "principal" },
+      select: { id: true },
+    });
 
-  if (
-    !integracao
-      ?.adAccountId
-  ) {
-    throw new Error(
-      "Conta de anúncios da Meta ainda não selecionada.",
-    );
+  if (!existente) {
+    throw ERROS_MARKETING.naoConectado();
   }
 
   const sincronizacao =
@@ -1487,6 +1537,16 @@ export async function sincronizarMeta() {
       });
 
   try {
+    const {
+      integracao,
+      token,
+    } =
+      await obterTokenSalvo();
+
+    if (!integracao?.adAccountId) {
+      throw ERROS_MARKETING.contaNaoSelecionada();
+    }
+
     const conta =
       integracao
         .adAccountId;
@@ -2220,6 +2280,12 @@ export async function sincronizarMeta() {
       sucesso:
         true,
 
+      sincronizacaoId:
+        sincronizacao.id,
+
+      registros:
+        totalLidos,
+
       periodo: {
         desde,
         ate,
@@ -2238,9 +2304,11 @@ export async function sincronizarMeta() {
         insightsMeta.length,
     };
   } catch (error) {
-    const mensagem =
-      error?.message ||
-      String(error);
+    // Histórico e último erro sempre em pt-BR estruturado; o estado
+    // reflete token ilegível/expirado para a tela oferecer reconexão.
+    // Nada é apagado: dados e histórico anteriores ficam como estão.
+    const erro = normalizarErroMarketing(error);
+    const finalizadoEm = new Date();
 
     await prisma
       .marketingSincronizacao
@@ -2254,11 +2322,10 @@ export async function sincronizarMeta() {
           status:
             "ERRO",
 
-          finalizadoEm:
-            new Date(),
+          finalizadoEm,
 
           erro:
-            mensagem,
+            serializarUltimoErro(erro, finalizadoEm),
         },
       })
       .catch(
@@ -2275,14 +2342,19 @@ export async function sincronizarMeta() {
 
         data: {
           ultimoErro:
-            mensagem,
+            serializarUltimoErro(erro, finalizadoEm),
+
+          ...(erro.codigo === "TOKEN_ILEGIVEL"
+            ? { status: "ERRO_DESCRIPTOGRAFIA" }
+            : erro.codigo === "TOKEN_INVALIDO"
+              ? { status: "ERRO_TOKEN" }
+              : {}),
         },
       })
       .catch(
         () => {},
       );
 
-    throw error;
+    throw erro;
   }
 }
-

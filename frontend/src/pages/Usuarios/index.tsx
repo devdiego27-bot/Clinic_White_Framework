@@ -60,6 +60,7 @@ import type {
 } from "../../types/usuarios";
 
 import { placeholdersRegistroProfissional } from "../../utils/area-sistema";
+import { expandirLegadoMarketing } from "../../utils/permissoes-marketing";
 import {
   confirmarDescartarAlteracoes,
   formularioAlterado,
@@ -843,8 +844,9 @@ function Usuarios() {
         .modulosPermitidos
         .length >
       0
-        ? usuario
-            .modulosPermitidos
+        ? expandirLegadoMarketing(
+            usuario.modulosPermitidos,
+          )
         : obterModulosPadraoUsuario(
             usuario.perfil,
             areas,
@@ -1449,10 +1451,9 @@ function Usuarios() {
                 .areasPermitidas,
 
             modulosPermitidos:
-              formulario.perfil ===
-                "PROFISSIONAL"
-                ? modulosValidos
-                : [],
+              formulario.perfil === "ADMIN"
+                ? []
+                : modulosValidos,
 
             ativo:
               formulario
@@ -1515,10 +1516,9 @@ function Usuarios() {
                 .areasPermitidas,
 
             modulosPermitidos:
-              formulario.perfil ===
-                "PROFISSIONAL"
-                ? modulosValidos
-                : [],
+              formulario.perfil === "ADMIN"
+                ? []
+                : modulosValidos,
 
             ativo:
               formulario
@@ -3029,11 +3029,13 @@ function Usuarios() {
                 </div>
               </fieldset>
 
-              {formulario.perfil ===
-                "PROFISSIONAL" && (
+              {formulario.perfil &&
+                formulario.perfil !== "ADMIN" && (
                 <fieldset className="users-modules-fieldset">
                   <legend>
-                    Módulos de acesso
+                    {formulario.perfil === "PROFISSIONAL"
+                      ? "Módulos de acesso"
+                      : "Marketing"}
                   </legend>
 
                   <div className="users-modules-grid">

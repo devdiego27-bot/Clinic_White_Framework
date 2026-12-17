@@ -11,6 +11,7 @@ import {
   criarUrlAutorizacaoMeta,
   desconectarMeta,
   listarContasMeta,
+  obterConfiguracaoMarketing,
   obterStatusMeta,
   selecionarContaMeta,
   sincronizarMeta,
@@ -25,30 +26,44 @@ import {
   obterRelatorioInteligenciaMarketing,
 } from "../services/marketing-inteligencia.service.js";
 
+import {
+  ERROS_MARKETING,
+  exigirAcessoDadosMarketing,
+  exigirAcessoMarketing,
+  exigirPermissaoMarketing,
+  mascararDadosMarketing,
+  normalizarErroMarketing,
+} from "../services/marketing-comum.service.js";
+
 const marketingRoutes =
   Router();
+
+// Configuração (conectar, testar, desconectar, sincronizar manual,
+// OAuth e seleção de conta): só MARKETING_CONFIGURACAO ou ADMIN.
+// Legado MARKETING não concede configuração.
+const somenteConfiguracao =
+  exigirPermissaoMarketing("configuracao");
 
 function erroResposta(
   response,
   error,
 ) {
+  const erro =
+    normalizarErroMarketing(error);
+
   console.error(
     "Erro Marketing:",
-    error?.message ||
-    error,
+    erro.codigo,
   );
 
   return response
-    .status(400)
-    .json({
-      erro:
-        error?.message ||
-        "Erro no módulo Marketing.",
-    });
+    .status(erro.status)
+    .json(erro.paraResposta());
 }
 
 marketingRoutes.get(
   "/dashboard",
+  exigirAcessoDadosMarketing,
   async (
     request,
     response,
@@ -121,8 +136,10 @@ marketingRoutes.get(
             leads
           : 0;
 
-      return response.json({
-        periodo: {
+      return response.json(
+        mascararDadosMarketing(
+          {
+            periodo: {
           dias:
             30,
         },
@@ -132,9 +149,7 @@ marketingRoutes.get(
             meta.conectado,
 
           status:
-            meta.integracao
-              ?.status ||
-            "DESCONECTADO",
+            meta.estado,
 
           contaAnuncios:
             meta.integracao
@@ -190,7 +205,35 @@ marketingRoutes.get(
           maiorRetorno:
             null,
         },
-      });
+          },
+          request.permissoesMarketing,
+        ),
+      );
+    } catch (error) {
+      return erroResposta(
+        response,
+        error,
+      );
+    }
+  },
+);
+
+// Painel de configuração: estado da conexão (inclusive token ilegível,
+// sem sincronizar), histórico das últimas sincronizações, permissões
+// do usuário e janela de atribuição.
+marketingRoutes.get(
+  "/meta/configuracao",
+  somenteConfiguracao,
+  async (
+    request,
+    response,
+  ) => {
+    try {
+      return response.json(
+        await obterConfiguracaoMarketing(
+          request.usuario,
+        ),
+      );
     } catch (error) {
       return erroResposta(
         response,
@@ -202,6 +245,7 @@ marketingRoutes.get(
 
 marketingRoutes.get(
   "/meta/status",
+  exigirAcessoMarketing,
   async (
     request,
     response,
@@ -221,6 +265,7 @@ marketingRoutes.get(
 
 marketingRoutes.get(
   "/meta/oauth-url",
+  somenteConfiguracao,
   async (
     request,
     response,
@@ -245,6 +290,7 @@ marketingRoutes.get(
 
 marketingRoutes.post(
   "/meta/oauth/concluir",
+  somenteConfiguracao,
   async (
     request,
     response,
@@ -278,6 +324,7 @@ marketingRoutes.post(
 
 marketingRoutes.get(
   "/meta/contas",
+  somenteConfiguracao,
   async (
     request,
     response,
@@ -300,6 +347,7 @@ marketingRoutes.get(
 
 marketingRoutes.put(
   "/meta/conta",
+  somenteConfiguracao,
   async (
     request,
     response,
@@ -325,6 +373,7 @@ marketingRoutes.put(
 
 marketingRoutes.post(
   "/meta/conectar-token",
+  somenteConfiguracao,
   async (
     request,
     response,
@@ -357,6 +406,7 @@ marketingRoutes.post(
 // sem salvar o token.
 marketingRoutes.post(
   "/meta/testar-conexao",
+  somenteConfiguracao,
   async (
     request,
     response,
@@ -387,6 +437,7 @@ marketingRoutes.post(
 
 marketingRoutes.post(
   "/meta/sincronizar",
+  somenteConfiguracao,
   async (
     request,
     response,
@@ -406,17 +457,15 @@ marketingRoutes.post(
 
 marketingRoutes.post(
   "/meta/desconectar",
+  somenteConfiguracao,
   async (
     request,
     response,
   ) => {
     try {
-      await desconectarMeta();
-
-      return response.json({
-        sucesso:
-          true,
-      });
+      return response.json(
+        await desconectarMeta(),
+      );
     } catch (error) {
       return erroResposta(
         response,
@@ -429,6 +478,7 @@ marketingRoutes.post(
 
 marketingRoutes.get(
   "/gerencial",
+  exigirAcessoDadosMarketing,
   async (
     request,
     response,
@@ -470,7 +520,10 @@ marketingRoutes.get(
         });
 
       return response.json(
-        resultado,
+        mascararDadosMarketing(
+          resultado,
+          request.permissoesMarketing,
+        ),
       );
     } catch (error) {
       return erroResposta(
@@ -483,6 +536,7 @@ marketingRoutes.get(
 
 marketingRoutes.get(
   "/gerencial/anuncios/:metaId",
+  exigirAcessoDadosMarketing,
   async (
     request,
     response,
@@ -508,33 +562,42 @@ marketingRoutes.get(
         });
 
       return response.json(
-        resultado,
+        mascararDadosMarketing(
+          resultado,
+          request.permissoesMarketing,
+        ),
       );
     } catch (error) {
-      const status =
-        Number(
-          error?.status ||
-          400,
-        );
-
-      return response
-        .status(status)
-        .json({
-          erro:
-            error?.message ||
-            "Erro ao carregar anuncio.",
-        });
+      return erroResposta(
+        response,
+        error,
+      );
     }
   },
 );
 
 marketingRoutes.get(
   "/inteligencia",
+  exigirAcessoDadosMarketing,
   async (
     request,
     response,
   ) => {
     try {
+      if (
+        !request.permissoesMarketing
+          .investimento ||
+        !request.permissoesMarketing
+          .leads
+      ) {
+        throw ERROS_MARKETING.semPermissao(
+          !request.permissoesMarketing
+            .investimento
+            ? "MARKETING_INVESTIMENTO"
+            : "MARKETING_LEADS",
+        );
+      }
+
       const resultado =
         await obterRelatorioInteligenciaMarketing({
           campanhaId:

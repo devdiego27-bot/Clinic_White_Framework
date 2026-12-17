@@ -405,13 +405,16 @@ function AppRoutes() {
               },
             )}
 
-            {/* PERMISSAO_MARKETING_ROUTE_V1 */}
+            {/* Marketing: qualquer perfil com subpermissao
+                explicita; AuthorizedRoute barra sem ela. */}
             <Route
               element={
                 <AuthorizedRoute
                   perfisPermitidos={[
                     "ADMIN",
                     "PROFISSIONAL",
+                    "RECEPCAO",
+                    "FINANCEIRO",
                   ]}
                 />
               }

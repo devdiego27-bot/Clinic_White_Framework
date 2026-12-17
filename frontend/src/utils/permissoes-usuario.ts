@@ -17,9 +17,14 @@ import type {
   RecursoSistema,
 } from "./permissoes";
 
+import {
+  SUBPERMISSOES_MARKETING,
+  temAcessoMarketing,
+} from "./permissoes-marketing";
+
 export interface ModuloConfiguravelUsuario {
   recurso:
-    RecursoSistema;
+    RecursoSistema | string;
 
   titulo:
     string;
@@ -33,19 +38,14 @@ export interface ModuloConfiguravelUsuario {
 
 const modulosBaseProfissional:
   ModuloConfiguravelUsuario[] = [
-    {
-      recurso:
-        "MARKETING",
-
-      titulo:
-        "Marketing Intelligence",
-
-      grupo:
-        "Gestão",
-
-      ordem:
-        5,
-    },
+    ...SUBPERMISSOES_MARKETING.map(
+      (subpermissao, indice) => ({
+        recurso: subpermissao.recurso,
+        titulo: subpermissao.titulo,
+        grupo: "Gestão",
+        ordem: 5 + indice,
+      }),
+    ),
 
     {
       recurso:
@@ -173,14 +173,21 @@ export function obterModulosConfiguraveisUsuario(
 ):
   ModuloConfiguravelUsuario[] {
   /*
-   * Nesta etapa a selecao individual pertence
-   * especificamente ao perfil PROFISSIONAL.
+   * A seleção individual de módulos pertence ao perfil
+   * PROFISSIONAL. Os demais perfis não-administradores só
+   * recebem as subpermissões do Marketing; ADMIN tem tudo.
    */
-  if (
-    perfil !==
-    "PROFISSIONAL"
-  ) {
+  if (perfil === "ADMIN") {
     return [];
+  }
+
+  if (perfil !== "PROFISSIONAL") {
+    return SUBPERMISSOES_MARKETING.map((subpermissao, indice) => ({
+      recurso: subpermissao.recurso,
+      titulo: subpermissao.titulo,
+      grupo: "Gestão",
+      ordem: 5 + indice,
+    }));
   }
 
   const areasEfetivas =
@@ -241,11 +248,12 @@ export function obterModulosConfiguraveisUsuario(
         modulo,
       ) =>
         (
-          modulo.recurso ===
-            "MARKETING" ||
+          modulo.recurso.startsWith(
+            "MARKETING",
+          ) ||
           usuarioPodeAcessar(
             perfil,
-            modulo.recurso,
+            modulo.recurso as RecursoSistema,
           )
         ),
     )
@@ -258,10 +266,11 @@ export function obterModulosConfiguraveisUsuario(
             area,
           ) =>
             (
-              modulo.recurso ===
-                "MARKETING" ||
+              modulo.recurso.startsWith(
+                "MARKETING",
+              ) ||
               recursoDisponivelNaArea(
-                modulo.recurso,
+                modulo.recurso as RecursoSistema,
                 area,
               )
             ),
@@ -287,10 +296,7 @@ export function filtrarModulosPermitidosUsuario(
   modulos:
     readonly string[],
 ) {
-  if (
-    perfil !==
-    "PROFISSIONAL"
-  ) {
+  if (perfil === "ADMIN") {
     return [];
   }
 
@@ -385,13 +391,11 @@ export function possuiModuloSelecionadoNaArea(
   return normalizarModulos(
     modulos,
   ).some(
-    (
-      modulo,
-    ) =>
+    (modulo) =>
+      modulo.startsWith("MARKETING") ||
       usuarioPodeAcessar(
         perfil,
-        modulo as
-          RecursoSistema,
+        modulo as RecursoSistema,
         area,
       ),
   );
@@ -413,35 +417,19 @@ export function usuarioPodeAcessarIndividual(
 ) {
 
   /*
-   * PERMISSAO_INDIVIDUAL_MARKETING_V1
-   *
    * Marketing possui dados gerenciais sensiveis.
-   * ADMIN sempre acessa.
-   * PROFISSIONAL somente acessa mediante liberacao
-   * explicita em modulosPermitidos.
+   * ADMIN sempre acessa. Os demais perfis acessam somente
+   * com subpermissao explicita em modulosPermitidos
+   * (MARKETING_VISAO/INVESTIMENTO/LEADS/CONFIGURACAO);
+   * o legado MARKETING vale visao, investimento e leads.
    */
   if (
     recurso ===
     "MARKETING"
   ) {
-    if (
-      perfil ===
-      "ADMIN"
-    ) {
-      return true;
-    }
-
-    if (
-      perfil !==
-      "PROFISSIONAL"
-    ) {
-      return false;
-    }
-
-    return normalizarModulos(
+    return temAcessoMarketing(
+      perfil,
       modulosPermitidos,
-    ).includes(
-      "MARKETING",
     );
   }
 

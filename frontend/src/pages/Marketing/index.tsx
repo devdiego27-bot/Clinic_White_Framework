@@ -10,10 +10,22 @@ import {
   useAuth,
 } from "../../contexts/AuthContext";
 
+import ConfiguracaoMeta from "./ConfiguracaoMeta";
+
 import {
-  validarIdContaAnuncios,
-  validarTokenMeta,
-} from "./validacao-conexao-meta";
+  extrairErroMeta,
+  resumoSincronizacao,
+  seloConexaoMeta,
+  textoErroMeta,
+} from "./configuracao-meta";
+
+import type {
+  ConfiguracaoMeta as ConfiguracaoMetaDados,
+} from "./configuracao-meta";
+
+import {
+  permissoesMarketingUsuario,
+} from "../../utils/permissoes-marketing";
 
 import "./marketing.css";
 import { textoCorrespondeBusca } from "../../utils/busca-e-datas";
@@ -23,7 +35,8 @@ type Aba =
   | "CAMPANHAS"
   | "CONJUNTOS"
   | "ANUNCIOS"
-  | "INTELIGENCIA";
+  | "INTELIGENCIA"
+  | "CONFIGURACAO";
 
 interface Metricas {
   investimento: number;
@@ -585,12 +598,14 @@ function Variacao({
 
 function Grafico({
   serie,
+  mostrarInvestimento = true,
 }: {
   serie: Array<
     Metricas & {
       data: string;
     }
   >;
+  mostrarInvestimento?: boolean;
 }) {
   const pontos =
     useMemo(
@@ -725,10 +740,12 @@ function Grafico({
   return (
     <div className="marketing-chart">
       <div className="marketing-chart-legend">
-        <span>
-          <i className="legend-investimento" />
-          Investimento
-        </span>
+        {mostrarInvestimento && (
+          <span>
+            <i className="legend-investimento" />
+            Investimento
+          </span>
+        )}
 
         <span>
           <i className="legend-leads" />
@@ -755,13 +772,15 @@ function Grafico({
           ),
         )}
 
-        <polyline
-          points={
-            pontos.investimento
-          }
-          fill="none"
-          className="marketing-line-investimento"
-        />
+        {mostrarInvestimento && (
+          <polyline
+            points={
+              pontos.investimento
+            }
+            fill="none"
+            className="marketing-line-investimento"
+          />
+        )}
 
         <polyline
           points={
@@ -823,10 +842,9 @@ function Grafico({
                   )}
                   {" — "}
                   {item.leads} leads
-                  {" — "}
-                  {brl(
-                    item.investimento,
-                  )}
+                  {mostrarInvestimento
+                    ? ` — ${brl(item.investimento)}`
+                    : ""}
                 </title>
               </circle>
             );
@@ -901,16 +919,22 @@ function Marketing() {
   } =
     useAuth();
 
-  const administrador =
-    usuario?.perfil ===
-    "ADMIN";
+  const permissoesLocais =
+    permissoesMarketingUsuario(
+      usuario?.perfil,
+      usuario?.modulosPermitidos,
+    );
 
   const [
     aba,
     setAba,
   ] =
     useState<Aba>(
-      "GERAL",
+      permissoesLocais.visao ||
+        permissoesLocais.investimento ||
+        permissoesLocais.leads
+        ? "GERAL"
+        : "CONFIGURACAO",
     );
 
   const [
@@ -1002,6 +1026,26 @@ function Marketing() {
     );
 
   const [
+    configuracao,
+    setConfiguracao,
+  ] =
+    useState<ConfiguracaoMetaDados | null>(
+      null,
+    );
+
+  const [
+    carregandoConfiguracao,
+    setCarregandoConfiguracao,
+  ] =
+    useState(true);
+
+  const [
+    erroConfiguracao,
+    setErroConfiguracao,
+  ] =
+    useState("");
+
+  const [
     contas,
     setContas,
   ] =
@@ -1033,27 +1077,6 @@ function Marketing() {
   ] =
     useState(false);
 
-  const [contaAnunciosId, setContaAnunciosId] = useState("");
-  const [tokenSistema, setTokenSistema] = useState("");
-  const [conectandoToken, setConectandoToken] = useState(false);
-  // Checklist de conexão: confirmações manuais + teste aprovado.
-  // Mudar ID/token invalida o teste (precisa testar de novo).
-  const [checkUsuarioSistema, setCheckUsuarioSistema] = useState(false);
-  const [checkPermissoes, setCheckPermissoes] = useState(false);
-  const [testandoConexao, setTestandoConexao] = useState(false);
-  const [testeConexao, setTesteConexao] = useState<{
-    ok: boolean;
-    mensagem: string;
-  } | null>(null);
-  const validacaoId = validarIdContaAnuncios(contaAnunciosId);
-  const validacaoToken = validarTokenMeta(tokenSistema);
-  const checklistPronto =
-    checkUsuarioSistema &&
-    checkPermissoes &&
-    validacaoId.ok &&
-    validacaoToken.ok &&
-    testeConexao?.ok === true;
-
   const [
     erro,
     setErro,
@@ -1079,6 +1102,26 @@ function Marketing() {
     setDetalheCarregando,
   ] =
     useState(false);
+
+  // O backend confirma as permissoes do usuario; ADMIN tem tudo.
+  const permissoes =
+    usuario?.perfil === "ADMIN"
+      ? permissoesLocais
+      : configuracao?.permissoesUsuario ||
+        permissoesLocais;
+
+  const estadoConexao =
+    configuracao?.conexao.estado;
+
+  const temConexaoDados =
+    estadoConexao
+      ? estadoConexao !== "DESCONECTADO"
+      : Boolean(statusMeta?.conectado);
+
+  const temPermissaoDados =
+    permissoes.visao ||
+    permissoes.investimento ||
+    permissoes.leads;
 
   function params() {
     const resultado:
@@ -1188,10 +1231,12 @@ function Marketing() {
       error: any
     ) {
       setErro(
-        error?.response
-          ?.data
-          ?.erro ||
-          "Não foi possível gerar a análise inteligente do tráfego.",
+        textoErroMeta(
+          extrairErroMeta(
+            error,
+            "Não foi possível gerar a análise inteligente do tráfego.",
+          ),
+        ),
       );
     } finally {
       setCarregandoInteligencia(
@@ -1224,10 +1269,12 @@ function Marketing() {
       error: any
     ) {
       setErro(
-        error?.response
-          ?.data
-          ?.erro ||
-          "Não foi possível carregar o dashboard.",
+        textoErroMeta(
+          extrairErroMeta(
+            error,
+            "Não foi possível carregar o dashboard.",
+          ),
+        ),
       );
     } finally {
       setCarregando(
@@ -1251,7 +1298,7 @@ function Marketing() {
       );
 
       if (
-        administrador &&
+        permissoesLocais.configuracao &&
         dados.autorizado &&
         !dados.conectado
       ) {
@@ -1281,16 +1328,59 @@ function Marketing() {
     }
   }
 
+  async function carregarConfiguracao() {
+    try {
+      setCarregandoConfiguracao(true);
+      const resposta = await api.get(
+        "/marketing/meta/configuracao",
+      );
+      const dados =
+        resposta.data as ConfiguracaoMetaDados;
+      setConfiguracao(dados);
+      setErroConfiguracao("");
+      return dados;
+    } catch (error: any) {
+      setConfiguracao(null);
+      setErroConfiguracao(
+        textoErroMeta(
+          extrairErroMeta(
+            error,
+            "Não foi possível carregar a configuração do Marketing.",
+          ),
+        ),
+      );
+      return null;
+    } finally {
+      setCarregandoConfiguracao(false);
+    }
+  }
+
+  async function atualizarTudo() {
+    const [dados] = await Promise.all([
+      carregarConfiguracao(),
+      carregarStatus(),
+    ]);
+    // Desconectado nao busca dashboard: o historico fica na
+    // aba Configuracao e nenhum erro falso aparece na tela.
+    if (
+      !dados ||
+      dados.conexao.estado !== "DESCONECTADO"
+    ) {
+      await carregarDashboard();
+    }
+  }
+
   useEffect(
     () => {
       carregarStatus();
+      carregarConfiguracao();
     },
     [],
   );
 
   useEffect(
     () => {
-      if (!statusMeta?.conectado) return;
+      if (!temConexaoDados) return;
       const timer =
         window.setTimeout(
           () => {
@@ -1313,14 +1403,43 @@ function Marketing() {
       anuncioId,
       status,
       objetivo,
-      statusMeta?.conectado,
+      temConexaoDados,
+    ],
+  );
+
+  // Aba fora da permissao volta para uma aba permitida.
+  useEffect(
+    () => {
+      if (
+        aba === "CONFIGURACAO" &&
+        !permissoes.configuracao
+      ) {
+        setAba("GERAL");
+      } else if (
+        aba === "INTELIGENCIA" &&
+        !permissoes.investimento
+      ) {
+        setAba("GERAL");
+      } else if (
+        aba !== "CONFIGURACAO" &&
+        !temPermissaoDados &&
+        permissoes.configuracao
+      ) {
+        setAba("CONFIGURACAO");
+      }
+    },
+    [
+      aba,
+      permissoes.configuracao,
+      permissoes.investimento,
+      temPermissaoDados,
     ],
   );
 
   // EFEITO_INTELIGENCIA_MARKETING_V1
   useEffect(
     () => {
-      if (aba !== "INTELIGENCIA" || !statusMeta?.conectado) {
+      if (aba !== "INTELIGENCIA" || !temConexaoDados) {
         return;
       }
 
@@ -1451,18 +1570,17 @@ function Marketing() {
         `Conta ${conta.name || conta.id} conectada com sucesso.`,
       );
 
-      await Promise.all([
-        carregarStatus(),
-        carregarDashboard(),
-      ]);
+      await atualizarTudo();
     } catch (
       error: any
     ) {
       setErro(
-        error?.response
-          ?.data
-          ?.erro ||
-          "Não foi possível selecionar a conta de anúncios.",
+        textoErroMeta(
+          extrairErroMeta(
+            error,
+            "Não foi possível selecionar a conta de anúncios.",
+          ),
+        ),
       );
     } finally {
       setSelecionandoConta(
@@ -1501,11 +1619,12 @@ function Marketing() {
       error: any
     ) {
       setErro(
-        error?.response
-          ?.data
-          ?.erro ||
-          error?.message ||
-          "Não foi possível iniciar a conexão com a Meta.",
+        textoErroMeta(
+          extrairErroMeta(
+            error,
+            "Não foi possível iniciar a conexão com a Meta.",
+          ),
+        ),
       );
 
       setConectando(
@@ -1514,112 +1633,33 @@ function Marketing() {
     }
   }
 
-  async function testarConexao() {
-    if (!validacaoId.ok || !validacaoToken.ok) {
-      setTesteConexao({
-        ok: false,
-        mensagem: !validacaoId.ok
-          ? validacaoId.mensagem
-          : validacaoToken.mensagem,
-      });
-      return;
-    }
-    try {
-      setTestandoConexao(true);
-      setTesteConexao(null);
-      const resposta = await api.post("/marketing/meta/testar-conexao", {
-        adAccountId: contaAnunciosId.trim(),
-        token: tokenSistema.trim(),
-      });
-      const nome = resposta.data?.conta?.nomeConta;
-      setTesteConexao({
-        ok: true,
-        mensagem: nome
-          ? `Conexão testada: a Meta reconheceu a conta “${nome}”. Nada foi salvo ainda — clique em Conectar conta de anúncios para guardar.`
-          : "Conexão testada: a Meta reconheceu a conta. Nada foi salvo ainda — clique em Conectar conta de anúncios para guardar.",
-      });
-    } catch (error: any) {
-      setTesteConexao({
-        ok: false,
-        mensagem:
-          error?.response?.data?.erro ||
-          "O teste falhou e nada foi salvo. Confira o ID, o token e as permissões e teste de novo.",
-      });
-    } finally {
-      setTestandoConexao(false);
-    }
-  }
-
-  async function conectarComToken() {
-    if (!checklistPronto) {
-      setErro(
-        "Complete o checklist e teste a conexão antes de conectar: assim nenhum dado errado é salvo.",
-      );
-      return;
-    }
-    try {
-      setConectandoToken(true);
-      setErro("");
-      setSucesso("");
-      const resposta = await api.post("/marketing/meta/conectar-token", {
-        adAccountId: contaAnunciosId.trim(),
-        token: tokenSistema.trim(),
-      });
-      setTokenSistema("");
-      setSucesso(
-        `Conta de anúncios ${resposta.data?.integracao?.nomeConta || contaAnunciosId} conectada. Agora clique em Sincronizar Meta para trazer campanhas, investimento e leads.`,
-      );
-      await Promise.all([carregarStatus(), carregarDashboard()]);
-    } catch (error: any) {
-      setErro(
-        error?.response?.data?.erro ||
-          "Não foi possível conectar a conta de anúncios da Meta.",
-      );
-    } finally {
-      setConectandoToken(false);
-    }
-  }
-
   async function sincronizar() {
     try {
-      setSincronizando(
-        true,
-      );
-
+      setSincronizando(true);
       setErro("");
       setSucesso("");
 
-      const resposta =
-        await api.post(
-          "/marketing/meta/sincronizar",
-          {},
-          {
-            timeout:
-              120000,
-          },
-        );
-
-      setSucesso(
-        `Sincronização concluída: ${resposta.data.campanhas} campanhas, ${resposta.data.conjuntos} conjuntos, ${resposta.data.anuncios} anúncios e ${resposta.data.insights} registros de desempenho.`,
+      const resposta = await api.post(
+        "/marketing/meta/sincronizar",
+        {},
+        { timeout: 120000 },
       );
 
-      await Promise.all([
-        carregarStatus(),
-        carregarDashboard(),
-      ]);
-    } catch (
-      error: any
-    ) {
+      setSucesso(resumoSincronizacao(resposta.data));
+      await atualizarTudo();
+    } catch (error: any) {
       setErro(
-        error?.response
-          ?.data
-          ?.erro ||
-          "Erro ao sincronizar Meta.",
+        textoErroMeta(
+          extrairErroMeta(
+            error,
+            "Não foi possível sincronizar com a Meta.",
+          ),
+        ),
       );
+      // Atualiza estado/ultimo erro sem recarregar a pagina.
+      await carregarConfiguracao();
     } finally {
-      setSincronizando(
-        false,
-      );
+      setSincronizando(false);
     }
   }
 
@@ -1675,10 +1715,9 @@ function Marketing() {
       error: any
     ) {
       setErro(
-        error?.response
-          ?.data
-          ?.erro ||
-          "Erro ao abrir anúncio.",
+        textoErroMeta(
+          extrairErroMeta(error, "Erro ao abrir anúncio."),
+        ),
       );
     } finally {
       setDetalheCarregando(
@@ -1756,76 +1795,60 @@ function Marketing() {
         </div>
 
         <div className="marketing-header-actions">
-          <div
-            className={
-              statusMeta
-                ?.conectado
-                ? "marketing-status marketing-status-connected"
-                : "marketing-status"
-            }
-          >
-            <span className="marketing-status-dot" />
+          {(() => {
+            const selo = estadoConexao
+              ? seloConexaoMeta(
+                  estadoConexao,
+                  configuracao?.conexao.nomeConta,
+                )
+              : statusMeta?.autorizado && !statusMeta?.conectado
+                ? {
+                    texto: "Meta autorizada • escolha a conta",
+                    classe: "desconectado" as const,
+                  }
+                : seloConexaoMeta(
+                    statusMeta?.conectado
+                      ? "CONECTADO"
+                      : "DESCONECTADO",
+                    statusMeta?.integracao?.nomeConta,
+                  );
+            return (
+              <div
+                className={
+                  selo.classe === "conectado"
+                    ? "marketing-status marketing-status-connected"
+                    : selo.classe === "erro"
+                      ? "marketing-status marketing-status-error"
+                      : "marketing-status"
+                }
+              >
+                <span className="marketing-status-dot" />
+                {selo.texto}
+              </div>
+            );
+          })()}
 
-            {statusMeta
-              ?.conectado
-              ? `Meta conectada • ${
-                  statusMeta
-                    ?.integracao
-                    ?.nomeConta ||
-                  "Conta"
-                }`
-              : statusMeta
-                  ?.autorizado
-                ? "Meta autorizada • escolha a conta"
-                : "Meta desconectada"}
-          </div>
-
-          {administrador &&
-            !statusMeta?.conectado &&
+          {permissoes.configuracao &&
+            estadoConexao === "DESCONECTADO" &&
+            statusMeta?.configurado &&
             !statusMeta?.autorizado && (
             <button
               type="button"
-              className={
-                statusMeta?.configurado
-                  ? "marketing-primary-button"
-                  : "marketing-primary-button is-disabled"
-              }
-              disabled={
-                conectando ||
-                !statusMeta
-                  ?.configurado
-              }
-              aria-disabled={
-                conectando || !statusMeta?.configurado
-              }
-              title={
-                statusMeta?.configurado
-                  ? "Conectar com a Meta"
-                  : "Indisponível: faltam configurações no servidor. Use a conexão por token abaixo."
-              }
-              onClick={
-                conectarMeta
-              }
+              className="marketing-primary-button"
+              disabled={conectando}
+              onClick={conectarMeta}
             >
-              {conectando
-                ? "Conectando..."
-                : statusMeta?.configurado
-                  ? "Conectar Meta"
-                  : "Conectar Meta (indisponível)"}
+              {conectando ? "Conectando..." : "Conectar Meta"}
             </button>
           )}
 
-          {administrador &&
-            statusMeta?.conectado && (
+          {permissoes.configuracao &&
+            temConexaoDados && (
             <button
               type="button"
               className="marketing-primary-button"
-              disabled={
-                sincronizando
-              }
-              onClick={
-                sincronizar
-              }
+              disabled={sincronizando}
+              onClick={sincronizar}
             >
               {sincronizando
                 ? "Sincronizando..."
@@ -1847,176 +1870,8 @@ function Marketing() {
         </div>
       )}
 
-      {administrador && statusMeta && !statusMeta.conectado && (
-        <section className="marketing-account-panel">
-          <div className="marketing-account-panel-header">
-            <div>
-              <span className="marketing-eyebrow">Meta Ads</span>
-              <h2>Conectar a conta de anúncios da clínica</h2>
-              {!statusMeta.configurado && (
-                <p role="alert">
-                  OAuth indisponível no servidor:{" "}
-                  {(statusMeta.requisitos?.faltantes || []).join(", ") ||
-                    "configuração do app da Meta"}
-                  . Conecte pelo token abaixo.
-                </p>
-              )}
-              <p role="alert">Não envie o token por chat ou e-mail.</p>
-            </div>
-          </div>
-          <div className="marketing-checklist-meta">
-
-            <label className="marketing-checklist-item">
-              <input
-                type="checkbox"
-                checked={checkUsuarioSistema}
-                onChange={(evento) =>
-                  setCheckUsuarioSistema(evento.target.checked)
-                }
-              />
-              <span>
-                1. Usuário de sistema com a conta de anúncios atribuída.
-              </span>
-            </label>
-
-            <label className="marketing-checklist-item">
-              <input
-                type="checkbox"
-                checked={checkPermissoes}
-                onChange={(evento) =>
-                  setCheckPermissoes(evento.target.checked)
-                }
-              />
-              <span>
-                2. Token com ads_read e leads_retrieval.
-              </span>
-            </label>
-
-            <label>
-              3. ID da conta de anúncios
-              <input
-                value={contaAnunciosId}
-                onChange={(evento) => {
-                  setContaAnunciosId(evento.target.value);
-                  setTesteConexao(null);
-                }}
-                placeholder="Somente números"
-                inputMode="numeric"
-                autoComplete="off"
-                aria-invalid={
-                  contaAnunciosId.trim() !== "" && !validacaoId.ok
-                }
-              />
-              {contaAnunciosId.trim() !== "" && (
-                <small
-                  className={
-                    validacaoId.ok
-                      ? "marketing-campo-ok"
-                      : "marketing-campo-erro"
-                  }
-                >
-                  {validacaoId.ok ? "✓ " : "✗ "}
-                  {validacaoId.mensagem}
-                </small>
-              )}
-            </label>
-
-            <label>
-              4. Token de usuário de sistema da Meta
-              <input
-                // Token sempre mascarado (varredura 6): campo de
-                // senha sem botão de mostrar, sem autocomplete do
-                // navegador/gerenciador e sem correção automática.
-                type="password"
-                name="token-meta-sistema"
-                value={tokenSistema}
-                onChange={(evento) => {
-                  setTokenSistema(evento.target.value);
-                  setTesteConexao(null);
-                }}
-                placeholder="Cole o token gerado na Meta (fica oculto)"
-                autoComplete="new-password"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                data-lpignore="true"
-                data-1p-ignore="true"
-                aria-invalid={
-                  tokenSistema.trim() !== "" && !validacaoToken.ok
-                }
-              />
-              {tokenSistema.trim() !== "" && (
-                <small
-                  className={
-                    validacaoToken.ok
-                      ? "marketing-campo-ok"
-                      : "marketing-campo-erro"
-                  }
-                >
-                  {validacaoToken.ok ? "✓ " : "✗ "}
-                  {validacaoToken.mensagem}
-                </small>
-              )}
-            </label>
-
-            <button
-              type="button"
-              className="marketing-secondary-button"
-              disabled={
-                testandoConexao ||
-                !checkUsuarioSistema ||
-                !checkPermissoes ||
-                !validacaoId.ok ||
-                !validacaoToken.ok
-              }
-              onClick={() => void testarConexao()}
-            >
-              {testandoConexao
-                ? "Testando com a Meta..."
-                : "5. Testar conexão (não salva nada)"}
-            </button>
-
-            {testeConexao && (
-              <p
-                role={testeConexao.ok ? "status" : "alert"}
-                className={
-                  testeConexao.ok
-                    ? "marketing-campo-ok"
-                    : "marketing-campo-erro"
-                }
-              >
-                {testeConexao.ok ? "✓ " : "✗ "}
-                {testeConexao.mensagem}
-              </p>
-            )}
-
-            <button
-              type="button"
-              className="marketing-primary-button"
-              disabled={
-                conectandoToken ||
-                !checklistPronto ||
-                statusMeta.requisitos?.tokenSistemaDisponivel === false
-              }
-              onClick={() => void conectarComToken()}
-            >
-              {conectandoToken
-                ? "Conectando..."
-                : "6. Conectar conta de anúncios"}
-            </button>
-            {statusMeta.requisitos?.tokenSistemaDisponivel === false && (
-              <p role="alert">
-                Falta a chave de proteção dos tokens no servidor: sem ela o
-                token não pode ser guardado com segurança. Peça a
-                configuração ao suporte e recarregue esta tela.
-              </p>
-            )}
-          </div>
-        </section>
-      )}
-
       {/* Seleção da conta de anúncios */}
-      {administrador &&
+      {permissoes.configuracao &&
         statusMeta?.autorizado &&
         !statusMeta?.conectado &&
         contas.length > 0 && (
@@ -2094,7 +1949,49 @@ function Marketing() {
         </section>
       )}
 
-      {!statusMeta?.conectado ? (
+      <nav className="marketing-tabs">
+        {(
+          [
+            ...(temPermissaoDados
+              ? ([
+                  ["GERAL", "Visão Geral"],
+                  ["CAMPANHAS", "Campanhas"],
+                  ["CONJUNTOS", "Conjuntos"],
+                  ["ANUNCIOS", "Anúncios"],
+                ] as Array<[Aba, string]>)
+              : []),
+            ...(temPermissaoDados && permissoes.investimento
+              ? ([["INTELIGENCIA", "Inteligência"]] as Array<
+                  [Aba, string]
+                >)
+              : []),
+            ...(permissoes.configuracao
+              ? ([["CONFIGURACAO", "Configuração"]] as Array<
+                  [Aba, string]
+                >)
+              : []),
+          ] as Array<[Aba, string]>
+        ).map(([valor, label]) => (
+          <button
+            key={valor}
+            type="button"
+            className={aba === valor ? "active" : ""}
+            onClick={() => setAba(valor)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {aba === "CONFIGURACAO" && permissoes.configuracao ? (
+        <ConfiguracaoMeta
+          configuracao={configuracao}
+          carregando={carregandoConfiguracao}
+          erroCarregamento={erroConfiguracao}
+          onRecarregar={() => void carregarConfiguracao()}
+          onAtualizar={atualizarTudo}
+        />
+      ) : !temConexaoDados ? (
         <section className="marketing-filter-panel">
           <h2>Meta ainda não conectada nesta clínica</h2>
         </section>
@@ -2459,63 +2356,15 @@ function Marketing() {
             Última sincronização Meta:
             {" "}
             {dataHora(
-              statusMeta
-                ?.integracao
-                ?.ultimaSincronizacao,
+              configuracao?.conexao
+                .ultimaSincronizacao ||
+                statusMeta
+                  ?.integracao
+                  ?.ultimaSincronizacao,
             )}
           </span>
         </div>
       )}
-
-      <nav className="marketing-tabs">
-        {[
-          [
-            "GERAL",
-            "Visão Geral",
-          ],
-          [
-            "CAMPANHAS",
-            "Campanhas",
-          ],
-          [
-            "CONJUNTOS",
-            "Conjuntos",
-          ],
-          [
-            "ANUNCIOS",
-            "Anúncios",
-          ],
-          [
-            "INTELIGENCIA",
-            "Inteligência",
-          ],
-        ].map(
-          ([
-            valor,
-            label,
-          ]) => (
-            <button
-              key={
-                valor
-              }
-              type="button"
-              className={
-                aba ===
-                valor
-                  ? "active"
-                  : ""
-              }
-              onClick={() =>
-                setAba(
-                  valor as Aba,
-                )
-              }
-            >
-              {label}
-            </button>
-          ),
-        )}
-      </nav>
 
       {carregando &&
       !dashboard ? (
@@ -2529,6 +2378,7 @@ function Marketing() {
           "GERAL" && (
           <>
             <section className="marketing-kpi-grid">
+              {permissoes.investimento && (
               <Kpi
                 titulo="Investimento"
                 valor={brl(
@@ -2543,6 +2393,7 @@ function Marketing() {
                     .investimento
                 }
               />
+              )}
 
               <Kpi
                 titulo="Leads"
@@ -2559,6 +2410,7 @@ function Marketing() {
                 }
               />
 
+              {permissoes.investimento && (
               <Kpi
                 titulo="CPL"
                 valor={brl(
@@ -2574,6 +2426,7 @@ function Marketing() {
                 }
                 inverso
               />
+              )}
 
               <Kpi
                 titulo="Conversas"
@@ -2620,6 +2473,7 @@ function Marketing() {
                 }
               />
 
+              {permissoes.investimento && (
               <Kpi
                 titulo="CPC"
                 valor={brl(
@@ -2629,7 +2483,9 @@ function Marketing() {
                 )}
                 detalhe="Custo por clique"
               />
+              )}
 
+              {permissoes.investimento && (
               <Kpi
                 titulo="CPM"
                 valor={brl(
@@ -2639,6 +2495,7 @@ function Marketing() {
                 )}
                 detalhe="Custo por mil impressões"
               />
+              )}
 
               <Kpi
                 titulo="Alcance"
@@ -2711,6 +2568,9 @@ function Marketing() {
                     dashboard
                       .serieDiaria
                   }
+                  mostrarInvestimento={
+                    permissoes.investimento
+                  }
                 />
               </article>
 
@@ -2741,16 +2601,19 @@ function Marketing() {
                       {dashboard
                         .inteligencia
                         .melhorAnuncio
-                        ? `${dashboard.inteligencia.melhorAnuncio.leads} leads • CPL ${brl(
-                            dashboard
-                              .inteligencia
-                              .melhorAnuncio
-                              .cpl,
-                          )}`
+                        ? permissoes.investimento
+                          ? `${dashboard.inteligencia.melhorAnuncio.leads} leads • CPL ${brl(
+                              dashboard
+                                .inteligencia
+                                .melhorAnuncio
+                                .cpl,
+                            )}`
+                          : `${dashboard.inteligencia.melhorAnuncio.leads} leads`
                         : "Aguardando histórico"}
                     </small>
                   </div>
 
+                  {permissoes.investimento && (
                   <div>
                     <span>
                       Menor CPL
@@ -2777,7 +2640,9 @@ function Marketing() {
                         : "Aguardando leads"}
                     </small>
                   </div>
+                  )}
 
+                  {permissoes.investimento && (
                   <div>
                     <span>
                       Maior gasto sem lead
@@ -2804,6 +2669,7 @@ function Marketing() {
                         : "Nenhum desperdício identificado"}
                     </small>
                   </div>
+                  )}
 
                   <div>
                     <span>
@@ -2849,12 +2715,14 @@ function Marketing() {
                       {dashboard
                         .inteligencia
                         .melhorDia
-                        ? `CPL ${brl(
-                            dashboard
-                              .inteligencia
-                              .melhorDia
-                              .cpl,
-                          )}`
+                        ? permissoes.investimento
+                          ? `CPL ${brl(
+                              dashboard
+                                .inteligencia
+                                .melhorDia
+                                .cpl,
+                            )}`
+                          : `${dashboard.inteligencia.melhorDia.leads} leads`
                         : "Aguardando histórico"}
                     </small>
                   </div>
@@ -2862,6 +2730,7 @@ function Marketing() {
               </article>
             </section>
 
+            {permissoes.investimento && (
             <section className="marketing-dashboard-columns equal">
               <article className="marketing-panel">
                 <div className="marketing-panel-header">
@@ -3024,6 +2893,7 @@ function Marketing() {
                 </div>
               </article>
             </section>
+            )}
           </>
         )}
 
@@ -3529,9 +3399,11 @@ function Marketing() {
                       Status
                     </th>
 
+                    {permissoes.investimento && (
                     <th>
                       Investimento
                     </th>
+                    )}
 
                     <th>
                       Leads
@@ -3541,9 +3413,11 @@ function Marketing() {
                       Conversas
                     </th>
 
+                    {permissoes.investimento && (
                     <th>
                       CPL
                     </th>
+                    )}
 
                     <th>
                       Cliques
@@ -3553,13 +3427,17 @@ function Marketing() {
                       CTR
                     </th>
 
+                    {permissoes.investimento && (
                     <th>
                       CPC
                     </th>
+                    )}
 
+                    {permissoes.investimento && (
                     <th>
                       CPM
                     </th>
+                    )}
 
                     <th>
                       Alcance
@@ -3623,11 +3501,13 @@ function Marketing() {
                           </span>
                         </td>
 
+                        {permissoes.investimento && (
                         <td>
                           {brl(
                             item.investimento,
                           )}
                         </td>
+                        )}
 
                         <td>
                           {inteiro(
@@ -3641,6 +3521,7 @@ function Marketing() {
                           )}
                         </td>
 
+                        {permissoes.investimento && (
                         <td>
                           {item.leads >
                           0
@@ -3649,6 +3530,7 @@ function Marketing() {
                               )
                             : "-"}
                         </td>
+                        )}
 
                         <td>
                           {inteiro(
@@ -3662,17 +3544,21 @@ function Marketing() {
                           )}
                         </td>
 
+                        {permissoes.investimento && (
                         <td>
                           {brl(
                             item.cpc,
                           )}
                         </td>
+                        )}
 
+                        {permissoes.investimento && (
                         <td>
                           {brl(
                             item.cpm,
                           )}
                         </td>
+                        )}
 
                         <td>
                           {inteiro(
@@ -3848,6 +3734,7 @@ function Marketing() {
             </div>
 
             <section className="marketing-drawer-kpis">
+              {permissoes.investimento && (
               <Kpi
                 titulo="Investimento"
                 valor={brl(
@@ -3857,6 +3744,7 @@ function Marketing() {
                 )}
                 detalhe="Anúncio individual"
               />
+              )}
 
               <Kpi
                 titulo="Leads"
@@ -3868,6 +3756,7 @@ function Marketing() {
                 detalhe="Leads gerados"
               />
 
+              {permissoes.investimento && (
               <Kpi
                 titulo="CPL"
                 valor={brl(
@@ -3877,6 +3766,7 @@ function Marketing() {
                 )}
                 detalhe="Custo por lead"
               />
+              )}
 
               <Kpi
                 titulo="Conversas"
@@ -3898,6 +3788,7 @@ function Marketing() {
                 detalhe="Taxa de cliques"
               />
 
+              {permissoes.investimento && (
               <Kpi
                 titulo="CPC"
                 valor={brl(
@@ -3907,6 +3798,7 @@ function Marketing() {
                 )}
                 detalhe="Custo por clique"
               />
+              )}
             </section>
 
             <article className="marketing-panel">
@@ -3926,6 +3818,9 @@ function Marketing() {
                 serie={
                   detalhe
                     .serieDiaria
+                }
+                mostrarInvestimento={
+                  permissoes.investimento
                 }
               />
             </article>
@@ -3973,6 +3868,7 @@ function Marketing() {
                 </strong>
               </div>
 
+              {permissoes.investimento && (
               <div>
                 <span>
                   CPM
@@ -3986,6 +3882,7 @@ function Marketing() {
                   )}
                 </strong>
               </div>
+              )}
 
               <div>
                 <span>
