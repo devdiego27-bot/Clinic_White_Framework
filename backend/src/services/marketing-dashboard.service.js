@@ -309,7 +309,7 @@ function finalizar(
       leads > 0
         ? investimento /
           leads
-        : 0,
+        : null,
 
     ctr:
       impressoes > 0
@@ -318,13 +318,13 @@ function finalizar(
             impressoes
           ) *
           100
-        : 0,
+        : null,
 
     cpc:
       cliques > 0
         ? investimento /
           cliques
-        : 0,
+        : null,
 
     cpm:
       impressoes > 0
@@ -333,13 +333,13 @@ function finalizar(
             impressoes
           ) *
           1000
-        : 0,
+        : null,
 
     frequencia:
       alcance > 0
         ? impressoes /
           alcance
-        : 0,
+        : null,
   };
 }
 
@@ -1154,8 +1154,8 @@ function inteligencia(
         ) =>
           b.leads -
             a.leads ||
-          a.cpl -
-            b.cpl,
+          (a.cpl ?? Infinity) -
+            (b.cpl ?? Infinity),
       )[0] ||
     null;
 
@@ -1166,8 +1166,8 @@ function inteligencia(
           a,
           b,
         ) =>
-          a.cpl -
-          b.cpl,
+          (a.cpl ?? Infinity) -
+          (b.cpl ?? Infinity),
       )[0] ||
     null;
 
@@ -1204,8 +1204,8 @@ function inteligencia(
         ) =>
           b.leads -
             a.leads ||
-          a.cpl -
-            b.cpl,
+          (a.cpl ?? Infinity) -
+            (b.cpl ?? Infinity),
       )[0] ||
     null;
 
@@ -1222,8 +1222,8 @@ function inteligencia(
           a,
           b,
         ) =>
-          a.cpl -
-          b.cpl,
+          (a.cpl ?? Infinity) -
+          (b.cpl ?? Infinity),
       )[0] ||
     null;
 

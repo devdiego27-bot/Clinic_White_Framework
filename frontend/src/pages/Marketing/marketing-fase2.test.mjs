@@ -18,7 +18,11 @@ import {
   ordenarPorCampo,
   periodoParaDatas,
   rotuloCatalogo,
+  rotuloObjetivoMeta,
+  rotuloOtimizacaoMeta,
+  rotuloPrioridade,
   rotuloStatusLead,
+  rotuloStatusMeta,
   telefoneWhatsApp,
   variacaoKpi,
 } from "./marketing-fase2.ts";
@@ -146,7 +150,7 @@ test("rótulos de catálogo e status; paciente aceita lista ou objeto", () => {
   assert.equal(rotuloCatalogo("historico"), "Histórico");
   assert.equal(rotuloCatalogo("todos"), "Todos");
   assert.equal(rotuloStatusLead("NOVO"), "Novo");
-  assert.equal(rotuloStatusLead("DESCONHECIDO"), "DESCONHECIDO");
+  assert.equal(rotuloStatusLead("DESCONHECIDO"), "Desconhecido");
   assert.equal(extrairPacientes([{ id: "1" }]).length, 1);
   assert.equal(extrairPacientes({ pacientes: [{ id: "1" }] }).length, 1);
   assert.deepEqual(extrairPacientes(null), []);
@@ -229,4 +233,22 @@ test("gráfico: nenhum texto dentro do SVG, legenda e datas fora", () => {
   assert.match(grafico, /marketing-chart-labels/);
   assert.match(grafico, /Investimento \(máx\./);
   assert.match(grafico, /item\.investimento !== null/);
+});
+
+test("objetivos Meta traduzidos, valor interno intacto", () => {
+  assert.equal(rotuloObjetivoMeta("OUTCOME_TRAFFIC"), "Tráfego");
+  assert.equal(rotuloObjetivoMeta("OUTCOME_ENGAGEMENT"), "Engajamento");
+  assert.equal(rotuloObjetivoMeta("OUTCOME_LEADS"), "Leads");
+  assert.equal(rotuloObjetivoMeta("OUTCOME_SALES"), "Vendas");
+  assert.equal(rotuloObjetivoMeta("OUTCOME_AWARENESS"), "Reconhecimento");
+  assert.equal(rotuloObjetivoMeta("OUTCOME_MESSAGES"), "Mensagens");
+  assert.equal(rotuloObjetivoMeta("OUTCOME_NOVO_XYZ"), "Novo xyz");
+  assert.ok(!rotuloObjetivoMeta("OUTCOME_NOVO_XYZ").includes("OUTCOME_"));
+  assert.match(marketing, /value=\{\s*item\s*\}[\s\S]{0,80}rotuloObjetivoMeta\(item\)/);
+  assert.match(marketing, /rotuloObjetivoMeta\(item\.objetivo\)/);
+  assert.match(marketing, /rotuloOtimizacaoMeta\(/);
+  assert.equal(rotuloOtimizacaoMeta("LINK_CLICKS"), "Cliques no link");
+  assert.equal(rotuloStatusMeta("WITH_ISSUES"), "Com problemas");
+  assert.equal(rotuloStatusMeta("ALGO_NOVO"), "Algo novo");
+  assert.equal(rotuloPrioridade("MEDIA"), "Média");
 });

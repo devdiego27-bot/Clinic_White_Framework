@@ -63,13 +63,36 @@ function statusLegivel(
 
     DELETED:
       "Excluído",
+
+    IN_PROCESS:
+      "Em processamento",
+
+    WITH_ISSUES:
+      "Com problemas",
+
+    DISAPPROVED:
+      "Reprovado",
+
+    PENDING_REVIEW:
+      "Em análise",
+
+    PREAPPROVED:
+      "Pré-aprovado",
+
+    PENDING_BILLING_INFO:
+      "Aguardando pagamento",
+
+    CAMPAIGN_GROUP_PAUSED:
+      "Grupo de campanhas pausado",
+
+    COMPLETED:
+      "Concluído",
   };
 
-  return (
-    mapa[valor] ||
-    status ||
-    "Status não informado"
-  );
+  if (mapa[valor]) return mapa[valor];
+  if (!valor) return "Status não informado";
+  const limpo = valor.replace(/[_-]+/g, " ").toLowerCase();
+  return limpo.charAt(0).toUpperCase() + limpo.slice(1);
 }
 
 function percentualTexto(
@@ -234,24 +257,24 @@ function metricasDe(
       ),
 
     cpl:
-      arredondar(
-        item.cpl,
-      ),
+      item.cpl === null || item.cpl === undefined
+        ? null
+        : arredondar(item.cpl),
 
     ctr:
-      arredondar(
-        item.ctr,
-      ),
+      item.ctr === null || item.ctr === undefined
+        ? null
+        : arredondar(item.ctr),
 
     cpc:
-      arredondar(
-        item.cpc,
-      ),
+      item.cpc === null || item.cpc === undefined
+        ? null
+        : arredondar(item.cpc),
 
     frequencia:
-      arredondar(
-        item.frequencia,
-      ),
+      item.frequencia === null || item.frequencia === undefined
+        ? null
+        : arredondar(item.frequencia),
   };
 }
 
@@ -1454,7 +1477,7 @@ function gerarResumoExecutivo(
     ).length;
 
   const frases = [
-    `Nos últimos 7 dias foram gerados ${numero(indicadores.leads)} leads com investimento de R$ ${arredondar(indicadores.investimento).toFixed(2)} e CPL médio de R$ ${arredondar(indicadores.cpl).toFixed(2)}.`,
+    `Nos últimos 7 dias foram gerados ${numero(indicadores.leads)} leads com investimento de R$ ${arredondar(indicadores.investimento).toFixed(2)} ${indicadores.cpl === null || indicadores.cpl === undefined ? "sem CPL no período (sem leads)" : `e CPL médio de R$ ${arredondar(indicadores.cpl).toFixed(2)}`}.`,
 
     tendenciaTexto(
       variacaoLeads,

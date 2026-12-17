@@ -128,7 +128,7 @@ export function rotuloStatusLead(
   if (!valor) return "—";
   return (
     STATUS_LEAD.find((status) => status.valor === valor)
-      ?.rotulo || valor
+      ?.rotulo || codigoLegivel(valor)
   );
 }
 
@@ -305,4 +305,66 @@ export function extrairPacientes(
   return Array.isArray(lista)
     ? (lista as PacienteOpcaoMarketing[])
     : [];
+}
+
+// Rótulos pt-BR dos códigos da Meta. Valor interno intacto
+// (filtro continua enviando OUTCOME_*); só a exibição traduz.
+// Desconhecido vira nome legível, nunca código cru.
+export function codigoLegivel(valor?: string | null): string {
+  if (!valor) return "—";
+  const limpo = String(valor).trim().replace(/^(OUTCOME_|OBJECTIVE_)/i, "").replace(/[_-]+/g, " ").toLowerCase();
+  return limpo ? limpo.charAt(0).toUpperCase() + limpo.slice(1) : "—";
+}
+const OBJETIVOS_META: Record<string,string> = {
+  OUTCOME_TRAFFIC:"Tráfego", OUTCOME_ENGAGEMENT:"Engajamento", OUTCOME_LEADS:"Leads",
+  OUTCOME_SALES:"Vendas", OUTCOME_AWARENESS:"Reconhecimento", OUTCOME_APP_PROMOTION:"Promoção do app",
+  OUTCOME_MESSAGES:"Mensagens", OUTCOME_CONVERSIONS:"Conversões", OUTCOME_REACH:"Alcance",
+  OUTCOME_VIDEO_VIEWS:"Visualizações de vídeo", OUTCOME_STORE_VISITS:"Visitas à loja",
+  OUTCOME_EVENT_RESPONSES:"Respostas a evento", OUTCOME_PAGE_LIKES:"Curtidas na página",
+  OUTCOME_POST_ENGAGEMENT:"Engajamento na publicação", OUTCOME_PROFILE_VISITS:"Visitas ao perfil",
+  LINK_CLICKS:"Cliques no link", CONVERSIONS:"Conversões", LEAD_GENERATION:"Geração de leads",
+  MESSAGES:"Mensagens", BRAND_AWARENESS:"Reconhecimento da marca", REACH:"Alcance",
+  VIDEO_VIEWS:"Visualizações de vídeo", APP_INSTALLS:"Instalações do app", ENGAGEMENT:"Engajamento",
+  TRAFFIC:"Tráfego", SALES:"Vendas", LEADS:"Leads", AWARENESS:"Reconhecimento",
+  CATALOG_SALES:"Vendas do catálogo", STORE_TRAFFIC:"Tráfego para a loja",
+};
+export function rotuloObjetivoMeta(valor?: string | null): string {
+  if (!valor) return "—";
+  return OBJETIVOS_META[String(valor).toUpperCase()] || codigoLegivel(valor);
+}
+const OTIMIZACAO_META: Record<string,string> = {
+  LINK_CLICKS:"Cliques no link", LANDING_PAGE_VIEWS:"Visualizações da página de destino",
+  IMPRESSIONS:"Impressões", REACH:"Alcance", LEAD_GENERATION:"Geração de leads",
+  QUALITY_LEAD:"Leads de qualidade", CONVERSATIONS:"Conversas", REPLIES:"Respostas",
+  OFFSITE_CONVERSIONS:"Conversões no site", VALUE:"Valor", APP_INSTALLS:"Instalações do app",
+  VIDEO_VIEWS:"Visualizações de vídeo", POST_ENGAGEMENT:"Engajamento na publicação",
+  PAGE_LIKES:"Curtidas na página", PROFILE_VISITS:"Visitas ao perfil",
+  THRUPLAY:"Reproduções completas", AD_RECALL_LIFT:"Lembrança do anúncio",
+};
+export function rotuloOtimizacaoMeta(valor?: string | null): string {
+  if (!valor) return "—";
+  return OTIMIZACAO_META[String(valor).toUpperCase()] || codigoLegivel(valor);
+}
+const STATUS_META: Record<string,string> = {
+  ACTIVE:"Ativo", PAUSED:"Pausado", ARCHIVED:"Arquivado", DELETED:"Excluído",
+  CAMPAIGN_PAUSED:"Campanha pausada", ADSET_PAUSED:"Conjunto pausado",
+  IN_PROCESS:"Em processamento", WITH_ISSUES:"Com problemas", DISAPPROVED:"Reprovado",
+  PENDING_REVIEW:"Em análise", PREAPPROVED:"Pré-aprovado", PENDING_BILLING_INFO:"Aguardando pagamento",
+  CAMPAIGN_GROUP_PAUSED:"Grupo de campanhas pausado", COMPLETED:"Concluído",
+};
+export function rotuloStatusMeta(valor?: string | null): string {
+  if (!valor) return "—";
+  return STATUS_META[String(valor).toUpperCase()] || codigoLegivel(valor);
+}
+export function rotuloPrioridade(valor?: string | null): string {
+  const m:Record<string,string>={ALTA:"Alta",MEDIA:"Média",BAIXA:"Baixa"};
+  return valor ? (m[String(valor).toUpperCase()] || codigoLegivel(valor)) : "—";
+}
+export function rotuloAcaoInteligencia(valor?: string | null): string {
+  const m:Record<string,string>={ESCALAR:"Escalar",OTIMIZAR:"Otimizar",REVISAR:"Revisar",MANTER:"Manter",PAUSAR:"Pausar"};
+  return valor ? (m[String(valor).toUpperCase()] || codigoLegivel(valor)) : "—";
+}
+export function rotuloSaude(valor?: string | null): string {
+  const m:Record<string,string>={SAUDAVEL:"Saudável",ATENCAO:"Atenção",CRITICO:"Crítico"};
+  return valor ? (m[String(valor).toUpperCase()] || codigoLegivel(valor)) : "—";
 }

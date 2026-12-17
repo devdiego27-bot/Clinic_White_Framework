@@ -20,7 +20,12 @@ import {
   normalizarSerieDiaria,
   ordenarPorCampo,
   periodoParaDatas,
+  rotuloAcaoInteligencia,
   rotuloCatalogo,
+  rotuloObjetivoMeta,
+  rotuloOtimizacaoMeta,
+  rotuloPrioridade,
+  rotuloStatusMeta,
   variacaoKpi,
 } from "./marketing-fase2";
 
@@ -553,34 +558,7 @@ function dataHora(
 function statusPt(
   valor?: string | null,
 ) {
-  const mapa:
-    Record<
-      string,
-      string
-    > = {
-      ACTIVE:
-        "Ativo",
-
-      PAUSED:
-        "Pausado",
-
-      ARCHIVED:
-        "Arquivado",
-
-      DELETED:
-        "Excluído",
-
-      CAMPAIGN_PAUSED:
-        "Campanha pausada",
-
-      ADSET_PAUSED:
-        "Conjunto pausado",
-    };
-
-  return valor
-    ? mapa[valor] ||
-        valor
-    : "-";
+  return rotuloStatusMeta(valor);
 }
 
 function Variacao({
@@ -2321,9 +2299,7 @@ function Marketing() {
                         item
                       }
                     >
-                      {
-                        item
-                      }
+                      {rotuloObjetivoMeta(item)}
                     </option>
                   ),
                 )}
@@ -3183,15 +3159,11 @@ function Marketing() {
                                   className={`marketing-ai-priority ${item.prioridade.toLowerCase()}`}
                                 >
                                   Prioridade{" "}
-                                  {
-                                    item.prioridade
-                                  }
+                                  {rotuloPrioridade(item.prioridade)}
                                 </span>
 
                                 <span className="marketing-ai-category">
-                                  {
-                                    item.categoria
-                                  }
+                                  {rotuloAcaoInteligencia(item.categoria)}
                                 </span>
                               </div>
 
@@ -3327,12 +3299,10 @@ function Marketing() {
                           <div>
                             <span>
                               {
-                                item.categoria
+                                rotuloAcaoInteligencia(item.categoria)
                               }{" "}
                               • prioridade{" "}
-                              {
-                                item.prioridade
-                              }
+                              {rotuloPrioridade(item.prioridade)}
                             </span>
 
                             <strong>
@@ -3353,9 +3323,7 @@ function Marketing() {
                             )}
 
                             <p>
-                              {
-                                item.acao
-                              }
+                              {item.acao}
                             </p>
 
                             <small>
@@ -3507,9 +3475,12 @@ function Marketing() {
                           </strong>
 
                           <small>
-                            {
-                              item.metaId
-                            }
+                            {item.metaId}
+                            {item.objetivo
+                              ? ` • ${rotuloObjetivoMeta(item.objetivo)}`
+                              : item.objetivoOtimizacao
+                                ? ` • ${rotuloOtimizacaoMeta(item.objetivoOtimizacao)}`
+                                : ""}
                           </small>
                         </td>
 
@@ -3756,6 +3727,24 @@ function Marketing() {
                     .conjunto
                     ?.nome ||
                     "-"}
+                </strong>
+              </div>
+
+              <div>
+                <span>Objetivo</span>
+                <strong>
+                  {rotuloObjetivoMeta(
+                    detalhe.anuncio.campanha?.objetivo,
+                  )}
+                </strong>
+              </div>
+
+              <div>
+                <span>Otimização</span>
+                <strong>
+                  {rotuloOtimizacaoMeta(
+                    detalhe.anuncio.conjunto?.objetivoOtimizacao,
+                  )}
                 </strong>
               </div>
             </div>
