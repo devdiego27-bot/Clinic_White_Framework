@@ -53,6 +53,10 @@ import type {
 
 import { exemplosPorArea } from "../../utils/area-sistema";
 import {
+  substituirMarcadorTamanhoFonte,
+  TAMANHOS_FONTE_DOCUMENTO,
+} from "../../utils/tamanho-fonte-editor";
+import {
   erroModeloClinicoSemCampo,
   rotuloModeloComArea,
   seloAreaModelo,
@@ -492,6 +496,12 @@ function ModelosDocumentos() {
   const editorRef =
     useRef<HTMLDivElement | null>(null);
 
+  const selecaoEditorRef =
+    useRef<Range | null>(null);
+
+  const [tamanhoFonte, setTamanhoFonte] =
+    useState("12");
+
   const [modelos, setModelos] =
     useState<ModeloDocumento[]>([]);
 
@@ -622,6 +632,114 @@ function ModelosDocumentos() {
       false,
       valor,
     );
+  }
+
+  function salvarSelecaoEditor() {
+    const selecao = window.getSelection();
+
+    if (
+      selecao &&
+      selecao.rangeCount > 0 &&
+      editorRef.current?.contains(
+        selecao.anchorNode,
+      )
+    ) {
+      selecaoEditorRef.current =
+        selecao.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function aplicarTamanhoFonte(
+    tamanhoPt: number,
+  ) {
+    const editor = editorRef.current;
+
+    if (!editor) {
+      return;
+    }
+
+    editor.focus();
+
+    const selecao = window.getSelection();
+    const salva = selecaoEditorRef.current;
+
+    if (selecao && salva) {
+      selecao.removeAllRanges();
+      selecao.addRange(salva);
+    }
+
+    if (
+      !selecao ||
+      selecao.rangeCount === 0 ||
+      !editor.contains(selecao.anchorNode)
+    ) {
+      return;
+    }
+
+    if (selecao.isCollapsed) {
+      // Sem seleção, o tamanho vale para o parágrafo/bloco inteiro.
+      let bloco: Node | null =
+        selecao.anchorNode;
+
+      while (
+        bloco &&
+        bloco !== editor &&
+        !(
+          bloco instanceof HTMLElement &&
+          /^(P|H1|H2|H3|LI|DIV)$/.test(
+            bloco.tagName,
+          )
+        )
+      ) {
+        bloco = bloco.parentNode;
+      }
+
+      if (
+        bloco instanceof HTMLElement &&
+        bloco !== editor
+      ) {
+        bloco.style.fontSize =
+          `${tamanhoPt}pt`;
+      }
+
+      salvarSelecaoEditor();
+      return;
+    }
+
+    document.execCommand(
+      "styleWithCSS",
+      false,
+      "false",
+    );
+    document.execCommand(
+      "fontSize",
+      false,
+      "7",
+    );
+
+    editor.innerHTML =
+      substituirMarcadorTamanhoFonte(
+        editor.innerHTML,
+        tamanhoPt,
+      );
+
+    const aplicado =
+      editor.querySelector<HTMLElement>(
+        "[data-tamanho-fonte-aplicado]",
+      );
+
+    if (aplicado) {
+      aplicado.removeAttribute(
+        "data-tamanho-fonte-aplicado",
+      );
+
+      const range = document.createRange();
+      range.selectNodeContents(aplicado);
+      selecao.removeAllRanges();
+      selecao.addRange(range);
+    }
+
+    salvarSelecaoEditor();
   }
 
   function inserirParametro(chave: string) {
@@ -1462,6 +1580,33 @@ function ModelosDocumentos() {
               <FiList />
             </button>
 
+            <span />
+
+            <select
+              aria-label="Tamanho da fonte"
+              title="Tamanho da fonte"
+              value={tamanhoFonte}
+              onChange={(evento) => {
+                setTamanhoFonte(
+                  evento.target.value,
+                );
+                aplicarTamanhoFonte(
+                  Number(evento.target.value),
+                );
+              }}
+            >
+              {TAMANHOS_FONTE_DOCUMENTO.map(
+                (tamanho) => (
+                  <option
+                    key={tamanho}
+                    value={tamanho}
+                  >
+                    {tamanho}
+                  </option>
+                ),
+              )}
+            </select>
+
             <select
               aria-label="Formato do texto"
               defaultValue="p"
@@ -1503,6 +1648,9 @@ function ModelosDocumentos() {
               className="modelos-documentos__area-editavel"
               contentEditable
               suppressContentEditableWarning
+              onMouseUp={salvarSelecaoEditor}
+              onKeyUp={salvarSelecaoEditor}
+              onBlur={salvarSelecaoEditor}
               onDragOver={(evento) =>
                 evento.preventDefault()
               }

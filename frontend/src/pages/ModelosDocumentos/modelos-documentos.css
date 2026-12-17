@@ -249,6 +249,8 @@
 
 .modelos-documentos__barra {
   display: flex;
+  flex-wrap: wrap;
+  box-sizing: border-box;
   align-items: center;
   justify-content: center;
   gap: 5px;
@@ -256,7 +258,6 @@
   max-width: 100%;
   margin: 24px auto 12px;
   padding: 7px;
-  overflow-x: auto;
   border: 1px solid #e1ddd5;
   border-radius: 12px;
   background: #fff;
