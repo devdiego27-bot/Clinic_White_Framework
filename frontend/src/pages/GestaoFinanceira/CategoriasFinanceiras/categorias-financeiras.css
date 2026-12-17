@@ -113,18 +113,23 @@
   position: relative;
 }
 
+/* Lupa absoluta: geometria única (left 13px + ícone 16px +
+   padding-left 38px), igual a Usuários/Contas/Produção. */
 .categories-search > svg {
   position: absolute;
   top: 50%;
   left: 13px;
+  width: 16px;
+  height: 16px;
   color: #9a8f80;
   transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .categories-search input {
   width: 100%;
   min-height: 42px;
-  padding: 0 13px 0 39px;
+  padding: 0 13px 0 38px;
   outline: none;
   border: 1px solid #ddd5c9;
   border-radius: 10px;

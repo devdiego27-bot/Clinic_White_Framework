@@ -68,8 +68,10 @@ import {
   paraCentavos,
   previaParcelasCentavos,
   rotuloParcelamento,
+  normalizarTextoCampoMoeda,
+  numeroCampoMoeda,
   saldoParcelaCentavos,
-  textoInputSaldo,
+  textoInputMoedaPtBr,
 } from "../../../utils/moeda-centavos";
 import BaixaParcelaReceberModal, {
   type DadosBaixaParcela,
@@ -789,7 +791,7 @@ function FinanceiroPaciente({
           orcamento.titulo ||
           "Tratamento odontológico ou estético",
 
-        valorTotal: textoInputSaldo(orcamento.total),
+        valorTotal: textoInputMoedaPtBr(orcamento.total),
 
         numeroParcelas:
           String(
@@ -828,11 +830,14 @@ function FinanceiroPaciente({
 
       limparAvisos();
 
+      // Campo monetário de texto, parse em centavos (varredura
+      // 19): "450" envia 450,00 exatos; type=number+Number()
+      // aceitava o step da roda/setas (450 -> 449,96).
       const valorTotal =
-        Number(
+        numeroCampoMoeda(
           formularioConta
             .valorTotal,
-        );
+        ) ?? Number.NaN;
 
       const numeroParcelas =
         Number(
@@ -1935,10 +1940,9 @@ function FinanceiroPaciente({
                 </span>
 
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
                   required
-                  min="0.01"
-                  step="0.01"
                   value={
                     formularioConta
                       .valorTotal
@@ -1950,6 +1954,12 @@ function FinanceiroPaciente({
                       "valorTotal",
                       event.target
                         .value,
+                    )
+                  }
+                  onBlur={(event) =>
+                    alterarCampoConta(
+                      "valorTotal",
+                      normalizarTextoCampoMoeda(event.target.value),
                     )
                   }
                   placeholder="0,00"

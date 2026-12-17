@@ -49,6 +49,7 @@ import {
   centavosOuZero,
   centavosParaNumero,
   formatarCentavos,
+  normalizarTextoCampoMoeda,
   previaParcelasCentavos,
   rotuloParcelamento,
   totalComDescontoCentavos,
@@ -1029,13 +1030,13 @@ function OrcamentosPaciente({
 
       status: orcamento.status,
 
-      desconto: String(
-        orcamento.desconto,
-      ),
+      desconto: textoInputMoedaPtBr(orcamento.desconto, {
+        zero: true,
+      }),
 
-      acrescimo: String(
-        orcamento.acrescimo,
-      ),
+      acrescimo: textoInputMoedaPtBr(orcamento.acrescimo, {
+        zero: true,
+      }),
 
       formaPagamento:
         orcamento.formaPagamento ??
@@ -1079,9 +1080,9 @@ function OrcamentosPaciente({
             item.quantidade,
           ),
 
-          valorUnitario: String(
-            item.valorUnitario,
-          ),
+          valorUnitario: textoInputMoedaPtBr(item.valorUnitario, {
+            zero: true,
+          }),
         }),
       ),
 
@@ -1940,9 +1941,8 @@ function OrcamentosPaciente({
                           </span>
 
                           <input
-                            type="number"
-                            min="0"
-                            step="0.01"
+                            type="text"
+                            inputMode="decimal"
                             value={
                               item.valorUnitario
                             }
@@ -1951,6 +1951,15 @@ function OrcamentosPaciente({
                                 item.localId,
                                 "valorUnitario",
                                 event.target.value,
+                              )
+                            }
+                            onBlur={(event) =>
+                              alterarItem(
+                                item.localId,
+                                "valorUnitario",
+                                normalizarTextoCampoMoeda(
+                                  event.target.value,
+                                ),
                               )
                             }
                             placeholder="0,00"
@@ -2017,9 +2026,9 @@ function OrcamentosPaciente({
                 </span>
 
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0,00"
                   value={
                     formulario.desconto
                   }
@@ -2027,6 +2036,12 @@ function OrcamentosPaciente({
                     alterarCampoGeral(
                       "desconto",
                       event.target.value,
+                    )
+                  }
+                  onBlur={(event) =>
+                    alterarCampoGeral(
+                      "desconto",
+                      normalizarTextoCampoMoeda(event.target.value),
                     )
                   }
                 />
@@ -2038,9 +2053,9 @@ function OrcamentosPaciente({
                 </span>
 
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0,00"
                   value={
                     formulario.acrescimo
                   }
@@ -2048,6 +2063,12 @@ function OrcamentosPaciente({
                     alterarCampoGeral(
                       "acrescimo",
                       event.target.value,
+                    )
+                  }
+                  onBlur={(event) =>
+                    alterarCampoGeral(
+                      "acrescimo",
+                      normalizarTextoCampoMoeda(event.target.value),
                     )
                   }
                 />

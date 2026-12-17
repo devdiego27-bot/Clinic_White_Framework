@@ -31,6 +31,7 @@ import { montarOpcoesFormaPagamentoDaArea, rotuloFormaPagamento, type OpcaoForma
 import {
   centavosOuZero,
   centavosParaNumero,
+  normalizarTextoCampoMoeda,
   previaParcelasCentavos,
   rotuloParcelamento,
   totalComDescontoCentavos,
@@ -1636,9 +1637,9 @@ function FechamentoProcedimentosFinanceiro({
                     </span>
 
                     <input
-                      type="number"
-                      min="0"
-                      step="0.01"
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="0,00"
                       value={
                         formulario
                           .desconto
@@ -1657,6 +1658,17 @@ function FechamentoProcedimentosFinanceiro({
                             },
                           )
                       }
+                      onBlur={
+                        (
+                          event,
+                        ) =>
+                          setFormulario({
+                            ...formulario,
+                            desconto: normalizarTextoCampoMoeda(
+                              event.target.value,
+                            ),
+                          })
+                      }
                     />
                   </label>
 
@@ -1666,9 +1678,9 @@ function FechamentoProcedimentosFinanceiro({
                     </span>
 
                     <input
-                      type="number"
-                      min="0"
-                      step="0.01"
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="0,00"
                       value={
                         formulario
                           .acrescimo
@@ -1686,6 +1698,17 @@ function FechamentoProcedimentosFinanceiro({
                                   .value,
                             },
                           )
+                      }
+                      onBlur={
+                        (
+                          event,
+                        ) =>
+                          setFormulario({
+                            ...formulario,
+                            acrescimo: normalizarTextoCampoMoeda(
+                              event.target.value,
+                            ),
+                          })
                       }
                     />
                   </label>
@@ -2080,9 +2103,8 @@ function FechamentoProcedimentosFinanceiro({
                               </span>
 
                               <input
-                                type="number"
-                                min="0"
-                                step="0.01"
+                                type="text"
+                                inputMode="decimal"
                                 value={
                                   custo.valor
                                 }
@@ -2097,6 +2119,15 @@ function FechamentoProcedimentosFinanceiro({
                                         .target
                                         .value,
                                     )
+                                }
+                                onBlur={(event) =>
+                                  alterarCusto(
+                                    custo.idLocal,
+                                    "valor",
+                                    normalizarTextoCampoMoeda(
+                                      event.target.value,
+                                    ),
+                                  )
                                 }
                                 placeholder="0,00"
                               />

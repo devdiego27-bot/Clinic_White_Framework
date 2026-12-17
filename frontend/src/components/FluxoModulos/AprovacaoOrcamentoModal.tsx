@@ -20,6 +20,7 @@ import {
   centavosOuZero,
   centavosParaNumero,
   formatarCentavos,
+  normalizarTextoCampoMoeda,
   textoInputMoedaPtBr,
   previaParcelasCentavos,
   rotuloParcelamento,
@@ -236,6 +237,9 @@ function AprovacaoOrcamentoModal({
                   placeholder="0,00"
                   value={valorTotal}
                   onChange={(evento) => setValorTotal(evento.target.value)}
+                  onBlur={(evento) =>
+                    setValorTotal(normalizarTextoCampoMoeda(evento.target.value))
+                  }
                 />
               </label>
               <label>

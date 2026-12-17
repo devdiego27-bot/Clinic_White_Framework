@@ -281,9 +281,14 @@
   pointer-events: none;
 }
 
-/* Especificidade maior que `.users-filters input:not(...)`
-   (padding: 0 12px): sem isto o ícone cobria a 1ª letra. */
-.users-filters .users-search-field input {
+/* Lupa absoluta (geometria única do sistema: left 13px +
+   ícone 16px + padding-left 38px). O seletor precisa vencer
+   `.users-filters input:not([type="checkbox"]):not([type="radio"])`
+   (padding: 0 12px, especificidade 0,3,1): a regra anterior
+   `.users-filters .users-search-field input` era 0,2,1 e
+   perdia, cobrindo a 1ª letra (varreduras 18/19). Esta é
+   0,3,2. Prova: src/busca-lupa-sem-sobreposicao.test.mjs. */
+.users-filters .users-search-field > div > input[type="search"] {
   padding-left: 38px;
 }
 

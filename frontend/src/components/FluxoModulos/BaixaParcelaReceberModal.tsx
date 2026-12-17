@@ -4,6 +4,7 @@ import {
   centavosOuZero,
   centavosParaNumero,
   formatarCentavos,
+  normalizarTextoCampoMoeda,
   paraCentavos,
   saldoRestanteCentavos,
   textoInputMoedaPtBr,
@@ -164,6 +165,9 @@ function BaixaParcelaReceberModal({
                   placeholder="0,00"
                   value={valor}
                   onChange={(evento) => setValor(evento.target.value)}
+                  onBlur={(evento) =>
+                    setValor(normalizarTextoCampoMoeda(evento.target.value))
+                  }
                 />
                 <button
                   type="button"

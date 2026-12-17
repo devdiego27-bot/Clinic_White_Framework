@@ -198,9 +198,12 @@ test("baixos: badge de fechamentos, Desfeito/Motivo, busca de Usuários", () => 
   const design = ler("../design-system.css");
   assert.match(design, /Varredura 18: badge de status em tabela/);
   const usuariosCss = ler("../pages/Usuarios/usuarios.css");
+  // Varredura 19: o seletor antigo (0,2,1) perdia para a regra
+  // genérica (0,3,1); o atual é 0,3,2. Cascata provada em
+  // src/busca-lupa-sem-sobreposicao.test.mjs.
   assert.match(
     usuariosCss,
-    /\.users-filters \.users-search-field input \{\s*padding-left: 38px;/,
+    /\.users-filters \.users-search-field > div > input\[type="search"\] \{\s*padding-left: 38px;/,
   );
   assert.match(usuariosCss, /pointer-events: none;/);
 });

@@ -41,6 +41,10 @@ import type {
 
 import { rotuloOpcaoArea } from "../../../utils/area-sistema";
 import {
+  normalizarTextoCampoMoeda,
+  numeroCampoMoeda,
+} from "../../../utils/moeda-centavos";
+import {
   desfazerFechamentoRepasse,
   listarHistoricoFechamentosRepasse,
 } from "../../../services/fechamento-repasse-profissional";
@@ -172,39 +176,12 @@ function formatarMoeda(
   );
 }
 
+// Parse em centavos inteiros (varredura 19): "450" envia 450,00
+// exatos, sem float do Number(texto) ad-hoc.
 function converterValor(
   valor: string,
 ) {
-  let texto =
-    valor
-      .trim()
-      .replace(
-        /R\$/gi,
-        "",
-      )
-      .replace(
-        /\s/g,
-        "",
-      );
-
-  if (
-    texto.includes(",")
-  ) {
-    texto =
-      texto
-        .replace(
-          /\./g,
-          "",
-        )
-        .replace(
-          ",",
-          ".",
-        );
-  }
-
-  return Number(
-    texto,
-  );
+  return numeroCampoMoeda(valor) ?? Number.NaN;
 }
 
 function obterMensagemErro(
@@ -1296,6 +1273,12 @@ function EditarContaPagarModal({
                       "valorTotal",
                       event.target
                         .value,
+                    )
+                  }
+                  onBlur={(event) =>
+                    alterarCampo(
+                      "valorTotal",
+                      normalizarTextoCampoMoeda(event.target.value),
                     )
                   }
                   disabled={

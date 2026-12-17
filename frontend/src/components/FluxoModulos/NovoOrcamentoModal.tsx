@@ -26,6 +26,8 @@ import {
   formatarCentavos,
   previaParcelasCentavos,
   rotuloParcelamento,
+  normalizarTextoCampoMoeda,
+  paraCentavos,
   totalItemCentavos,
   textoInputMoedaPtBr,
 } from "../../utils/moeda-centavos";
@@ -269,7 +271,7 @@ function NovoOrcamentoModal({
     }
     const semValor = itensValidos.findIndex(
       (item) =>
-        Number(String(item.valorUnitario).replace(",", ".")) < 0 ||
+        (paraCentavos(item.valorUnitario) ?? -1) < 0 ||
         item.valorUnitario.trim() === "",
     );
     if (semValor >= 0 && !itensValidos[semValor].procedimento) {
@@ -491,15 +493,29 @@ function NovoOrcamentoModal({
             <label>
               Valor unitário (R$)
               <input
-                type="number"
-                min="0"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
+                placeholder="0,00"
                 value={item.valorUnitario}
                 onChange={(evento) =>
                   setItens((atuais) =>
                     atuais.map((linha) =>
                       linha.localId === item.localId
                         ? { ...linha, valorUnitario: evento.target.value }
+                        : linha,
+                    ),
+                  )
+                }
+                onBlur={(evento) =>
+                  setItens((atuais) =>
+                    atuais.map((linha) =>
+                      linha.localId === item.localId
+                        ? {
+                            ...linha,
+                            valorUnitario: normalizarTextoCampoMoeda(
+                              evento.target.value,
+                            ),
+                          }
                         : linha,
                     ),
                   )

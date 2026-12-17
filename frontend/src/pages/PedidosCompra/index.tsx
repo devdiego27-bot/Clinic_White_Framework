@@ -29,6 +29,8 @@ import {
   centavosOuZero,
   centavosParaTextoInput,
   formatarCentavos,
+  normalizarTextoCampoMoeda,
+  textoInputMoedaPtBr,
   totalItemCentavos,
 } from "../../utils/moeda-centavos";
 import {
@@ -517,7 +519,7 @@ export default function PedidosCompra() {
                             produtoId: e.target.value,
                             // Custo em centavos: total do pedido fecha
                             // com o valor exibido (sem 5,7143 cru).
-                            valorUnitario: Number(p?.custoUnitario || 0).toFixed(2),
+                            valorUnitario: textoInputMoedaPtBr(p?.custoUnitario, { zero: true }),
                           }
                         : x,
                     ),
@@ -548,11 +550,21 @@ export default function PedidosCompra() {
               />
               <input
                 aria-label="Valor unitário"
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
+                placeholder="0,00"
                 value={item.valorUnitario}
                 onChange={(e) =>
                   setItens((v) => v.map((x, i) => (i === idx ? { ...x, valorUnitario: e.target.value } : x)))
+                }
+                onBlur={(e) =>
+                  setItens((v) =>
+                    v.map((x, i) =>
+                      i === idx
+                        ? { ...x, valorUnitario: normalizarTextoCampoMoeda(e.target.value) }
+                        : x,
+                    ),
+                  )
                 }
               />
               <button className="compras-action compras-action--delete" onClick={() => setItens((v) => v.filter((_, i) => i !== idx))}>Remover</button>
@@ -562,11 +574,25 @@ export default function PedidosCompra() {
           <div className="totais">
             <label>
               Desconto
-              <input type="number" value={desconto} onChange={(e) => setDesconto(e.target.value)} />
+              <input
+                type="text"
+                inputMode="decimal"
+                placeholder="0,00"
+                value={desconto}
+                onChange={(e) => setDesconto(e.target.value)}
+                onBlur={(e) => setDesconto(normalizarTextoCampoMoeda(e.target.value))}
+              />
             </label>
             <label>
               Frete
-              <input type="number" value={frete} onChange={(e) => setFrete(e.target.value)} />
+              <input
+                type="text"
+                inputMode="decimal"
+                placeholder="0,00"
+                value={frete}
+                onChange={(e) => setFrete(e.target.value)}
+                onBlur={(e) => setFrete(normalizarTextoCampoMoeda(e.target.value))}
+              />
             </label>
             <span>Subtotal: {formatarCentavos(subtotalCentavos)}</span>
             <strong>Total: {formatarCentavos(totalCentavos)}</strong>

@@ -70,9 +70,10 @@ import {
 import {
   centavosOuZero,
   centavosParaNumero,
-  centavosParaTextoInput,
   formatarCentavos,
+  normalizarTextoCampoMoeda,
   paraCentavos,
+  textoInputMoedaPtBr,
   totalItemCentavos,
 } from "../../../utils/moeda-centavos";
 import { useAlteracoesNaoSalvas } from "../../../utils/use-alteracoes-nao-salvas";
@@ -374,38 +375,6 @@ function converterNumero(
   return numero;
 }
 
-function converterValorMonetario(
-  valor:
-    | ValorMonetario
-    | null
-    | undefined,
-) {
-  if (
-    valor ===
-      null ||
-    valor ===
-      undefined
-  ) {
-    return 0;
-  }
-
-  const numero =
-    Number(
-      String(
-        valor,
-      ).replace(
-        ",",
-        ".",
-      ),
-    );
-
-  return Number.isFinite(
-    numero,
-  )
-    ? numero
-    : 0;
-}
-
 function formatarMoeda(
   valor:
     | ValorMonetario
@@ -540,9 +509,9 @@ function preencherFormularioPlano(
       plano.objetivoClinico ??
       "",
 
-    desconto: centavosParaTextoInput(paraCentavos(plano.desconto) ?? 0),
+    desconto: textoInputMoedaPtBr(plano.desconto, { zero: true }),
 
-    acrescimo: centavosParaTextoInput(paraCentavos(plano.acrescimo) ?? 0),
+    acrescimo: textoInputMoedaPtBr(plano.acrescimo, { zero: true }),
 
     observacoes:
       plano.observacoes ??
@@ -1419,11 +1388,9 @@ function PlanoTratamentoOdontologicoView({
 
         valorUnitario:
           procedimento
-            ? String(
-                converterValorMonetario(
-                  procedimento
-                    .valorPadrao,
-                ),
+            ? textoInputMoedaPtBr(
+                procedimento
+                  .valorPadrao,
               )
             : "",
       }),
@@ -2626,9 +2593,9 @@ function PlanoTratamentoOdontologicoView({
                 </span>
 
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0,00"
                   value={
                     formularioPlano
                       .desconto
@@ -2650,6 +2617,22 @@ function PlanoTratamentoOdontologicoView({
                         }),
                       )
                   }
+                  onBlur={
+                    (
+                      event,
+                    ) =>
+                      setFormularioPlano(
+                        (
+                          atual,
+                        ) => ({
+                          ...atual,
+
+                          desconto: normalizarTextoCampoMoeda(
+                            event.target.value,
+                          ),
+                        }),
+                      )
+                  }
                 />
               </label>
 
@@ -2659,9 +2642,9 @@ function PlanoTratamentoOdontologicoView({
                 </span>
 
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0,00"
                   value={
                     formularioPlano
                       .acrescimo
@@ -2680,6 +2663,22 @@ function PlanoTratamentoOdontologicoView({
                             event
                               .target
                               .value,
+                        }),
+                      )
+                  }
+                  onBlur={
+                    (
+                      event,
+                    ) =>
+                      setFormularioPlano(
+                        (
+                          atual,
+                        ) => ({
+                          ...atual,
+
+                          acrescimo: normalizarTextoCampoMoeda(
+                            event.target.value,
+                          ),
                         }),
                       )
                   }
@@ -2945,9 +2944,9 @@ function PlanoTratamentoOdontologicoView({
                       </span>
 
                       <input
-                        type="number"
-                        min="0"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0,00"
                         value={
                           formularioItem
                             .valorUnitario
@@ -2966,6 +2965,22 @@ function PlanoTratamentoOdontologicoView({
                                   event
                                     .target
                                     .value,
+                              }),
+                            )
+                        }
+                        onBlur={
+                          (
+                            event,
+                          ) =>
+                            setFormularioItem(
+                              (
+                                atual,
+                              ) => ({
+                                ...atual,
+
+                                valorUnitario: normalizarTextoCampoMoeda(
+                                  event.target.value,
+                                ),
                               }),
                             )
                         }
@@ -3245,9 +3260,9 @@ function PlanoTratamentoOdontologicoView({
                       </span>
 
                       <input
-                        type="number"
-                        min="0"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0,00"
                         value={
                           formularioItem
                             .desconto
@@ -3269,6 +3284,22 @@ function PlanoTratamentoOdontologicoView({
                               }),
                             )
                         }
+                        onBlur={
+                          (
+                            event,
+                          ) =>
+                            setFormularioItem(
+                              (
+                                atual,
+                              ) => ({
+                                ...atual,
+
+                                desconto: normalizarTextoCampoMoeda(
+                                  event.target.value,
+                                ),
+                              }),
+                            )
+                        }
                       />
                     </label>
 
@@ -3278,9 +3309,9 @@ function PlanoTratamentoOdontologicoView({
                       </span>
 
                       <input
-                        type="number"
-                        min="0"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0,00"
                         value={
                           formularioItem
                             .acrescimo
@@ -3299,6 +3330,22 @@ function PlanoTratamentoOdontologicoView({
                                   event
                                     .target
                                     .value,
+                              }),
+                            )
+                        }
+                        onBlur={
+                          (
+                            event,
+                          ) =>
+                            setFormularioItem(
+                              (
+                                atual,
+                              ) => ({
+                                ...atual,
+
+                                acrescimo: normalizarTextoCampoMoeda(
+                                  event.target.value,
+                                ),
                               }),
                             )
                         }

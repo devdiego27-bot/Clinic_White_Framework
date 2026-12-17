@@ -46,6 +46,7 @@ import {
   centavosOuZero,
   centavosParaNumero,
   formatarCentavos,
+  normalizarTextoCampoMoeda,
   paraCentavos,
   saldoRestanteCentavos,
   textoInputSaldo,
@@ -699,6 +700,12 @@ function RegistrarPagamentoModal({
                       "valor",
                       event.target
                         .value,
+                    )
+                  }
+                  onBlur={(event) =>
+                    alterarCampo(
+                      "valor",
+                      normalizarTextoCampoMoeda(event.target.value),
                     )
                   }
                   placeholder="0,00"

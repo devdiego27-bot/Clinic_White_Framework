@@ -240,3 +240,34 @@ export function textoInputMoedaPtBr(
     maximumFractionDigits: 2,
   });
 }
+
+/**
+ * Número de envio de um campo monetário de texto (varredura 19):
+ * parse em centavos inteiros e volta com 2 casas, sem float
+ * intermediário — "450" envia 450, nunca 449,96. Campo monetário
+ * não usa type=number: o step do navegador (roda do mouse/setas
+ * sobre o campo focado) alterava o valor já digitado em passos de
+ * 0,01 e o Number(texto) do envio aceitava em silêncio. Inválido
+ * ou vazio retorna null para a tela recusar com mensagem.
+ */
+export function numeroCampoMoeda(texto: unknown): number | null {
+  const centavos = paraCentavos(texto);
+  return centavos === null ? null : centavosParaNumero(centavos);
+}
+
+/**
+ * Máscara do campo monetário só no blur (varredura 19): "450"
+ * vira "450,00" ao sair do campo, conferível antes de salvar.
+ * onChange nunca reformata (não briga com a digitação). Vazio
+ * continua vazio e inválido é preservado para a validação da
+ * tela mostrar o erro sobre o que foi digitado.
+ */
+export function normalizarTextoCampoMoeda(texto: unknown): string {
+  const bruto = String(texto ?? "");
+  if (!bruto.trim()) return "";
+  const centavos = paraCentavos(bruto);
+  if (centavos === null) return bruto;
+  return textoInputMoedaPtBr(centavosParaNumero(centavos), {
+    zero: true,
+  });
+}
