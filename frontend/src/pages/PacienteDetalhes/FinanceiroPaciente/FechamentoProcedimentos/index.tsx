@@ -1,4 +1,5 @@
 import axios from "axios";
+import { notificarAtualizacaoFinanceira } from "../../../../utils/atualizacao-financeira";
 
 import {
   useEffect,
@@ -1118,6 +1119,7 @@ function FechamentoProcedimentosFinanceiro({
       }
       // A ficha do paciente (cabeçalho/contadores) atualiza sem
       // recarregar a página.
+      notificarAtualizacaoFinanceira("fechamento-procedimento");
       window.dispatchEvent(
         new CustomEvent("dm-clinic:ficha-atualizar", {
           detail: { pacienteId },
@@ -1208,10 +1210,7 @@ function FechamentoProcedimentosFinanceiro({
                 Nenhum procedimento aguardando fechamento.
               </strong>
 
-              <span>
-                Novos procedimentos do plano aparecerão aqui
-                automaticamente.
-              </span>
+              
             </div>
           </div>
         ) : (
@@ -1565,7 +1564,7 @@ function FechamentoProcedimentosFinanceiro({
                     </strong>
 
                     <span>
-                      Ajustes alteram o valor cobrado do paciente.
+                      
                     </span>
                   </div>
                 </div>
@@ -1767,7 +1766,7 @@ function FechamentoProcedimentosFinanceiro({
                       </strong>
 
                       <span>
-                        A conta a receber será criada automaticamente.
+                        
                       </span>
                     </div>
                   </div>
@@ -1809,7 +1808,7 @@ function FechamentoProcedimentosFinanceiro({
                         </strong>
 
                         <small>
-                          O paciente já realizou o pagamento.
+                          Pago.
                         </small>
                       </span>
                     </label>
@@ -1849,7 +1848,7 @@ function FechamentoProcedimentosFinanceiro({
                         </strong>
 
                         <small>
-                          Gera a cobrança para receber posteriormente.
+                          Receber depois.
                         </small>
                       </span>
                     </label>

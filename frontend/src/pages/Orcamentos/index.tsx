@@ -491,8 +491,8 @@ function Orcamentos() {
 
           <span>
             {possuiFiltros
-              ? "Ajuste a busca ou limpe os filtros para ver outros orçamentos."
-              : "Os orçamentos criados no prontuário de cada paciente aparecerão aqui."}
+              ? "Nenhum orçamento."
+              : "Nenhum orçamento."}
           </span>
 
           {possuiFiltros && (

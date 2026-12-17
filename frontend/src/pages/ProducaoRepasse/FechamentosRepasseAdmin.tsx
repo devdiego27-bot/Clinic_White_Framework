@@ -12,7 +12,9 @@ import { contagemLegivel } from "../../utils/rotulos-clinica";
 
 import {
   confirmarInterno,
+  pedirMotivoInterno,
 } from "../../utils/dialogo-interno";
+import { aoAtualizarFinanceiro, notificarAtualizacaoFinanceira } from "../../utils/atualizacao-financeira";
 
 import {
   FiAlertTriangle,
@@ -760,6 +762,24 @@ export default function FechamentosRepasseAdmin({
   }
 
 
+  const historicoAtualRef = useRef({ pagina: 1, filtros: filtrosHistorico });
+  historicoAtualRef.current = {
+    pagina: historico?.paginacao.pagina ?? 1,
+    filtros: filtrosHistorico,
+  };
+  useEffect(
+    () =>
+      aoAtualizarFinanceiro(() => {
+        if (aba === "HISTORICO") {
+          void carregarHistorico(
+            historicoAtualRef.current.pagina,
+            historicoAtualRef.current.filtros,
+          );
+        }
+      }),
+    [aba],
+  );
+
   async function desfazerFechamento(
     fechamento: FechamentoRepasseProfissional,
   ) {
@@ -777,17 +797,21 @@ export default function FechamentosRepasseAdmin({
       });
       return;
     }
-    const confirmado = await confirmarInterno({
+    const motivo = await pedirMotivoInterno({
       titulo: `Desfazer o fechamento #${fechamento.numero}?`,
-      texto: `${fechamento.profissionalNome} · ${moeda(fechamento.valorPagar)} a pagar. As produções voltam ao estado anterior e a conta a pagar do fechamento é cancelada.`,
+      detalhes: [
+        `${fechamento.profissionalNome} · ${moeda(fechamento.valorPagar)} a pagar.`,
+        "Produções voltam ao estado anterior; conta a pagar do fechamento é cancelada.",
+      ],
+      rotuloMotivo: "Motivo do desfazimento",
       confirmar: "Desfazer fechamento",
-      perigo: true,
+      motivoOpcional: true,
     });
-    if (!confirmado) return;
+    if (motivo === null) return;
     try {
       setDesfazendoId(fechamento.id);
       setFeedbackDesfazer(null);
-      const resultado = await desfazerFechamentoRepasse(fechamento.id);
+      const resultado = await desfazerFechamentoRepasse(fechamento.id, motivo || undefined);
       setFeedbackDesfazer({
         id: fechamento.id,
         tipo: "sucesso",
@@ -798,6 +822,7 @@ export default function FechamentosRepasseAdmin({
         filtrosHistorico,
       );
       await onFechamentoCriado?.();
+      notificarAtualizacaoFinanceira("desfazer-fechamento");
     } catch (erroDesfazer) {
       setFeedbackDesfazer({
         id: fechamento.id,
@@ -1035,6 +1060,7 @@ export default function FechamentosRepasseAdmin({
       setAba(
         "HISTORICO",
       );
+      notificarAtualizacaoFinanceira("fechar-repasse");
     }
     catch (
       erroCriacao
@@ -2531,7 +2557,15 @@ export default function FechamentosRepasseAdmin({
                                   : "Desfazer fechamento"}
                               </button>
                             ) : (
-                              <small>Desfeito</small>
+                              <>
+                                <small>Desfeito</small>
+                                {fechamento.motivoCancelamento && (
+                                  <small>Motivo: {fechamento.motivoCancelamento}</small>
+                                )}
+                                {fechamento.canceladoPorNome && (
+                                  <small>Por: {fechamento.canceladoPorNome}</small>
+                                )}
+                              </>
                             )}
                             {feedbackDesfazer?.id === fechamento.id && (
                               <small

@@ -1852,7 +1852,7 @@ function PaginaOrtodontia() {
               <FiCalendar />
               <strong>Nenhum tratamento encontrado</strong>
               <p>
-                Ajuste os filtros ou crie um novo tratamento ortodôntico.
+                Nenhum tratamento.
               </p>
             </div>
           )}

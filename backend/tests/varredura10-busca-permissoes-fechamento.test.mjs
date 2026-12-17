@@ -58,8 +58,11 @@ test("listagens server-side não usam mais contains sensível a acento na busca"
   ];
   for (const arquivo of arquivos) {
     const fonte = await ler(arquivo);
+    // Auditoria (varredura 17) usa busca precisa sem acento
+    // própria (palavra/prefixo + valor exato), não substring.
     assert.ok(
-      fonte.includes("filtrarPorBuscaSemAcento"),
+      fonte.includes("filtrarPorBuscaSemAcento")
+        || fonte.includes("registroCorrespondeBuscaAuditoria"),
       `${arquivo} sem filtro sem acento`,
     );
     assert.ok(

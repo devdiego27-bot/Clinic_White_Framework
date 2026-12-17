@@ -1443,11 +1443,14 @@ function Usuarios() {
                 .nome
                 .trim(),
 
-            email:
-              formulario.email.trim().toLowerCase() ||
-              (emailInternoSemLogin(usuarioEmEdicao.email)
-                ? usuarioEmEdicao.email
-                : ""),
+            // Sem acesso: nenhum e-mail vai no envio (varredura 17).
+            email: formulario.semAcesso
+              ? ""
+              : formulario.email.trim().toLowerCase() ||
+                (emailInternoSemLogin(usuarioEmEdicao.email)
+                  ? usuarioEmEdicao.email
+                  : ""),
+            semAcesso: formulario.semAcesso,
 
             perfil:
               formulario
@@ -1505,15 +1508,11 @@ function Usuarios() {
                 .nome
                 .trim(),
 
-            email:
-              formulario
-                .email
-                .trim()
-                .toLowerCase(),
+            email: formulario.semAcesso
+              ? ""
+              : formulario.email.trim().toLowerCase(),
 
-            senha:
-              formulario
-                .senha,
+            senha: formulario.semAcesso ? "" : formulario.senha,
 
             semAcesso:
               formulario
@@ -2302,7 +2301,7 @@ function Usuarios() {
             </strong>
 
             <p>
-              Ajuste os filtros ou cadastre um novo usuário.
+              Nenhum usuário.
             </p>
           </div>
         ) : (
@@ -2607,9 +2606,10 @@ function Usuarios() {
                   />
                 </label>
 
+                {!formulario.semAcesso && (
                 <label className="users-field-wide">
                   <span>
-                    E-mail de acesso
+                    E-mail de acesso *
                   </span>
 
                   <input
@@ -2634,8 +2634,10 @@ function Usuarios() {
                       )
                     }
                     placeholder="usuario@clinica.com"
+                    required
                   />
                 </label>
+                )}
 
                 <label>
                   <span>
@@ -2731,25 +2733,25 @@ function Usuarios() {
                   </select>
                 </label>
 
-                {!usuarioEmEdicao && (
-                  <label>
-                    <span>
-                      Acesso ao sistema
-                    </span>
-                    <span style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-                      <input
-                        type="checkbox"
-                        checked={formulario.semAcesso}
-                        onChange={(event) =>
-                          setFormulario((atual) => ({
-                            ...atual,
-                            semAcesso: event.target.checked,
-                          }))
-                        }
-                      />
-                    </span>
-                  </label>
-                )}
+                <label>
+                  <span>Sem acesso ao sistema</span>
+                  <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      type="checkbox"
+                      checked={formulario.semAcesso}
+                      onChange={(event) =>
+                        setFormulario((atual) => ({
+                          ...atual,
+                          semAcesso: event.target.checked,
+                          email: event.target.checked ? "" : atual.email,
+                          senha: event.target.checked ? "" : atual.senha,
+                          confirmarSenha: event.target.checked ? "" : atual.confirmarSenha,
+                        }))
+                      }
+                    />
+                    <span>Profissional sem login</span>
+                  </span>
+                </label>
 
                 {!usuarioEmEdicao && !formulario.semAcesso && (
                   <>

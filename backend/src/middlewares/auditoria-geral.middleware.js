@@ -392,13 +392,16 @@ function numeroAuditoria(valor) {
 }
 
 function motivoAuditoria(corpoRequisicao, corpoResposta) {
+  const desfazimento = corpoResposta?.desfazimentoFechamentoRepasse;
   const candidatos = [
     corpoRequisicao?.motivo,
     corpoRequisicao?.motivoEstorno,
     corpoRequisicao?.motivoCancelamento,
     corpoRequisicao?.justificativa,
     corpoResposta?.pagamento?.motivoEstorno,
-    corpoResposta?.desfazimentoFechamentoRepasse?.motivo,
+    // Desfazer sem motivo informado (varredura 17): o texto
+    // genérico gravado no fechamento não vira "Motivo:" auditado.
+    desfazimento?.motivoInformado ? desfazimento.motivo : null,
   ];
   for (const candidato of candidatos) {
     if (typeof candidato === "string" && candidato.trim()) {
@@ -434,6 +437,7 @@ export function resumirFinanceiroAuditoria({
       valorContaPagarCancelada: numeroAuditoria(
         desfazimento.valorContaPagarCancelada,
       ),
+      motivoInformado: Boolean(desfazimento.motivoInformado),
     });
   }
 
@@ -510,6 +514,11 @@ export function resumirFinanceiroAuditoria({
       );
       dados.valorConta = valorConta;
       dados.statusConta = conta?.status || null;
+      // Conta cancelada: saldo aberto é 0 (varredura 17), nunca o
+      // valor total exibido como se ainda fosse devido.
+      if (String(conta?.status || "").toUpperCase().startsWith("CANCELAD")) {
+        dados.saldo = 0;
+      }
       if (conta?.origem) dados.origemConta = conta.origem;
       if (conta?.pacienteNome) dados.pacienteNome = conta.pacienteNome;
     }
@@ -775,9 +784,22 @@ export function auditarOperacoesGerais(request, response, next) {
       entidadeId,
       descricao: montada.descricao,
       dadosNovos: {
-        ...(request.body && typeof request.body === "object"
-          ? request.body
-          : {}),
+        // Só escalares do corpo (varredura 17): objeto aninhado/
+        // array de objetos virava "Detalhe registrado" na
+        // comparação e poluía a busca com números soltos.
+        ...Object.fromEntries(
+          Object.entries(
+            request.body && typeof request.body === "object"
+              && !Array.isArray(request.body)
+              ? request.body
+              : {},
+          ).filter(([chave, valor]) => (
+            !/(^id$|Id$|token|senha|password|hash|secret)/i.test(chave)
+            && (["string", "number", "boolean"].includes(typeof valor)
+              || (Array.isArray(valor)
+                && valor.every((item) => ["string", "number"].includes(typeof item))))
+          )),
+        ),
         ...(montada.nomeRegistro ? { nomeRegistro: montada.nomeRegistro } : {}),
         ...(montada.dadosResumo || {}),
       },

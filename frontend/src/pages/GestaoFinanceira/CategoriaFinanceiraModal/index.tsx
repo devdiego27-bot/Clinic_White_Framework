@@ -619,9 +619,6 @@ function CategoriaFinanceiraModal({
                 </select>
               </div>
 
-              <small>
-                Use este campo para criar uma subcategoria.
-              </small>
             </label>
 
             <label className="category-modal-field span-2">

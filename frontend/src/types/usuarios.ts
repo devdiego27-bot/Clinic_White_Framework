@@ -120,6 +120,7 @@ export interface DadosCriarUsuario {
 export interface DadosAtualizarUsuario {
   nome: string;
   email: string;
+  semAcesso?: boolean;
 
   perfil:
     PerfilUsuario;

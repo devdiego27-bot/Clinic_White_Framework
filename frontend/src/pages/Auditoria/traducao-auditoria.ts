@@ -195,8 +195,7 @@ export function traduzirCampoAuditoria(campo: string): string {
 
 // Valor antes/depois legível: código interno vira rótulo, ID/JSON some.
 export function traduzirValorAuditoria(valor: unknown): string {
-  if (valor === undefined) return "Não existia";
-  if (valor === null) return "Em branco";
+  if (valor === undefined || valor === null) return "—";
   if (typeof valor === "boolean") return valor ? "Sim" : "Não";
   if (typeof valor === "number") return valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   if (typeof valor === "string") {
@@ -215,5 +214,20 @@ export function traduzirValorAuditoria(valor: unknown): string {
     }
     return limparCodigosInternos(valor);
   }
-  return "Detalhe registrado";
+  if (Array.isArray(valor)) {
+    const itens = valor
+      .map((item) => traduzirValorAuditoria(item))
+      .filter((item) => item && item !== "—");
+    return itens.length ? itens.join("; ") : "—";
+  }
+  if (typeof valor === "object") {
+    // Objeto (ex.: dados novos de um desfazimento) vira os campos
+    // legíveis dele (varredura 17).
+    const partes = Object.entries(valor as Record<string, unknown>)
+      .filter(([campo, item]) => campoAuditoriaVisivel(campo) && item !== null && item !== undefined && item !== "")
+      .map(([campo, item]) => `${traduzirCampoAuditoria(campo)}: ${traduzirValorAuditoria(item)}`)
+      .filter((parte) => !parte.endsWith(": —"));
+    return partes.length ? partes.join("; ") : "—";
+  }
+  return "—";
 }

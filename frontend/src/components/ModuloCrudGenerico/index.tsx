@@ -96,6 +96,10 @@ export interface CampoModuloCrud {
     campoValor: string;
     campoRotulo: string;
     rota?: string;
+    // Rótulo composto (varredura 17): opções distinguíveis, ex.:
+    // estorno de estoque = produto · lote · quantidade · data.
+    // Busca a listagem da rota relacionada e monta o rótulo.
+    camposRotulo?: string[];
   };
 
   ignorarCadastroRapido?: boolean;
@@ -289,6 +293,44 @@ export function formatarNumeroPtBr(
 // formulário, lista abre para cima sem cobrir validade/campos
 // seguintes, fecha com Escape/Tab/clique fora e é acessível.
 // Selo de área quando a API devolve areaSistema; sem duplicar opção.
+
+// Rótulo composto de opção de relação: produto · lote ·
+// quantidade · data (campos aninhados com ponto). Sem os campos,
+// cai no rótulo simples da API.
+function rotuloCompostoOpcao(
+  item: Record<string, unknown>,
+  campos: string[],
+): string {
+  const partes: string[] = [];
+  for (const campo of campos) {
+    let valor: unknown = item;
+    for (const trecho of campo.split(".")) {
+      valor =
+        valor && typeof valor === "object"
+          ? (valor as Record<string, unknown>)[trecho]
+          : undefined;
+    }
+    if (valor === null || valor === undefined || valor === "") continue;
+    if (campo === "quantidade" && typeof valor === "number") {
+      partes.push(`Qtd. ${valor.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`);
+    } else if (/^(createdAt|data)/.test(campo) && typeof valor === "string") {
+      const data = new Date(valor);
+      partes.push(
+        Number.isNaN(data.getTime())
+          ? valor
+          : new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(data),
+      );
+    } else if (campo === "numeroLote") {
+      partes.push(`Lote ${String(valor)}`);
+    } else if (campo === "tipoMovimentacao") {
+      partes.push(String(valor).replace(/_/g, " ").toLowerCase());
+    } else {
+      partes.push(String(valor));
+    }
+  }
+  return [...new Set(partes)].join(" · ");
+}
+
 function CampoRelacaoAutocomplete({ campo, rota, valor, alterar }: {
   campo: Pick<CampoModuloCrud, "nome" | "rotulo" | "obrigatorio" | "placeholder" | "relacao">;
   rota: string;
@@ -316,10 +358,28 @@ function CampoRelacaoAutocomplete({ campo, rota, valor, alterar }: {
     const geracao = ++geracaoRef.current;
     setBuscando(true);
     const temporizador = window.setTimeout(() => {
-      void api.get<{ itens: OpcaoCampoModuloCrud[] }>(
-        `/${rota}/relacoes/${campo.nome}/opcoes`,
-        { params: { busca: termo, limite: 20 } },
-      ).then((resposta) => {
+      const camposRotulo = campo.relacao?.camposRotulo;
+      const requisicao: Promise<{ data: { itens: OpcaoCampoModuloCrud[] } }> = camposRotulo?.length
+        ? api
+            .get<{ itens: Array<Record<string, unknown>> }>(
+              `/${campo.relacao?.rota ?? rota}`,
+              { params: { busca: termo, limite: 20 } },
+            )
+            .then((resposta) => ({
+              data: {
+                itens: (resposta.data.itens ?? []).map((item) => ({
+                  valor: String(item[campo.relacao?.campoValor ?? "id"] ?? ""),
+                  rotulo:
+                    rotuloCompostoOpcao(item, camposRotulo) ||
+                    String(item[campo.relacao?.campoRotulo ?? "nome"] ?? "Registro"),
+                })),
+              },
+            }))
+        : api.get<{ itens: OpcaoCampoModuloCrud[] }>(
+            `/${rota}/relacoes/${campo.nome}/opcoes`,
+            { params: { busca: termo, limite: 20 } },
+          );
+      void requisicao.then((resposta) => {
         // Resposta de termo antigo não sobrescreve a busca atual.
         if (geracao !== geracaoRef.current) return;
         const vistas = new Set<string>();

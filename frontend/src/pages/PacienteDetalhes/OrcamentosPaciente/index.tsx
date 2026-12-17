@@ -1661,8 +1661,8 @@ function OrcamentosPaciente({
 
             <p>
               {mostrarMapaAplicacao
-                ? "Cadastre os procedimentos, valores e pontos de aplicação."
-                : "Cadastre os procedimentos e valores do plano."}
+                ? "Itens do orçamento"
+                : "Itens do plano"}
             </p>
           </div>
 

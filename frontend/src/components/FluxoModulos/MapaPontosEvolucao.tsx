@@ -151,11 +151,6 @@ function SeletorProdutoPonto({ ponto, onAlterar }: SeletorProdutoPontoProps) {
           )}
         </div>
       )}
-      {!ponto.produtoId && ponto.produtoNome ? (
-        <small>
-          Selecione o produto do estoque para a baixa automática.
-        </small>
-      ) : null}
     </div>
   );
 }
@@ -276,10 +271,7 @@ function MapaPontosEvolucao({ pontos, onChange }: MapaPontosEvolucaoProps) {
 
         <div className="fluxo-pontos-lista">
           {pontos.length === 0 ? (
-            <p>
-              Nenhum ponto ainda. Clique no mapa para marcar o primeiro
-              ponto de aplicação.
-            </p>
+            <p>Nenhum ponto.</p>
           ) : (
             pontos.map((ponto) => (
               <article

@@ -1114,8 +1114,7 @@ function ConstrutorIA() {
             resumoEspecificacao && (
               <>
                 <p className="construtor-ia__resultado-mensagem">
-                  O módulo segue o padrão oficial
-                  e pode gerar uma pré-visualização segura.
+                  Pré-visualização disponível.
                 </p>
 
                 <div className="construtor-ia__resumo">

@@ -76,6 +76,7 @@ import BaixaParcelaReceberModal, {
 } from "../../../components/FluxoModulos/BaixaParcelaReceberModal";
 import ReciboDocumentoAcoes from "../RecibosPaciente/ReciboDocumentoAcoes";
 import MensagemAcao from "../../../components/MensagemAcao";
+import { aoAtualizarFinanceiro, notificarAtualizacaoFinanceira, saldoExibidoContaCancelada } from "../../../utils/atualizacao-financeira";
 import "./financeiro-paciente.css";
 
 interface FinanceiroPacienteProps {
@@ -673,6 +674,13 @@ function FinanceiroPaciente({
     void carregarDados();
   }, [pacienteId]);
 
+  // Varredura 17: ação de dinheiro em outra tela/aba atualiza os
+  // cards aqui na hora, sem recarregar a página.
+  useEffect(
+    () => aoAtualizarFinanceiro(() => void carregarDados(false)),
+    [pacienteId],
+  );
+
   // Mensagem junto à ação (varredura 13): erro/sucesso mora no
   // bloco de contas/parcelas (MensagemAcao), não mais só no topo
   // com rolagem da aba inteira de volta ao cabeçalho.
@@ -910,6 +918,7 @@ function FinanceiroPaciente({
         );
       }
 
+      notificarAtualizacaoFinanceira("criar-conta-receber");
       mostrarMensagem(
         respostaConta.data?.avisoCobrancaUnica ||
           "Conta a receber criada com sucesso.",
@@ -1122,6 +1131,7 @@ function FinanceiroPaciente({
       setPagamentoSelecionado(null);
       setErroPagamento("");
       mostrarMensagem("Pagamento registrado com sucesso.");
+      notificarAtualizacaoFinanceira("receber");
       await carregarDados(false);
     } catch (error) {
       console.error(error);
@@ -1203,6 +1213,8 @@ function FinanceiroPaciente({
       atualizarReciboLocal(
         resultado.recibo,
       );
+      notificarAtualizacaoFinanceira("recibo");
+      void carregarDados(false);
 
       mostrarMensagem(
         criado.jaExistia && criado.status !== "RASCUNHO"
@@ -1292,6 +1304,8 @@ function FinanceiroPaciente({
       atualizarReciboLocal(
         resultado.recibo,
       );
+      notificarAtualizacaoFinanceira("recibo");
+      void carregarDados(false);
 
       mostrarMensagem(
         resultado.recibo.numero
@@ -1448,6 +1462,29 @@ function FinanceiroPaciente({
         },
       );
 
+      // Cards na hora (varredura 17): estorno devolve o valor ao
+      // pendente antes da recarga reconciliar com o servidor.
+      setResumo((atual) =>
+        atual
+          ? {
+              ...atual,
+              totalPago: centavosParaNumero(Math.max(0, centavosOuZero(atual.totalPago) - (paraCentavos(pagamento.valor) ?? 0))),
+              totalPendente: centavosParaNumero(centavosOuZero(atual.totalPendente) + (paraCentavos(pagamento.valor) ?? 0)),
+            }
+          : atual,
+      );
+      setContas((atuais) =>
+        atuais.map((conta) => ({
+          ...conta,
+          parcelas: conta.parcelas.map((parcela) => ({
+            ...parcela,
+            pagamentos: (parcela.pagamentos ?? []).map((item) =>
+              item.id === pagamento.id ? { ...item, estornado: true } : item,
+            ),
+          })),
+        })),
+      );
+      notificarAtualizacaoFinanceira("estornar-recebimento");
       mostrarMensagem(
         "Pagamento estornado com sucesso.",
       );
@@ -1498,6 +1535,24 @@ function FinanceiroPaciente({
         },
       );
 
+      setContas((atuais) =>
+        atuais.map((item) =>
+          item.id === conta.id
+            ? { ...item, status: "CANCELADA" as const, saldo: 0, parcelas: item.parcelas.map((parcela) => ({ ...parcela, status: "CANCELADA" as const, saldo: 0 })) }
+            : item,
+        ),
+      );
+      setResumo((atual) =>
+        atual
+          ? {
+              ...atual,
+              totalPendente: centavosParaNumero(Math.max(0, centavosOuZero(atual.totalPendente) - centavosOuZero(conta.saldo))),
+              contasAbertas: Math.max(0, atual.contasAbertas - 1),
+              contasCanceladas: atual.contasCanceladas + 1,
+            }
+          : atual,
+      );
+      notificarAtualizacaoFinanceira("cancelar-conta-receber");
       mostrarMensagem(
         "Conta cancelada com sucesso.",
       );
@@ -1550,6 +1605,8 @@ function FinanceiroPaciente({
         `/contas-receber/${conta.id}`,
       );
 
+      setContas((atuais) => atuais.filter((item) => item.id !== conta.id));
+      notificarAtualizacaoFinanceira("excluir-conta-receber");
       mostrarMensagem(
         "Conta excluída com sucesso.",
       );
@@ -2253,9 +2310,7 @@ function FinanceiroPaciente({
 
                         <small>
                           Saldo:{" "}
-                          {formatarMoeda(
-                            conta.saldo,
-                          )}
+                          {saldoExibidoContaCancelada(conta.status, formatarMoeda(conta.saldo))}
                         </small>
                       </div>
                     </div>
@@ -2322,9 +2377,7 @@ function FinanceiroPaciente({
                             </span>
 
                             <strong>
-                              {formatarMoeda(
-                                conta.saldo,
-                              )}
+                              {saldoExibidoContaCancelada(conta.status, formatarMoeda(conta.saldo))}
                             </strong>
                           </div>
 
@@ -2441,9 +2494,7 @@ function FinanceiroPaciente({
                                       </span>
 
                                       <strong>
-                                        {formatarMoeda(
-                                          saldoParcela,
-                                        )}
+                                        {saldoExibidoContaCancelada(parcela.status === "CANCELADA" || conta.status === "CANCELADA" ? "CANCELADA" : parcela.status, formatarMoeda(saldoParcela))}
                                       </strong>
                                     </div>
 

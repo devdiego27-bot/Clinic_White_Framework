@@ -19,6 +19,7 @@ import {
   montarDetalheAuditoria,
   registroAuditoriaCorrespondeModulo,
   textoBuscaAuditoria,
+  registroCorrespondeBuscaAuditoria,
 } from "../src/controllers/auditoria.controller.js";
 import {
   normalizarModuloAuditoria,
@@ -367,17 +368,17 @@ test("varredura16 ALTA2: rota aninhada grava módulo específico, filtro aceita 
       producoesRevertidas: { quantidade: 1, valorProducao: 450, valorRepasse: 180 },
     },
   };
-  assert.equal(registroAuditoriaCorrespondeModulo(reversao, "Produção repasse"), true);
+  // Varredura 17: específico isola; reversão é Contas receber.
+  assert.equal(registroAuditoriaCorrespondeModulo(reversao, "Produção repasse"), false);
   assert.equal(registroAuditoriaCorrespondeModulo(reversao, "Contas receber"), true);
+  assert.equal(registroAuditoriaCorrespondeModulo(reversao, "Financeiro"), true);
   assert.match(montarDetalheAuditoria(reversao), /450,00/);
   assert.match(montarDetalheAuditoria(reversao), /180,00/);
   assert.match(montarDetalheAuditoria(reversao), /Paciente desistiu/);
   for (const busca of ["producao repasse", "450", "180", "desistiu"]) {
     assert.equal(
-      filtrarPorBuscaSemAcento([reversao], busca, [
-        (registro) => textoBuscaAuditoria(registro),
-      ]).length,
-      1,
+      registroCorrespondeBuscaAuditoria(reversao, busca),
+      true,
       `busca ${busca}`,
     );
   }

@@ -581,6 +581,11 @@ function criarComparacao(
           ],
         ),
     )
+    .filter(
+      (chave) =>
+        traduzirValorAuditoria(dadosAnteriores[chave]) !== "—" ||
+        traduzirValorAuditoria(dadosNovos[chave]) !== "—",
+    )
     .map<AlteracaoCampo>(
       (
         chave,

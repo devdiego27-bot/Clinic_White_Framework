@@ -83,6 +83,7 @@ import DreGerencial from "./DreGerencial";
 import ContasReceberGestao from "../../components/FluxoModulos/ContasReceberGestao";
 import type { RespostaContasReceberGestao } from "../../services/fluxo-modulos";
 import { useSearchParams } from "react-router-dom";
+import { aoAtualizarFinanceiro, notificarAtualizacaoFinanceira, saldoExibidoContaCancelada } from "../../utils/atualizacao-financeira";
 
 import "./gestao-financeira.css";
 import "./contas-pagar.css";
@@ -520,6 +521,13 @@ function GestaoFinanceira() {
     ],
   );
 
+  // Varredura 17: ação de dinheiro em outra tela/aba atualiza
+  // cards e lista aqui na hora, sem recarregar a página.
+  useEffect(
+    () => aoAtualizarFinanceiro(() => void carregarContas()),
+    [carregarContas],
+  );
+
   const possuiFiltros =
     useMemo(
       () =>
@@ -606,6 +614,20 @@ function GestaoFinanceira() {
   function atualizarContaLocal(
     contaAtualizada: ContaPagar,
   ) {
+    // Cards na hora (varredura 17): resumo anda pelo delta da
+    // conta antes da recarga reconciliar com o servidor.
+    const anterior = contas.find((conta) => conta.id === contaAtualizada.id);
+    if (anterior) {
+      const pagoAnterior = calcularValorPago(anterior);
+      const pagoNovo = calcularValorPago(contaAtualizada);
+      const saldoAnterior = anterior.status === "CANCELADA" ? 0 : Math.max(anterior.valorTotal - pagoAnterior, 0);
+      const saldoNovo = contaAtualizada.status === "CANCELADA" ? 0 : Math.max(contaAtualizada.valorTotal - pagoNovo, 0);
+      setResumo((atual) => ({
+        ...atual,
+        valorPago: Math.max(0, atual.valorPago + (pagoNovo - pagoAnterior)),
+        saldoAberto: Math.max(0, atual.saldoAberto + (saldoNovo - saldoAnterior)),
+      }));
+    }
     setContas(
       (contasAtuais) =>
         contasAtuais.map(
@@ -653,6 +675,7 @@ function GestaoFinanceira() {
   }
 
   async function atualizarDepoisDeCriarConta() {
+    notificarAtualizacaoFinanceira("criar-conta-pagar");
     setContaExpandidaId(null);
 
     if (pagina === 1) {
@@ -671,7 +694,7 @@ function GestaoFinanceira() {
     );
 
     setContaEmEdicao(null);
-
+    notificarAtualizacaoFinanceira("editar-ou-cancelar-conta-pagar");
     await carregarContas();
   }
 
@@ -685,7 +708,7 @@ function GestaoFinanceira() {
     setContaExpandidaId(
       contaAtualizada.id,
     );
-
+    notificarAtualizacaoFinanceira("pagar-repasse-ou-conta");
     await carregarContas();
   }
 
@@ -774,6 +797,7 @@ function GestaoFinanceira() {
         resposta.conta.id,
       );
 
+      notificarAtualizacaoFinanceira("estornar-pagamento");
       await carregarContas();
 
       await Swal.fire({
@@ -1330,7 +1354,7 @@ function GestaoFinanceira() {
                             }
                             role="button"
                             tabIndex={0}
-                            title={conta.origem === "COMPRA" ? "Conta gerada automaticamente por compra" : "Clique para editar esta conta"}
+                            title={conta.origem === "COMPRA" ? "Origem: compra" : "Editar conta"}
                             onClick={() =>
                               conta.origem !== "COMPRA" && void abrirEdicaoConta(conta)
                             }
@@ -1445,9 +1469,7 @@ function GestaoFinanceira() {
 
                             <td>
                               <strong className="accounts-balance">
-                                {formatarMoeda(
-                                  saldo,
-                                )}
+                                {saldoExibidoContaCancelada(conta.status, formatarMoeda(saldo))}
                               </strong>
                             </td>
 
@@ -1601,9 +1623,7 @@ function GestaoFinanceira() {
                                                   </span>
 
                                                   <strong>
-                                                    {formatarMoeda(
-                                                      saldoParcela,
-                                                    )}
+                                                    {saldoExibidoContaCancelada(parcela.status === "CANCELADA" || conta.status === "CANCELADA" ? "CANCELADA" : parcela.status, formatarMoeda(saldoParcela))}
                                                   </strong>
                                                 </div>
 

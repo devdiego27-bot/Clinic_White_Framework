@@ -2884,15 +2884,6 @@ function Agenda() {
           Atualizar
         </button>
 
-        <div className="agenda-filter-legend">
-          <span>
-            Clique em um horário vazio para agendar.
-          </span>
-
-          <small>
-            Arraste um evento para reagendar.
-          </small>
-        </div>
       </section>
 
       <div className="agenda-main-layout">
@@ -3227,8 +3218,7 @@ function Agenda() {
                       {sugestoesRealmenteLivres(erroModal.sugestoes, formularioAgendamento.profissionalId || formularioBloqueio.profissionalId).length > 0 && (
                         <>
                           <span>
-                            Horários livres próximos (horário de
-                            Brasília) — clique para usar:
+                            Horários livres próximos:
                           </span>
                           <div className="agenda-sugestoes-horarios">
                             {sugestoesRealmenteLivres(erroModal.sugestoes, formularioAgendamento.profissionalId || formularioBloqueio.profissionalId).map((sugestao) => (
@@ -3911,8 +3901,7 @@ function Agenda() {
                       {sugestoesRealmenteLivres(erroModal.sugestoes, formularioAgendamento.profissionalId || formularioBloqueio.profissionalId).length > 0 && (
                         <>
                           <span>
-                            Horários livres próximos (horário de
-                            Brasília) — clique para usar:
+                            Horários livres próximos:
                           </span>
                           <div className="agenda-sugestoes-horarios">
                             {sugestoesRealmenteLivres(erroModal.sugestoes, formularioAgendamento.profissionalId || formularioBloqueio.profissionalId).map((sugestao) => (

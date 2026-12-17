@@ -198,11 +198,14 @@ function serializarResultado(
             valorRecebido:
               recebido,
 
+            // Conta cancelada: saldo aberto 0 (varredura 17).
             saldo:
-              arredondarMoeda(
-                valorTotal -
-                recebido,
-              ),
+              conta.status === "CANCELADA"
+                ? 0
+                : arredondarMoeda(
+                  valorTotal -
+                  recebido,
+                ),
 
             quitada:
               contaEstaQuitada(

@@ -378,10 +378,6 @@ export default function Hoje() {
                     : "pacientes ainda não confirmados"}
                 </strong>
 
-                <span>
-                  Toque no atendimento
-                  para confirmar rapidamente.
-                </span>
               </div>
             )}
 
@@ -479,7 +475,7 @@ export default function Hoje() {
 
                 <p>
                   {proximo
-                    ? "É o único atendimento de hoje — ele está em destaque acima."
+                    ? "Único atendimento de hoje."
                     : "Não há atendimentos para hoje."}
                 </p>
               </div>

@@ -2411,9 +2411,7 @@ function PlanoTratamentoOdontologicoView({
             {!modoNovoPlano &&
               planoSelecionado?.aceitePacienteEm && (
                 <p role="alert">
-                  Plano já aceito pelo paciente: só o status pode ser
-                  alterado e salvo. Para mudar título, descrição ou
-                  valores, crie um novo plano.
+                  Plano aceito: só o status pode mudar.
                 </p>
               )}
 

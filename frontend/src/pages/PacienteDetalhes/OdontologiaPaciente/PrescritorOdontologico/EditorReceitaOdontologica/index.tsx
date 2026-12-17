@@ -1791,8 +1791,7 @@ function EditorReceitaOdontologica({
         <strong>Prévia da prescrição (antes de salvar/emitir)</strong>
         {itens.filter((item) => item.nome.trim()).length === 0 ? (
           <p>
-            Nenhum medicamento preenchido ainda — o texto da prescrição
-            aparecerá aqui conforme você digitar.
+            Nenhum medicamento.
           </p>
         ) : (
           <ol>

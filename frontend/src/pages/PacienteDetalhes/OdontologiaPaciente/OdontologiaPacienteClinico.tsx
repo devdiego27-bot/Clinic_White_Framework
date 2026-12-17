@@ -2534,8 +2534,7 @@ async function alterarStatusOdontograma(
               </h3>
 
               <p>
-                Escolha o tipo de dentição acima para criar a
-                primeira avaliação odontológica.
+                Selecione a dentição.
               </p>
             </section>
           )}

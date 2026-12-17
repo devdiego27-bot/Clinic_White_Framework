@@ -66,17 +66,18 @@ test("auditoria varredura 15: uma entrada nomeia produção 450 e repasse 180 re
   );
 });
 
-test("auditoria varredura 15: filtro módulo PRODUCAO_REPASSE encontra a entrada única do cancelamento", () => {
+test("auditoria varredura 15/17: filtro específico isola — reversão fica em Contas receber, detalhe 450/180 preservado", () => {
   const entrada = entradaCancelamento();
   assert.equal(entrada.modulo, "CONTAS_RECEBER");
   assert.equal(registroAuditoriaTemReversaoProducaoRepasse(entrada), true);
-  // Antes: 0 resultados neste filtro.
+  // Varredura 17 supersede a 15: filtro específico isola
+  // exatamente o módulo; a reversão não vaza para Produção
+  // repasse (achado médio da 17). Detalhe/busca 450/180 seguem.
   assert.equal(
     registroAuditoriaCorrespondeModulo(entrada, "PRODUCAO_REPASSE"),
-    true,
+    false,
   );
-  // E continua aparecendo no módulo dela e no pai FINANCEIRO,
-  // sem entrada duplicada: é o mesmo registro casando os filtros.
+  // Continua no módulo dela e no pai FINANCEIRO, sem duplicar.
   assert.equal(
     registroAuditoriaCorrespondeModulo(entrada, "CONTAS_RECEBER"),
     true,
@@ -95,7 +96,8 @@ test("auditoria varredura 15: filtro módulo PRODUCAO_REPASSE encontra a entrada
     registroAuditoriaCorrespondeModulo(semReversao, "PRODUCAO_REPASSE"),
     false,
   );
-  // Legado com descrição nomeada e sem dadosNovos também casa.
+  // Legado genérico sem rota: fica no pai FINANCEIRO, não vaza
+  // para o específico Produção repasse (varredura 17).
   const legado = {
     modulo: "FINANCEIRO",
     descricao:
@@ -104,6 +106,10 @@ test("auditoria varredura 15: filtro módulo PRODUCAO_REPASSE encontra a entrada
   };
   assert.equal(
     registroAuditoriaCorrespondeModulo(legado, "PRODUCAO_REPASSE"),
+    false,
+  );
+  assert.equal(
+    registroAuditoriaCorrespondeModulo(legado, "FINANCEIRO"),
     true,
   );
 });

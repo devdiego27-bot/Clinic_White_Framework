@@ -44,7 +44,8 @@ import {
   desfazerFechamentoRepasse,
   listarHistoricoFechamentosRepasse,
 } from "../../../services/fechamento-repasse-profissional";
-import { confirmarInterno } from "../../../utils/dialogo-interno";
+import { pedirMotivoInterno } from "../../../utils/dialogo-interno";
+import { notificarAtualizacaoFinanceira } from "../../../utils/atualizacao-financeira";
 import "./editar-conta-pagar-modal.css";
 
 interface EditarContaPagarModalProps {
@@ -501,13 +502,17 @@ function EditarContaPagarModal({
       });
       return;
     }
-    const confirmado = await confirmarInterno({
+    const motivo = await pedirMotivoInterno({
       titulo: "Desfazer o fechamento de repasse?",
-      texto: `${contaSelecionada.descricao} · ${formatarMoeda(contaSelecionada.valorTotal)}. As produções voltam ao estado anterior e esta conta a pagar é cancelada.`,
+      detalhes: [
+        `${contaSelecionada.descricao} · ${formatarMoeda(contaSelecionada.valorTotal)}.`,
+        "Produções voltam ao estado anterior; esta conta a pagar é cancelada.",
+      ],
+      rotuloMotivo: "Motivo do desfazimento",
       confirmar: "Desfazer fechamento",
-      perigo: true,
+      motivoOpcional: true,
     });
-    if (!confirmado) return;
+    if (motivo === null) return;
     try {
       setDesfazendoFechamento(true);
       setFeedbackDesfazer(null);
@@ -535,12 +540,13 @@ function EditarContaPagarModal({
         });
         return;
       }
-      const resultado = await desfazerFechamentoRepasse(fechamentoId);
+      const resultado = await desfazerFechamentoRepasse(fechamentoId, motivo || undefined);
       setFeedbackDesfazer({
         tipo: "sucesso",
         texto: resultado.mensagem || "Fechamento desfeito.",
       });
       await aoAtualizada({ ...contaSelecionada, status: "CANCELADA" });
+      notificarAtualizacaoFinanceira("desfazer-fechamento");
     } catch (error) {
       setFeedbackDesfazer({
         tipo: "erro",
@@ -563,7 +569,7 @@ function EditarContaPagarModal({
           "Conta controlada pelo repasse",
 
         text:
-          "Esta conta foi gerada automaticamente por um fechamento de repasse profissional e não pode ser cancelada manualmente.",
+          "Conta do fechamento de repasse: cancelamento manual bloqueado.",
 
         confirmButtonText:
           "Entendi",
@@ -715,7 +721,7 @@ function EditarContaPagarModal({
           "Conta controlada pelo repasse",
 
         text:
-          "Esta conta é somente para consulta. Seus dados são controlados automaticamente pelo fechamento de repasse profissional.",
+          "Somente leitura: conta do fechamento de repasse.",
 
         confirmButtonText:
           "Entendi",

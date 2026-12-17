@@ -739,8 +739,8 @@ function Procedimentos() {
 
         descricao:
           odontologia
-            ? "Cadastro dos procedimentos utilizados exclusivamente no ambiente Odontologia."
-            : "Cadastro dos procedimentos utilizados exclusivamente no ambiente Harmonização.",
+            ? "Odontologia"
+            : "Harmonização",
 
         campos:
           configuracaoBase

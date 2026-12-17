@@ -388,7 +388,10 @@ function serializarProducao(
           status: producao.contaReceber.status,
           valorTotal: valorConta,
           valorRecebido: Number(recebido.toFixed(2)),
-          saldo: Number(Math.max(0, valorConta - recebido).toFixed(2)),
+          // Conta cancelada: saldo aberto 0 (varredura 17).
+          saldo: producao.contaReceber.status === "CANCELADA"
+            ? 0
+            : Number(Math.max(0, valorConta - recebido).toFixed(2)),
           quitada:
             producao.contaReceber.status === "PAGA" ||
             (valorConta > 0 && recebido >= valorConta),
@@ -1850,7 +1853,26 @@ export async function desfazerFechamentoRepasseProfissional({
       "FECHAMENTO_REPASSE_OBRIGATORIO",
     );
   }
-  const motivoTexto = textoOpcional(motivo)
+  // Motivo opcional informado (varredura 17): validado e auditado
+  // como informado; sem ele, grava o texto genérico de sempre mas
+  // sinaliza motivoInformado=false para a auditoria não rotular o
+  // genérico como motivo do usuário.
+  if (motivo !== null && motivo !== undefined && typeof motivo !== "string") {
+    throw criarErro(
+      "Informe o motivo do desfazimento em texto.",
+      400,
+      "MOTIVO_DESFAZIMENTO_INVALIDO",
+    );
+  }
+  const motivoInformadoTexto = textoOpcional(motivo);
+  if (motivoInformadoTexto && motivoInformadoTexto.length > 500) {
+    throw criarErro(
+      "O motivo do desfazimento deve ter no máximo 500 caracteres.",
+      400,
+      "MOTIVO_DESFAZIMENTO_INVALIDO",
+    );
+  }
+  const motivoTexto = motivoInformadoTexto
     || "Fechamento de repasse desfeito pela gestão de produção/repasse.";
 
   try {
@@ -1951,7 +1973,16 @@ export async function desfazerFechamentoRepasseProfissional({
           valorContaPagarCancelada: contaPagarResultado
             ? contaPagarResultado.valorTotal
             : 0,
-          motivo: motivoTexto,
+          // Idempotente devolve o motivo ORIGINAL gravado, nunca
+          // o da repetição (varredura 17).
+          motivo: idempotente
+            ? (fechamento.motivoCancelamento || motivoTexto)
+            : motivoTexto,
+          motivoInformado: idempotente
+            ? Boolean(fechamento.motivoCancelamento)
+              && !/^Fechamento de repasse desfeito pela gestão/i
+                .test(fechamento.motivoCancelamento)
+            : Boolean(motivoInformadoTexto),
         };
         return {
           mensagem: idempotente

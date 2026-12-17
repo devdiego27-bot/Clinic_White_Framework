@@ -287,14 +287,12 @@ const configuracao = {
           "tipo": "moeda",
           "obrigatorio": true,
           "placeholder": "R$ 0,00",
-          "ajuda": "Custo de cada unidade deste lote, por exemplo R$ 500,00."
         },
         {
           "nome": "numeroLote",
           "rotulo": "Número do lote",
           "tipo": "texto",
           "obrigatorio": false,
-          "ajuda": "Informe o lote recebido para o saldo ficar rastreável."
         },
         {
           "nome": "dataValidade",
@@ -380,7 +378,6 @@ const configuracao = {
           "rotulo": "Quantidade física contada",
           "tipo": "decimal",
           "obrigatorio": true,
-          "ajuda": "Quantidade que está na prateleira nesta área, por exemplo 10,5."
         },
         {
           "nome": "ajustePositivo",
@@ -391,7 +388,6 @@ const configuracao = {
             { "valor": "NAO", "rotulo": "Não, é igual ou menor" },
             { "valor": "SIM", "rotulo": "Sim, ajuste positivo" }
           ],
-          "ajuda": "Se encontrou material a mais, informe lote, validade e custo desse lote."
         },
         {
           "nome": "numeroLote",
@@ -413,7 +409,6 @@ const configuracao = {
           "tipo": "moeda",
           "obrigatorio": true,
           "placeholder": "R$ 0,00",
-          "ajuda": "Custo de cada unidade encontrada, por exemplo R$ 500,00.",
           "exibirQuando": { "campo": "ajustePositivo", "valores": ["SIM"] }
         },
         {
@@ -421,7 +416,6 @@ const configuracao = {
           "rotulo": "Observação",
           "tipo": "texto_longo",
           "obrigatorio": true,
-          "ajuda": "Por que a contagem divergiu do sistema?"
         }
       ],
       "visivelNoFrontend": true
@@ -445,7 +439,8 @@ const configuracao = {
             "modelo": "MovimentacaoEstoque",
             "campoValor": "id",
             "campoRotulo": "numeroLote",
-            "rota": "movimentacoes-estoque"
+            "rota": "movimentacoes-estoque",
+            "camposRotulo": ["produto.nome", "produtoNome", "tipoMovimentacao", "numeroLote", "quantidade", "createdAt"]
           }
         },
         {

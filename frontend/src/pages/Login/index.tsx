@@ -12,7 +12,6 @@ import axios from "axios";
 import {
   FiAlertTriangle,
   FiArrowRight,
-  FiCheckCircle,
   FiEye,
   FiEyeOff,
   FiLock,
@@ -467,8 +466,7 @@ function Login() {
                 </h2>
 
                 <p>
-                  A senha fornecida pelo administrador é temporária.
-                  Crie uma senha pessoal para liberar o sistema.
+                  Senha temporária: crie uma nova.
                 </p>
               </div>
             </header>
@@ -585,45 +583,9 @@ function Login() {
             </span>
           )}
 
-          <h1>
-            Gestão completa para uma clínica extraordinária.
-          </h1>
-
-
-          <div className="login-feature-list">
-            <div>
-              <FiCheckCircle />
-
-              <span>
-                Agenda clínica e confirmações
-              </span>
-            </div>
-
-            <div>
-              <FiCheckCircle />
-
-              <span>
-                Prontuário e documentação
-              </span>
-            </div>
-
-            <div>
-              <FiCheckCircle />
-
-              <span>
-                Gestão financeira integrada
-              </span>
-            </div>
-          </div>
+          <h1>{nomeClinica || "Dm Clinic"}</h1>
         </div>
 
-        <footer className="login-brand-footer">
-          <FiShield />
-
-          <span>
-            Ambiente protegido e acesso restrito
-          </span>
-        </footer>
       </section>
 
       <section className="login-form-panel">

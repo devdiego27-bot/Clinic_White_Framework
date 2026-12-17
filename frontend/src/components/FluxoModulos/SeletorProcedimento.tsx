@@ -135,9 +135,7 @@ function SeletorProcedimento({
             Trocar
           </button>
         </div>
-      ) : (
-        <small>Selecione um procedimento da lista para vincular.</small>
-      )}
+      ) : null}
       {aberto && (
         <div className="fluxo-seletor-lista" role="listbox" aria-label={rotulo}>
           {carregando ? (

@@ -422,8 +422,7 @@ function AssistenteCriacaoIa({
           </div>
 
           <p>
-            O JSON foi enviado ao editor abaixo e já passou pelo
-            validador oficial do Construtor IA.
+            JSON válido no editor.
           </p>
         </div>
       )}

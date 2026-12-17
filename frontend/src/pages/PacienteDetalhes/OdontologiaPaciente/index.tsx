@@ -573,10 +573,6 @@ function OdontologiaPaciente({
           <span>
             Prontuário e odontograma
           </span>
-
-          <small>
-            Avaliação dentária, registros e histórico clínico
-          </small>
         </button>
 
         {/* EVOLUCAO_CLINICA_ODONTOLOGIA_V2 */}
@@ -601,10 +597,6 @@ function OdontologiaPaciente({
           <span>
             Evolução clínica
           </span>
-
-          <small>
-            Histórico cronológico dos atendimentos odontológicos
-          </small>
         </button>
 
         <button
@@ -628,10 +620,6 @@ function OdontologiaPaciente({
           <span>
             Anamnese odontológica
           </span>
-
-          <small>
-            Saúde geral, hábitos, sintomas e segurança clínica
-          </small>
         </button>
 
         <button
@@ -655,10 +643,6 @@ function OdontologiaPaciente({
           <span>
             Plano de tratamento
           </span>
-
-          <small>
-            Procedimentos, etapas, prioridades e valores
-          </small>
         </button>
 
         <button
@@ -682,10 +666,6 @@ function OdontologiaPaciente({
           <span>
             Orçamentos
           </span>
-
-          <small>
-            Orçamento unificado, aprovação e conta a receber
-          </small>
         </button>
 
         {/* ABA_FINANCEIRO_ODONTOLOGIA */}
@@ -710,10 +690,6 @@ function OdontologiaPaciente({
           <span>
             Financeiro
           </span>
-
-          <small>
-            Cobranças, pagamentos, fechamento e custos
-          </small>
         </button>
 
         <button
@@ -737,10 +713,6 @@ function OdontologiaPaciente({
           <span>
             Recibos
           </span>
-
-          <small>
-            Emissão e histórico de pagamentos
-          </small>
         </button>
 
         {paciente && (
@@ -765,10 +737,6 @@ function OdontologiaPaciente({
             <span>
               Documentos
             </span>
-
-            <small>
-              Receita, atestado, exames, termos, PDFs e assinaturas
-            </small>
           </button>
         )}
       </nav>

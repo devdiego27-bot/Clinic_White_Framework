@@ -1722,8 +1722,8 @@ function Produtos() {
             />
             <small>
               {produtoEmEdicao
-                ? "O saldo não se edita aqui: use Movimentações de Estoque (entrada, saída ou ajuste de inventário) para o histórico ficar correto."
-                : "Produto novo nasce com saldo zero. Depois de cadastrar, registre a entrada ou o ajuste de inventário em Movimentações de Estoque, com lote e validade."}
+                ? "Saldo: Movimentações de Estoque."
+                : "Saldo inicial: zero."}
             </small>
           </label>
 

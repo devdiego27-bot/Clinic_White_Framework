@@ -669,7 +669,7 @@ function AceitePlanoTratamentoOdontologico({
 
       {!confirmado && (
         <p className="plano-tratamento-aceite-dica">
-          Para registrar, marque acima a confirmação de leitura e concordância do paciente.
+          Marque a confirmação acima.
         </p>
       )}
 

@@ -69,6 +69,8 @@ export interface PedidoMotivoInterno {
   confirmar?: string;
   cancelar?: string;
   minimoCaracteres?: number;
+  /** Motivo opcional (desfazer fechamento, varredura 17): campo visível, vazio confirma. */
+  motivoOpcional?: boolean;
 }
 
 function escaparHtml(texto: string): string {
@@ -86,6 +88,7 @@ export async function pedirMotivoInterno({
   confirmar = "Confirmar",
   cancelar = "Voltar",
   minimoCaracteres = 5,
+  motivoOpcional = false,
 }: PedidoMotivoInterno): Promise<string | null> {
   const lista = detalhes.length
     ? `<ul style="text-align:left;margin:0 0 12px;padding-left:20px">${detalhes
@@ -95,12 +98,12 @@ export async function pedirMotivoInterno({
   const resultado = await Swal.fire({
     icon: "warning",
     title: titulo,
-    html: `${lista}<label style="display:block;text-align:left;font-weight:600;margin-bottom:6px" for="motivo-interno">${escaparHtml(rotuloMotivo)} *</label>`,
+    html: `${lista}<label style="display:block;text-align:left;font-weight:600;margin-bottom:6px" for="motivo-interno">${escaparHtml(rotuloMotivo)}${motivoOpcional ? " (opcional)" : " *"}</label>`,
     input: "textarea",
     inputAttributes: {
       id: "motivo-interno",
       "aria-label": rotuloMotivo,
-      placeholder: "Descreva o motivo (fica registrado no histórico)",
+      placeholder: motivoOpcional ? "Motivo (opcional)" : "Descreva o motivo (fica registrado no histórico)",
     },
     showCancelButton: true,
     confirmButtonText: confirmar,
@@ -110,6 +113,7 @@ export async function pedirMotivoInterno({
     reverseButtons: true,
     focusCancel: true,
     inputValidator: (valor) =>
+      motivoOpcional ||
       String(valor ?? "").trim().length >= minimoCaracteres
         ? undefined
         : `Informe um motivo com pelo menos ${minimoCaracteres} caracteres.`,

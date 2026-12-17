@@ -740,7 +740,7 @@ function WhatsAppAgendaActions({
             <FiSend />
 
             <span>
-              Selecione um modelo para visualizar a mensagem.
+              Selecione um modelo.
             </span>
           </div>
         )}

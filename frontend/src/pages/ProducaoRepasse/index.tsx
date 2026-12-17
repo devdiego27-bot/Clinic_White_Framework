@@ -55,6 +55,7 @@ import "./producao-repasse.css";
 
 import FechamentosRepasseAdmin from "./FechamentosRepasseAdmin";
 import { formatarCentavos, paraCentavos } from "../../utils/moeda-centavos";
+import { aoAtualizarFinanceiro, notificarAtualizacaoFinanceira } from "../../utils/atualizacao-financeira";
 
 interface FiltrosTela {
   busca:
@@ -582,6 +583,20 @@ function ProducaoRepasse() {
     ],
   );
 
+  // Varredura 17: receber/estornar/pagar repasse em outra tela
+  // atualiza cards e lista aqui na hora, sem recarregar a página.
+  const filtrosAtuaisRef = useRef(filtros);
+  filtrosAtuaisRef.current = filtros;
+  const paginaAtualRef = useRef(1);
+  paginaAtualRef.current = resposta?.paginacao.pagina ?? 1;
+  useEffect(
+    () =>
+      aoAtualizarFinanceiro(
+        () => void carregarDados(paginaAtualRef.current, filtrosAtuaisRef.current),
+      ),
+    [],
+  );
+
   function alterarFiltro(
     campo:
       keyof FiltrosTela,
@@ -699,6 +714,7 @@ function ProducaoRepasse() {
       await liberarProducaoProfissional(
         producao.id,
       );
+      notificarAtualizacaoFinanceira("liberar-repasse");
 
       const atualizou =
         await carregarDados(
@@ -816,11 +832,6 @@ function ProducaoRepasse() {
               : "Produção e repasses"}
           </h1>
 
-          <p>
-            {ehProfissional
-              ? "Acompanhe os procedimentos produzidos por você e os respectivos repasses."
-              : "Acompanhe a produção clínica e os repasses dos profissionais por período."}
-          </p>
         </div>
 
         <div className="producao-repasse-contexto">

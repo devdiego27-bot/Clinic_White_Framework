@@ -1,5 +1,5 @@
 import prisma from "../lib/prisma.js";
-import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
+import { normalizarTextoComparacao } from "../utils/normalizacao-texto.js";
 import { obterAreaAtivaContexto } from "../lib/contexto-area-requisicao.js";
 import {
   normalizarModuloAuditoria,
@@ -82,34 +82,46 @@ export function registroAuditoriaTemReversaoProducaoRepasse(registro) {
   );
 }
 
+// Módulo EFETIVO único da entrada (varredura 17): cada registro
+// pertence a UM módulo. Antes candidatos múltiplos (código gravado
+// + rota + entidade + reversão) faziam a mesma entrada aparecer em
+// "Produção repasse", "Contas receber" e "Financeiro" — filtro
+// específico não isolava. Resolução, nesta ordem:
+// 1) código gravado específico (não genérico) manda;
+// 2) legado genérico (FINANCEIRO/ESTOQUE/CADASTROS) ou ausente:
+//    a rota que gerou a entrada resolve o específico (legado
+//    FINANCEIRO em /api/financeiro/contas-pagar é Contas pagar);
+// 3) sem rota conhecida, a entidade em linguagem da clínica;
+// 4) reversão de produção/repasse NÃO muda o módulo: cancelar a
+//    conta é Contas receber com detalhe 450/180 nomeado e buscável
+//    por texto, sem vazar para o filtro Produção repasse.
+const MODULOS_GENERICOS_AUDITORIA = new Set(Object.keys(MODULOS_PAI_AUDITORIA));
+export function moduloEfetivoAuditoria(registro) {
+  const gravado = normalizarModuloAuditoria(registro?.modulo);
+  if (gravado && !MODULOS_GENERICOS_AUDITORIA.has(gravado)) return gravado;
+  const daRota = identificarRotaAuditoria(
+    String(registro?.rota || "").split("?")[0],
+  )?.modulo || null;
+  if (daRota && daRota !== gravado) {
+    // Rota específica dentro do genérico gravado (ou sem código):
+    // ela é o módulo real. Rota de outro ramo não reclassifica.
+    if (!gravado || (MODULOS_PAI_AUDITORIA[gravado] || []).includes(daRota)) {
+      return daRota;
+    }
+  }
+  if (gravado) return gravado;
+  return normalizarModuloAuditoria(registro?.entidade) || daRota || null;
+}
+
 export function registroAuditoriaCorrespondeModulo(registro, modulo) {
   const normalizado = normalizarModuloAuditoria(modulo);
   if (!normalizado) return true;
-  const aceitos = modulosFiltroAuditoria(normalizado);
-  // Mesma fonte da tela (varredura 16): código gravado, rota que
-  // gerou a entrada (legado FINANCEIRO em /api/financeiro/
-  // contas-pagar...), entidade em linguagem da clínica e detalhe
-  // de reversão/desfazimento casam o mesmo módulo específico.
-  const candidatos = [
-    normalizarModuloAuditoria(registro?.modulo),
-    identificarRotaAuditoria(
-      String(registro?.rota || "").split("?")[0],
-    )?.modulo,
-    normalizarModuloAuditoria(registro?.entidade),
-  ].filter(Boolean);
-  if (candidatos.some((candidato) => aceitos.includes(candidato))) {
-    return true;
-  }
-  if (normalizado === "PRODUCAO_REPASSE") {
-    if (registroAuditoriaTemReversaoProducaoRepasse(registro)) return true;
-    const dados = registro?.dadosNovos || {};
-    if (dados.desfazimentoFechamentoRepasse
-      || dados.fechamentoNumero !== undefined
-      || /fechamento de repasse|desfez o fechamento/i.test(
-        String(registro?.descricao || ""),
-      )) return true;
-  }
-  return false;
+  const efetivo = moduloEfetivoAuditoria(registro);
+  if (!efetivo) return false;
+  // Específico isola exatamente (varredura 17). Só os pais
+  // FINANCEIRO/ESTOQUE/CADASTROS agregam os filhos — é o rótulo
+  // guarda-chuva da tela, não um módulo específico.
+  return modulosFiltroAuditoria(normalizado).includes(efetivo);
 }
 
 // Detalhe nomeado da entrada (varredura 16): descrição + valores e
@@ -168,8 +180,14 @@ export function montarDetalheAuditoria(registro) {
       })}`;
     if (!descricao.includes(texto.split(" ").slice(-1)[0])) partes.push(texto);
   }
-  const motivo = planos.motivo || planos.motivoEstorno
+  const motivoBruto = planos.motivo || planos.motivoEstorno
     || planos.motivoCancelamento || planos.justificativa;
+  // Motivo genérico gravado sem o usuário informar (varredura 17)
+  // não vira "motivo:" no detalhe: a ação já está nomeada.
+  const motivo = planos.motivoInformado === false
+    || /^Fechamento de repasse desfeito pela gestão/i.test(String(motivoBruto || ""))
+    ? null
+    : motivoBruto;
   if (motivo && !descricao.includes(String(motivo))) {
     partes.push(`motivo: ${String(motivo).slice(0, 300)}`);
   }
@@ -182,36 +200,156 @@ export function montarDetalheAuditoria(registro) {
     : descricao;
 }
 
-export function textoBuscaAuditoria(registro) {
+// Busca precisa da auditoria (varredura 17). Antes todos os
+// escalares de dadosNovos (chaves, datas, ids parciais, números
+// soltos) viravam um texto só e o termo casava por substring —
+// "450" achava 4500/1450/telefone/data concatenada e termos
+// curtos achavam registros alheios. Agora:
+// - campos relevantes nomeados (descrição/detalhe, módulo efetivo,
+//   entidade, nome do registro, usuário, profissional, paciente,
+//   motivo, status, forma de pagamento);
+// - termo de texto casa palavra inteira ou prefixo de palavra
+//   (sem acento), nunca substring no meio da palavra;
+// - termo numérico/monetário casa só valor EXATO de campo de
+//   valor/quantidade/número (450 acha R$ 450,00; não acha 4500,
+//   1450, 45, data, telefone nem id);
+// - vários termos = AND; conectivos (de/a/o/e...) são ignorados.
+const CAMPOS_TEXTO_BUSCA_AUDITORIA = [
+  "nomeRegistro", "titulo", "profissionalNome", "pacienteNome",
+  "procedimentoNome", "produtoNome", "modeloNome", "tipoDocumento",
+  "referenteA", "nome", "descricao", "motivo", "motivoEstorno",
+  "motivoCancelamento", "justificativa", "status", "statusConta",
+  "statusFechamento", "formaPagamento", "origemConta", "entidade",
+];
+const CAMPOS_VALOR_BUSCA_AUDITORIA = [
+  "valorProducao", "valorProducaoRevertida", "valorRepasse",
+  "valorRepasseRevertido", "valorPagar", "valorConta",
+  "valorContaPagarCancelada", "valorPagamento", "valorEstorno",
+  "valorTotal", "valor", "valorRecebido", "recebido", "saldo",
+];
+const CAMPOS_NUMERO_BUSCA_AUDITORIA = [
+  "quantidadeProducoes", "quantidadeProducoesRevertidas",
+  "fechamentoNumero", "numero", "numeroRecibo", "quantidade",
+];
+const CONECTIVOS_BUSCA = new Set([
+  "de", "a", "o", "e", "da", "do", "das", "dos", "em", "para", "com", "ao", "as", "os",
+]);
+
+function planosAuditoria(registro) {
   const dados = registro?.dadosNovos && typeof registro.dadosNovos === "object"
+    && !Array.isArray(registro.dadosNovos)
     ? registro.dadosNovos
     : {};
-  const escalares = [];
-  const coletar = (valor, profundidade = 0) => {
-    if (profundidade > 2 || valor === null || valor === undefined) return;
-    if (["string", "number", "boolean"].includes(typeof valor)) {
-      escalares.push(String(valor));
-      return;
-    }
-    if (typeof valor === "object") {
-      for (const [chave, conteudo] of Object.entries(valor)) {
-        if (/id$|token|senha|hash/i.test(chave)) continue;
-        escalares.push(chave);
-        coletar(conteudo, profundidade + 1);
+  return {
+    ...dados,
+    ...(dados.producoesRevertidas && typeof dados.producoesRevertidas === "object"
+      ? {
+        quantidadeProducoesRevertidas: dados.producoesRevertidas.quantidade,
+        valorProducaoRevertida: dados.producoesRevertidas.valorProducao,
+        valorRepasseRevertido: dados.producoesRevertidas.valorRepasse,
       }
-    }
+      : {}),
+    ...(dados.desfazimentoFechamentoRepasse
+      && typeof dados.desfazimentoFechamentoRepasse === "object"
+      ? dados.desfazimentoFechamentoRepasse
+      : {}),
   };
-  coletar(dados);
+}
+
+function palavrasBusca(texto) {
+  return normalizarTextoComparacao(texto)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+export function camposBuscaAuditoria(registro) {
+  const planos = planosAuditoria(registro);
+  const textos = [
+    montarDetalheAuditoria(registro),
+    rotuloModuloAuditoria(moduloEfetivoAuditoria(registro)) || "",
+    registro?.entidade || "",
+    registro?.usuarioNome || "",
+    extrairNomeRegistroAuditoria(registro) || "",
+    registroAuditoriaTemReversaoProducaoRepasse(registro)
+      ? "producao repasse revertidos"
+      : "",
+    ...CAMPOS_TEXTO_BUSCA_AUDITORIA.map((campo) => planos[campo]),
+  ].filter((valor) => typeof valor === "string" && valor.trim());
+  const valoresCentavos = new Set();
+  for (const campo of CAMPOS_VALOR_BUSCA_AUDITORIA) {
+    const numero = Number(planos[campo]);
+    if (planos[campo] !== null && planos[campo] !== undefined
+      && planos[campo] !== "" && Number.isFinite(numero)) {
+      valoresCentavos.add(Math.round(numero * 100));
+    }
+  }
+  // Valores monetários nomeados na descrição/detalhe (legado sem
+  // campo plano): "R$ 450,00" entra como 45000 centavos exatos.
+  for (const texto of textos) {
+    for (const achado of String(texto).matchAll(/R\$\s*([\d.]+,\d{2})/g)) {
+      const numero = Number(achado[1].replace(/\./g, "").replace(",", "."));
+      if (Number.isFinite(numero)) valoresCentavos.add(Math.round(numero * 100));
+    }
+  }
+  const numeros = new Set();
+  for (const campo of CAMPOS_NUMERO_BUSCA_AUDITORIA) {
+    const numero = Number(planos[campo]);
+    if (planos[campo] !== null && planos[campo] !== undefined
+      && planos[campo] !== "" && Number.isFinite(numero)) {
+      numeros.add(numero);
+    }
+  }
+  return {
+    palavras: [...new Set(textos.flatMap(palavrasBusca))],
+    valoresCentavos,
+    numeros,
+  };
+}
+
+function termoNumericoBusca(termo) {
+  const limpo = termo.replace(/^r\$/, "").trim();
+  if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+([.,]\d{1,2})?$/.test(limpo)) return null;
+  const numero = Number(limpo.replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."));
+  return Number.isFinite(numero) ? numero : null;
+}
+
+export function registroCorrespondeBuscaAuditoria(registro, busca) {
+  const termos = normalizarTextoComparacao(busca)
+    .split(/\s+/)
+    .filter((termo) => termo && !CONECTIVOS_BUSCA.has(termo));
+  if (!termos.length) return true;
+  const { palavras, valoresCentavos, numeros } = camposBuscaAuditoria(registro);
+  return termos.every((termo) => {
+    const numerico = termoNumericoBusca(termo);
+    if (numerico !== null) {
+      return valoresCentavos.has(Math.round(numerico * 100))
+        || numeros.has(numerico);
+    }
+    const partes = palavrasBusca(termo);
+    return partes.length > 0 && partes.every(
+      (parte) => palavras.some(
+        (palavra) => palavra === parte || palavra.startsWith(parte),
+      ),
+    );
+  });
+}
+
+// Texto de busca mantido por compatibilidade, agora só com os
+// campos relevantes (sem escalares soltos de dadosNovos).
+export function textoBuscaAuditoria(registro) {
+  const planos = planosAuditoria(registro);
   return [
     montarDetalheAuditoria(registro),
-    rotuloModuloAuditoria(registro?.modulo) || "",
+    rotuloModuloAuditoria(moduloEfetivoAuditoria(registro)) || "",
     registro?.entidade || "",
-    escalares.join(" "),
+    extrairNomeRegistroAuditoria(registro) || "",
+    ...CAMPOS_TEXTO_BUSCA_AUDITORIA.map((campo) => planos[campo] || ""),
     registroAuditoriaTemReversaoProducaoRepasse(registro)
       ? "producao repasse revertidos"
       : "",
   ].join(" ");
 }
+
 export function modulosAuditoriaDaArea(areaSistema) {
   const exclusivosOutra = Object.entries(MODULOS_EXCLUSIVOS_AREA)
     .filter(([area]) => area !== areaSistema)
@@ -246,6 +384,91 @@ export function auditoriaVisivelNaArea(registro, areaSistema) {
   }
   return true;
 }
+// Comparação útil antes/depois (varredura 17): a tela montava o
+// diff cru de dadosAnteriores/dadosNovos e objeto aninhado virava
+// "Em branco -> Detalhe registrado". O backend entrega linhas
+// planas nomeadas (campo, rótulo, antes, depois já legíveis);
+// objeto/array nunca vira linha genérica — os campos planos
+// conhecidos (reversão, desfazimento) são expandidos.
+const ROTULOS_CAMPO_AUDITORIA = {
+  nome: "Nome", email: "E-mail", perfil: "Perfil", profissao: "Profissão",
+  ativo: "Ativo", acessoSistema: "Acesso ao sistema",
+  areasPermitidas: "Áreas permitidas", areaInicial: "Área inicial",
+  modulosPermitidos: "Módulos permitidos",
+  conselhoProfissional: "Conselho", numeroRegistroProfissional: "Registro",
+  ufRegistroProfissional: "UF do registro",
+  especialidadeProfissional: "Especialidade",
+  status: "Status", statusConta: "Status da conta",
+  statusFechamento: "Status do fechamento",
+  descricao: "Descrição", motivo: "Motivo",
+  motivoCancelamento: "Motivo do cancelamento",
+  motivoEstorno: "Motivo do estorno", justificativa: "Justificativa",
+  profissionalNome: "Profissional", pacienteNome: "Paciente",
+  procedimentoNome: "Procedimento", formaPagamento: "Forma de pagamento",
+  fechamentoNumero: "Fechamento nº",
+  quantidadeProducoes: "Produções",
+  quantidadeProducoesRevertidas: "Produções revertidas",
+};
+const CAMPOS_COMPARACAO_OCULTOS = /(^id$|Id$|_id$|token|senha|password|hash|secret|areaSistema|consolidada|motivoInformado|createdAt|updatedAt)/i;
+
+function valorLegivelComparacao(campo, valor) {
+  if (valor === undefined || valor === null || valor === "") return null;
+  if (typeof valor === "boolean") return valor ? "Sim" : "Não";
+  if (Array.isArray(valor)) {
+    const itens = valor.filter((item) => ["string", "number"].includes(typeof item));
+    return itens.length ? itens.join(", ") : null;
+  }
+  if (typeof valor === "object") return null;
+  if (typeof valor === "number" && CAMPOS_VALOR_BUSCA_AUDITORIA.includes(campo)) {
+    return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  }
+  const texto = String(valor).trim();
+  if (!texto || /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(texto)
+    || /^c[a-z0-9]{20,}$/i.test(texto)) return null;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(texto)) {
+    const data = new Date(texto);
+    if (!Number.isNaN(data.getTime())) {
+      return new Intl.DateTimeFormat("pt-BR", {
+        dateStyle: "short", timeStyle: "short",
+      }).format(data);
+    }
+  }
+  return texto.slice(0, 300);
+}
+
+export function montarComparacaoAuditoria(registro) {
+  const antes = registro?.dadosAnteriores
+    && typeof registro.dadosAnteriores === "object"
+    && !Array.isArray(registro.dadosAnteriores)
+    ? registro.dadosAnteriores
+    : {};
+  const depois = planosAuditoria(registro);
+  const campos = [...new Set([...Object.keys(antes), ...Object.keys(depois)])]
+    .filter((campo) => !CAMPOS_COMPARACAO_OCULTOS.test(campo));
+  const linhas = [];
+  for (const campo of campos) {
+    const rotulo = ROTULOS_CAMPO_AUDITORIA[campo]
+      || ROTULOS_VALOR_AUDITORIA[campo]
+      || null;
+    // Sem rótulo conhecido e sem valor legível dos dois lados, a
+    // linha só poluiria: campo interno não vira comparação.
+    const antesLegivel = valorLegivelComparacao(campo, antes[campo]);
+    const depoisLegivel = valorLegivelComparacao(campo, depois[campo]);
+    if (antesLegivel === null && depoisLegivel === null) continue;
+    if (antesLegivel === depoisLegivel) continue;
+    if (!rotulo && antesLegivel === null) continue;
+    linhas.push({
+      campo,
+      rotulo: rotulo
+        ? rotulo.charAt(0).toUpperCase() + rotulo.slice(1)
+        : campo,
+      antes: antesLegivel,
+      depois: depoisLegivel,
+    });
+  }
+  return linhas;
+}
+
 function sanitizarDadosAuditoria(dados) {
   if (!dados || typeof dados !== "object") return dados ?? null;
   if (Array.isArray(dados)) return dados.map(sanitizarDadosAuditoria);
@@ -419,10 +642,15 @@ function enriquecerAuditoria(registro, areaSistemaAtiva = null) {
       ? auditoriaVisivelNaArea(registro, areaSistemaAtiva)
       : null,
     nomeRegistro: extrairNomeRegistroAuditoria(registro),
-    modulo: normalizarModuloAuditoria(registro.modulo) || registro.modulo,
-    moduloRotulo: rotuloModuloAuditoria(registro.modulo),
+    // Módulo efetivo único (varredura 17): o exibido é o mesmo que
+    // o filtro isola — legado FINANCEIRO em rota de contas exibe
+    // "Contas pagar", não "Financeiro" dentro do filtro específico.
+    modulo: moduloEfetivoAuditoria(registro) || registro.modulo,
+    moduloGravado: registro.modulo || null,
+    moduloRotulo: rotuloModuloAuditoria(moduloEfetivoAuditoria(registro)),
     detalhe: montarDetalheAuditoria(registro),
     detalheAuditoria: montarDetalheAuditoria(registro),
+    comparacaoAuditoria: montarComparacaoAuditoria(registro),
     // Nome completo gravado na auditoria (nunca só o primeiro nome
     // quando o cadastro tem o nome completo).
     usuarioNomeCompleto: registro.usuarioNome || null,
@@ -638,13 +866,11 @@ export async function listarAuditorias(
       );
     }
     if (busca) {
-      filtradas = filtrarPorBuscaSemAcento(filtradas, busca, [
-        "usuarioNome", "usuarioEmail", "descricao", "modulo", "acao", "entidade",
-        // Detalhe nomeado + valores/motivo/rótulo gravados: buscar
-        // "producao repasse", "contas pagar", "450", "180" ou o
-        // motivo encontra a entrada única (varredura 16).
-        (registro) => textoBuscaAuditoria(registro),
-      ]);
+      // Busca precisa (varredura 17): palavra/prefixo e valor
+      // exato nos campos relevantes, sem substring numérica solta.
+      filtradas = filtradas.filter(
+        (registro) => registroCorrespondeBuscaAuditoria(registro, busca),
+      );
     }
     const total = filtradas.length;
     const auditorias = filtradas.slice((pagina - 1) * limite, pagina * limite);

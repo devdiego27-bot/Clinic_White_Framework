@@ -2104,10 +2104,6 @@ dataUltimoContato:
             <strong>
               {pacientes.length}
             </strong>
-
-            <p>
-              pacientes encontrados
-            </p>
           </div>
         </article>
 
@@ -2130,10 +2126,6 @@ dataUltimoContato:
                 ).length
               }
             </strong>
-
-            <p>
-              nos resultados atuais
-            </p>
           </div>
         </article>
 
@@ -2156,10 +2148,6 @@ dataUltimoContato:
                 ).length
               }
             </strong>
-
-            <p>
-              classificação VIP
-            </p>
           </div>
         </article>
 
@@ -2183,10 +2171,6 @@ dataUltimoContato:
                 ).length
               }
             </strong>
-
-            <p>
-              com data prevista
-            </p>
           </div>
         </article>
       </section>

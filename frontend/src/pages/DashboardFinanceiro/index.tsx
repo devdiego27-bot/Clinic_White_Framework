@@ -52,6 +52,7 @@ import type {
 
 import "./dashboard-financeiro.css";
 import { rotuloFormaPagamento } from "../../services/area-e-forma-pagamento";
+import { aoAtualizarFinanceiro } from "../../utils/atualizacao-financeira";
 
 interface FiltroPeriodo {
   dataInicio: string;
@@ -385,6 +386,31 @@ function DashboardFinanceiro() {
       filtro,
     );
   }, [areaAtiva]);
+
+  // Varredura 17: qualquer ação de dinheiro atualiza o dashboard
+  // montado na hora (e ao voltar o foco para a aba), sem reload.
+  const filtroAtualRef = useRef(filtro);
+  filtroAtualRef.current = filtro;
+  useEffect(
+    () =>
+      aoAtualizarFinanceiro(
+        () => void carregarDashboard(filtroAtualRef.current, false),
+      ),
+    [],
+  );
+  useEffect(() => {
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") {
+        void carregarDashboard(filtroAtualRef.current, false);
+      }
+    };
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("focus", aoVoltar);
+    return () => {
+      document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("focus", aoVoltar);
+    };
+  }, []);
 
   function alterarFiltro(
     campo:

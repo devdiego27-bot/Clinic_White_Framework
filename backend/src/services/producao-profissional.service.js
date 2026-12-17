@@ -1245,7 +1245,12 @@ function resumirContaCancelamento({ conta, origem, seraCancelada }) {
         numero: parcela.numero ?? null,
         valor: deCentavos(valorCentavos),
         valorPago: deCentavos(pagoCentavos),
-        saldo: deCentavos(Math.max(0, valorCentavos - pagoCentavos)),
+        saldo: deCentavos(
+          String(parcela.status || "").toUpperCase().startsWith("CANCELAD")
+            || String(conta.status || "").toUpperCase().startsWith("CANCELAD")
+            ? 0
+            : Math.max(0, valorCentavos - pagoCentavos),
+        ),
         status: parcela.status ?? null,
       };
     }),

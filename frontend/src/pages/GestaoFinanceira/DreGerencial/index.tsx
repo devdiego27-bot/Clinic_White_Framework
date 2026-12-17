@@ -308,12 +308,7 @@ function DreGerencial() {
         <>
           {semMovimento && (
             <div className="dre-empty-note">
-              Não há receitas nem despesas
-              registradas no período
-              selecionado: nenhum pagamento
-              recebido ou efetuado e nenhuma
-              parcela em aberto com vencimento
-              neste período.
+              Sem movimentações no período.
             </div>
           )}
 

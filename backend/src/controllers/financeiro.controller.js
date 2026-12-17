@@ -667,8 +667,15 @@ export function serializarParcela(
     valor,
     valorPago,
 
-    saldo: deCentavos(Math.max(0, valorCentavos - valorPagoCentavos)),
-    saldoCentavos: Math.max(0, valorCentavos - valorPagoCentavos),
+    // Parcela cancelada: saldo aberto 0 (varredura 17).
+    saldo: deCentavos(
+      String(parcela.status || "").toUpperCase().startsWith("CANCELAD")
+        ? 0
+        : Math.max(0, valorCentavos - valorPagoCentavos),
+    ),
+    saldoCentavos: String(parcela.status || "").toUpperCase().startsWith("CANCELAD")
+      ? 0
+      : Math.max(0, valorCentavos - valorPagoCentavos),
 
     pagamentos:
       (

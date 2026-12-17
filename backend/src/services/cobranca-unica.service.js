@@ -378,12 +378,29 @@ export function avaliarRecebimentoConta(conta) {
   };
 }
 
-// Saldo restante exato da conta (total - recebido), nunca negativo
-// nem float: conta 450 com 150 recebido => saldo 300,00.
+export function contaCancelada(conta) {
+  return String(conta?.status || "").toUpperCase().startsWith("CANCELAD");
+}
+
+// Saldo ABERTO exato da conta (total - recebido), nunca negativo
+// nem float: conta 450 com 150 recebido => saldo 300,00. Conta
+// CANCELADA tem saldo aberto 0 (varredura 17): exibia R$ 450 como
+// se ainda fosse devido. Valor total/recebido históricos não
+// mudam — só o saldo aberto. Fonte única de todos os
+// serializadores (receber, orçamento, produção, paciente).
 export function saldoContaCentavos(conta) {
+  if (!conta || contaCancelada(conta)) return 0;
   const total = paraCentavos(conta?.valorTotal) ?? 0;
   const { recebidoCentavos } = avaliarRecebimentoConta(conta);
   return Math.max(0, total - recebidoCentavos);
+}
+
+// Saldo aberto da parcela: cancelada = 0, mesma regra da conta.
+export function saldoParcelaCentavos(parcela) {
+  if (!parcela || contaCancelada(parcela)) return 0;
+  const valor = paraCentavos(parcela.valor) ?? 0;
+  const pago = paraCentavos(parcela.valorPago) ?? 0;
+  return Math.max(0, valor - pago);
 }
 
 // Fatia de um item no total efetivamente cobrado (com desconto/

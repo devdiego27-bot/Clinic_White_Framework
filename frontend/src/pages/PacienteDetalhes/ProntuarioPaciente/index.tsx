@@ -1453,8 +1453,7 @@ function ProntuarioPaciente({
                       ))}
                     </select>
                     <small>
-                      Há item aberto deste procedimento para o paciente.
-                      Vincular evita cobrança e produção duplicadas.
+                      Item aberto deste procedimento.
                     </small>
                   </label>
                 )}

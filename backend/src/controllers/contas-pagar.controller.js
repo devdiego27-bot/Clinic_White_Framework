@@ -13,7 +13,12 @@ import {
 import {
   sincronizarFechamentoRepassePorContaPagar,
 } from "../services/sincronizacao-fechamento-repasse.service.js";
-import { limparTextoFinanceiroVisivel } from "../services/cobranca-unica.service.js";
+import {
+  limparTextoFinanceiroVisivel,
+  saldoContaCentavos,
+  saldoParcelaCentavos,
+} from "../services/cobranca-unica.service.js";
+import { deCentavos } from "../utils/dinheiro.js";
 import {
   formaPagamentoParaEnum,
   validarFormaPagamentoCadastrada,
@@ -621,9 +626,10 @@ function serializarPagamento(
   };
 }
 
-function serializarParcela(
+export function serializarParcelaPagar(
   parcela,
 ) {
+  const saldoCentavos = saldoParcelaCentavos(parcela);
   return {
     ...parcela,
 
@@ -637,6 +643,11 @@ function serializarParcela(
         parcela.valorPago,
       ),
 
+    // Saldo aberto do backend (varredura 17): parcela/conta
+    // cancelada = 0; a tela não calcula total-pago por conta.
+    saldo: deCentavos(saldoCentavos),
+    saldoCentavos,
+
     pagamentos:
       parcela.pagamentos?.map(
         serializarPagamento,
@@ -644,11 +655,36 @@ function serializarParcela(
   };
 }
 
-function serializarConta(
+export function serializarContaPagar(
   conta,
 ) {
+  const saldoCentavos = saldoContaCentavos(conta);
+  const valorPagoCentavos = Math.max(
+    0,
+    (paraCentavos(conta.valorTotal) ?? 0)
+      - (String(conta.status || "").toUpperCase().startsWith("CANCELAD")
+        ? (paraCentavos(conta.valorTotal) ?? 0)
+        : saldoCentavos),
+  );
   return {
     ...conta,
+
+    // Contrato varredura 17: saldo aberto vem do backend e conta
+    // cancelada é 0 (valorTotal histórico preservado).
+    saldo: deCentavos(saldoCentavos),
+    saldoCentavos,
+    valorPago: deCentavos(
+      // Pago histórico: pagamentos ativos/parcelas, sem inventar.
+      Math.max(
+        valorPagoCentavos,
+        (conta.pagamentos || [])
+          .filter((pagamento) => !pagamento.estornado)
+          .reduce((total, pagamento) => total + (paraCentavos(pagamento.valor) ?? 0), 0),
+        (conta.parcelas || [])
+          .filter((parcela) => parcela.status !== "CANCELADA")
+          .reduce((total, parcela) => total + (paraCentavos(parcela.valorPago) ?? 0), 0),
+      ),
+    ),
 
     descricao:
       limparTextoFinanceiroVisivel(conta.descricao) || conta.descricao,
@@ -661,7 +697,7 @@ function serializarConta(
 
     parcelas:
       conta.parcelas?.map(
-        serializarParcela,
+        serializarParcelaPagar,
       ) || [],
 
     pagamentos:
@@ -1383,7 +1419,7 @@ export async function listarContasPagar(
     return response.json({
       contas:
         contas.map(
-          serializarConta,
+          serializarContaPagar,
         ),
 
       resumo,
@@ -1422,7 +1458,7 @@ export async function buscarContaPagar(
       );
 
     return response.json(
-      serializarConta(
+      serializarContaPagar(
         conta,
       ),
     );
@@ -1712,7 +1748,7 @@ export async function criarContaPagar(
 
         contas:
           contasCriadas.map(
-            serializarConta,
+            serializarContaPagar,
           ),
 
         resumoCriacao: {
@@ -2089,7 +2125,7 @@ export async function atualizarContaPagar(
         "Conta a pagar atualizada com sucesso.",
 
       conta:
-        serializarConta(
+        serializarContaPagar(
           contaAtualizada,
         ),
     });
@@ -2197,7 +2233,7 @@ export async function cancelarContaPagar(
         "Conta a pagar cancelada com sucesso.",
 
       conta:
-        serializarConta(
+        serializarContaPagar(
           contaCancelada,
         ),
     });
@@ -2271,7 +2307,7 @@ export async function registrarPagamentoParcela(
     const pagamentoExistente = await prisma.pagamentoPagar.findUnique({ where: { chaveIdempotencia } });
     if (pagamentoExistente) {
       const contaExistente = await buscarContaOuFalhar(pagamentoExistente.contaPagarId);
-      return response.status(200).json({ mensagem: "Pagamento ja registrado.", idempotente: true, pagamento: serializarPagamento(pagamentoExistente), conta: serializarConta(contaExistente) });
+      return response.status(200).json({ mensagem: "Pagamento ja registrado.", idempotente: true, pagamento: serializarPagamento(pagamentoExistente), conta: serializarContaPagar(contaExistente) });
     }
     const parcela =
       await prisma.parcelaPagar.findUnique({
@@ -2516,7 +2552,7 @@ export async function registrarPagamentoParcela(
           ),
 
         conta:
-          serializarConta(
+          serializarContaPagar(
             resultado.contaAtualizada,
           ),
       });
@@ -2640,7 +2676,7 @@ export async function estornarPagamentoPagar(
         ),
 
       conta:
-        serializarConta(
+        serializarContaPagar(
           resultado
             .contaAtualizada,
         ),

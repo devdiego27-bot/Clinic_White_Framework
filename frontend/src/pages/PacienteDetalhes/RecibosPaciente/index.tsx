@@ -1,4 +1,5 @@
 import { criarControladorAvisos } from "../../../utils/avisos";
+import { aoAtualizarFinanceiro, notificarAtualizacaoFinanceira } from "../../../utils/atualizacao-financeira";
 import axios from "axios";
 
 import {
@@ -517,6 +518,11 @@ function RecibosPaciente({
     ],
   );
 
+  useEffect(
+    () => aoAtualizarFinanceiro(() => void carregar()),
+    [pacienteId],
+  );
+
   function substituirRecibo(
     atualizado:
       ReciboPagamento,
@@ -642,6 +648,7 @@ function RecibosPaciente({
           : "Recibo salvo como rascunho. Ele ainda precisa ser emitido para receber a numeração oficial.",
       );
       if (criado.jaExistia) setVisualizando(criado);
+      notificarAtualizacaoFinanceira("recibo");
     } catch (
       error
     ) {
@@ -682,7 +689,7 @@ function RecibosPaciente({
     const confirmou = await confirmarInterno({
       titulo: "Emitir este recibo?",
       texto:
-        "Após a emissão ele receberá numeração oficial, não poderá ser editado e o PDF será gerado e baixado em seguida.",
+        "Após a emissão, não poderá ser editado.",
       confirmar: "Emitir e baixar PDF",
     });
 
@@ -713,6 +720,7 @@ function RecibosPaciente({
       substituirRecibo(
         resultado.recibo,
       );
+      notificarAtualizacaoFinanceira("recibo");
 
       // Gera e baixa o PDF na mesma ação, nas duas áreas.
       setReciboParaBaixarPdf(resultado.recibo.id);
@@ -771,6 +779,7 @@ function RecibosPaciente({
       substituirRecibo(
         atualizado,
       );
+      notificarAtualizacaoFinanceira("cancelar-recibo");
 
       setCancelando(
         null,
@@ -908,7 +917,7 @@ function RecibosPaciente({
 
       {!podeGerenciar && (
         <div className="recibos-paciente__somente-leitura">
-          Seu perfil possui acesso de consulta aos recibos. Emissão e cancelamento são operações financeiras.
+          Somente consulta.
         </div>
       )}
 

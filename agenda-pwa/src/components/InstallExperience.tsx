@@ -423,11 +423,6 @@ export default function InstallExperience() {
             Agenda adicionada
           </strong>
 
-          <span>
-            O aplicativo está
-            disponível na sua
-            tela inicial.
-          </span>
         </div>
       </div>
     );
@@ -522,11 +517,6 @@ export default function InstallExperience() {
                     de Início
                   </strong>
 
-                  <span>
-                    Role as opções
-                    até encontrar
-                    essa ação.
-                  </span>
                 </div>
               </div>
 

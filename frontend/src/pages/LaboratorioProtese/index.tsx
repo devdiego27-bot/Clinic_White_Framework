@@ -1314,7 +1314,6 @@ function PaginaLaboratorioProtese() {
             <article className="protese-summary-card">
               <span>No laboratório</span>
               <strong>{resumo.noLaboratorio}</strong>
-              <small>Enviados, em produção ou em retrabalho.</small>
             </article>
             <article
               className={`protese-summary-card ${resumo.atrasados > 0 ? "atrasados" : ""}`}
@@ -1580,8 +1579,7 @@ function PaginaLaboratorioProtese() {
               <FiClock />
               <strong>Nenhum pedido de prótese encontrado</strong>
               <p>
-                Crie o primeiro pedido ou ajuste os filtros para ver os
-                trabalhos enviados ao laboratório.
+                Nenhum pedido.
               </p>
             </div>
           ) : (

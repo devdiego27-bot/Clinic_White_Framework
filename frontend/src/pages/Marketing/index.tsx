@@ -2004,12 +2004,6 @@ function Marketing() {
                 ? "Conectando..."
                 : "6. Conectar conta de anúncios"}
             </button>
-            {!checklistPronto && (
-              <small>
-                O botão de conectar libera depois do checklist completo
-                e do teste aprovado.
-              </small>
-            )}
             {statusMeta.requisitos?.tokenSistemaDisponivel === false && (
               <p role="alert">
                 Falta a chave de proteção dos tokens no servidor: sem ela o
@@ -2037,10 +2031,6 @@ function Marketing() {
                 Escolha a conta de anúncios
               </h2>
 
-              <p>
-                A Meta encontrou {contas.length} {contas.length === 1 ? "conta disponível" : "contas disponíveis"}.
-                Selecione qual será utilizada pela Inteligência de marketing.
-              </p>
             </div>
 
             <span className="marketing-account-count">
@@ -2107,12 +2097,6 @@ function Marketing() {
       {!statusMeta?.conectado ? (
         <section className="marketing-filter-panel">
           <h2>Meta ainda não conectada nesta clínica</h2>
-          <p>
-            Conecte a conta Meta acima (token de usuário de sistema colado
-            nesta tela) e sincronize para ver campanhas, conjuntos, anúncios
-            e leads aqui. Sem a conexão, nenhum número é exibido — zeros não
-            são dados reais.
-          </p>
         </section>
       ) : (
         <>
@@ -2124,7 +2108,7 @@ function Marketing() {
             </span>
 
             <h2>
-              Analise exatamente o que quiser
+              Filtros
             </h2>
           </div>
 
@@ -3482,11 +3466,6 @@ function Marketing() {
                 </div>
               </section>
 
-              <div className="marketing-ai-disclaimer">
-                As recomendações são consultivas e baseadas no
-                histórico disponível. O ERP não altera orçamento,
-                pausa campanhas ou modifica anúncios automaticamente.
-              </div>
             </>
           ) : (
             <div className="marketing-empty">

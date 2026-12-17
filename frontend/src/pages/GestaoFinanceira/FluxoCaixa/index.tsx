@@ -331,11 +331,7 @@ function FluxoCaixa() {
         <>
           {semMovimento && (
             <div className="fluxo-caixa-empty-note">
-              Não há movimentações financeiras
-              no período selecionado: nenhum
-              pagamento registrado e nenhuma
-              parcela em aberto com vencimento
-              neste período.
+              Sem movimentações no período.
             </div>
           )}
 

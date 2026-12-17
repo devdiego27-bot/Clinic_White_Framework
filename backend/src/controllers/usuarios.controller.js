@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import prisma from "../lib/prisma.js";
 import { filtrarPorBuscaSemAcento } from "../utils/normalizacao-texto.js";
 
@@ -595,21 +596,72 @@ function converterBooleano(
   );
 }
 
+
+// Acesso ao sistema (varredura 17) — fonte única criar/editar:
+// aceita `acessoSistema` (boolean ou "true"/"false") e o legado
+// inverso `semAcesso`. Os dois juntos precisam concordar; divergir
+// é erro claro, nunca login criado/removido em silêncio por
+// checkbox invertido. Sem nenhum dos dois: null (criar = com
+// acesso, como hoje; editar = mantém o atual).
+export function resolverAcessoSistema(body = {}) {
+  const temAcesso = propriedadeExiste(body, "acessoSistema")
+    && body.acessoSistema !== null && body.acessoSistema !== undefined
+    && body.acessoSistema !== "";
+  const temSemAcesso = propriedadeExiste(body, "semAcesso")
+    && body.semAcesso !== null && body.semAcesso !== undefined
+    && body.semAcesso !== "";
+  if (!temAcesso && !temSemAcesso) return null;
+  let acesso = null;
+  if (temAcesso) {
+    try { acesso = converterBooleano(body.acessoSistema); } catch {
+      throw criarErro("Informe se o profissional tem acesso ao sistema (sim ou não).");
+    }
+  }
+  if (temSemAcesso) {
+    let semAcesso;
+    try { semAcesso = converterBooleano(body.semAcesso); } catch {
+      throw criarErro("Informe se o profissional tem acesso ao sistema (sim ou não).");
+    }
+    if (acesso !== null && acesso === semAcesso) {
+      throw criarErro(
+        "Acesso ao sistema informado de forma contraditória. Confira a opção de acesso e tente de novo.",
+      );
+    }
+    acesso = !semAcesso;
+  }
+  return acesso;
+}
+
+export function emailInternoSemLogin(email) {
+  return /@interno\.local$/i.test(String(email || "").trim());
+}
+
+function gerarEmailInternoSemLogin() {
+  return `sem-acesso-${randomUUID()}@interno.local`;
+}
+
+function gerarSenhaDesconhecida() {
+  return `SemAcesso!${randomUUID()}#9a`;
+}
+
 async function validarAlteracaoAdministrador({
   usuarioAtual,
   novoPerfil,
   novoStatus,
+  novoAcessoSistema = null,
   usuarioAutenticadoId,
 }) {
   const deixaraDeSerAdministrador =
     usuarioAtual.perfil ===
       "ADMIN" &&
     usuarioAtual.ativo &&
+    usuarioAtual.acessoSistema !== false &&
     (
       novoPerfil !==
         "ADMIN" ||
       novoStatus ===
-        false
+        false ||
+      novoAcessoSistema === false
     );
 
   if (
@@ -640,6 +692,11 @@ async function validarAlteracaoAdministrador({
 
         ativo:
           true,
+
+        // Administrador sem login não administra (varredura 17).
+        acessoSistema: {
+          not: false,
+        },
       },
     });
 
@@ -1063,14 +1120,17 @@ export async function criarUsuario(
         request.body.email,
       );
 
-    const email = emailInformado ||
-      (request.body.semAcesso === true || request.body.acessoSistema === false
-        ? `sem-acesso-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}@interno.local`
-        : emailInformado);
+    // Sem acesso (varredura 17): só dados profissionais. E-mail e
+    // senha NÃO são exigidos nem validados — e-mail em branco vira
+    // interno gerado, senha informada é descartada por uma
+    // desconhecida (login recusado por acessoSistema=false).
+    // Com acesso: e-mail/senha exigidos e validados como hoje.
+    const acessoSistema = resolverAcessoSistema(request.body) ?? true;
+    const semAcesso = !acessoSistema;
 
-    const semAcesso =
-      request.body.semAcesso === true ||
-      request.body.acessoSistema === false;
+    const email = semAcesso && !emailInformado
+      ? gerarEmailInternoSemLogin()
+      : emailInformado;
 
     const senhaInformada =
       String(
@@ -1078,11 +1138,8 @@ export async function criarUsuario(
           "",
       );
 
-    // Sem acesso: senha aleatória que ninguém conhece (login também é
-    // recusado por acessoSistema=false) e e-mail interno gerado quando
-    // não informado, para não exigir dados de login de quem não acessa.
     const senha = semAcesso
-      ? `SemAcesso!${Math.random().toString(36).slice(2)}${Date.now().toString(36)}#9`
+      ? gerarSenhaDesconhecida()
       : senhaInformada;
 
     const perfil =
@@ -1144,8 +1201,10 @@ export async function criarUsuario(
         profissao,
       );
 
-    const modulosPermitidos =
-      normalizarListaModulos(
+    // Sem login não há permissão de módulo para conceder.
+    const modulosPermitidos = semAcesso
+      ? []
+      : normalizarListaModulos(
         request.body
           .modulosPermitidos,
       );
@@ -1156,25 +1215,43 @@ export async function criarUsuario(
       );
     }
 
+    if (semAcesso && perfil === "ADMIN") {
+      throw criarErro(
+        "Administrador precisa de acesso ao sistema. Para profissional sem login, use o perfil Profissional.",
+      );
+    }
+
     if (
-      !email ||
+      !semAcesso &&
+      (!email ||
       !validarEmail(
         email,
-      )
+      ))
     ) {
       throw criarErro(
         "Informe um e-mail válido.",
       );
     }
 
-    if (!senha) {
+    if (
+      semAcesso &&
+      emailInformado &&
+      !validarEmail(emailInformado)
+    ) {
+      throw criarErro(
+        "Informe um e-mail válido ou deixe o e-mail em branco para profissional sem acesso.",
+      );
+    }
+
+    if (!semAcesso && !senha) {
       throw criarErro(
         "Informe a senha inicial do usuário.",
       );
     }
 
-    const validacaoSenha =
-      validarForcaSenha(
+    const validacaoSenha = semAcesso
+      ? { valida: true }
+      : validarForcaSenha(
         senha,
       );
 
@@ -1317,7 +1394,19 @@ export async function atualizarUsuario(
           )
         : usuarioAtual.nome;
 
-    const email =
+    // Acesso na edição (varredura 17): antes acessoSistema/
+    // semAcesso eram ignorados — não dava para tirar nem dar login
+    // editando, e e-mail em branco de profissional sem acesso
+    // barrava a edição. Sem flag no corpo, mantém o atual.
+    const acessoPedido = resolverAcessoSistema(request.body);
+    const acessoSistema = acessoPedido ?? (usuarioAtual.acessoSistema !== false);
+    const semAcesso = !acessoSistema;
+    const ligandoAcesso = acessoPedido === true
+      && usuarioAtual.acessoSistema === false;
+    const desligandoAcesso = acessoPedido === false
+      && usuarioAtual.acessoSistema !== false;
+
+    const emailInformadoEdicao =
       propriedadeExiste(
         request.body,
         "email",
@@ -1326,6 +1415,11 @@ export async function atualizarUsuario(
             request.body.email,
           )
         : usuarioAtual.email;
+    const email = semAcesso && !emailInformadoEdicao
+      ? (emailInternoSemLogin(usuarioAtual.email)
+        ? usuarioAtual.email
+        : gerarEmailInternoSemLogin())
+      : emailInformadoEdicao;
 
     const perfil =
       propriedadeExiste(
@@ -1472,8 +1566,9 @@ export async function atualizarUsuario(
               profissao,
             );
 
-    const modulosPermitidos =
-      propriedadeExiste(
+    const modulosPermitidos = semAcesso
+      ? []
+      : propriedadeExiste(
         request.body,
         "modulosPermitidos",
       )
@@ -1502,15 +1597,72 @@ export async function atualizarUsuario(
       );
     }
 
+    if (semAcesso && perfil === "ADMIN") {
+      throw criarErro(
+        "Administrador precisa de acesso ao sistema. Para profissional sem login, use o perfil Profissional.",
+      );
+    }
+
+    if (desligandoAcesso && usuarioAtual.id === request.usuario.id) {
+      throw criarErro(
+        "Você não pode remover seu próprio acesso ao sistema.",
+      );
+    }
+
     if (
-      !email ||
+      !semAcesso &&
+      (!email ||
       !validarEmail(
         email,
-      )
+      ) ||
+      emailInternoSemLogin(email))
     ) {
       throw criarErro(
-        "Informe um e-mail válido.",
+        ligandoAcesso
+          ? "Para dar acesso ao sistema, informe um e-mail válido de login."
+          : "Informe um e-mail válido.",
       );
+    }
+
+    if (
+      semAcesso &&
+      emailInformadoEdicao &&
+      !validarEmail(emailInformadoEdicao)
+    ) {
+      throw criarErro(
+        "Informe um e-mail válido ou deixe o e-mail em branco para profissional sem acesso.",
+      );
+    }
+
+    // Ligar acesso exige senha inicial nova (a antiga era
+    // desconhecida/descartada); desligar descarta a senha
+    // conhecida para ela não voltar a valer ao religar.
+    const senhaNovaAcesso = ligandoAcesso
+      ? String(request.body.senha || request.body.novaSenha || "")
+      : "";
+    if (ligandoAcesso) {
+      if (!senhaNovaAcesso) {
+        throw criarErro(
+          "Para dar acesso ao sistema, informe a senha inicial do usuário.",
+        );
+      }
+      const validacao = validarForcaSenha(senhaNovaAcesso);
+      if (!validacao.valida) {
+        throw criarErro(validacao.mensagem);
+      }
+    }
+
+    if (email !== usuarioAtual.email) {
+      const existente = await prisma.usuario.findUnique({
+        where: { email },
+        select: { id: true },
+      });
+      if (existente && existente.id !== usuarioAtual.id) {
+        throw criarErro(
+          "Já existe um usuário cadastrado com este e-mail.",
+          409,
+        );
+      }
     }
 
     await validarAlteracaoAdministrador({
@@ -1522,9 +1674,18 @@ export async function atualizarUsuario(
       novoStatus:
         ativo,
 
+      novoAcessoSistema:
+        acessoSistema,
+
       usuarioAutenticadoId:
         request.usuario.id,
     });
+
+    const senhaHashAtualizacao = ligandoAcesso
+      ? await criarHashSenha(senhaNovaAcesso)
+      : desligandoAcesso
+        ? await criarHashSenha(gerarSenhaDesconhecida())
+        : null;
 
     const usuario =
       await prisma.usuario.update({
@@ -1546,6 +1707,12 @@ export async function atualizarUsuario(
           areasPermitidas,
           modulosPermitidos,
           ativo,
+          acessoSistema,
+          ...(ligandoAcesso
+            ? { senha: senhaHashAtualizacao, exigirTrocaSenha: true }
+            : desligandoAcesso
+              ? { senha: senhaHashAtualizacao, exigirTrocaSenha: false }
+              : {}),
         },
 
         select:
@@ -1761,6 +1928,12 @@ export async function redefinirSenhaUsuario(
       throw criarErro(
         "Usuário não encontrado.",
         404,
+      );
+    }
+
+    if (usuario.acessoSistema === false) {
+      throw criarErro(
+        "Este profissional não tem acesso ao sistema. Para dar login, edite o cadastro marcando o acesso e informe e-mail e senha inicial.",
       );
     }
 

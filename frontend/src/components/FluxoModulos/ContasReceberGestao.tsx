@@ -18,6 +18,7 @@ import { lerContextoFluxo, urlFinanceiroPaciente } from "../../utils/contexto-fl
 import { formatarValorClinica } from "../../utils/rotulos-clinica";
 import { rotuloFormaComArea } from "../../services/area-e-forma-pagamento";
 import MensagemAcao from "../MensagemAcao";
+import { aoAtualizarFinanceiro, notificarAtualizacaoFinanceira, saldoExibidoContaCancelada } from "../../utils/atualizacao-financeira";
 import BaixaParcelaReceberModal, {
   type DadosBaixaParcela,
 } from "./BaixaParcelaReceberModal";
@@ -101,6 +102,11 @@ function ContasReceberGestao({
     void carregar();
   }, [carregar]);
 
+  useEffect(
+    () => aoAtualizarFinanceiro(() => void carregar()),
+    [carregar],
+  );
+
   // Mensagem junto à ação (varredura 13): MensagemAcao acima da
   // tabela de contas, mesmo padrão da ficha do paciente.
 
@@ -143,13 +149,16 @@ function ContasReceberGestao({
       // Varredura 9: parcela paga sai de pendente/atrasada na hora,
       // com resumo local; a recarga abaixo reconcilia. Antes a tela
       // só mudava depois da recarga (atrasada/falha = lista velha).
-      setResposta((atual) => {
-        if (!atual) return atual;
+      // Cards na hora (varredura 17): calcula fora do updater de
+      // estado — efeito colateral dentro do updater (avisar o pai)
+      // pode ser descartado/duplicado pelo React e o card do topo
+      // ficava velho até recarregar.
+      if (resposta) {
         const saldoParcela = Math.max(
           0,
           baixaFeita.parcela.valor - (baixaFeita.parcela.valorPago || 0) - valor,
         );
-        const itens = atual.itens.map((conta) =>
+        const itens = resposta.itens.map((conta) =>
           conta.id !== baixaFeita.conta.id
             ? conta
             : {
@@ -173,17 +182,18 @@ function ContasReceberGestao({
               },
         );
         const resumoAtualizado = {
-          ...atual.resumo,
-          totalRecebido: atual.resumo.totalRecebido + valor,
-          totalPendente: Math.max(0, atual.resumo.totalPendente - valor),
+          ...resposta.resumo,
+          totalRecebido: resposta.resumo.totalRecebido + valor,
+          totalPendente: Math.max(0, resposta.resumo.totalPendente - valor),
           totalVencido:
             baixaFeita.parcela.status === "ATRASADA"
-              ? Math.max(0, atual.resumo.totalVencido - valor)
-              : atual.resumo.totalVencido,
+              ? Math.max(0, resposta.resumo.totalVencido - valor)
+              : resposta.resumo.totalVencido,
         };
+        setResposta({ ...resposta, itens, resumo: resumoAtualizado });
         aoAtualizarResumo?.(resumoAtualizado);
-        return { ...atual, itens, resumo: resumoAtualizado };
-      });
+      }
+      notificarAtualizacaoFinanceira("receber");
       mostrarMensagem(
         `Recebimento registrado para ${baixa.conta.paciente?.nome || "o paciente"}.`,
       );
@@ -335,7 +345,7 @@ function ContasReceberGestao({
                   <td>
                     {formatarMoedaFluxo(conta.valorTotal)}
                     <div>
-                      <small>{`Saldo ${formatarMoedaFluxo(conta.saldo)}`}</small>
+                      <small>{`Saldo ${saldoExibidoContaCancelada(conta.status, formatarMoedaFluxo(conta.saldo))}`}</small>
                     </div>
                   </td>
                   <td>

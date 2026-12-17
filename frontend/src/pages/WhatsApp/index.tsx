@@ -1324,8 +1324,7 @@ function PaginaWhatsApp() {
 
                     <div className="whatsapp-model-preview">
                       <span>
-                        Prévia — assim o paciente recebe (dados de
-                        exemplo):
+                        Prévia:
                       </span>
                       <p>
                         {editorModelo.conteudo.trim()

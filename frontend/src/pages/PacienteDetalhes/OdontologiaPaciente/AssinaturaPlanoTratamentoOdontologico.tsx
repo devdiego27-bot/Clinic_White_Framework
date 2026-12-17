@@ -689,7 +689,7 @@ function AssinaturaPlanoTratamentoOdontologico({
             </h3>
 
             <p>
-              O PDF definitivo foi assinado digitalmente e armazenado no prontuário do paciente.
+              PDF assinado no prontuário.
             </p>
           </div>
         </header>

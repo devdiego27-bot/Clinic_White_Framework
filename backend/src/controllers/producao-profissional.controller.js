@@ -194,6 +194,7 @@ export async function desfazerFechamentoRepasse(
         motivo:
           request.body?.motivo
           ?? request.body?.motivoCancelamento
+          ?? request.body?.justificativa
           ?? null,
 
         usuario:
